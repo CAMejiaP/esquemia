@@ -1,0 +1,12 @@
+.git
+.github
+**/node_modules
+**/dist
+datos
+**/.env*
+**/*.db
+**/*.db-*
+copia-*
+copias
+**/test-results
+**/playwright-report

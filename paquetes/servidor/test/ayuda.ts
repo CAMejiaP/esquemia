@@ -1,0 +1,53 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { InjectOptions } from 'fastify';
+import { crearApp } from '../src/app.ts';
+import { abrirBase } from '../src/base.ts';
+import type { Mensaje } from '../src/correo.ts';
+
+export const CLAVE = 'una clave larga';
+
+export function crearEntorno({ conCorreo = false, urlPublica = 'http://esquemia.test' } = {}) {
+  const carpeta = mkdtempSync(join(tmpdir(), 'esquemia-'));
+  const base = abrirBase(carpeta);
+  const correos: Mensaje[] = [];
+  const app = crearApp({
+    base,
+    urlPublica,
+    enviar: conCorreo ? async (m) => correos.push(m) : null,
+  });
+
+  /** Un navegador con su propia cookie. */
+  const navegador = () => {
+    let cookie = '';
+    return async (method: InjectOptions['method'], url: string, payload?: object) => {
+      const r = await app.inject({ method, url, payload, headers: cookie ? { cookie } : {} });
+      const nueva = r.cookies[0];
+      if (nueva) cookie = nueva.value ? `${nueva.name}=${nueva.value}` : '';
+      return { estado: r.statusCode, datos: r.body ? r.json() : null, respuesta: r };
+    };
+  };
+
+  return {
+    app,
+    base,
+    correos,
+    navegador,
+    /** Saca el token del último correo enviado a esa dirección. */
+    tokenPara: (para: string) =>
+      correos.findLast((c) => c.para === para)?.texto.match(/#token=([\w-]+)/)?.[1] ?? '',
+    registrar: async (nombre: string, correo: string) => {
+      const pedir = navegador();
+      const r = await pedir('POST', '/api/cuenta', { nombre, correo, contrasena: CLAVE });
+      return Object.assign(pedir, { registro: r });
+    },
+    cerrar: async () => {
+      await app.close();
+      await base.destroy();
+      rmSync(carpeta, { recursive: true, force: true });
+    },
+  };
+}
+
+export type Entorno = ReturnType<typeof crearEntorno>;

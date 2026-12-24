@@ -1,0 +1,120 @@
+import { Eye, EyeOff } from 'lucide-react';
+import {
+  createContext,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+  useContext,
+  useId,
+  useState,
+} from 'react';
+import { ErrorPeticion } from '../api.ts';
+
+const ErrorDe = createContext<{ campo?: string | undefined; mensaje: string } | null>(null);
+
+interface PropsFormulario {
+  enviar: (datos: Record<string, string>) => Promise<unknown>;
+  boton: string;
+  peligro?: boolean;
+  /** Agrega un botón Cancelar. */
+  cancelar?: () => void;
+  /** Vacía los campos después de enviar bien. */
+  limpiar?: boolean;
+  children?: ReactNode;
+}
+
+export function Formulario(props: PropsFormulario) {
+  const [error, setError] = useState<{ campo?: string | undefined; mensaje: string } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  const alEnviar = async (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    const formulario = evento.currentTarget;
+    const datos = Object.fromEntries(new FormData(formulario)) as Record<string, string>;
+    setOcupado(true);
+    setError(null);
+    try {
+      await props.enviar(datos);
+      if (props.limpiar) formulario.reset();
+    } catch (e) {
+      const campo = e instanceof ErrorPeticion ? e.campo : undefined;
+      const control = campo ? formulario.elements.namedItem(campo) : null;
+      const visible = control instanceof HTMLElement;
+      setError({ campo: visible ? campo : undefined, mensaje: (e as Error).message });
+      if (visible) control.focus();
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <form className="formulario" onSubmit={alEnviar} noValidate>
+      <ErrorDe value={error}>{props.children}</ErrorDe>
+      {error && !error.campo && (
+        <p className="error" role="alert">
+          {error.mensaje}
+        </p>
+      )}
+      <div className="acciones">
+        <button
+          type="submit"
+          className={`boton ${props.peligro ? 'boton-peligro' : 'boton-principal'}`}
+          aria-busy={ocupado}
+          disabled={ocupado}
+        >
+          {props.boton}
+        </button>
+        {props.cancelar && (
+          <button type="button" className="boton" onClick={props.cancelar}>
+            Cancelar
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+interface PropsCampo extends InputHTMLAttributes<HTMLInputElement> {
+  name: string;
+  etiqueta: string;
+  ayuda?: string;
+}
+
+export function Campo({ etiqueta, ayuda, name, ...input }: PropsCampo) {
+  const id = useId();
+  const error = useContext(ErrorDe);
+  const [visible, setVisible] = useState(false);
+  const mensaje = error?.campo === name ? error.mensaje : null;
+  const nota = mensaje ?? ayuda;
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{etiqueta}</label>
+      <div className="campo-control">
+        <input
+          id={id}
+          name={name}
+          aria-invalid={mensaje ? true : undefined}
+          aria-describedby={nota ? `${id}-nota` : undefined}
+          {...input}
+          type={visible ? 'text' : input.type}
+        />
+        {input.type === 'password' && (
+          <button
+            type="button"
+            className="boton-icono"
+            aria-label={visible ? 'Ocultar lo escrito' : 'Mostrar lo escrito'}
+            title={visible ? 'Ocultar' : 'Mostrar'}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </button>
+        )}
+      </div>
+      {nota && (
+        <small id={`${id}-nota`} className={mensaje ? 'error' : undefined}>
+          {nota}
+        </small>
+      )}
+    </div>
+  );
+}

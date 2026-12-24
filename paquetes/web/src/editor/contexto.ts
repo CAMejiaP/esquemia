@@ -1,0 +1,73 @@
+import type { Area, ContenidoDiagrama, Motor } from '@esquemia/nucleo';
+import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
+import type { Cambio } from './useHistorial.ts';
+
+export interface Seleccion {
+  /** Tablas, áreas y notas. */
+  nodos: string[];
+  relacion: string | null;
+  /** Campo de la tabla seleccionada cuyos atributos están desplegados. */
+  campo?: string | null;
+}
+
+export const NADA: Seleccion = { nodos: [], relacion: null };
+
+export interface Editor {
+  motor: Motor;
+  contenido: ContenidoDiagrama;
+  aplicar: (cambio: Cambio, fusion?: string | null) => void;
+  terminarFusion: () => void;
+  seleccion: Seleccion;
+  seleccionar: Dispatch<SetStateAction<Seleccion>>;
+  /** Lo recién creado: su nombre recibe el foco. */
+  nueva: string | null;
+  crearTablaEn: (x: number, y: number) => void;
+  /** Selecciona algo y lo lleva a la vista. */
+  ir: (seleccion: Seleccion) => void;
+  /** Selecciona algo para escribir en ello: abre el panel si es una tabla. */
+  editar: (id: string) => void;
+  /** Si el panel de la izquierda está a la vista. */
+  conPanel: boolean;
+  /** Rodea lo elegido, o queda en un sitio libre. */
+  crearArea: () => void;
+  crearTablaEnArea: (area: Area) => void;
+  /**
+   * Une dos tablas. En MySQL, `hasta` recibe la clave foránea y es de uno a muchos. En MongoDB,
+   * `desde` guarda el `_id` de `hasta`, que es hacia donde apunta la flecha.
+   */
+  relacionar: (desde: string, hasta: string) => void;
+  /** MongoDB: guarda una colección dentro de otra. */
+  embeber: (cual: string, en: string) => void;
+  avisar: (texto: string) => void;
+}
+
+export const ContextoEditor = createContext<Editor | null>(null);
+
+export function useEditor(): Editor {
+  const editor = useContext(ContextoEditor);
+  if (!editor) throw new Error('useEditor se usa dentro del editor');
+  return editor;
+}
+
+/** Cómo llama cada motor a lo que se dibuja. */
+export const PALABRAS = {
+  mysql: {
+    una: 'tabla',
+    Una: 'Tabla',
+    varias: 'tablas',
+    Varias: 'Tablas',
+    union: 'relación',
+    Union: 'Relación',
+    Uniones: 'Relaciones',
+  },
+  // MongoDB no tiene relaciones: un documento guarda el _id de otro, y nadie comprueba que exista.
+  mongodb: {
+    una: 'colección',
+    Una: 'Colección',
+    varias: 'colecciones',
+    Varias: 'Colecciones',
+    union: 'referencia',
+    Union: 'Referencia',
+    Uniones: 'Referencias',
+  },
+} as const satisfies Record<Motor, object>;

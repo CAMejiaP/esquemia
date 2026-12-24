@@ -1,0 +1,32 @@
+{
+  "name": "esquemia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Diseña bases de datos MySQL y MongoDB en un diagrama y exporta sus scripts",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "workspaces": [
+    "paquetes/*"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev:servidor": "npm run dev -w @esquemia/servidor",
+    "dev:web": "npm run dev -w @esquemia/web",
+    "build": "npm run build -w @esquemia/web",
+    "start": "npm start -w @esquemia/servidor",
+    "tipos": "tsc -p paquetes/nucleo && tsc -p paquetes/nucleo/test && tsc -p paquetes/servidor && tsc -p paquetes/web && tsc -p paquetes/web/test && tsc -p e2e",
+    "estilo": "biome check .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
+    "mongodb": "^8.0.0",
+    "mysql2": "^3.27.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

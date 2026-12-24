@@ -1,0 +1,42 @@
+export class ErrorPeticion extends Error {
+  readonly estado: number;
+  readonly campo: string | undefined;
+
+  constructor(estado: number, mensaje: string, campo?: string) {
+    super(mensaje);
+    this.estado = estado;
+    this.campo = campo;
+  }
+}
+
+type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export async function pedir<T = void>(metodo: Metodo, ruta: string, datos?: unknown): Promise<T> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`/api${ruta}`, {
+      method: metodo,
+      ...(datos !== undefined && {
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(datos),
+      }),
+    });
+  } catch {
+    throw new ErrorPeticion(0, 'No hay conexión con el servidor. Vuelve a intentarlo.');
+  }
+  const texto = await respuesta.text();
+  let cuerpo: unknown;
+  try {
+    cuerpo = texto ? JSON.parse(texto) : undefined;
+  } catch {
+    throw new ErrorPeticion(
+      respuesta.status,
+      'El servidor no respondió bien. Vuelve a intentarlo.',
+    );
+  }
+  if (!respuesta.ok) {
+    const { error, campo } = (cuerpo ?? {}) as { error?: string; campo?: string };
+    throw new ErrorPeticion(respuesta.status, error ?? 'Algo falló. Vuelve a intentarlo.', campo);
+  }
+  return cuerpo as T;
+}

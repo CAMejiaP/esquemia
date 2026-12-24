@@ -1,0 +1,130 @@
+import {
+  ANCHO_TABLA,
+  type Area,
+  borrarNodos,
+  buscarTabla,
+  cambiarAdorno,
+  type Nota,
+  type Tabla,
+} from '@esquemia/nucleo';
+import { Panel } from '@xyflow/react';
+import { Pencil, SquareDashed, Table2, Trash2 } from 'lucide-react';
+import { PALABRAS, useEditor } from './contexto.ts';
+import { Colores, Texto } from './controles.tsx';
+import { Flotante } from './Flotante.tsx';
+import { TarjetaRelacion } from './TarjetaRelacion.tsx';
+
+/** Barra junto a lo que está elegido en el lienzo. */
+export function Acciones() {
+  const { contenido, seleccion, conPanel } = useEditor();
+  const relacion = contenido.relaciones.find((r) => r.id === seleccion.relacion);
+  if (relacion) return <TarjetaRelacion key={relacion.id} relacion={relacion} />;
+  const [id, ...mas] = seleccion.nodos;
+  if (!id) return null;
+  if (mas.length) return <BarraVarios ids={seleccion.nodos} />;
+  const tabla = buscarTabla(contenido, id);
+  // Con el panel a la vista, la tabla ya está abierta ahí.
+  if (tabla) return conPanel ? null : <BarraTabla tabla={tabla} />;
+  const area = contenido.areas?.find((a) => a.id === id);
+  if (area) return <BarraArea key={id} area={area} />;
+  const nota = contenido.notas?.find((n) => n.id === id);
+  return nota ? <BarraNota nota={nota} /> : null;
+}
+
+function Borrar({ ids, etiqueta }: { ids: string[]; etiqueta: string }) {
+  const { aplicar } = useEditor();
+  return (
+    <button
+      type="button"
+      className="boton-icono boton-borrar"
+      aria-label={etiqueta}
+      title={`${etiqueta} (Supr)`}
+      onClick={() => aplicar((c) => borrarNodos(c, ids))}
+    >
+      <Trash2 />
+    </button>
+  );
+}
+
+function BarraTabla({ tabla }: { tabla: Tabla }) {
+  const { motor, editar } = useEditor();
+  const { una, Una } = PALABRAS[motor];
+  return (
+    <Flotante x={tabla.x + ANCHO_TABLA / 2} y={tabla.y} className="barra" etiqueta={Una}>
+      <button type="button" className="boton boton-suave" onClick={() => editar(tabla.id)}>
+        <Pencil />
+        Editar
+      </button>
+      <Borrar ids={[tabla.id]} etiqueta={`Borrar ${una}`} />
+    </Flotante>
+  );
+}
+
+function BarraArea({ area }: { area: Area }) {
+  const { motor, nueva, crearTablaEnArea } = useEditor();
+  return (
+    <Flotante x={area.x + area.ancho / 2} y={area.y} className="barra" etiqueta="Área">
+      <Texto
+        etiqueta="Nombre del área"
+        compacto
+        valor={area.nombre}
+        clave={`${area.id}:nombre`}
+        enfocar={nueva === area.id}
+        cambio={(nombre) => (c) => cambiarAdorno(c, area.id, { nombre })}
+      />
+      <Colores
+        nombre={area.id}
+        valor={area.color}
+        cambio={(color) => (c) => cambiarAdorno(c, area.id, { color })}
+      />
+      <span className="separador" />
+      <button
+        type="button"
+        className="boton boton-suave"
+        title="O haz doble clic dentro del área"
+        onClick={() => crearTablaEnArea(area)}
+      >
+        <Table2 />
+        Agregar {PALABRAS[motor].una}
+      </button>
+      <Borrar ids={[area.id]} etiqueta="Borrar área, sin lo que tiene dentro" />
+    </Flotante>
+  );
+}
+
+function BarraNota({ nota }: { nota: Nota }) {
+  const { editar } = useEditor();
+  return (
+    <Flotante x={nota.x + nota.ancho / 2} y={nota.y} className="barra" etiqueta="Nota">
+      <button
+        type="button"
+        className="boton-icono"
+        aria-label="Escribir"
+        title="Escribir (o doble clic en la nota)"
+        onClick={() => editar(nota.id)}
+      >
+        <Pencil />
+      </button>
+      <Colores
+        nombre={nota.id}
+        valor={nota.color}
+        cambio={(color) => (c) => cambiarAdorno(c, nota.id, { color })}
+      />
+      <Borrar ids={[nota.id]} etiqueta="Borrar nota" />
+    </Flotante>
+  );
+}
+
+function BarraVarios({ ids }: { ids: string[] }) {
+  const { crearArea } = useEditor();
+  return (
+    <Panel position="top-center" className="flotante barra">
+      <span>{ids.length} elegidos</span>
+      <button type="button" className="boton boton-suave" onClick={crearArea}>
+        <SquareDashed />
+        Agrupar en un área
+      </button>
+      <Borrar ids={ids} etiqueta="Borrarlos" />
+    </Panel>
+  );
+}

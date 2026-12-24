@@ -1,0 +1,26 @@
+{
+  "name": "@esquemia/servidor",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "start": "node src/index.ts"
+  },
+  "dependencies": {
+    "@esquemia/nucleo": "^1.0.0",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "argon2": "^0.45.3",
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.10",
+    "kysely": "^0.29.10",
+    "nodemailer": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2"
+  }
+}

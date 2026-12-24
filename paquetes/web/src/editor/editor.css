@@ -1,0 +1,1630 @@
+.editor {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  font-size: 14px;
+}
+
+/* --- Barra de arriba --- */
+
+.editor-barra {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+  height: 3.25rem;
+  padding: 0 0.75rem;
+  background: var(--hoja);
+  border-bottom: 1px solid var(--borde);
+}
+
+.editor-marca {
+  display: flex;
+  flex: none;
+}
+
+.editor-lugar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--tenue);
+  white-space: nowrap;
+}
+
+.editor-lugar :is(a, h1) {
+  overflow: hidden;
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+
+.editor-lugar a {
+  flex-shrink: 3;
+  color: inherit;
+  text-decoration: none;
+}
+
+.editor-lugar a:hover {
+  color: var(--acento);
+  text-decoration: underline;
+}
+
+.editor-lugar h1 {
+  color: var(--tinta);
+}
+
+.editor-estado {
+  display: flex;
+  flex: none;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--tenue);
+  font-size: 0.85rem;
+}
+
+.editor-estado:is([data-estado="error"], [data-estado="conflicto"]) {
+  color: var(--peligro);
+}
+
+.editor-acciones {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.editor-acciones .boton-principal {
+  margin-left: 0.5rem;
+  padding: 0.4rem 0.9rem;
+}
+
+.separador {
+  width: 1px;
+  height: 1.4rem;
+  margin: 0 0.4rem;
+  background: var(--borde);
+}
+
+.editor-barra :is(.boton-icono, .boton-suave)[aria-pressed="true"] {
+  color: var(--tinta);
+  background: var(--realce);
+}
+
+.editor-barra .boton-principal[aria-pressed="true"] {
+  outline: 2px solid color-mix(in srgb, var(--acento) 40%, transparent);
+  outline-offset: 1px;
+}
+
+.editor-barra [data-nivel="bien"] .lucide {
+  color: var(--acento);
+}
+
+.editor-barra [data-nivel="consejo"] .lucide {
+  color: var(--clave);
+}
+
+.editor-barra [data-nivel="error"] {
+  color: var(--peligro);
+}
+
+.editor-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  background: var(--peligro-suave);
+  border-bottom: 1px solid var(--peligro);
+}
+
+/* --- Panel de la izquierda: áreas, tablas y sus propiedades --- */
+
+.estructura {
+  display: grid;
+  grid-row: 3 / 5;
+  grid-column: 1;
+  align-content: start;
+  width: 25rem;
+  padding: 0 0.75rem 2rem;
+  overflow-y: auto;
+  scroll-padding-top: 3.5rem;
+  background: var(--hoja);
+  border-right: 1px solid var(--borde);
+}
+
+.estructura > * {
+  min-width: 0;
+}
+
+.estructura > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin: 0 -0.75rem;
+  padding: 0.6rem 0.75rem 0.6rem 1.1rem;
+  background: var(--hoja);
+  border-bottom: 1px solid var(--borde);
+}
+
+.estructura > header h2 {
+  font-size: 1rem;
+}
+
+.grupo {
+  margin-top: 0.6rem;
+}
+
+.grupo[data-color] {
+  background: color-mix(in srgb, var(--color-tabla) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-tabla) 35%, var(--borde));
+  border-radius: 10px;
+}
+
+.grupo[data-color]:has(> h3[aria-current]) {
+  border-color: var(--color-tabla);
+}
+
+.grupo h3 {
+  display: flex;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.grupo h3 button {
+  color: inherit;
+  font-weight: inherit;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.grupo-abrir {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.9rem;
+  padding: 0;
+}
+
+.grupo .lucide-chevron-right {
+  width: 0.95rem;
+  color: var(--tenue);
+  transition: rotate 0.15s;
+}
+
+.grupo [aria-expanded="true"] .lucide-chevron-right {
+  rotate: 90deg;
+}
+
+.grupo-titulo {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.5rem 0.6rem 0.5rem 0;
+  text-align: left;
+}
+
+.grupo-titulo .lucide {
+  flex: none;
+  width: 1.05rem;
+  color: var(--color-tabla, var(--tenue));
+}
+
+.grupo-titulo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grupo-titulo small {
+  margin-left: auto;
+}
+
+.grupo > .nota {
+  padding: 0 0.75rem 0.7rem 1.9rem;
+}
+
+.grupo > .indice {
+  padding: 0 0.4rem 0.5rem;
+}
+
+.estructura-tablas {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0 0.4rem 0.5rem;
+  list-style: none;
+}
+
+.estructura-tablas > li {
+  min-width: 0;
+  background: var(--hoja);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.estructura-tablas > li[data-abierta] {
+  border-color: color-mix(in srgb, var(--color-tabla) 60%, var(--borde));
+}
+
+.fila-tabla {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.42rem 0.5rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.fila-tabla:hover {
+  background: var(--realce);
+}
+
+.fila-tabla[aria-current] {
+  background: color-mix(in srgb, var(--color-tabla) 14%, var(--hoja));
+}
+
+.fila-tabla code {
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fila-tabla small {
+  margin-left: auto;
+}
+
+.estructura-sin-areas {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  background: none;
+  border: 1.5px dashed var(--borde-control);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.estructura-sin-areas:hover {
+  background: var(--acento-suave);
+  border-color: var(--acento);
+}
+
+.estructura-sin-areas small {
+  display: block;
+}
+
+.tipo-relacion {
+  flex: none;
+  padding: 0 0.35rem;
+  color: var(--color-tabla);
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid;
+  border-radius: 4px;
+}
+
+.lista-buscar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex: 1;
+  padding: 0.4rem 0.6rem;
+  color: var(--tenue);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.lista-buscar:hover {
+  border-color: var(--borde-control);
+}
+
+kbd {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.indice,
+.campos {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.indice button {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.32rem 0.5rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.indice button :is(code, span) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.indice code {
+  font-size: 0.92em;
+}
+
+.indice .lucide {
+  width: 0.95em;
+  color: var(--tenue);
+}
+
+.indice button small {
+  margin-left: auto;
+}
+
+.indice button:hover {
+  background: var(--realce);
+}
+
+.indice button[aria-current] {
+  background: var(--acento-suave);
+}
+
+.punto {
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  background: var(--color-tabla);
+  border-radius: 3px;
+}
+
+/* --- Lienzo y lo que flota encima --- */
+
+.editor-lienzo {
+  position: relative;
+  grid-row: 3;
+  grid-column: 2;
+  min-width: 0;
+}
+
+.editor-pista {
+  display: flex;
+  gap: 0.75rem;
+  align-items: start;
+  max-width: min(32rem, 100% - 2rem);
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  box-shadow: var(--sombra);
+}
+
+.comienzo {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  z-index: 4;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  width: min(34rem, 100% - 2rem);
+  max-height: calc(100% - 1rem);
+  padding: 1.75rem;
+  overflow-y: auto;
+  text-align: center;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  box-shadow: var(--sombra);
+  translate: -50% -50%;
+}
+
+.comienzo h2 {
+  font-size: 1.3rem;
+}
+
+.comienzo h3 {
+  margin: 0.75rem 0 0;
+  color: var(--tenue);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.comienzo-ejemplos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.comienzo-ejemplos button {
+  padding: 0;
+  overflow: hidden;
+  font-size: 0.9rem;
+  background: none;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.comienzo-ejemplos button:hover {
+  border-color: var(--acento);
+}
+
+.comienzo-ejemplos .miniatura {
+  height: 4.5rem;
+}
+
+.comienzo-ejemplos span {
+  display: block;
+  padding: 0.35rem;
+}
+
+.herramientas {
+  display: flex;
+  gap: 0.15rem;
+  max-width: calc(100% - 1rem);
+  padding: 0.3rem;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 11px;
+  box-shadow: var(--sombra);
+}
+
+.herramientas .boton {
+  color: var(--tinta);
+}
+
+.herramientas .boton:first-child .lucide {
+  color: var(--acento);
+}
+
+.opciones-imagen {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.opciones-imagen button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.9rem;
+  align-items: center;
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.opciones-imagen button:hover {
+  background: var(--acento-suave);
+  border-color: var(--acento);
+}
+
+.opciones-imagen .lucide {
+  grid-row: 1 / 3;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--acento);
+}
+
+/* --- Lo que aparece junto a lo elegido --- */
+
+.flotante {
+  z-index: 6;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 11px;
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 10%),
+    0 8px 28px rgb(0 0 0 / 18%);
+}
+
+.flotante:not(.react-flow__panel) {
+  position: absolute;
+}
+
+.barra {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  padding: 0.35rem 0.45rem;
+}
+
+.barra .boton-suave {
+  padding: 0.35rem 0.6rem;
+  color: var(--tinta);
+  white-space: nowrap;
+}
+
+.barra input[type="text"] {
+  width: 10rem;
+  padding: 0.3rem 0.5rem;
+  font-weight: 600;
+}
+
+.barra .colores {
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0 0.3rem;
+}
+
+.barra .colores input {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.barra > span:not(.separador) {
+  padding-left: 0.5rem;
+}
+
+.tarjeta-relacion {
+  display: grid;
+  gap: 0.7rem;
+  width: 23rem;
+  max-width: calc(100% - 1rem);
+  max-height: calc(100% - 1rem);
+  padding: 0.6rem 0.9rem 0.9rem;
+  overflow-y: auto;
+}
+
+.tarjeta-relacion > * {
+  min-width: 0;
+}
+
+.tarjeta-relacion header {
+  display: flex;
+  align-items: center;
+  margin-right: -0.4rem;
+}
+
+.tarjeta-relacion h2 {
+  margin-right: auto;
+  font-size: 1.05rem;
+}
+
+.tarjeta-relacion select {
+  padding: 0.35rem 1.5rem 0.35rem 0.5rem;
+}
+
+.tarjeta-relacion .opcion {
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.tarjeta-relacion .opcion input {
+  margin-top: 0.25rem;
+}
+
+.tipos-relacion {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tipos-relacion button {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  padding: 0.55rem 0.2rem 0.45rem;
+  font-size: 0.86rem;
+  background: none;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tipos-relacion button:enabled:hover {
+  border-color: var(--color-tabla);
+}
+
+.tipos-relacion button[aria-pressed="true"] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-tabla) 12%, var(--hoja));
+  border-color: var(--color-tabla);
+  box-shadow: inset 0 0 0 1px var(--color-tabla);
+}
+
+.tipos-relacion button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* Lo que menos se cambia, plegado: la tarjeta tapa menos el lienzo. */
+.tarjeta-relacion details[open] {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.relacion-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.relacion-campos > div {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.relacion-campos label {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.relacion-campos[data-ancha] label {
+  grid-template-columns: 6.6rem minmax(0, 0.65fr) minmax(0, 1.35fr);
+}
+
+.embeber {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--borde);
+}
+
+.embeber h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.relacion-campos code {
+  overflow: hidden;
+  font-size: 0.89rem;
+  text-overflow: ellipsis;
+}
+
+.relacion-campos select {
+  font-family: var(--codigo);
+  font-size: 0.89rem;
+}
+
+.relacion-clave {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.relacion-clave .lucide {
+  width: 0.95em;
+}
+
+[data-clave="pk"] {
+  color: var(--clave);
+}
+
+[data-clave="fk"] {
+  color: var(--acento);
+}
+
+/* --- Script y problemas --- */
+
+.salida {
+  display: flex;
+  flex-direction: column;
+  grid-row: 4;
+  grid-column: 2;
+  gap: 0.75rem;
+  min-width: 0;
+  max-height: 42vh;
+  padding: 0.6rem 1rem 1rem;
+  overflow-y: auto;
+  background: var(--hoja);
+  border-top: 1px solid var(--borde);
+}
+
+.salida header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.salida header .acciones {
+  margin-left: auto;
+}
+
+.salida .boton {
+  padding: 0.3rem 0.7rem;
+}
+
+.salida:has(pre) {
+  height: 42vh;
+}
+
+.salida pre {
+  flex: 1 0 8rem;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  overflow: auto;
+  font-size: 0.93rem;
+  line-height: 1.6;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.sql-palabra {
+  color: light-dark(#6a47b3, #bba4ee);
+}
+
+.sql-nombre {
+  color: light-dark(#0b6655, #7fd9c3);
+}
+
+.sql-texto {
+  color: light-dark(#8a4b00, #e8b27a);
+}
+
+.sql-comentario {
+  color: var(--tenue);
+}
+
+.salida-opciones {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 32rem;
+  padding-top: 0.75rem;
+}
+
+.todo-bien {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.todo-bien .lucide {
+  color: var(--acento);
+}
+
+.problemas {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problemas li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  padding: 0.45rem 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--borde);
+}
+
+.nivel {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--clave);
+  font-weight: 550;
+}
+
+.nivel[data-nivel="error"] {
+  color: var(--peligro);
+}
+
+/* --- Propiedades --- */
+
+.propiedades {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0.6rem 0.6rem 0.9rem;
+}
+
+.propiedades > *,
+.propiedades section,
+.propiedades details {
+  min-width: 0;
+}
+
+.identidad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.identidad input {
+  font-family: var(--codigo);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.boton-borrar:hover {
+  color: var(--peligro);
+  background: var(--peligro-suave);
+}
+
+.propiedades section,
+.propiedades details[open] {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.propiedades details {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--borde);
+}
+
+:is(.propiedades, .salida, .tarjeta-relacion) summary {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-weight: 550;
+  list-style: none;
+  cursor: pointer;
+}
+
+:is(.propiedades, .salida, .tarjeta-relacion) summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.propiedades, .salida, .tarjeta-relacion) summary::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  margin: 0 0.2rem;
+  border: solid var(--tenue);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: -45deg;
+  transition: rotate 0.15s;
+}
+
+:is(.propiedades, .salida, .tarjeta-relacion) details[open] > summary::before {
+  rotate: 45deg;
+}
+
+.propiedades fieldset {
+  min-width: 0;
+  margin: 0;
+}
+
+.propiedades :is(input[type="text"], select, textarea) {
+  padding: 0.35rem 0.5rem;
+}
+
+.propiedades select {
+  padding-right: 1.5rem;
+}
+
+.propiedades textarea {
+  resize: vertical;
+}
+
+.propiedades .boton {
+  padding: 0.35rem 0.7rem;
+}
+
+.propiedades .boton-suave {
+  padding: 0.3rem 0.45rem;
+}
+
+.propiedades :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.casillas .opcion {
+  gap: 0.4rem;
+}
+
+.colores {
+  display: flex;
+  gap: 0.55rem;
+  padding: 0;
+  border: 0;
+}
+
+.colores label {
+  display: flex;
+}
+
+.colores input {
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0;
+  appearance: none;
+  background: var(--color-tabla);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.colores input:checked {
+  outline: 2px solid var(--color-tabla);
+  outline-offset: 2px;
+}
+
+.colores input:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+.dibujo-relacion {
+  display: flex;
+  align-items: center;
+  color: var(--color-tabla);
+}
+
+.dibujo-relacion b {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  font-size: 0.78rem;
+  border: 1.5px solid;
+  border-radius: 50%;
+}
+
+.dibujo-relacion b[data-muchos] {
+  color: var(--hoja);
+  background: var(--color-tabla);
+  border-color: var(--color-tabla);
+}
+
+.dibujo-relacion i {
+  width: 1rem;
+  border-top: 2px solid;
+}
+
+.dibujo-relacion[data-tipo="muchos-muchos"] i {
+  height: 5px;
+  border-bottom: 2px solid;
+}
+
+/* Una flecha hacia lo que se referencia. */
+.dibujo-referencia {
+  height: 1.35rem;
+}
+
+.dibujo-referencia::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.dibujo-referencia::after {
+  content: "";
+  border: solid transparent;
+  border-width: 0.35rem 0 0.35rem 0.6rem;
+  border-left-color: currentcolor;
+}
+
+.dibujo-referencia i {
+  width: 2rem;
+}
+
+.propiedades .opcion {
+  align-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.propiedades .opcion input {
+  margin-top: 0.25rem;
+}
+
+.nota {
+  color: var(--tenue);
+  font-size: 0.93rem;
+}
+
+.campos {
+  gap: 0.3rem;
+}
+
+.campos-columnas,
+.campo-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 1.4rem 2.1rem 1.5rem;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.campos-columnas {
+  margin-bottom: -0.3rem;
+  color: var(--tenue);
+  font-size: 0.82rem;
+}
+
+.campos-columnas span:nth-child(n + 3) {
+  text-align: center;
+}
+
+.campo-fila :is(input[type="text"], select) {
+  font-family: var(--codigo);
+  font-size: 0.89rem;
+}
+
+.campo-fila :is(input[type="text"], select):not(:hover, :focus-visible) {
+  border-color: var(--borde);
+}
+
+.campo-fila input[type="checkbox"] {
+  justify-self: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+}
+
+.campo-fila .boton-icono {
+  width: 1.6rem;
+  height: 1.8rem;
+}
+
+.campo-fila .boton-icono .lucide {
+  transition: rotate 0.15s;
+}
+
+.campo-fila [aria-expanded="true"] .lucide {
+  rotate: 180deg;
+}
+
+.campo-detalle,
+.ficha {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.campo-detalle {
+  margin: 0.2rem 0 0.6rem;
+}
+
+.campo-detalle .acciones {
+  gap: 0.15rem;
+  margin: 0 -0.3rem -0.3rem;
+}
+
+.campo-detalle .boton-borrar {
+  margin-left: auto;
+}
+
+.ficha .enlace {
+  justify-self: start;
+}
+
+.casillas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 0.75rem;
+}
+
+.buscador {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.buscador .indice {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+/* --- Dibujo --- */
+
+.editor .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--borde-control);
+  --xy-edge-stroke-selected: var(--acento);
+  --xy-edge-stroke-width: 1.5;
+  --xy-connectionline-stroke: var(--acento);
+  --xy-connectionline-stroke-width: 2;
+  --xy-attribution-background-color: transparent;
+  --xy-minimap-background-color: var(--hoja);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--fondo) 70%, transparent);
+
+  background: var(--fondo);
+}
+
+.editor .react-flow__attribution a {
+  color: var(--tenue);
+}
+
+.editor .react-flow__controls {
+  overflow: hidden;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 9px;
+  box-shadow: var(--sombra);
+}
+
+.editor .react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+  color: var(--tenue);
+  background: none;
+  border: 0;
+}
+
+.editor .react-flow__controls-button:hover {
+  color: var(--tinta);
+  background: var(--realce);
+}
+
+.editor .react-flow__minimap {
+  overflow: hidden;
+  margin-bottom: 1.75rem;
+  border: 1px solid var(--borde);
+  border-radius: 9px;
+  box-shadow: var(--sombra);
+}
+
+.area,
+.nota-lienzo {
+  height: 100%;
+  background: color-mix(in srgb, var(--color-tabla) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-tabla) 45%, transparent);
+  border-radius: 12px;
+}
+
+/* Pulsarla la elige, y arrastrarla la mueve con lo que tiene dentro. */
+.area {
+  cursor: grab;
+}
+
+.area:hover {
+  border-color: var(--color-tabla);
+}
+
+.area-nombre {
+  display: block;
+  padding: 8px 14px;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--color-tabla), var(--tinta) 25%);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nota-lienzo {
+  padding: 8px 12px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  background: color-mix(in srgb, var(--color-tabla) 16%, var(--hoja));
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+}
+
+:is(.area, .nota-lienzo)[data-elegida] {
+  border-color: var(--acento);
+  box-shadow: 0 0 0 1px var(--acento);
+}
+
+/* Mientras se escribe, ocupa toda la nota. */
+.nota-texto,
+.nota-texto :is(.campo, textarea) {
+  height: 100%;
+}
+
+.nota-texto textarea,
+.nota-texto textarea:focus-visible {
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  background: none;
+  border: 0;
+  outline: 0;
+  resize: none;
+}
+
+/* Las medidas están también en nucleo/src/geometria.ts, para ordenar y para la imagen. */
+.nodo {
+  width: 240px;
+  font-size: 12.5px;
+  background: var(--hoja);
+  border: 1px solid color-mix(in srgb, var(--color-tabla) 45%, var(--borde));
+  border-radius: 9px;
+  box-shadow: 0 1px 3px rgb(10 30 25 / 10%);
+  transition: box-shadow 0.12s;
+}
+
+.nodo:hover {
+  box-shadow: 0 3px 12px rgb(10 30 25 / 16%);
+}
+
+.nodo[data-elegida] {
+  border-color: var(--acento);
+  box-shadow:
+    0 0 0 1.5px var(--acento),
+    0 4px 16px rgb(10 30 25 / 16%);
+}
+
+.nodo-titulo {
+  position: relative;
+  height: 36px;
+  padding: 0 36px 0 12px;
+  font-size: 13.5px;
+  line-height: 35px;
+  background: color-mix(in srgb, var(--color-tabla) 16%, var(--hoja));
+  border-bottom: 1px solid color-mix(in srgb, var(--color-tabla) 30%, var(--borde));
+  border-radius: 8px 8px 0 0;
+}
+
+.nodo-titulo strong,
+.nodo-campo,
+.nodo-tipo {
+  display: block;
+  overflow: hidden;
+  font-family: var(--codigo);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nodo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nodo li {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px 0 10px;
+}
+
+.nodo li:hover {
+  background: var(--realce);
+}
+
+.nodo li:last-child {
+  border-radius: 0 0 8px 8px;
+}
+
+.nodo-clave {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  min-width: 14px;
+}
+
+.nodo abbr {
+  display: flex;
+  text-decoration: none;
+}
+
+.nodo-clave .lucide {
+  width: 13px;
+  height: 13px;
+}
+
+.nodo-campo {
+  flex: 1 1 0;
+  min-width: 45%;
+}
+
+.nodo-tipo {
+  flex: 0 1 auto;
+  color: var(--tenue);
+  font-size: 10.5px;
+}
+
+.nodo-nulo {
+  flex: none;
+  margin-left: -3px;
+  color: var(--tenue);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.nodo .react-flow__handle {
+  width: 11px;
+  height: 11px;
+  background: var(--hoja);
+  border: 2px solid var(--acento);
+}
+
+/* Los círculos de la tabla que se señala, y los de todas al tender una relación. */
+.nodo li .react-flow__handle {
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    scale 0.12s;
+}
+
+:is(.nodo:hover, .nodo[data-elegida], .conectando .nodo) li .react-flow__handle {
+  opacity: 0.55;
+}
+
+.nodo li:hover .react-flow__handle,
+.nodo li .react-flow__handle:is(.connectingfrom, .connectingto) {
+  scale: 1.25;
+  opacity: 1;
+}
+
+.nodo .conector-tabla {
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: color-mix(in srgb, var(--color-tabla), var(--tinta) 20%);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.nodo .conector-tabla .lucide {
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.nodo .conector-tabla:is(:hover, .connectingfrom) {
+  color: var(--sobre-acento);
+  background: var(--acento);
+}
+
+.relacion {
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.relacion text {
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.relacion .react-flow__edge-path {
+  stroke: color-mix(in srgb, var(--color-tabla) 75%, var(--fondo));
+  stroke-width: 2;
+}
+
+/* Muchos a muchos es una línea doble. */
+.relacion[data-tipo="muchos-muchos"] .react-flow__edge-path {
+  stroke-width: 5.5;
+}
+
+.relacion-hueco {
+  fill: none;
+  stroke: var(--fondo);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.burbuja rect {
+  fill: var(--hoja);
+  stroke: var(--color-tabla);
+  stroke-width: 1.5;
+}
+
+.burbuja text {
+  fill: var(--color-tabla);
+}
+
+.burbuja[data-muchos] rect,
+.relacion-tipo rect {
+  fill: var(--color-tabla);
+}
+
+.burbuja[data-muchos] text,
+.relacion-tipo text {
+  fill: var(--hoja);
+}
+
+.referencia circle {
+  fill: var(--hoja);
+  stroke: var(--color-tabla);
+  stroke-width: 2;
+}
+
+.referencia path {
+  fill: var(--color-tabla);
+}
+
+.relacion:is(:hover, [data-resaltada], [data-elegida]) .react-flow__edge-path {
+  stroke: var(--color-tabla);
+  stroke-width: 3;
+}
+
+.relacion[data-tipo="muchos-muchos"]:is(:hover, [data-resaltada], [data-elegida])
+  .react-flow__edge-path {
+  stroke-width: 7;
+}
+
+.relacion[data-elegida] rect {
+  stroke: var(--color-tabla);
+  stroke-width: 3;
+}
+
+@media (width < 80rem) {
+  .solo-ancho,
+  .editor-estado span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (width < 50rem) {
+  .editor {
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  .editor-barra {
+    gap: 0.35rem;
+    padding: 0 0.5rem;
+  }
+
+  .editor-lugar :is(a, span),
+  .separador {
+    display: none;
+  }
+
+  .editor-acciones {
+    gap: 0;
+  }
+
+  .editor-lienzo {
+    grid-column: 1;
+  }
+
+  .estructura {
+    grid-row: 4;
+    width: auto;
+    height: 50dvh;
+    border-top: 1px solid var(--borde);
+    border-right: 0;
+  }
+
+  .barra {
+    flex-wrap: wrap;
+  }
+
+  .salida {
+    z-index: 1;
+    grid-column: 1;
+    max-height: 50dvh;
+  }
+
+  .salida:has(pre) {
+    height: 50dvh;
+  }
+
+  .problemas li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .comienzo {
+    top: 50%;
+    max-height: calc(100% - 9rem);
+    padding: 1.25rem;
+  }
+
+  .comienzo-ejemplos {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .editor .react-flow__minimap {
+    display: none;
+  }
+
+  /* Arriba, para no tapar los botones de acercar. */
+  .editor .herramientas {
+    top: 0;
+    bottom: auto;
+    margin-block: 0.5rem;
+  }
+
+  .herramientas .boton {
+    gap: 0.1rem;
+    flex-direction: column;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.8rem;
+  }
+}
+
+/* --- MongoDB --- */
+
+.campos-columnas-mongo,
+.campo-fila-mongo {
+  grid-template-columns: minmax(0, 1fr) 6.4rem 2rem 2.4rem 1.5rem;
+}
+
+.campo-fijo {
+  padding: 0.35rem 0.5rem;
+  color: var(--clave);
+  font-size: 0.89rem;
+}
+
+/* Las columnas de la derecha siguen alineadas: solo entra el nombre. */
+.campos-dentro {
+  position: relative;
+  margin-top: 0.3rem;
+}
+
+.campos-dentro::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0.4rem;
+  left: 0.35rem;
+  border-left: 2px solid var(--borde);
+}
+
+.campos-dentro > li {
+  padding-left: 1rem;
+}
+
+.campos-dentro .boton-suave {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.93rem;
+}
+
+.ejemplo {
+  margin: 0;
+  padding: 0.75rem;
+  overflow-x: auto;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.indice-campo {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.8rem;
+}
+
+.indice-campo .boton-icono {
+  width: 1.8rem;
+  height: 1.8rem;
+}

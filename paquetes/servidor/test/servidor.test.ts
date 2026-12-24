@@ -1,0 +1,70 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Database from 'better-sqlite3';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { crearApp } from '../src/app.ts';
+import { abrirBase } from '../src/base.ts';
+import { migrar } from '../src/migraciones.ts';
+
+let carpeta: string;
+beforeEach(() => {
+  carpeta = mkdtempSync(join(tmpdir(), 'esquemia-'));
+});
+afterEach(() => rmSync(carpeta, { recursive: true, force: true }));
+
+const usuario = (correo: string) => ({
+  nombre: 'Ana',
+  correo,
+  hash_contrasena: 'x',
+  fecha_creacion: '2026-01-01T00:00:00.000Z',
+});
+
+test('la salud informa la versión de la base', async () => {
+  const base = abrirBase(carpeta);
+  const app = crearApp({ base });
+  const respuesta = await app.inject('/api/salud');
+  expect(respuesta.statusCode).toBe(200);
+  expect(respuesta.headers['cache-control']).toBe('no-store');
+  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 2 });
+  expect((await app.inject('/api/no-existe')).statusCode).toBe(404);
+  await app.close();
+  await base.destroy();
+});
+
+test('los datos siguen ahí al cerrar y volver a abrir', async () => {
+  const primera = abrirBase(carpeta);
+  await primera.insertInto('usuario').values(usuario('ana@x.com')).execute();
+  await primera.destroy();
+
+  const segunda = abrirBase(carpeta);
+  expect(await segunda.selectFrom('usuario').select('correo').execute()).toEqual([
+    { correo: 'ana@x.com' },
+  ]);
+  await segunda.destroy();
+});
+
+test('el nombre se puede repetir y el correo no', async () => {
+  const base = abrirBase(carpeta);
+  await base.insertInto('usuario').values(usuario('ana@x.com')).execute();
+  await base.insertInto('usuario').values(usuario('otra@x.com')).execute();
+  await expect(base.insertInto('usuario').values(usuario('ANA@x.com')).execute()).rejects.toThrow(
+    /UNIQUE/,
+  );
+  await base.destroy();
+});
+
+test('una migración que falla no deja cambios a medias', () => {
+  writeFileSync(join(carpeta, '001_mala.sql'), 'CREATE TABLE a (id INTEGER); CREATE TABLA b;');
+  const db = new Database(':memory:');
+  expect(() => migrar(db, carpeta)).toThrow();
+  expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'a'").get()).toBeUndefined();
+  expect(db.prepare('SELECT count(*) FROM migracion').pluck().get()).toBe(0);
+});
+
+test('no abre una base creada por una versión más nueva', () => {
+  const db = new Database(':memory:');
+  migrar(db);
+  db.prepare("INSERT INTO migracion VALUES (999, 'futura', '')").run();
+  expect(() => migrar(db)).toThrow(/versión 999/);
+});

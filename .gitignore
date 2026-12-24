@@ -1,0 +1,11 @@
+node_modules/
+dist/
+datos/
+.env*
+!.env.example
+# Copias de los datos: llevan correos y contraseñas cifradas.
+*.db
+*.db-*
+copia*/
+test-results/
+playwright-report/

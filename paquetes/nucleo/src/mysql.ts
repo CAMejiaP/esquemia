@@ -1,0 +1,294 @@
+import {
+  type Campo,
+  type ContenidoDiagrama,
+  opcionesBase,
+  type Relacion,
+  type Tabla,
+} from './diagrama.ts';
+import { nombreLibre, sinAcentos } from './operaciones.ts';
+import { tipoMysql } from './tipos-mysql.ts';
+
+/** Largo máximo de un nombre en MySQL. */
+export const LARGO_NOMBRE = 64;
+
+const nombreSql = (nombre: string) => `\`${nombre.replaceAll('`', '``')}\``;
+const textoSql = (texto: string) =>
+  `'${texto.replaceAll('\\', '\\\\').replaceAll("'", "''").replaceAll('\n', '\\n').replaceAll('\0', '\\0')}'`;
+const lista = (nombres: string[]) => `(${nombres.map(nombreSql).join(', ')})`;
+
+export function tipoSql(campo: Campo): string {
+  const parametros = campo.valores.length
+    ? campo.valores.map(textoSql).join(', ')
+    : campo.parametros.replace(',', ', ');
+  return `${campo.tipo}${parametros && `(${parametros})`}${campo.sinSigno ? ' UNSIGNED' : ''}`;
+}
+
+/**
+ * Comprueba que una expresión se pueda poner entre paréntesis sin cerrarlos antes de tiempo ni
+ * comentar el resto del script. Fuera de los textos tampoco admite `\\`, con la que el cliente de
+ * MySQL ejecuta sus propias órdenes, ni `DELIMITER`. No comprueba que MySQL la entienda.
+ */
+export function expresionCerrada(expresion: string): boolean {
+  let nivel = 0;
+  const sinTextos = expresion.replace(/'(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*"|`[^`]+`/gs, ' x ');
+  if (/['"`;#\\]|\/\*|--(\s|$)|^\s*delimiter\b/im.test(sinTextos) || !sinTextos.trim())
+    return false;
+  for (const letra of sinTextos) {
+    if (letra === '(') nivel++;
+    if (letra === ')' && --nivel < 0) return false;
+  }
+  return nivel === 0;
+}
+
+const RANGOS: Record<string, number> = {
+  TINYINT: 8,
+  SMALLINT: 16,
+  MEDIUMINT: 24,
+  INT: 32,
+  BIGINT: 64,
+};
+
+const AHORA = String.raw`(?:CURRENT_TIMESTAMP|NOW|LOCALTIME|LOCALTIMESTAMP)(?:\s*\(\s*\d?\s*\))?`;
+const MARCA_DE_TIEMPO = new RegExp(`^(${AHORA})?\\s*(ON\\s+UPDATE\\s+${AHORA})?$`, 'i');
+
+function fechaValida(texto: string): boolean {
+  const [, a, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto) ?? [];
+  if (!a || a === '0000') return false;
+  const fecha = new Date(`${texto}T00:00:00Z`);
+  return fecha.getUTCMonth() + 1 === Number(m) && fecha.getUTCDate() === Number(d);
+}
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,6})?)?$/;
+
+type Defecto = { sql: string } | { error: string };
+
+/** Convierte lo que la persona escribió como valor por defecto en su cláusula SQL. */
+export function defectoSql(campo: Campo): Defecto {
+  const { tipo } = campo;
+  const escrito = campo.porDefecto?.trim() ?? '';
+  if (campo.porDefecto === null || campo.autoincremento) return { sql: '' };
+  if (/^null$/i.test(escrito)) {
+    return campo.nulo ? { sql: 'DEFAULT NULL' } : { error: 'el campo no acepta NULL' };
+  }
+  if (escrito.startsWith('(') && escrito.endsWith(')')) {
+    return expresionCerrada(escrito.slice(1, -1))
+      ? { sql: `DEFAULT ${escrito}` }
+      : { error: 'la expresión no está bien cerrada' };
+  }
+  const conValor = (sql: string): Defecto => ({ sql: `DEFAULT ${sql}` });
+  // Quien ya conoce SQL suele escribir las comillas.
+  const entreComillas = /^'(.*)'$/s.exec(escrito);
+  const texto = entreComillas ? (entreComillas[1] ?? '').replaceAll("''", "'") : campo.porDefecto;
+
+  const bits = RANGOS[tipo];
+  if (bits) {
+    if (!/^[+-]?\d{1,30}$/.test(escrito)) return { error: 'debe ser un número entero' };
+    const valor = BigInt(escrito.replace('+', ''));
+    const tope = 2n ** BigInt(campo.sinSigno ? bits : bits - 1);
+    return valor >= tope || valor < (campo.sinSigno ? 0n : -tope)
+      ? { error: `no cabe en ${tipo}${campo.sinSigno ? ' UNSIGNED' : ''}` }
+      : conValor(String(valor));
+  }
+  switch (tipo) {
+    case 'DECIMAL': {
+      const [, enteros] = /^[+-]?(\d+)(?:\.\d+)?$/.exec(escrito) ?? [];
+      if (!enteros) return { error: 'debe ser un número' };
+      const [precision = 10, escala = 0] = campo.parametros
+        ? campo.parametros.split(',').map(Number)
+        : [];
+      return enteros.replace(/^0+/, '').length > precision - escala
+        ? { error: `no cabe en ${tipoSql(campo)}` }
+        : conValor(escrito);
+    }
+    case 'FLOAT':
+    case 'DOUBLE':
+      return /^[+-]?\d+(\.\d+)?(e[+-]?\d{1,2})?$/i.test(escrito)
+        ? conValor(escrito)
+        : { error: 'debe ser un número' };
+    case 'BOOLEAN':
+      return /^(true|false|0|1)$/i.test(escrito)
+        ? conValor(escrito.toUpperCase())
+        : { error: 'debe ser TRUE o FALSE' };
+    case 'BIT': {
+      const [, digitos] = /^b?'?([01]+)'?$/i.exec(escrito) ?? [];
+      if (!digitos) return { error: 'debe tener solo ceros y unos' };
+      return digitos.replace(/^0+/, '').length > Number(campo.parametros || 1)
+        ? { error: `no cabe en ${tipoSql(campo)}` }
+        : conValor(`b'${digitos}'`);
+    }
+    case 'YEAR':
+      return /^\d{4}$/.test(escrito) && Number(escrito) >= 1901 && Number(escrito) <= 2155
+        ? conValor(escrito)
+        : { error: 'debe ser un año entre 1901 y 2155' };
+    case 'DATE':
+      if (/^(CURRENT_DATE|CURDATE)(\s*\(\s*\))?$/i.test(escrito)) return conValor('(CURRENT_DATE)');
+      return fechaValida(texto)
+        ? conValor(textoSql(texto))
+        : { error: 'debe ser una fecha como 2026-01-31, o CURRENT_DATE' };
+    case 'TIME':
+      if (/^(CURRENT_TIME|CURTIME)(\s*\(\s*\))?$/i.test(escrito)) return conValor('(CURRENT_TIME)');
+      return HORA.test(texto)
+        ? conValor(textoSql(texto))
+        : { error: 'debe ser una hora como 08:30:00, o CURRENT_TIME' };
+    case 'DATETIME':
+    case 'TIMESTAMP': {
+      const marca = MARCA_DE_TIEMPO.exec(escrito);
+      if (marca && escrito) {
+        // MySQL exige los mismos decimales de segundo que tiene el campo.
+        const decimales = Number(campo.parametros) ? `(${campo.parametros})` : '';
+        const ahora = `CURRENT_TIMESTAMP${decimales}`;
+        const partes = [marca[1] && `DEFAULT ${ahora}`, marca[2] && `ON UPDATE ${ahora}`];
+        return { sql: partes.filter(Boolean).join(' ') };
+      }
+      const [fecha = '', hora] = texto.split(/[ T]/);
+      const enRango =
+        tipo === 'DATETIME' || (texto >= '1970-01-02' && texto.slice(0, 10) <= '2038-01-18');
+      return fechaValida(fecha) && (hora === undefined || HORA.test(hora)) && enRango
+        ? conValor(textoSql(texto))
+        : { error: 'debe ser CURRENT_TIMESTAMP o una fecha como 2026-01-31 08:30:00' };
+    }
+    case 'JSON':
+      try {
+        JSON.parse(texto);
+        return conValor(`(${textoSql(texto)})`);
+      } catch {
+        return { error: 'no es un JSON válido' };
+      }
+    case 'ENUM':
+      return campo.valores.includes(texto)
+        ? conValor(textoSql(texto))
+        : { error: 'debe ser uno de los valores permitidos' };
+    case 'SET':
+      return texto === '' || texto.split(',').every((x) => campo.valores.includes(x))
+        ? conValor(textoSql(texto))
+        : { error: 'debe usar los valores permitidos, separados por comas' };
+    case 'CHAR':
+    case 'VARCHAR':
+      return [...texto].length > Number(campo.parametros || 1)
+        ? { error: `no cabe en ${tipoSql(campo)}` }
+        : conValor(textoSql(texto));
+    case 'BINARY':
+    case 'VARBINARY':
+      return new TextEncoder().encode(texto).length > Number(campo.parametros || 1)
+        ? { error: `no cabe en ${tipoSql(campo)}` }
+        : conValor(textoSql(texto));
+  }
+  if (tipoMysql(tipo)?.grupo === 'Otros') {
+    return { error: 'este tipo solo admite una expresión entre paréntesis' };
+  }
+  // TEXT y BLOB no admiten un valor directo, pero sí una expresión.
+  return conValor(`(${textoSql(texto)})`);
+}
+
+/** Pares en el orden de la clave a la que apuntan, que es el que exige MySQL. */
+export function paresOrdenados(relacion: Relacion, destino: Tabla): Relacion['pares'] {
+  const ids = relacion.pares.map((p) => p.destino);
+  const contiene = (campos: string[]) =>
+    campos.length === ids.length && ids.every((id) => campos.includes(id));
+  const claves = [
+    destino.campos.filter((c) => c.pk).map((c) => c.id),
+    ...destino.indices.filter((i) => i.unico).map((i) => i.campos),
+  ];
+  const orden = claves.find(contiene);
+  if (!orden) return relacion.pares;
+  return [...relacion.pares].sort((a, b) => orden.indexOf(a.destino) - orden.indexOf(b.destino));
+}
+
+function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
+  const nombres = new Map(t.campos.map((c) => [c.id, c.nombre]));
+  const deIds = (ids: string[]) => ids.map((id) => nombres.get(id) ?? '');
+  const pk = t.campos.filter((c) => c.pk);
+  const lineas = t.campos.map((c) => {
+    const defecto = defectoSql(c);
+    return [
+      nombreSql(c.nombre),
+      tipoSql(c),
+      !c.nulo && 'NOT NULL',
+      // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
+      'sql' in defecto ? defecto.sql : `DEFAULT ${textoSql(c.porDefecto ?? '')}`,
+      c.autoincremento && 'AUTO_INCREMENT',
+      c.comentario && `COMMENT ${textoSql(c.comentario)}`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  });
+  if (pk.length) lineas.push(`PRIMARY KEY ${lista(pk.map((c) => c.nombre))}`);
+
+  const usados = t.indices.map((i) => i.nombre);
+  const generar = (prefijo: string, campos: string[]) => {
+    const nombre = nombreGenerado([prefijo, t.nombre, ...campos].join('_'), usados);
+    usados.push(nombre);
+    return nombreSql(nombre);
+  };
+  const cubiertos = [pk.map((c) => c.id)];
+  for (const c of t.campos.filter((c) => c.unico)) {
+    lineas.push(`UNIQUE KEY ${generar('uq', [c.nombre])} ${lista([c.nombre])}`);
+    cubiertos.push([c.id]);
+  }
+  for (const i of t.indices) {
+    lineas.push(
+      `${i.unico ? 'UNIQUE KEY' : 'KEY'} ${nombreSql(i.nombre)} ${lista(deIds(i.campos))}`,
+    );
+    cubiertos.push(i.campos);
+  }
+  // MySQL crearía estos índices por su cuenta; así tienen un nombre reconocible.
+  for (const r of contenido.relaciones.filter((r) => r.origen === t.id)) {
+    const destino = contenido.tablas.find((x) => x.id === r.destino);
+    if (!destino) continue;
+    const ids = paresOrdenados(r, destino).map((p) => p.origen);
+    if (cubiertos.some((campos) => ids.every((id, i) => campos[i] === id))) continue;
+    lineas.push(`KEY ${generar('ix', deIds(ids))} ${lista(deIds(ids))}`);
+    cubiertos.push(ids);
+  }
+  for (const r of t.restricciones) {
+    const nombre = r.nombre && `CONSTRAINT ${nombreSql(r.nombre)} `;
+    lineas.push(`${nombre}CHECK (${r.expresion.trim()})`);
+  }
+  const { intercalacion } = opcionesBase(contenido);
+  const comentario = t.comentario && ` COMMENT=${textoSql(t.comentario)}`;
+  return `CREATE TABLE ${nombreSql(t.nombre)} (\n  ${lineas.join(',\n  ')}\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=${intercalacion}${comentario};`;
+}
+
+const nombreGenerado = (base: string, usados: string[], clave?: (n: string) => string) =>
+  // Deja sitio para el número que evita repetirlo.
+  nombreLibre([...base].slice(0, LARGO_NOMBRE - 5).join(''), usados, clave);
+
+/** Script completo. Solo es ejecutable si `revisarMysql` no encuentra errores. */
+export function generarMysql(contenido: ContenidoDiagrama): string {
+  const partes: string[] = [];
+  const base = opcionesBase(contenido);
+  if (base.crear) {
+    const nombre = nombreSql(base.nombre);
+    partes.push(
+      `CREATE DATABASE IF NOT EXISTS ${nombre}\n  DEFAULT CHARACTER SET utf8mb4 COLLATE ${base.intercalacion};\nUSE ${nombre};`,
+    );
+  }
+  partes.push(...contenido.tablas.map((t) => tablaSql(contenido, t)));
+
+  // Las claves foráneas van al final para que el orden de las tablas no importe.
+  const tablas = new Map(contenido.tablas.map((t) => [t.id, t]));
+  const usados: string[] = [];
+  for (const r of contenido.relaciones) {
+    const origen = tablas.get(r.origen);
+    const destino = tablas.get(r.destino);
+    if (!origen || !destino) continue;
+    // A diferencia de los demás nombres, aquí MySQL tampoco distingue los acentos.
+    const nombre = nombreGenerado(`fk_${origen.nombre}_${destino.nombre}`, usados, sinAcentos);
+    usados.push(nombre);
+    const pares = paresOrdenados(r, destino);
+    const campos = (t: Tabla, ids: string[]) =>
+      lista(ids.map((id) => t.campos.find((c) => c.id === id)?.nombre ?? ''));
+    const propios = campos(
+      origen,
+      pares.map((p) => p.origen),
+    );
+    const ajenos = campos(
+      destino,
+      pares.map((p) => p.destino),
+    );
+    partes.push(
+      `ALTER TABLE ${nombreSql(origen.nombre)}\n  ADD CONSTRAINT ${nombreSql(nombre)} FOREIGN KEY ${propios}\n  REFERENCES ${nombreSql(destino.nombre)} ${ajenos} ON DELETE ${r.alBorrar} ON UPDATE ${r.alActualizar};`,
+    );
+  }
+  return partes.length ? `${partes.join('\n\n')}\n` : '';
+}

@@ -1,0 +1,257 @@
+import {
+  buscarTabla,
+  type ContenidoDiagrama,
+  cambiarBase,
+  generarScript,
+  INTERCALACIONES,
+  type Intercalacion,
+  MOTORES,
+  type Motor,
+  opcionesBase,
+  type Problema,
+} from '@esquemia/nucleo';
+import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { PALABRAS, useEditor } from './contexto.ts';
+import { Casilla, Texto } from './controles.tsx';
+import { descargar } from './descargar.ts';
+import { resaltar } from './resaltar.tsx';
+
+export type Vista = 'script' | 'problemas';
+
+const DESCRIPCION: Record<Intercalacion, string> = {
+  utf8mb4_0900_ai_ci: 'No distingue mayúsculas ni acentos',
+  utf8mb4_es_0900_ai_ci: 'Español: tampoco, pero la ñ es otra letra',
+  utf8mb4_0900_as_cs: 'Distingue mayúsculas y acentos',
+  utf8mb4_bin: 'Compara exactamente, byte a byte',
+};
+
+const ARCHIVO = {
+  mysql: { extension: 'sql', tipo: 'application/sql' },
+  mongodb: { extension: 'js', tipo: 'text/javascript' },
+} as const satisfies Record<Motor, object>;
+
+const titulo = (motor: Motor) => `Script ${MOTORES.find((m) => m.id === motor)?.nombre}`;
+
+interface Props {
+  nombre: string;
+  vista: Vista;
+  problemas: Problema[];
+  ver: (vista: Vista | null) => void;
+}
+
+/** Panel inferior con el script o la lista de problemas. */
+export function Salida({ nombre, vista, problemas, ver }: Props) {
+  const { motor } = useEditor();
+  return (
+    <section className="salida" aria-label={vista === 'script' ? titulo(motor) : 'Problemas'}>
+      {vista === 'script' ? (
+        <Script nombre={nombre} problemas={problemas} ver={ver} />
+      ) : (
+        <Problemas problemas={problemas} ver={ver} />
+      )}
+    </section>
+  );
+}
+
+const Cerrar = ({ ver }: Pick<Props, 'ver'>) => (
+  <button
+    type="button"
+    className="boton-icono"
+    aria-label="Cerrar"
+    title="Cerrar"
+    onClick={() => ver(null)}
+  >
+    <X />
+  </button>
+);
+
+/** Copia también sin HTTPS, donde el navegador no ofrece el portapapeles. */
+async function copiar(texto: string, elemento: HTMLElement | null) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(texto);
+  if (!elemento) return;
+  getSelection()?.selectAllChildren(elemento);
+  if (!document.execCommand('copy')) throw new Error('El navegador no dejó copiar.');
+  getSelection()?.removeAllRanges();
+}
+
+function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
+  const { motor, contenido, aplicar } = useEditor();
+  const { extension, tipo } = ARCHIVO[motor];
+  const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
+  const script = useMemo(() => generarScript(motor, diferido), [motor, diferido]);
+  const pintado = useMemo(() => resaltar(script, motor), [script, motor]);
+  const [resultado, setResultado] = useState('');
+  const codigo = useRef<HTMLElement>(null);
+  const base = opcionesBase(contenido);
+  const errores = problemas.filter((p) => p.nivel === 'error').length;
+  const bloqueado = errores > 0 || !script;
+
+  return (
+    <>
+      <header>
+        <h2>{titulo(motor)}</h2>
+        <span role="status" className="exito">
+          {resultado}
+        </span>
+        <div className="acciones">
+          <button
+            type="button"
+            className="boton"
+            disabled={bloqueado}
+            onClick={async () => {
+              try {
+                await copiar(generarScript(motor, contenido), codigo.current);
+                setResultado('Copiado');
+              } catch {
+                setResultado('No se pudo copiar. Selecciona el texto y cópialo.');
+              }
+              setTimeout(() => setResultado(''), 4000);
+            }}
+          >
+            <Copy />
+            Copiar
+          </button>
+          <button
+            type="button"
+            className="boton boton-principal"
+            disabled={bloqueado}
+            onClick={() => {
+              const archivo = new Blob([generarScript(motor, contenido)], { type: tipo });
+              descargar(archivo, nombre, extension);
+            }}
+          >
+            <Download />
+            Descargar .{extension}
+          </button>
+          <Cerrar ver={ver} />
+        </div>
+      </header>
+      {errores > 0 && (
+        <p className="error">
+          {errores === 1 ? 'Un error haría' : `${errores} errores harían`} fallar este script.{' '}
+          <button type="button" className="enlace" onClick={() => ver('problemas')}>
+            Ver qué corregir
+          </button>
+        </p>
+      )}
+      <details>
+        <summary>Opciones de la base</summary>
+        <div className="salida-opciones">
+          <Casilla
+            etiqueta={
+              motor === 'mongodb' ? 'Elegir la base en el script' : 'Crear también la base de datos'
+            }
+            valor={base.crear}
+            cambio={(crear) => (c) => {
+              const actual = opcionesBase(c).nombre;
+              return cambiarBase(c, { crear, nombre: actual || nombre.trim() });
+            }}
+          />
+          {base.crear && (
+            <Texto
+              etiqueta="Nombre de la base"
+              valor={base.nombre}
+              clave="base:nombre"
+              cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
+            />
+          )}
+          {motor === 'mysql' && (
+            <label className="campo">
+              <strong>Al comparar textos</strong>
+              <select
+                value={base.intercalacion}
+                onChange={(e) => {
+                  const intercalacion = e.target.value as Intercalacion;
+                  aplicar((c) => cambiarBase(c, { intercalacion }));
+                }}
+              >
+                {INTERCALACIONES.map((x) => (
+                  <option key={x} value={x}>
+                    {DESCRIPCION[x]} ({x})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {motor === 'mongodb' && (
+            <p className="nota">
+              {base.crear
+                ? 'MongoDB crea la base sola, con la primera colección.'
+                : 'Sin elegirla, se usa la de la dirección con la que te conectes.'}
+            </p>
+          )}
+        </div>
+      </details>
+      {motor === 'mongodb' && script && (
+        <p className="nota">
+          Ejecútalo con <code>mongosh "mongodb://servidor/base" archivo.js</code>
+        </p>
+      )}
+      {script ? (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: así se puede desplazar con el teclado.
+        <pre tabIndex={0}>
+          <code ref={codigo}>{pintado}</code>
+        </pre>
+      ) : (
+        <p className="nota">Crea una {PALABRAS[motor].una} y aquí verás su script.</p>
+      )}
+    </>
+  );
+}
+
+function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
+  const { contenido, aplicar, ir } = useEditor();
+
+  const llevar = (p: Problema) =>
+    ir({
+      nodos: p.tabla ? [p.tabla] : [],
+      relacion: p.relacion ?? null,
+      campo: p.campo ?? null,
+    });
+
+  return (
+    <>
+      <header>
+        <h2>Problemas</h2>
+        <div className="acciones">
+          <Cerrar ver={ver} />
+        </div>
+      </header>
+      {problemas.length === 0 ? (
+        <p className="todo-bien">
+          <CircleCheck />
+          No hay problemas: el script está listo para ejecutarse.
+        </p>
+      ) : (
+        <ul className="problemas">
+          {problemas.map((p) => (
+            <li key={`${p.tabla ?? p.relacion}:${p.mensaje}`}>
+              <span className="nivel" data-nivel={p.nivel}>
+                {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
+                {p.nivel === 'error' ? 'Error' : 'Consejo'}
+              </span>
+              <span>{p.mensaje}</span>
+              <span className="acciones">
+                {(p.relacion || (p.tabla && buscarTabla(contenido, p.tabla))) && (
+                  <button type="button" className="boton" onClick={() => llevar(p)}>
+                    Ir
+                  </button>
+                )}
+                {p.arreglo && (
+                  <button
+                    type="button"
+                    className="boton"
+                    onClick={() => p.arreglo && aplicar(p.arreglo.aplicar)}
+                  >
+                    {p.arreglo.etiqueta}
+                  </button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

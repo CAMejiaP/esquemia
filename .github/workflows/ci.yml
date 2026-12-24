@@ -1,0 +1,76 @@
+name: CI
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    services:
+      mysql84:
+        image: mysql:8.4
+        env: &mysql
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3384:3306"]
+        options: &listo --health-cmd "mysqladmin ping -h127.0.0.1" --health-interval 5s --health-retries 30
+      mysql97:
+        image: mysql:9.7
+        env: *mysql
+        ports: ["3397:3306"]
+        options: *listo
+      mongo80:
+        image: mongo:8.0
+        ports: ["27080:27017"]
+        options: &listo_mongo --health-cmd "mongosh --quiet --eval 1" --health-interval 5s --health-retries 30
+      mongo90:
+        image: mongo:9.0
+        ports: ["27090:27017"]
+        options: *listo_mongo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run estilo
+      - run: npm run tipos
+      - run: npm test
+        env:
+          MYSQL_URLS: mysql://root@127.0.0.1:3384,mysql://root@127.0.0.1:3397
+          MONGO_URLS: mongodb://127.0.0.1:27080,mongodb://127.0.0.1:27090
+          MONGOSH: docker exec ${{ job.services.mongo80.id }} mongosh --quiet,docker exec ${{ job.services.mongo90.id }} mongosh --quiet
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+  instalar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Arrancar con Docker Compose
+        run: docker compose up -d --build --wait
+      - name: Los datos sobreviven a recrear el contenedor
+        run: |
+          antes=$(curl -fsS localhost:3000/api/salud)
+          docker compose down
+          docker compose up -d --wait
+          despues=$(curl -fsS localhost:3000/api/salud)
+          echo "$antes"
+          test "$antes" = "$despues"
+          curl -fsS localhost:3000/ | grep -q '<title>Esquemia</title>'
+          test "$(docker compose exec -T esquemia id -u < /dev/null)" != 0
+      - name: Se restaura una copia como dice la guía
+        run: |
+          entrar() { curl -sS -o /dev/null -w '%{http_code}' localhost:3000/api/sesion -H 'content-type: application/json' -d "{\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
+          crear() { curl -fsS localhost:3000/api/cuenta -H 'content-type: application/json' -d "{\"nombre\":\"Ana\",\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
+          crear antes@x.com
+          docker compose exec -T esquemia esquemia copiar < /dev/null > esquemia-copia.db
+          crear despues@x.com
+          docker compose down -v
+          docker compose run --rm -T esquemia esquemia restaurar < esquemia-copia.db
+          docker compose up -d --wait
+          test "$(entrar antes@x.com)" = 200
+          test "$(entrar despues@x.com)" != 200

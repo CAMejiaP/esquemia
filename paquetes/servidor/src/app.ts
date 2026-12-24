@@ -1,0 +1,132 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import cookies from '@fastify/cookie';
+import estaticos from '@fastify/static';
+import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
+import type { Base } from './base.ts';
+import type { Enviar } from './correo.ts';
+import { ErrorApi, noEncontrado } from './errores.ts';
+import { rutasAdministracion } from './rutas/administracion.ts';
+import { rutasCuentas } from './rutas/cuentas.ts';
+import { rutasProyectos } from './rutas/proyectos.ts';
+import { Sesiones } from './sesiones.ts';
+
+const WEB = join(import.meta.dirname, '..', '..', 'web', 'dist');
+
+const CABECERAS = {
+  // Los estilos en línea los usan React Flow y los colores de las tablas.
+  'content-security-policy': [
+    "default-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy': 'camera=(), geolocation=(), microphone=()',
+  'referrer-policy': 'same-origin',
+  'x-content-type-options': 'nosniff',
+};
+
+export interface Contexto {
+  base: Base;
+  sesiones: Sesiones;
+  /** `null` cuando la instalación no tiene servidor de correo. */
+  enviar: Enviar | null;
+  urlPublica: string | null;
+}
+
+export interface OpcionesApp {
+  base: Base;
+  enviar?: Enviar | null;
+  urlPublica?: string | null;
+  fastify?: FastifyServerOptions;
+}
+
+export function idDe(peticion: FastifyRequest): number {
+  const id = Number((peticion.params as { id: string }).id);
+  if (!Number.isSafeInteger(id)) throw noEncontrado();
+  return id;
+}
+
+export function crearApp({ base, enviar = null, urlPublica = null, fastify = {} }: OpcionesApp) {
+  const app = Fastify(fastify);
+  const contexto: Contexto = {
+    base,
+    enviar,
+    urlPublica,
+    sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
+  };
+
+  app.register(cookies);
+
+  app.addHook('onSend', async (peticion, respuesta) => {
+    respuesta.headers(CABECERAS);
+    // Los datos de una cuenta no se quedan en el navegador al salir de ella.
+    if (peticion.url.startsWith('/api/')) respuesta.header('cache-control', 'no-store');
+  });
+
+  // Otra página no puede hacer cambios con la sesión de quien la visita.
+  app.addHook('onRequest', async (peticion) => {
+    const { origin } = peticion.headers;
+    if (peticion.method === 'GET' || peticion.method === 'HEAD' || !origin) return;
+    if (origin === urlPublica) return;
+    const url = URL.canParse(origin) ? new URL(origin) : null;
+    // La cookie de una instalación con HTTPS no se guarda sin HTTPS: se entraría sin quedar dentro.
+    if (
+      urlPublica?.startsWith('https:') &&
+      url?.protocol === 'http:' &&
+      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    ) {
+      throw new ErrorApi(403, `Esta dirección no es segura. Entra desde ${urlPublica}`);
+    }
+    if (url?.host !== peticion.headers.host) {
+      throw new ErrorApi(
+        403,
+        'La petición viene de otra dirección. Si usas un proxy, configura URL_PUBLICA.',
+      );
+    }
+  });
+
+  app.setErrorHandler((error: Error & { statusCode?: number }, peticion, respuesta) => {
+    if (error instanceof ErrorApi) {
+      return respuesta.code(error.estado).send({ error: error.message, campo: error.campo });
+    }
+    const estado = error.statusCode ?? 500;
+    if (estado < 500) return respuesta.code(estado).send({ error: 'Petición no válida.' });
+    peticion.log.error(error);
+    return respuesta.code(500).send({ error: 'Algo falló en el servidor. Vuelve a intentarlo.' });
+  });
+
+  app.get('/api/salud', async () => {
+    const { version, instalada } = await base
+      .selectFrom('migracion')
+      .select((e) => [
+        e.fn.max('version').as('version'),
+        e.fn.min('fecha_aplicacion').as('instalada'),
+      ])
+      .executeTakeFirstOrThrow();
+    return { estado: 'ok', versionBase: version, instalada };
+  });
+
+  rutasCuentas(app, contexto);
+  rutasAdministracion(app, contexto);
+  rutasProyectos(app, contexto);
+
+  const hayWeb = existsSync(WEB);
+  if (hayWeb) app.register(estaticos, { root: WEB });
+
+  app.setNotFoundHandler((peticion, respuesta) => {
+    // Las rutas de la interfaz las resuelve el navegador, así que reciben index.html.
+    if (hayWeb && peticion.method === 'GET' && !peticion.url.startsWith('/api/')) {
+      return respuesta.sendFile('index.html');
+    }
+    return respuesta.code(404).send({ error: 'No encontrado.' });
+  });
+
+  return app;
+}

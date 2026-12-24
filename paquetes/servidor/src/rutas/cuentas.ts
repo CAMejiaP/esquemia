@@ -1,0 +1,372 @@
+import {
+  borradoCuenta,
+  cambioContrasena,
+  cambioCorreo,
+  type EstadoSesion,
+  entrada,
+  perfil,
+  registro,
+  restablecer,
+  soloCorreo,
+  soloToken,
+} from '@esquemia/nucleo';
+import type { FastifyInstance } from 'fastify';
+import { leerAjustes } from '../ajustes.ts';
+import type { Contexto } from '../app.ts';
+import { ErrorApi, leer } from '../errores.ts';
+import {
+  contrasenaCorrecta,
+  crearHashContrasena,
+  DIA,
+  HORA,
+  Limitador,
+  MINUTO,
+  red,
+} from '../seguridad.ts';
+import { aUsuario } from '../sesiones.ts';
+import { consumirToken, emitirToken } from '../tokens.ts';
+
+const DEMASIADOS = 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
+const CORREO_OCUPADO = 'Ya hay una cuenta con ese correo.';
+
+export function rutasCuentas(
+  app: FastifyInstance,
+  { base, sesiones, enviar, urlPublica }: Contexto,
+) {
+  const limitador = new Limitador();
+  const limitar = (clave: string, maximo: number, ventana: number) => {
+    if (!limitador.intentar(clave, maximo, ventana)) throw new ErrorApi(429, DEMASIADOS);
+  };
+
+  /** No se espera al servidor de correo: la demora revelaría si la cuenta existe. */
+  const mandar = (para: string, asunto: string, parrafos: string[]) => {
+    if (!enviar || !limitador.intentar(`correo|${para}`, 5, HORA)) return;
+    enviar({ para, asunto, texto: parrafos.join('\n\n') }).catch((error) =>
+      app.log.error(error, 'No se pudo enviar un correo'),
+    );
+  };
+  const enlace = (ruta: string, token: string) => `${urlPublica}${ruta}#token=${token}`;
+
+  const seVerifica = async () => enviar !== null && (await leerAjustes(base)).verificarCorreo;
+
+  const mandarVerificacion = async (usuarioId: number, correo: string) => {
+    const token = await emitirToken(base, usuarioId, 'verificar', DIA);
+    mandar(correo, 'Confirma tu correo en Esquemia', [
+      'Para terminar de crear tu cuenta, abre este enlace. Vence en 24 horas:',
+      enlace('/confirmar', token),
+      'Si no creaste una cuenta, ignora este mensaje.',
+    ]);
+  };
+
+  const avisarCuentaExistente = (correo: string) =>
+    mandar(correo, 'Ya tienes una cuenta en Esquemia', [
+      'Alguien intentó usar este correo para una cuenta nueva, pero ya tienes una.',
+      `Si fuiste tú y no recuerdas la contraseña, recupérala aquí: ${urlPublica}/recuperar`,
+      'Si no fuiste tú, no tienes que hacer nada.',
+    ]);
+
+  const exigirContrasena = async (usuarioId: number, contrasena: string, campo: string) => {
+    const clave = `confirmar|${usuarioId}`;
+    limitar(clave, 10, 15 * MINUTO);
+    const fila = await base
+      .selectFrom('usuario')
+      .select('hash_contrasena')
+      .where('id', '=', usuarioId)
+      .executeTakeFirst();
+    if (!(await contrasenaCorrecta(fila?.hash_contrasena, contrasena))) {
+      throw new ErrorApi(400, 'La contraseña no es correcta.', campo);
+    }
+    limitador.olvidar(clave);
+  };
+
+  /**
+   * Quien conocía la contraseña anterior queda fuera: se cierran las sesiones y se anulan los
+   * enlaces, también el que pondría otro correo en la cuenta.
+   */
+  const guardarContrasena = (usuarioId: number, hash: string) =>
+    base.transaction().execute(async (tx) => {
+      await tx
+        .updateTable('usuario')
+        .set({ hash_contrasena: hash })
+        .where('id', '=', usuarioId)
+        .execute();
+      await tx
+        .deleteFrom('token_correo')
+        .where('usuario_id', '=', usuarioId)
+        .where('uso', 'in', ['recuperar', 'cambiar'])
+        .execute();
+      await tx.deleteFrom('sesion').where('usuario_id', '=', usuarioId).execute();
+    });
+
+  app.get('/api/sesion', async (peticion): Promise<EstadoSesion> => {
+    const alguna = await base.selectFrom('usuario').select('id').limit(1).executeTakeFirst();
+    const { registroAbierto } = await leerAjustes(base);
+    return {
+      usuario: await sesiones.usuario(peticion),
+      hayCuentas: alguna !== undefined,
+      registroAbierto: registroAbierto || !alguna,
+      hayServidorCorreo: enviar !== null,
+    };
+  });
+
+  app.post('/api/cuenta', async (peticion, respuesta) => {
+    const datos = leer(registro, peticion.body);
+    limitar(`registro|${red(peticion.ip)}`, 20, HORA);
+    const verificar = await seVerifica();
+    const { registroAbierto } = await leerAjustes(base);
+    const hash = await crearHashContrasena(datos.contrasena);
+
+    const resultado = await base.transaction().execute(async (tx) => {
+      const primera = !(await tx.selectFrom('usuario').select('id').limit(1).executeTakeFirst());
+      if (!primera && !registroAbierto) {
+        throw new ErrorApi(
+          403,
+          'El registro está cerrado. Pide acceso a quien administra Esquemia.',
+        );
+      }
+      const existente = await tx
+        .selectFrom('usuario')
+        .leftJoin('proyecto', 'proyecto.usuario_id', 'usuario.id')
+        .select([
+          'usuario.id',
+          'usuario.correo_verificado',
+          'usuario.es_administrador',
+          'proyecto.id as proyecto_id',
+        ])
+        .where('usuario.correo', '=', datos.correo)
+        .executeTakeFirst();
+
+      if (existente) {
+        // Un registro sin confirmar ni usar no reserva el correo: vale el último intento, para que
+        // nadie pueda dejar una contraseña suya puesta en el correo de otra persona.
+        const enUso =
+          existente.correo_verificado ||
+          existente.es_administrador ||
+          existente.proyecto_id !== null;
+        if (!verificar || enUso) {
+          return { tipo: 'existente' as const };
+        }
+        await tx
+          .updateTable('usuario')
+          .set({ nombre: datos.nombre, hash_contrasena: hash })
+          .where('id', '=', existente.id)
+          .execute();
+        await tx.deleteFrom('sesion').where('usuario_id', '=', existente.id).execute();
+        return { tipo: 'pendiente' as const, id: existente.id };
+      }
+
+      const { id } = await tx
+        .insertInto('usuario')
+        .values({
+          nombre: datos.nombre,
+          correo: datos.correo,
+          hash_contrasena: hash,
+          // La primera cuenta entra sin confirmar, por si el servidor de correo está mal configurado.
+          correo_verificado: primera ? 1 : 0,
+          es_administrador: primera ? 1 : 0,
+          fecha_creacion: new Date().toISOString(),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return { tipo: primera || !verificar ? ('lista' as const) : ('pendiente' as const), id };
+    });
+
+    if (resultado.tipo === 'lista') {
+      await sesiones.abrir(respuesta, resultado.id);
+      return respuesta.code(201).send({ porConfirmar: false });
+    }
+    if (resultado.tipo === 'existente') {
+      if (!verificar) throw new ErrorApi(409, CORREO_OCUPADO, 'correo');
+      avisarCuentaExistente(datos.correo);
+    } else {
+      await mandarVerificacion(resultado.id, datos.correo);
+    }
+    return respuesta.code(202).send({ porConfirmar: true });
+  });
+
+  app.post('/api/sesion', async (peticion, respuesta) => {
+    const datos = leer(entrada, peticion.body);
+    const clave = `entrar|${red(peticion.ip)}|${datos.correo}`;
+    limitar(`entrar|${red(peticion.ip)}`, 100, 15 * MINUTO);
+    limitar(clave, 5, 15 * MINUTO);
+
+    const fila = await base
+      .selectFrom('usuario')
+      .selectAll()
+      .where('correo', '=', datos.correo)
+      .executeTakeFirst();
+    if (!(await contrasenaCorrecta(fila?.hash_contrasena, datos.contrasena)) || !fila) {
+      throw new ErrorApi(401, 'El correo o la contraseña no son correctos.');
+    }
+    limitador.olvidar(clave);
+    if (!fila.correo_verificado && (await seVerifica())) {
+      await mandarVerificacion(fila.id, fila.correo);
+      throw new ErrorApi(
+        403,
+        'Falta confirmar tu correo. Te enviamos un enlace nuevo; revisa también el correo no deseado.',
+      );
+    }
+    await sesiones.abrir(respuesta, fila.id);
+    return aUsuario(fila);
+  });
+
+  app.delete('/api/sesion', async (peticion, respuesta) => {
+    await sesiones.cerrar(peticion, respuesta);
+    return respuesta.code(204).send();
+  });
+
+  app.delete('/api/sesiones', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    await sesiones.cerrarTodas(usuario.id);
+    await sesiones.cerrar(peticion, respuesta);
+    return respuesta.code(204).send();
+  });
+
+  app.post('/api/cuenta/confirmar', async (peticion, respuesta) => {
+    const { token } = leer(soloToken, peticion.body);
+    const { usuario_id, uso, correo_nuevo } = await consumirToken(base, token, [
+      'verificar',
+      'cambiar',
+    ]);
+    if (uso === 'verificar') {
+      await base
+        .updateTable('usuario')
+        .set({ correo_verificado: 1 })
+        .where('id', '=', usuario_id)
+        .execute();
+    } else if (correo_nuevo) {
+      await cambiarCorreo(usuario_id, correo_nuevo, true);
+    }
+    return respuesta.code(204).send();
+  });
+
+  app.post('/api/cuenta/recuperar', async (peticion, respuesta) => {
+    const { correo } = leer(soloCorreo, peticion.body);
+    limitar(`recuperar|${red(peticion.ip)}`, 20, HORA);
+    if (!enviar) {
+      throw new ErrorApi(
+        409,
+        'Esta instalación no envía correos. Pide un enlace a quien administra Esquemia.',
+      );
+    }
+    const fila = await base
+      .selectFrom('usuario')
+      .select('id')
+      .where('correo', '=', correo)
+      .executeTakeFirst();
+    if (fila) {
+      const token = await emitirToken(base, fila.id, 'recuperar', HORA);
+      mandar(correo, 'Recupera tu contraseña de Esquemia', [
+        'Para elegir una contraseña nueva, abre este enlace. Vence en una hora:',
+        enlace('/restablecer', token),
+        'Si no lo pediste, ignora este mensaje: tu contraseña sigue igual.',
+      ]);
+    }
+    return respuesta.code(202).send();
+  });
+
+  app.post('/api/cuenta/restablecer', async (peticion, respuesta) => {
+    const datos = leer(restablecer, peticion.body);
+    limitar(`restablecer|${red(peticion.ip)}`, 20, HORA);
+    const hash = await crearHashContrasena(datos.contrasena);
+    const { usuario_id } = await consumirToken(base, datos.token, ['recuperar']);
+    await guardarContrasena(usuario_id, hash);
+    return respuesta.code(204).send();
+  });
+
+  app.patch('/api/cuenta', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    const { nombre } = leer(perfil, peticion.body);
+    await base.updateTable('usuario').set({ nombre }).where('id', '=', usuario.id).execute();
+    return respuesta.code(204).send();
+  });
+
+  app.post('/api/cuenta/contrasena', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    const datos = leer(cambioContrasena, peticion.body);
+    await exigirContrasena(usuario.id, datos.actual, 'actual');
+    await guardarContrasena(usuario.id, await crearHashContrasena(datos.nueva));
+    await sesiones.abrir(respuesta, usuario.id);
+    return respuesta.code(204).send();
+  });
+
+  const cambiarCorreo = async (usuarioId: number, correo: string, verificado: boolean) => {
+    const anterior = await base.transaction().execute(async (tx) => {
+      const ocupado = await tx
+        .selectFrom('usuario')
+        .select('id')
+        .where('correo', '=', correo)
+        .where('id', '!=', usuarioId)
+        .executeTakeFirst();
+      if (ocupado) throw new ErrorApi(409, CORREO_OCUPADO, 'correo');
+      const fila = await tx
+        .selectFrom('usuario')
+        .select('correo')
+        .where('id', '=', usuarioId)
+        .executeTakeFirstOrThrow();
+      await tx
+        .updateTable('usuario')
+        .set({ correo, correo_verificado: verificado ? 1 : 0 })
+        .where('id', '=', usuarioId)
+        .execute();
+      // Los enlaces que ya se enviaron al correo anterior dejan de servir.
+      await tx.deleteFrom('token_correo').where('usuario_id', '=', usuarioId).execute();
+      return fila.correo;
+    });
+    mandar(anterior, 'Cambió el correo de tu cuenta de Esquemia', [
+      `Tu cuenta ahora usa ${correo}.`,
+      'Si no fuiste tú, avisa a quien administra Esquemia.',
+    ]);
+  };
+
+  app.post('/api/cuenta/correo', async (peticion) => {
+    const usuario = await sesiones.exigir(peticion);
+    const datos = leer(cambioCorreo, peticion.body);
+    await exigirContrasena(usuario.id, datos.contrasena, 'contrasena');
+    if (datos.correo === usuario.correo) {
+      throw new ErrorApi(400, 'Ese ya es tu correo.', 'correo');
+    }
+    if (!(await seVerifica())) {
+      await cambiarCorreo(usuario.id, datos.correo, false);
+      return { porConfirmar: false };
+    }
+    const ocupado = await base
+      .selectFrom('usuario')
+      .select('id')
+      .where('correo', '=', datos.correo)
+      .executeTakeFirst();
+    if (ocupado) {
+      avisarCuentaExistente(datos.correo);
+    } else {
+      const token = await emitirToken(base, usuario.id, 'cambiar', DIA, datos.correo);
+      mandar(datos.correo, 'Confirma tu nuevo correo en Esquemia', [
+        'Para usar este correo en tu cuenta, abre este enlace. Vence en 24 horas:',
+        enlace('/confirmar', token),
+        'Si no lo pediste, ignora este mensaje.',
+      ]);
+    }
+    return { porConfirmar: true };
+  });
+
+  app.post('/api/cuenta/borrar', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    const { contrasena } = leer(borradoCuenta, peticion.body);
+    await exigirContrasena(usuario.id, contrasena, 'contrasena');
+    await base.transaction().execute(async (tx) => {
+      const otras = await tx
+        .selectFrom('usuario')
+        .select('es_administrador')
+        .where('id', '!=', usuario.id)
+        .execute();
+      if (usuario.esAdministrador && otras.length > 0 && !otras.some((o) => o.es_administrador)) {
+        throw new ErrorApi(
+          409,
+          'Eres la única cuenta administradora. Nombra a otra antes de borrarla.',
+        );
+      }
+      await tx.deleteFrom('usuario').where('id', '=', usuario.id).execute();
+    });
+    await sesiones.cerrar(peticion, respuesta);
+    return respuesta.code(204).send();
+  });
+}

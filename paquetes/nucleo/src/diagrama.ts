@@ -1,0 +1,205 @@
+import { z } from 'zod';
+
+/** Aumenta cuando cambia la estructura de `ContenidoDiagrama`, para poder convertir los antiguos. */
+export const VERSION_FORMATO = 1;
+
+export const COLORES = [
+  'verde',
+  'azul',
+  'violeta',
+  'rosa',
+  'rojo',
+  'naranja',
+  'amarillo',
+  'gris',
+] as const;
+export type Color = (typeof COLORES)[number];
+
+export const ACCIONES_FK = ['RESTRICT', 'CASCADE', 'SET NULL', 'NO ACTION'] as const;
+export type AccionFk = (typeof ACCIONES_FK)[number];
+
+const id = z.string().min(1).max(40);
+// Más que lo que deja escribir el editor: un nombre generado junta varios.
+const nombre = z.string().max(1000);
+const comentario = z.string().max(2000);
+
+/** Lo que un campo de MongoDB tiene de más. Los límites se guardan como texto, tal como se escriben. */
+const campoMongo = z.object({
+  /** Objeto que lo contiene; `null` si está directamente en el documento. */
+  padre: id.nullable(),
+  /** Guarda una lista de valores de su tipo. */
+  lista: z.boolean(),
+  /** Además de faltar, puede valer null. */
+  aceptaNull: z.boolean(),
+  /** Letras de un texto, o valor de un número. */
+  minimo: z.string().max(40),
+  maximo: z.string().max(40),
+  /** Expresión regular que debe cumplir un texto. */
+  patron: z.string().max(1000),
+  minElementos: z.string().max(10),
+  maxElementos: z.string().max(10),
+  sinRepetir: z.boolean(),
+});
+
+/** En MongoDB, `nulo` quiere decir que el campo puede faltar, y `pk` solo lo lleva `_id`. */
+const campo = z.object({
+  id,
+  nombre,
+  tipo: z.string().min(1).max(40),
+  /** Longitud (`255`) o precisión y escala (`10,2`), según el tipo. */
+  parametros: z.string().max(20),
+  /** Opciones de ENUM y SET. */
+  valores: z.array(z.string().max(255)).max(20000),
+  pk: z.boolean(),
+  nulo: z.boolean(),
+  unico: z.boolean(),
+  sinSigno: z.boolean(),
+  autoincremento: z.boolean(),
+  /** `null` cuando no tiene valor por defecto. */
+  porDefecto: z.string().max(2000).nullable(),
+  comentario,
+  mongo: campoMongo.optional(),
+});
+
+const indice = z.object({
+  id,
+  nombre,
+  // Lo que cada motor admite lo dice el revisor: guardar a medias siempre tiene que poderse.
+  campos: z.array(id).max(1000),
+  unico: z.boolean(),
+  mongo: z
+    .object({
+      /** Campos que se ordenan de mayor a menor. */
+      descendentes: z.array(id).max(1000),
+      /** Para buscar palabras dentro de los textos. */
+      texto: z.boolean(),
+      /** Segundos que vive un documento desde la fecha del campo. Vacío si no caduca. */
+      caduca: z.string().max(10),
+    })
+    .optional(),
+});
+
+const restriccion = z.object({ id, nombre, expresion: z.string().max(2000) });
+
+const tabla = z.object({
+  id,
+  nombre,
+  x: z.number(),
+  y: z.number(),
+  color: z.enum(COLORES),
+  comentario,
+  campos: z.array(campo).max(1000),
+  indices: z.array(indice).max(64),
+  restricciones: z.array(restriccion).max(100),
+  mongo: z
+    .object({
+      /** Rechaza los campos que no estén en el diagrama. */
+      cerrada: z.boolean(),
+      /** Con `warn`, un documento inválido se guarda y queda en el registro del servidor. */
+      accion: z.enum(['error', 'warn']),
+    })
+    .optional(),
+});
+
+/** Rectángulo de color que agrupa a la vista las tablas que tiene encima. */
+const area = z.object({
+  id,
+  nombre,
+  x: z.number(),
+  y: z.number(),
+  ancho: z.number().positive(),
+  alto: z.number().positive(),
+  color: z.enum(COLORES),
+});
+
+const nota = area.omit({ nombre: true }).extend({ texto: z.string().max(5000) });
+
+/** La tabla de origen es la que lleva la clave foránea. */
+const relacion = z.object({
+  id,
+  origen: id,
+  destino: id,
+  pares: z
+    .array(z.object({ origen: id, destino: id }))
+    .min(1)
+    .max(1000),
+  alBorrar: z.enum(ACCIONES_FK),
+  alActualizar: z.enum(ACCIONES_FK),
+});
+
+export const INTERCALACIONES = [
+  'utf8mb4_0900_ai_ci',
+  'utf8mb4_es_0900_ai_ci',
+  'utf8mb4_0900_as_cs',
+  'utf8mb4_bin',
+] as const;
+export type Intercalacion = (typeof INTERCALACIONES)[number];
+
+/** Opciones de la base que no se dibujan. */
+const base = z.object({
+  /** Empieza el script con CREATE DATABASE. */
+  crear: z.boolean(),
+  nombre,
+  intercalacion: z.enum(INTERCALACIONES),
+});
+
+export const contenidoDiagrama = z
+  .object({
+    tablas: z.array(tabla).max(1000),
+    relaciones: z.array(relacion).max(5000),
+    base: base.optional(),
+    areas: z.array(area).max(500).optional(),
+    notas: z.array(nota).max(1000).optional(),
+  })
+  .refine(
+    ({ tablas, relaciones, areas = [], notas = [] }) => {
+      const ids = [
+        ...tablas.flatMap((t) => [t.id, ...t.campos.map((c) => c.id)]),
+        ...[...areas, ...notas].map((x) => x.id),
+      ];
+      if (new Set(ids).size !== ids.length) return false;
+      // Un campo anidado va después del objeto que lo contiene: así tampoco puede haber ciclos.
+      const anidados = tablas.every((t) => {
+        const objetos = new Set<string>();
+        return t.campos.every((c) => {
+          if (c.mongo?.padre && !objetos.has(c.mongo.padre)) return false;
+          if (c.mongo && c.tipo === 'object') objetos.add(c.id);
+          return true;
+        });
+      });
+      if (!anidados) return false;
+      const campos = new Map(tablas.map((t) => [t.id, new Set(t.campos.map((c) => c.id))]));
+      return (
+        new Set(relaciones.map((r) => r.id)).size === relaciones.length &&
+        relaciones.every((r) =>
+          r.pares.every(
+            (p) => campos.get(r.origen)?.has(p.origen) && campos.get(r.destino)?.has(p.destino),
+          ),
+        ) &&
+        tablas.every((t) => t.indices.every((i) => i.campos.every((c) => campos.get(t.id)?.has(c))))
+      );
+    },
+    { message: 'El diagrama tiene referencias que no existen.' },
+  );
+
+export type ContenidoDiagrama = z.infer<typeof contenidoDiagrama>;
+export type CampoMongo = z.infer<typeof campoMongo>;
+export type OpcionesBase = z.infer<typeof base>;
+export type Tabla = z.infer<typeof tabla>;
+export type Campo = z.infer<typeof campo>;
+export type Indice = z.infer<typeof indice>;
+export type Restriccion = z.infer<typeof restriccion>;
+export type Area = z.infer<typeof area>;
+export type Nota = z.infer<typeof nota>;
+export type Relacion = z.infer<typeof relacion>;
+
+export const diagramaVacio = (): ContenidoDiagrama => ({ tablas: [], relaciones: [] });
+
+export const opcionesBase = (c: ContenidoDiagrama): OpcionesBase =>
+  c.base ?? { crear: false, nombre: '', intercalacion: 'utf8mb4_0900_ai_ci' };
+
+export const guardadoDiagrama = z.object({
+  /** Revisión sobre la que se hicieron los cambios. */
+  revision: z.number().int(),
+  contenido: contenidoDiagrama,
+});

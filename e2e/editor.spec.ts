@@ -1,0 +1,505 @@
+import { readFileSync } from 'node:fs';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
+const tarjeta = (page: Page) => page.getByRole('region', { name: 'Relación' });
+const nodo = (page: Page, nombre: string) =>
+  page.getByRole('group', { name: `Tabla ${nombre}`, exact: true });
+const guardado = (page: Page) => expect(page.getByRole('status')).toHaveText('Guardado');
+
+async function abrirDiagrama(page: Page, correo: string, plantilla = 'En blanco', motor = 'MySQL') {
+  await page.goto('/registro');
+  await page.getByLabel('Nombre').fill('Luis');
+  await page.getByLabel('Correo').fill(correo);
+  await page.getByLabel('Contraseña').fill('una clave larga');
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Tienda');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByLabel('Nombre').fill('Ventas');
+  await page.getByRole('radio', { name: motor }).check();
+  await page.getByRole('radio', { name: plantilla }).check();
+  await page.getByRole('button', { name: 'Crear diagrama' }).click();
+  await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
+}
+
+/** Doble clic en el lienzo y escribir el nombre: el campo ya tiene el foco. */
+async function crearTabla(page: Page, nombre: string, x: number, y: number) {
+  await page.locator('.react-flow__pane').dblclick({ position: { x, y } });
+  await expect(panel(page).getByLabel('Tabla', { exact: true })).toBeFocused();
+  await page.keyboard.type(nombre);
+  await expect(nodo(page, nombre)).toBeVisible();
+}
+
+async function arrastrar(page: Page, desde: Locator, hasta: Locator) {
+  await desde.hover();
+  await page.mouse.down();
+  const caja = await hasta.boundingBox();
+  if (!caja) throw new Error('No se ve el destino');
+  await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
+
+async function relacionar(page: Page, desde: string, hasta: string, tipo = 'Uno a muchos') {
+  await arrastrar(page, nodo(page, desde).locator('.conector-tabla'), nodo(page, hasta));
+  const boton = tarjeta(page).getByRole('button', { name: tipo });
+  await boton.click();
+  await expect(boton).toHaveAttribute('aria-pressed', 'true');
+  await tarjeta(page).getByRole('button', { name: 'Cerrar' }).click();
+}
+
+/** Distancia entre dos elementos: no cambia si el lienzo se desplaza al arrastrar cerca del borde. */
+async function distancia(a: Locator, b: Locator) {
+  const [desde, hasta] = [await a.boundingBox(), await b.boundingBox()];
+  if (!desde || !hasta) throw new Error('No se ven los elementos');
+  return [Math.round(hasta.x - desde.x), Math.round(hasta.y - desde.y)];
+}
+
+/** Lo que guarda el servidor, y lo que se ve. */
+async function estado(page: Page) {
+  const id = page.url().split('/').at(-1);
+  const { contenido } = await (await page.request.get(`/api/diagramas/${id}`)).json();
+  const textos = await page.locator('.nodo').allInnerTexts();
+  return { contenido, textos, lineas: await page.locator('.relacion').count() };
+}
+
+test('un esquema de 10 tablas se dibuja, se cierra y se reabre idéntico', async ({ page }) => {
+  await page.setViewportSize({ width: 1960, height: 1000 });
+  await abrirDiagrama(page, 'editor@x.com');
+
+  await crearTabla(page, 'rol', 20, 20);
+  await crearTabla(page, 'usuario', 350, 20);
+  await crearTabla(page, 'perfil', 700, 20);
+  await crearTabla(page, 'direccion', 1050, 20);
+  await crearTabla(page, 'categoria', 20, 300);
+  await crearTabla(page, 'producto', 350, 300);
+  await crearTabla(page, 'etiqueta', 700, 300);
+  await crearTabla(page, 'pedido', 1050, 300);
+  await crearTabla(page, 'pago', 1050, 650);
+
+  await relacionar(page, 'rol', 'usuario');
+  await expect(nodo(page, 'usuario')).toContainText('rol_id');
+  await relacionar(page, 'usuario', 'perfil', 'Uno a uno');
+  await relacionar(page, 'usuario', 'direccion');
+  await relacionar(page, 'categoria', 'producto');
+  await relacionar(page, 'producto', 'etiqueta', 'Muchos a muchos');
+  await expect(nodo(page, 'producto_etiqueta')).toBeVisible();
+  await relacionar(page, 'usuario', 'pedido');
+  await expect(page.locator('.nodo')).toHaveCount(10);
+
+  // De campo a campo: la clave foránea toma el tipo de la primaria.
+  await nodo(page, 'pago').getByText('pago', { exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+  await panel(page).getByLabel('Nombre del campo').last().fill('pedido_id');
+  const idPedido = nodo(page, 'pedido').locator('li').first();
+  const fkPago = nodo(page, 'pago').locator('li').last();
+  await expect(fkPago).toContainText('VARCHAR(255)');
+  await arrastrar(page, fkPago.locator('.react-flow__handle').last(), idPedido);
+  await expect(fkPago).toContainText('INT UNSIGNED');
+  await tarjeta(page).getByText('Al borrar o cambiar').click();
+  await tarjeta(page).getByLabel('Al borrar en pedido').selectOption('SET NULL');
+  await expect(tarjeta(page).getByLabel(/^Obligatoria/)).not.toBeChecked();
+
+  // Atributos, índice y restricción.
+  await nodo(page, 'producto').getByText('producto', { exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+  await panel(page).getByLabel('Nombre del campo').last().fill('precio');
+  await panel(page).getByLabel('Tipo de precio').selectOption('DECIMAL');
+  await panel(page).getByRole('button', { name: 'Atributos de precio' }).click();
+  await panel(page).getByLabel('Precisión y decimales').fill('12,2');
+  await panel(page).getByRole('checkbox', { name: 'precio: acepta NULL' }).uncheck();
+  await panel(page).getByLabel('Valor por defecto').fill('0');
+  await panel(page).getByRole('button', { name: 'Agregar fechas' }).click();
+  await panel(page).getByText('Índices (0)').click();
+  await panel(page).getByRole('button', { name: 'Agregar índice' }).click();
+  await panel(page)
+    .getByRole('group', { name: /^Índice/ })
+    .getByLabel('precio')
+    .check();
+  await panel(page).getByText('Restricciones CHECK (0)').click();
+  await panel(page).getByRole('button', { name: 'Agregar restricción' }).click();
+  await panel(page).getByLabel('Condición').fill('precio >= 0');
+
+  // Mover una tabla es un solo paso al deshacer.
+  const lugarDeRol = () => distancia(nodo(page, 'usuario'), nodo(page, 'rol'));
+  const antesDeMover = await lugarDeRol();
+  await nodo(page, 'rol').getByText('rol', { exact: true }).hover();
+  await page.mouse.down();
+  await page.mouse.move(150, 260, { steps: 5 });
+  await page.mouse.up();
+  expect(await lugarDeRol()).not.toEqual(antesDeMover);
+  await page.keyboard.press('Control+z');
+  expect(await lugarDeRol()).toEqual(antesDeMover);
+  await page.keyboard.press('Control+Shift+z');
+  expect(await lugarDeRol()).not.toEqual(antesDeMover);
+
+  await guardado(page);
+  const antes = await estado(page);
+  expect(antes.contenido.tablas).toHaveLength(10);
+  expect(antes.contenido.relaciones).toHaveLength(8);
+  expect(antes.lineas).toBe(8);
+
+  // El script se ve mientras se diseña, y se descarga sin errores.
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  const salida = page.getByRole('region', { name: 'Script MySQL' });
+  await expect(salida).toContainText('CREATE TABLE `producto_etiqueta`');
+  const descarga = page.waitForEvent('download');
+  await salida.getByRole('button', { name: 'Descargar .sql' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toBe('Ventas.sql');
+  expect(readFileSync(await archivo.path(), 'utf8')).toBe(
+    await salida.locator('code').textContent(),
+  );
+  await salida.getByRole('button', { name: 'Cerrar' }).click();
+
+  // Salir y volver a entrar.
+  await page.getByRole('link', { name: 'Tienda', exact: true }).click();
+  await page.getByRole('link', { name: 'Ventas' }).click();
+  await expect(page.locator('.relacion')).toHaveCount(8);
+  expect(await estado(page)).toEqual(antes);
+  await page.reload();
+  await expect(page.locator('.relacion')).toHaveCount(8);
+  expect(await estado(page)).toEqual(antes);
+});
+
+test('deshacer, borrar y salir sin esperar no pierden cambios', async ({ page }) => {
+  await abrirDiagrama(page, 'deshacer@x.com');
+  await crearTabla(page, 'autor', 20, 40);
+  await crearTabla(page, 'libro', 400, 40);
+  await relacionar(page, 'autor', 'libro');
+  await nodo(page, 'autor').getByText('autor', { exact: true }).click();
+  await page.keyboard.press('Delete');
+  await expect(nodo(page, 'autor')).toHaveCount(0);
+  await expect(page.locator('.relacion')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.locator('.relacion')).toHaveCount(1);
+  // Lo escrito de corrido se deshace de una vez.
+  await nodo(page, 'autor').getByText('autor', { exact: true }).click();
+  await panel(page).getByLabel('Tabla', { exact: true }).press('End');
+  await page.keyboard.type('es');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(nodo(page, 'autor')).toBeVisible();
+  await page.getByRole('button', { name: 'Rehacer' }).click();
+  await expect(nodo(page, 'autores')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Tienda', exact: true }).click();
+  await page.getByRole('link', { name: 'Ventas' }).click();
+  await expect(nodo(page, 'autores')).toBeVisible();
+});
+
+test('dos pestañas con el mismo diagrama no se pisan', async ({ page, context }) => {
+  await abrirDiagrama(page, 'pestanas@x.com');
+  await crearTabla(page, 'primera', 50, 50);
+  await guardado(page);
+  const otra = await context.newPage();
+  await otra.goto(page.url());
+  await expect(nodo(otra, 'primera')).toBeVisible();
+
+  await crearTabla(page, 'segunda', 400, 50);
+  await guardado(page);
+  await otra.getByRole('button', { name: 'Nueva tabla' }).click();
+  await expect(otra.getByRole('alert')).toContainText('cambió en otra pestaña');
+  await otra.getByRole('button', { name: 'Abrir la otra versión' }).click();
+  await expect(nodo(otra, 'segunda')).toBeVisible();
+  await expect(nodo(otra, 'tabla')).toHaveCount(0);
+
+  await otra.getByRole('button', { name: 'Nueva tabla' }).click();
+  await guardado(otra);
+  await crearTabla(page, 'tercera', 50, 300);
+  await page.getByRole('button', { name: 'Quedarme con esta' }).click();
+  await guardado(page);
+  await otra.reload();
+  await expect(nodo(otra, 'tercera')).toBeVisible();
+  await expect(nodo(otra, 'tabla')).toHaveCount(0);
+});
+
+test('los errores bloquean la descarga y se corrigen desde la lista', async ({ page }) => {
+  await abrirDiagrama(page, 'problemas@x.com');
+  await crearTabla(page, 'cliente', 50, 50);
+  await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+  await panel(page).getByRole('button', { name: 'Atributos de campo' }).click();
+  await panel(page).getByLabel('Longitud').fill('');
+  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  const script = page.getByRole('region', { name: 'Script MySQL' });
+  await expect(script.getByRole('button', { name: 'Descargar .sql' })).toBeDisabled();
+  await script.getByRole('button', { name: 'Ver qué corregir' }).click();
+  const problemas = page.getByRole('region', { name: 'Problemas' });
+  await expect(problemas).toContainText('cliente.campo: VARCHAR necesita una longitud.');
+  // Ir abre el campo, aunque ya no esté seleccionado.
+  await page.keyboard.press('Escape');
+  await problemas.getByRole('button', { name: 'Ir' }).click();
+  await expect(panel(page).getByLabel('Longitud')).toBeVisible();
+  await problemas.getByRole('button', { name: 'Usar VARCHAR(255)' }).click();
+  await expect(problemas).toContainText('No hay problemas');
+
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await script.getByText('Opciones de la base').click();
+  await script.getByLabel('Crear también la base de datos').check();
+  await expect(script.locator('code')).toContainText('CREATE DATABASE IF NOT EXISTS `Ventas`');
+  await expect(script.getByRole('button', { name: 'Copiar' })).toBeEnabled();
+});
+
+test('una plantilla se ordena, se busca en ella y se descarga como imagen', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await abrirDiagrama(page, 'plantilla@x.com', 'Tienda en línea');
+  await expect(page.locator('.nodo')).toHaveCount(6);
+  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+
+  // Mover un área se lleva sus tablas, en un solo paso.
+  const area = page.getByRole('group', { name: 'Área Catálogo' });
+  const enArea = () => distancia(area, nodo(page, 'producto'));
+  const enLienzo = () => distancia(nodo(page, 'cliente'), nodo(page, 'producto'));
+  const antes = [await enArea(), await enLienzo()];
+  const caja = await area.boundingBox();
+  if (!caja) throw new Error('No se ve el área');
+  await page.mouse.move(caja.x + 12, caja.y + caja.height - 12);
+  await page.mouse.down();
+  await page.mouse.move(700, 300, { steps: 5 });
+  await page.mouse.up();
+  expect(await enArea()).toEqual(antes[0]);
+  expect(await enLienzo()).not.toEqual(antes[1]);
+  await page.keyboard.press('Control+z');
+  expect([await enArea(), await enLienzo()]).toEqual(antes);
+
+  await page.getByRole('button', { name: 'Nueva nota' }).click();
+  await page.keyboard.type('Falta decidir los envíos');
+  await expect(page.getByRole('group', { name: 'Nota' })).toContainText('Falta decidir');
+  await page.getByRole('button', { name: 'Ordenar' }).click();
+
+  // La búsqueda no distingue acentos, y lleva al campo.
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('éxisten');
+  await page.keyboard.press('Enter');
+  await expect(panel(page).getByLabel('Tabla', { exact: true })).toHaveValue('producto');
+  await expect(
+    panel(page).getByRole('button', { name: 'Atributos de existencias' }),
+  ).toHaveAttribute('aria-expanded', 'true');
+
+  for (const formato of ['PNG', 'SVG']) {
+    await page.getByRole('button', { name: 'Imagen' }).click();
+    const descarga = page.waitForEvent('download');
+    await page.getByRole('dialog').getByRole('button', { name: formato }).click();
+    const archivo = await descarga;
+    expect(archivo.suggestedFilename()).toBe(`Ventas.${formato.toLowerCase()}`);
+    const datos = readFileSync(await archivo.path());
+    if (formato === 'PNG') expect(datos.subarray(1, 4).toString()).toBe('PNG');
+    else expect(datos.toString()).toContain('Falta decidir los envíos');
+  }
+
+  await guardado(page);
+  const contenido = await estado(page);
+  await page.reload();
+  await expect(page.locator('.nodo')).toHaveCount(6);
+  expect(await estado(page)).toEqual(contenido);
+});
+
+test('un diagrama vacío ofrece cómo empezar, y los campos se agregan sin soltar el teclado', async ({
+  page,
+}) => {
+  await abrirDiagrama(page, 'comienzo@x.com');
+  await page.getByRole('button', { name: 'Crear la primera tabla' }).click();
+  await expect(page.getByRole('region', { name: 'Empezar' })).toHaveCount(0);
+  await page.keyboard.type('autor');
+  for (const campo of ['nombre', 'pais']) {
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByLabel('Nombre del campo').last()).toBeFocused();
+    await page.keyboard.type(campo);
+  }
+  await expect(nodo(page, 'autor').locator('.nodo-campo')).toHaveText(['id', 'nombre', 'pais']);
+
+  // Sin nada elegido la tabla se pliega, y un clic en ella vuelve a abrirla.
+  await page.keyboard.press('Escape');
+  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } });
+  await expect(panel(page).getByLabel('Tabla', { exact: true })).toHaveCount(0);
+  await panel(page).getByRole('button', { name: 'autor' }).click();
+  await expect(panel(page).getByLabel('Tabla', { exact: true })).toHaveValue('autor');
+
+  // Una tabla creada junto al borde queda entera a la vista.
+  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } });
+  const lienzo = page.locator('.editor-lienzo');
+  const ancho = (await lienzo.boundingBox())?.width ?? 0;
+  await page.locator('.react-flow__pane').dblclick({ position: { x: ancho - 100, y: 60 } });
+  await page.keyboard.type('libro');
+  await expect(async () => {
+    const tabla = await nodo(page, 'libro').boundingBox();
+    const marco = await lienzo.boundingBox();
+    expect((tabla?.x ?? 0) + (tabla?.width ?? 0)).toBeLessThan(
+      (marco?.x ?? 0) + (marco?.width ?? 0),
+    );
+  }).toPass();
+});
+
+test('MongoDB: colecciones, campos dentro de objetos, referencias y script', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await abrirDiagrama(page, 'mongo@x.com', 'En blanco', 'MongoDB');
+  const coleccion = (nombre: string) =>
+    page.getByRole('group', { name: `Colección ${nombre}`, exact: true });
+
+  await page.getByRole('button', { name: 'Crear la primera colección' }).click();
+  await page.keyboard.type('cliente');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('correo');
+  await panel(page).getByRole('checkbox', { name: 'correo: obligatorio' }).check();
+  await panel(page).getByRole('button', { name: 'Atributos de correo' }).click();
+  await panel(page).getByLabel('Máximo de letras').fill('100');
+  await panel(page).getByLabel('Único').check();
+
+  // Un objeto recibe campos dentro, y Enter sigue agregando ahí mismo.
+  await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+  await page.keyboard.type('direcciones');
+  await panel(page).getByLabel('Tipo de direcciones').selectOption('object');
+  await panel(page).getByRole('checkbox', { name: 'direcciones: lista' }).check();
+  await panel(page).getByRole('button', { name: 'Campo en direcciones' }).click();
+  await page.keyboard.type('calle');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('ciudad');
+  await expect(coleccion('cliente').locator('.nodo-campo')).toHaveText([
+    '_id',
+    'correo',
+    'direcciones',
+    'calle',
+    'ciudad',
+  ]);
+  await expect(coleccion('cliente')).toContainText('[object]');
+  await panel(page).getByText('Documento de ejemplo').click();
+  await expect(panel(page).locator('.ejemplo')).toContainText('direcciones: [');
+
+  await page.keyboard.press('Escape');
+  await page.locator('.react-flow__pane').dblclick({ position: { x: 40, y: 60 } });
+  await page.keyboard.type('pedido');
+  // Se arrastra hacia lo referenciado, y ahí apunta la flecha.
+  await arrastrar(page, coleccion('pedido').locator('.conector-tabla'), coleccion('cliente'));
+  await expect(coleccion('pedido')).toContainText('cliente_id');
+  const referencia = page.getByRole('region', { name: 'Referencia' });
+  await expect(referencia).toContainText('guarda el _id de uno de cliente');
+  await referencia.getByRole('button', { name: 'Lista de _id' }).click();
+  await expect(coleccion('pedido')).toContainText('cliente_ids');
+  await referencia.getByRole('button', { name: 'Un _id', exact: true }).click();
+  await expect(coleccion('pedido')).toContainText('cliente_id');
+  await referencia.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(panel(page).getByRole('button', { name: 'Abrir Referencias' })).toBeVisible();
+  await expect(page.getByText(/relaci|foránea/i)).toHaveCount(0);
+
+  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+  // Otra colección que solo tiene sentido dentro del pedido.
+  await page.locator('.react-flow__pane').dblclick({ position: { x: 40, y: 500 } });
+  await page.keyboard.type('linea');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('cantidad');
+  await panel(page).getByLabel('Tipo de cantidad').selectOption('int');
+  await panel(page).getByRole('button', { name: 'Atributos de cantidad' }).click();
+  await panel(page).getByLabel('Valor por defecto').fill('1');
+  await panel(page).getByLabel('Guardar el _id de').selectOption({ label: 'pedido' });
+  await referencia.getByRole('button', { name: 'Embeber linea en pedido' }).click();
+  await expect(coleccion('linea')).toHaveCount(0);
+  await expect(coleccion('pedido')).toContainText('cantidad');
+
+  await guardado(page);
+  const antes = await estado(page);
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  const salida = page.getByRole('region', { name: 'Script MongoDB' });
+  await expect(salida).toContainText('correo: { bsonType: "string", maxLength: 100 }');
+  await expect(salida).toContainText('{ name: "ix_pedido_cliente_id" }');
+  await expect(salida).toContainText('//   linea.cantidad: 1');
+  const descarga = page.waitForEvent('download');
+  await salida.getByRole('button', { name: 'Descargar .js' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toBe('Ventas.js');
+  expect(readFileSync(await archivo.path(), 'utf8')).toBe(
+    await salida.locator('pre code').textContent(),
+  );
+
+  await page.reload();
+  await expect(page.locator('.relacion')).toHaveCount(1);
+  expect(await estado(page)).toEqual(antes);
+});
+
+test('las áreas se eligen con un clic y guardan sus tablas', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await abrirDiagrama(page, 'areas@x.com');
+  await page.getByRole('button', { name: 'Nueva área' }).click();
+  await page.keyboard.type('Ventas');
+  await page.getByRole('button', { name: 'Nueva área' }).click();
+  await page.keyboard.type('Pagos');
+  const ventas = page.getByRole('group', { name: 'Área Ventas' });
+  const [a, b] = [
+    await ventas.boundingBox(),
+    await page.getByRole('group', { name: 'Área Pagos' }).boundingBox(),
+  ];
+  if (!a || !b) throw new Error('No se ven las áreas');
+  expect(
+    a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y,
+  ).toBe(true);
+
+  // Un clic en cualquier parte la elige, y desde ahí se le agregan tablas.
+  await ventas.click({ position: { x: 200, y: 200 } });
+  const barra = page.getByRole('region', { name: 'Área' });
+  await expect(barra.getByLabel('Nombre del área')).toHaveValue('Ventas');
+  await barra.getByRole('button', { name: 'Agregar tabla' }).click();
+  await page.keyboard.type('pedido');
+  await ventas.click({ position: { x: 300, y: 250 } });
+  await barra.getByRole('radio', { name: 'rojo' }).check();
+  await ventas.dblclick({ position: { x: 200, y: 200 } });
+  await page.keyboard.type('cliente');
+
+  // El panel empieza por las áreas, cada una con sus tablas.
+  await expect(panel(page).getByRole('heading', { level: 3 })).toHaveText(['Ventas2', 'Pagos0']);
+  await guardado(page);
+  const { contenido } = await estado(page);
+  expect(contenido.tablas).toHaveLength(2);
+  expect(contenido.areas[0].color).toBe('rojo');
+  expect(contenido.tablas[1].color).toBe('rojo');
+
+  await ventas.click({ position: { x: 20, y: 280 } });
+  await page.keyboard.press('Delete');
+  await expect(ventas).toHaveCount(0);
+  await expect(page.locator('.nodo')).toHaveCount(2);
+});
+
+test('una relación se crea de círculo a círculo y se edita desde sus burbujas', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await abrirDiagrama(page, 'relaciones@x.com');
+  await crearTabla(page, 'cliente', 200, 200);
+  await crearTabla(page, 'pedido', 700, 200);
+  await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+  await page.keyboard.type('comprador');
+  const campo = (tabla: string, i: number) => nodo(page, tabla).locator('li').nth(i);
+  await arrastrar(
+    page,
+    campo('cliente', 0).locator('.react-flow__handle').last(),
+    campo('pedido', 1).locator('.react-flow__handle').first(),
+  );
+  await expect(tarjeta(page).getByLabel('Clave en cliente', { exact: true })).toContainText(
+    'id (PK)',
+  );
+  await expect(tarjeta(page).getByLabel('Clave foránea en pedido')).toContainText('comprador');
+  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } });
+  await expect(tarjeta(page)).toHaveCount(0);
+
+  const linea = page.locator('.relacion');
+  await expect(linea).toHaveAttribute('data-tipo', 'uno-muchos');
+  await linea.locator('.burbuja rect').first().click();
+  await tarjeta(page).getByRole('button', { name: 'Uno a uno' }).click();
+  await expect(linea).toHaveAttribute('data-tipo', 'uno-uno');
+
+  // Elegir otra clave foránea, y pasarla a la otra tabla.
+  await tarjeta(page)
+    .getByLabel('Clave foránea en pedido')
+    .selectOption({ label: '+ Crear un campo nuevo' });
+  await expect(nodo(page, 'pedido')).toContainText('cliente_id');
+  await tarjeta(page).getByRole('button', { name: 'Invertir la relación' }).click();
+  await expect(nodo(page, 'cliente')).toContainText('pedido_id');
+  await expect(nodo(page, 'pedido')).not.toContainText('cliente_id');
+
+  await tarjeta(page).getByRole('button', { name: 'Muchos a muchos' }).click();
+  await expect(page.locator('.nodo')).toHaveCount(3);
+  await expect(linea).toHaveCount(2);
+  await expect(linea.first()).toHaveAttribute('data-tipo', 'muchos-muchos');
+  await tarjeta(page).getByRole('button', { name: 'Borrar relación' }).click();
+  await expect(linea).toHaveCount(1);
+});

@@ -1,0 +1,76 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Motor } from '@esquemia/nucleo';
+import Database from 'better-sqlite3';
+import { type Generated, Kysely, SqliteDialect } from 'kysely';
+import { migrar } from './migraciones.ts';
+
+export const ARCHIVO_BASE = 'esquemia.db';
+
+export type UsoToken = 'verificar' | 'recuperar' | 'cambiar';
+
+export interface Tablas {
+  ajuste: { clave: string; valor: string };
+  migracion: { version: number; nombre: string; fecha_aplicacion: string };
+  usuario: {
+    id: Generated<number>;
+    nombre: string;
+    correo: string;
+    hash_contrasena: string;
+    correo_verificado: Generated<number>;
+    es_administrador: Generated<number>;
+    fecha_creacion: string;
+  };
+  sesion: {
+    id: Generated<number>;
+    usuario_id: number;
+    hash_token: string;
+    fecha_expiracion: string;
+  };
+  token_correo: {
+    id: Generated<number>;
+    usuario_id: number;
+    uso: UsoToken;
+    correo_nuevo: string | null;
+    hash_token: string;
+    fecha_expiracion: string;
+  };
+  proyecto: {
+    id: Generated<number>;
+    usuario_id: number;
+    nombre: string;
+    descripcion: string | null;
+    fecha_creacion: string;
+    fecha_modificacion: string;
+  };
+  diagrama: {
+    id: Generated<number>;
+    proyecto_id: number;
+    nombre: string;
+    motor: Motor;
+    contenido: string;
+    version_formato: number;
+    revision: Generated<number>;
+    fecha_modificacion: string;
+  };
+}
+
+export type Base = Kysely<Tablas>;
+
+/** Abre (o crea) la base en `carpetaDatos` y la deja migrada. */
+export function abrirBase(carpetaDatos: string): Base {
+  mkdirSync(carpetaDatos, { recursive: true });
+  const sqlite = new Database(join(carpetaDatos, ARCHIVO_BASE));
+  sqlite.pragma('journal_mode = WAL');
+  sqlite.pragma('foreign_keys = ON');
+  sqlite.pragma('busy_timeout = 5000');
+  migrar(sqlite);
+  return new Kysely<Tablas>({ dialect: new SqliteDialect({ database: sqlite }) });
+}
+
+/** Quita las sesiones y los enlaces que ya no sirven. */
+export async function borrarVencidos(base: Base) {
+  const ahora = new Date().toISOString();
+  await base.deleteFrom('sesion').where('fecha_expiracion', '<=', ahora).execute();
+  await base.deleteFrom('token_correo').where('fecha_expiracion', '<=', ahora).execute();
+}

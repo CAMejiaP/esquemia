@@ -1,0 +1,26 @@
+services:
+  esquemia:
+    image: ghcr.io/camejiap/esquemia:1
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PUERTO_WEB:-127.0.0.1:3000}:3000"
+    environment:
+      URL_PUBLICA: ${URL_PUBLICA:-}
+      CONFIAR_PROXY: ${CONFIAR_PROXY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      CORREO_REMITENTE: ${CORREO_REMITENTE:-}
+    volumes:
+      - datos:/datos
+    # Solo puede escribir en sus datos, y no puede ganar permisos.
+    init: true
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  datos:

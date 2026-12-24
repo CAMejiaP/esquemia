@@ -1,0 +1,176 @@
+import type { Ajustes, CuentaAdministrada, EstadoAdministracion } from '@esquemia/nucleo';
+import { KeyRound, ShieldMinus, ShieldPlus } from 'lucide-react';
+import { useState } from 'react';
+import { pedir } from '../api.ts';
+import { Dialogo } from '../componentes/Dialogo.tsx';
+import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
+import { Inicial } from '../componentes/Inicial.tsx';
+import { fecha } from '../fecha.ts';
+import { useSesion } from '../sesion.tsx';
+import { useDatos } from '../useDatos.ts';
+
+export function Administracion() {
+  const { actualizar } = useSesion();
+  const { datos, error, recargar } = useDatos<EstadoAdministracion>('/administracion');
+  const [fallo, setFallo] = useState('');
+  const [enlace, setEnlace] = useState<{ nombre: string; url: string } | null>(null);
+
+  const hacer = async (accion: () => Promise<unknown>) => {
+    setFallo('');
+    try {
+      await accion();
+    } catch (e) {
+      setFallo((e as Error).message);
+    }
+    await recargar();
+  };
+
+  const cambiarAjuste = (cambio: Partial<Ajustes>) =>
+    hacer(() => pedir('PUT', '/administracion/ajustes', { ...datos?.ajustes, ...cambio }));
+
+  const cambiarRol = (cuenta: CuentaAdministrada) =>
+    hacer(async () => {
+      await pedir('PATCH', `/administracion/cuentas/${cuenta.id}`, {
+        esAdministrador: !cuenta.esAdministrador,
+      });
+      await actualizar();
+    });
+
+  const crearEnlace = (cuenta: CuentaAdministrada) =>
+    hacer(async () => {
+      const { ruta } = await pedir<{ ruta: string }>(
+        'POST',
+        `/administracion/cuentas/${cuenta.id}/enlace`,
+      );
+      setEnlace({ nombre: cuenta.nombre, url: location.origin + ruta });
+    });
+
+  if (error) return <ErrorCarga error={error} reintentar={recargar} />;
+  if (!datos) return null;
+
+  return (
+    <>
+      <h1>Administración</h1>
+      {fallo && (
+        <p className="error" role="alert">
+          {fallo}
+        </p>
+      )}
+
+      <section className="seccion">
+        <h2>Acceso</h2>
+        <label className="ajuste">
+          <span>
+            <strong>Cualquiera puede crear una cuenta</strong>
+            <small>Si lo apagas, solo entran las cuentas que ya existen.</small>
+          </span>
+          <input
+            type="checkbox"
+            className="interruptor"
+            checked={datos.ajustes.registroAbierto}
+            onChange={(e) => cambiarAjuste({ registroAbierto: e.target.checked })}
+          />
+        </label>
+        <label className="ajuste">
+          <span>
+            <strong>Pedir que confirmen su correo</strong>
+            <small>
+              {datos.hayServidorCorreo
+                ? 'Reciben un enlace antes de poder entrar.'
+                : 'Para activarlo, configura SMTP_URL en el servidor.'}
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            className="interruptor"
+            checked={datos.hayServidorCorreo && datos.ajustes.verificarCorreo}
+            disabled={!datos.hayServidorCorreo}
+            onChange={(e) => cambiarAjuste({ verificarCorreo: e.target.checked })}
+          />
+        </label>
+      </section>
+
+      <section className="seccion">
+        <h2>
+          Cuentas <span className="cuenta-total">{datos.cuentas.length}</span>
+        </h2>
+        <div className="desplazable">
+          <table>
+            <thead>
+              <tr>
+                <th>Cuenta</th>
+                <th>Proyectos</th>
+                <th>Desde</th>
+                <th>
+                  <span className="oculto">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {datos.cuentas.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <div className="cuenta">
+                      <Inicial nombre={c.nombre} />
+                      <span>
+                        <strong>{c.nombre}</strong>
+                        {c.esAdministrador && <span className="insignia">Administra</span>}
+                        {datos.hayServidorCorreo && !c.correoVerificado && (
+                          <span className="insignia">Sin confirmar</span>
+                        )}
+                        <small>{c.correo}</small>
+                      </span>
+                    </div>
+                  </td>
+                  <td>{c.proyectos}</td>
+                  <td>{fecha(c.fechaCreacion)}</td>
+                  <td>
+                    <div className="acciones">
+                      <button
+                        type="button"
+                        className="boton boton-suave"
+                        title="Crea un enlace para que elija otra contraseña"
+                        onClick={() => crearEnlace(c)}
+                      >
+                        <KeyRound />
+                        Enlace de contraseña
+                      </button>
+                      <button
+                        type="button"
+                        className="boton boton-suave"
+                        onClick={() => cambiarRol(c)}
+                      >
+                        {c.esAdministrador ? <ShieldMinus /> : <ShieldPlus />}
+                        {c.esAdministrador ? 'Quitar administración' : 'Dar administración'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {enlace && (
+        <Dialogo titulo={`Enlace para ${enlace.nombre}`} cerrar={() => setEnlace(null)}>
+          <p>
+            Entrégalo solo a esa persona: permite elegir otra contraseña. Sirve una vez y vence en
+            24 horas.
+          </p>
+          <input
+            aria-label="Enlace"
+            readOnly
+            value={enlace.url}
+            onFocus={(e) => e.target.select()}
+          />
+          <div className="acciones">
+            <button type="button" className="boton boton-principal" onClick={() => setEnlace(null)}>
+              Listo
+            </button>
+          </div>
+        </Dialogo>
+      )}
+    </>
+  );
+}

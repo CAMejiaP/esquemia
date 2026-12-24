@@ -1,0 +1,38 @@
+import { X } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
+
+interface Props {
+  titulo: string;
+  cerrar: () => void;
+  ancho?: boolean;
+  children: ReactNode;
+}
+
+/** Se muestra mientras está montado. */
+export function Dialogo({ titulo, cerrar, ancho, children }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const dialogo = ref.current;
+    dialogo?.showModal();
+    return () => dialogo?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      className={ancho ? 'dialogo-ancho' : undefined}
+      onCancel={(evento) => {
+        evento.preventDefault();
+        cerrar();
+      }}
+    >
+      <h2 id={id}>{titulo}</h2>
+      {children}
+      {/* Va al final para que el foco empiece en el contenido, aunque se vea arriba. */}
+      <button type="button" className="boton-icono" aria-label="Cerrar" onClick={cerrar}>
+        <X />
+      </button>
+    </dialog>
+  );
+}
