@@ -2,6 +2,8 @@
 
 Herramienta web autoalojada y de código abierto para diseñar bases de datos en un diagrama y exportar el script que las crea, para MySQL o MongoDB.
 
+[Página de Esquemia](https://camejiap.github.io/esquemia/) · [Instalar](#instalar) · [Donar](https://ko-fi.com/esquemia)
+
 ![Editor de Esquemia con el diagrama de una tienda](docs/editor.png)
 
 - **Todo se dibuja:** creas tablas o colecciones y arrastras de un campo a otro para relacionarlos. La clave foránea, su tipo y su índice se crean solos. En MongoDB eliges entre guardar una referencia o embeber un documento en otro.
@@ -27,6 +29,10 @@ La [guía de instalación](docs/instalacion.md) explica cómo configurarla, abri
 ## Colaborar
 
 Lee [CONTRIBUTING.md](CONTRIBUTING.md) para preparar el proyecto y enviar cambios.
+
+## Apoyar
+
+Esquemia es gratis. Si te sirve, puedes [donar en Ko-fi](https://ko-fi.com/esquemia).
 
 ## Licencia
 
