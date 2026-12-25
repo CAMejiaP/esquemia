@@ -1,7 +1,13 @@
 import type { ContenidoDiagrama, Relacion } from './diagrama.ts';
 import { tr } from './idioma.ts';
 import { borrarRelacion, cambiarCampo } from './operaciones.ts';
-import { BYTES_NOMBRE_ORACLE, defectoOracle, guardadoOracle, nombreOracle } from './oracle.ts';
+import {
+  BYTES_NOMBRE_ORACLE,
+  defectoOracle,
+  guardadoOracle,
+  nombreOracle,
+  tipoOracle,
+} from './oracle.ts';
 import { type Problema, repetidos } from './problema.ts';
 import { type ReglasRevision, revisarComun } from './revision-comun.ts';
 import { bytesOracle, TIPOS_ORACLE } from './tipos-oracle.ts';
@@ -51,11 +57,14 @@ function propio(contenido: ContenidoDiagrama, agregar: (p: Problema) => void): v
       });
     }
     const sola = t.campos.find((c) => campoPostgres(c).actualizar);
-    if (sola && guardadoOracle(t.nombre) === 'TIMESTAMP') {
+    // Dentro del disparador, el tipo del campo se confundiría con la tabla.
+    const guardado = guardadoOracle(t.nombre);
+    const comoSuTipo = t.campos.some((c) => tipoOracle(c).replace(/\([^)]*\)/, '') === guardado);
+    if (sola && comoSuTipo) {
       agregar({
         nivel: 'error',
         mensaje: tr(
-          '{tabla}.{campo} no puede actualizarse sola: Oracle no admite disparadores en una tabla llamada TIMESTAMP.',
+          '{tabla}.{campo} no puede actualizarse sola: Oracle no admite disparadores en una tabla que se llama como el tipo de uno de sus campos.',
           { tabla: t.nombre, campo: sola.nombre },
         ),
         tabla: t.id,

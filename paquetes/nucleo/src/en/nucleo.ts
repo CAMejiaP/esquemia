@@ -32,8 +32,8 @@ export const nucleo = {
     'Before {motor} {version}, only the first required TIMESTAMP of a table can go without a default value: {campos}.',
   '{tabla}.{campo} no puede actualizarse sola: en un disparador de SQL Server, {tabla} son las filas que cambiaron.':
     '{tabla}.{campo} cannot update itself: in a SQL Server trigger, {tabla} means the rows that changed.',
-  '{tabla}.{campo} no puede actualizarse sola: Oracle no admite disparadores en una tabla llamada TIMESTAMP.':
-    '{tabla}.{campo} cannot update itself: Oracle does not allow triggers on a table called TIMESTAMP.',
+  '{tabla}.{campo} no puede actualizarse sola: Oracle no admite disparadores en una tabla que se llama como el tipo de uno de sus campos.':
+    '{tabla}.{campo} cannot update itself: Oracle does not allow triggers on a table named after the type of one of its columns.',
   '{origen} → {destino}: ya hay otra relación con los mismos campos.':
     '{origen} → {destino}: there is already another relationship with the same fields.',
   '{tabla}: la restricción {nombre} no puede empezar con #.':

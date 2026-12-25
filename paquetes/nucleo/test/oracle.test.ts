@@ -66,6 +66,10 @@ const DATOS: Datos = {
 };
 
 const VALIDOS: Record<string, ContenidoDiagrama> = {
+  'fecha que se actualiza en una tabla llamada como otro tipo': conCampo(
+    { tipo: 'TIMESTAMP WITH TIME ZONE', parametros: '3', postgres: actualizar },
+    conTablas('timestamp'),
+  ),
   ...casosValidos('oracle', DATOS),
   'muchas cascadas a la misma tabla': (() => {
     let c = conTablas('a', 'b', 'c');
@@ -149,9 +153,13 @@ const INVALIDOS: Record<string, ContenidoDiagrama> = {
     '9n > 0',
   ),
   'tipo donde iría un campo': conCheck(conTablas('a'), 'number IS NULL'),
-  'fecha que se actualiza en una tabla llamada timestamp': conCampo(
-    { tipo: 'DATE', postgres: actualizar },
+  'fecha que se actualiza en una tabla llamada como su tipo': conCampo(
+    { tipo: 'TIMESTAMP', postgres: actualizar },
     conTablas('timestamp'),
+  ),
+  'fecha que se actualiza en una tabla llamada como la clave': conCampo(
+    { tipo: 'DATE', postgres: actualizar },
+    conTablas('NUMBER'),
   ),
   'dos autoincrementos': (() => {
     const c = conCampo(DATOS.entero);
@@ -218,6 +226,15 @@ BEGIN
 END;
 /
 `);
+});
+
+test('los mensajes no dejan ningún hueco sin llenar', () => {
+  const malos = DEFECTOS_MALOS.map(([campo, porDefecto]) =>
+    conCampo({ ...campo, porDefecto }, conTablas('a')),
+  );
+  for (const c of [...Object.values(INVALIDOS), ...malos]) {
+    for (const { mensaje } of revisarOracle(c)) expect(mensaje).not.toMatch(/\{\w+\}|undefined/);
+  }
 });
 
 test.each([...Object.entries(VALIDOS), ...plantillas])('sin errores: %s', (_, c) => {
