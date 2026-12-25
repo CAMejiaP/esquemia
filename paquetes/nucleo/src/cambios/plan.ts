@@ -31,7 +31,7 @@ export interface Quitar {
 export interface Poner {
   pieza: Pieza;
   nombre: string;
-  /** Estaba igual en la base: no puede fallar por las filas. */
+  /** Las filas de la base ya cumplen lo que pide: no puede fallar por ellas. */
   vuelve: boolean;
 }
 
@@ -69,6 +69,11 @@ export class Plan {
   readonly foraneasPoner: Poner[] = [];
   readonly advertencias: Advertencia[] = [];
   readonly usados: string[];
+  /**
+   * Lo que ya no está en el diagrama sigue en la base hasta que la persona lo borre. Si otra cosa
+   * necesita su nombre, se le pone este.
+   */
+  readonly apartados = new Map<string, string>();
   /** Cada campo que cambia, por su id. */
   readonly tocados: Map<string, CambioCampo>;
   readonly cmp: Comparacion;
@@ -96,7 +101,44 @@ export class Plan {
     );
     this.tablas = cmp.comunes.map((cambio) => this.#planear(cambio));
     this.#planearForaneas();
+    this.#apartar(cmp.borradas, this.despues.tablas, []);
+    for (const { antes, despues, quitados } of cmp.comunes) {
+      this.#apartar(quitados, despues.campos, antes.campos);
+    }
   }
+
+  #apartar(
+    sobran: { id: string; nombre: string }[],
+    quedan: { nombre: string }[],
+    habia: { nombre: string }[],
+  ) {
+    const clave = this.#reglas.clave ?? ((x: string) => x.toLowerCase());
+    const tomados = new Set(quedan.map((x) => clave(x.nombre)));
+    this.usados.push(...habia.map((x) => x.nombre));
+    for (const { id, nombre } of sobran) {
+      if (tomados.has(clave(nombre))) this.apartados.set(id, this.nombreNuevo(nombre, 'antes'));
+    }
+  }
+
+  /** Cómo se llama al final algo que ya no está en el diagrama. */
+  nombreDe = (x: { id: string; nombre: string }) => this.apartados.get(x.id) ?? x.nombre;
+
+  /** Los nombres que cambian en una tabla, en un orden en que nunca coinciden dos. */
+  renombresCampos = ({ campos, quitados }: CambioTabla) =>
+    this.renombres([
+      ...quitados.map((c) => ({ de: c.nombre, a: this.nombreDe(c) })).filter((x) => x.de !== x.a),
+      ...campos.filter((c) => c.nombre).map((c) => ({ de: c.antes.nombre, a: c.despues.nombre })),
+    ]);
+
+  renombresTablas = () =>
+    this.renombres([
+      ...this.cmp.borradas
+        .map((t) => ({ de: t.nombre, a: this.nombreDe(t) }))
+        .filter((x) => x.de !== x.a),
+      ...this.cmp.comunes
+        .filter((c) => c.nombre)
+        .map((c) => ({ de: c.antes.nombre, a: c.despues.nombre })),
+    ]);
 
   tablaAntes = (id: string) => this.antes.tablas.find((t) => t.id === id);
   tablaDespues = (id: string) => this.despues.tablas.find((t) => t.id === id);
@@ -154,7 +196,7 @@ export class Plan {
     const poner = [
       ...cambio.poner
         .filter((p) => !esFk(p))
-        .map((pieza) => ({ pieza, nombre: pieza.nombre, vuelve: false })),
+        .map((pieza) => ({ pieza, nombre: pieza.nombre, vuelve: yaEstaba(cambio, pieza) })),
       ...estorban.map(({ vieja, nueva }) => ({
         pieza: nueva,
         nombre: nueva.nombre || (nombresReales(this.cmp.foto.reales, vieja.llave)[0] ?? ''),
@@ -200,7 +242,16 @@ export class Plan {
       for (const p of cambio.quitar)
         if (p.clase === 'fk') this.foraneasQuitar.push(...this.#quitar(p));
       for (const pieza of cambio.poner) {
-        if (pieza.clase === 'fk') this.foraneasPoner.push({ pieza, nombre: '', vuelve: false });
+        if (pieza.clase !== 'fk') continue;
+        // Si solo cambia lo que pasa al borrar o al actualizar, las filas ya la cumplen.
+        const unidos = (c: ContenidoDiagrama) => {
+          const r = c.relaciones.find((x) => x.id === pieza.elemento.id);
+          return r && JSON.stringify([r.destino, r.pares.map((p) => `${p.origen}>${p.destino}`)]);
+        };
+        const vuelve =
+          cambio.quitar.some((p) => p.llave === pieza.llave) &&
+          unidos(this.antes) === unidos(this.despues);
+        this.foraneasPoner.push({ pieza, nombre: '', vuelve });
       }
       for (const { vieja, nueva } of cambio.iguales) {
         if (vieja.clase !== 'fk' || !estorba(vieja)) continue;
@@ -247,7 +298,8 @@ export class Plan {
   }
 
   /** Cambia nombres de tablas o campos sin que dos coincidan a mitad de camino. */
-  renombres(pares: { de: string; a: string }[], clave = (x: string) => x.toLowerCase()) {
+  renombres(pares: { de: string; a: string }[]) {
+    const clave = this.#reglas.clave ?? ((x: string) => x.toLowerCase());
     const pendientes = pares.map((p) => ({ ...p }));
     const pasos: { de: string; a: string }[] = [];
     while (pendientes.length) {
@@ -397,6 +449,16 @@ export class Plan {
   #revisarOtros() {
     const { reales } = this.cmp.foto;
     for (const { antes, campos } of this.tablas.map((p) => p.cambio)) {
+      const calculado = antes.campos.find((c) => reales.calculados.includes(c.id));
+      const cambian = campos.some((c) => c.antes !== calculado && (c.nombre || c.tipo));
+      if (calculado && cambian) {
+        this.advertir(
+          tr(
+            '{campo} lo calcula la base a partir de otros campos. Si usa alguno de los que cambian, el script puede fallar.',
+            { campo: `${antes.nombre}.${calculado.nombre}` },
+          ),
+        );
+      }
       for (const c of campos) {
         if (reales.calculados.includes(c.antes.id)) {
           this.advertir(
@@ -442,7 +504,7 @@ export class Plan {
           this.advertir(
             tr(
               '{campo} ya no está en el diagrama, pero en la base sigue siendo obligatorio: hasta que lo borres, no se podrán agregar filas sin él.',
-              { campo: `${cambio.antes.nombre}.${c.nombre}` },
+              { campo: `${cambio.despues.nombre}.${this.nombreDe(c)}` },
             ),
           );
         }
@@ -480,6 +542,17 @@ export class Plan {
 
   lista = (t: Tabla, ids: string[]) => listaDe(this.#reglas.nombrar, this.nombresDe(t, ids));
 }
+
+/** Si lo que había en la base ya obligaba a lo mismo. */
+const yaEstaba = ({ quitar }: CambioTabla, nueva: Pieza) => {
+  const unica = (p: Pieza) => p.clase === 'pk' || p.clase === 'unico';
+  if (!unica(nueva)) return quitar.some((p) => p.firma === nueva.firma);
+  const sinCondicion = quitar.filter((p) => unica(p) && !conDonde(p));
+  return sinCondicion.some((p) => p.campos.every((id) => nueva.campos.includes(id)));
+};
+
+/** Un único que solo mira algunas filas deja repetir las demás. */
+const conDonde = (p: Pieza) => p.clase === 'unico' && JSON.parse(p.firma)[3] !== '';
 
 /** Cada línea detrás de `--`, para que ningún nombre raro se ejecute. */
 export const comentar = (texto: string) =>

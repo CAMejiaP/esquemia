@@ -221,6 +221,13 @@ export function cambiosDe(motor: MotorSql): Record<string, Cambio> {
     'campo borrado': borrarCampo(a, 'cli', de('cli', 'alta')),
     'campo con valor por defecto borrado': borrarCampo(a, 'cli', de('cli', 'nombre')),
     'campo de una relación borrado': borrarCampo(a, 'ped', de('ped', fk)),
+    'campo con el nombre de uno borrado': cambiarCampo(
+      borrarCampo(a, 'cli', de('cli', 'notas')),
+      'cli',
+      de('cli', 'nombre'),
+      { nombre: 'notas' },
+    ),
+    'tabla con el nombre de una borrada': renombrarTabla(borrarNodos(a, ['ped']), 'cli', 'pedido'),
     'deja de ser único': con('cli', 'codigo', { unico: false }),
     'pasa a ser único': con('cli', 'alta', { unico: true }),
     'índice con otro nombre': cambiarTabla(a, 'cli', {
@@ -361,3 +368,13 @@ export const filaDe = (motor: Motor, t: Tabla, n: number, nombrar: (x: string) =
   );
   return `INSERT INTO ${nombrar(t.nombre)} (${campos.map((c) => nombrar(c.nombre)).join(', ')}) VALUES (${campos.map((c) => valorDe(motor, c, n)).join(', ')})`;
 };
+
+/** Cambia campos buscándolos por su nombre: `tabla.campo`. */
+export const cambiando =
+  (cambios: Record<string, Partial<Campo>>) =>
+  (c: ContenidoDiagrama): ContenidoDiagrama =>
+    Object.entries(cambios).reduce((d, [ruta, datos]) => {
+      const [t = '', nombre = ''] = ruta.split('.');
+      const id = c.tablas.find((x) => x.nombre === t)?.id ?? '';
+      return cambiarCampo(d, id, campo(c, id, nombre).id, datos);
+    }, c);

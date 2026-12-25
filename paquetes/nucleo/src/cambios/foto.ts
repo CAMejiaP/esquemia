@@ -69,6 +69,8 @@ export const fotoBase = z.object({
   esquema: z.string().max(300),
   /** El servidor guarda los nombres de tablas en minúsculas (MySQL en Windows, por ejemplo). */
   tablasEnMinusculas: z.boolean().optional(),
+  /** Es un MySQL viejo, que acepta las condiciones (CHECK) y no las guarda. */
+  sinCondiciones: z.boolean().optional(),
   fecha: z.string().max(40),
 });
 export type FotoBase = z.infer<typeof fotoBase>;

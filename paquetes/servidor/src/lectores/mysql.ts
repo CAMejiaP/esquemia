@@ -49,7 +49,9 @@ export async function leerMysql(
         await conexion.query('SET SESSION TRANSACTION READ ONLY');
         await conexion.query("SET SESSION sql_mode = '', sql_quote_show_create = 1");
       });
-    const [ajustes] = await consultar('SELECT @@lower_case_table_names AS minusculas');
+    const [ajustes] = await consultar(
+      'SELECT @@lower_case_table_names AS minusculas, VERSION() AS version',
+    );
     const objetos = await consultar(
       `SELECT TABLE_NAME AS nombre, TABLE_TYPE AS tipo FROM information_schema.TABLES
        WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`,
@@ -84,8 +86,15 @@ export async function leerMysql(
       base: d.base,
       esquema: '',
       tablasEnMinusculas: Number(ajustes?.minusculas) === 1,
+      sinCondiciones: d.motor === 'mysql' && anteriorA(ajustes?.version ?? '', [8, 0, 16]),
     };
   } finally {
     conexion.destroy();
   }
+}
+
+function anteriorA(version: string, minima: number[]): boolean {
+  const partes = version.split(/[^\d]+/).map(Number);
+  const i = minima.findIndex((x, i) => (partes[i] ?? 0) !== x);
+  return i >= 0 && (partes[i] ?? 0) < (minima[i] ?? 0);
 }

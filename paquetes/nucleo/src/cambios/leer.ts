@@ -1,5 +1,6 @@
 import type { Lectura, PiezaSqlite } from '../conexion.ts';
 import { type ContenidoDiagrama, diagramaVacio } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
 import { importarSql } from '../importar/sql.ts';
 import type { Motor } from '../motor.ts';
 import { alinear } from './alinear.ts';
@@ -23,11 +24,21 @@ export function fotoDe(
   const foto: FotoBase = {
     contenido,
     reales,
-    avisos,
+    avisos: lectura.sinCondiciones
+      ? [
+          ...avisos,
+          {
+            mensaje: tr(
+              'Esta versión de MySQL acepta las condiciones (CHECK), pero no las guarda: no se comparan.',
+            ),
+          },
+        ]
+      : avisos,
     origen,
     base: lectura.base,
     esquema: lectura.esquema,
     ...(lectura.tablasEnMinusculas && { tablasEnMinusculas: true }),
+    ...(lectura.sinCondiciones && { sinCondiciones: true }),
     fecha: new Date().toISOString(),
   };
   return alinear(foto, diagrama, anterior?.contenido ?? null, motor);

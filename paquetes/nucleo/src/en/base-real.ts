@@ -101,12 +101,16 @@ export const baseReal = {
     '{campo} changes type: check that its values fit in the new one.',
   '{campo} lo calcula la base. El script no lo cambia: hazlo a mano.':
     '{campo} is computed by the database. The script does not change it: do it by hand.',
+  '{campo} lo calcula la base a partir de otros campos. Si usa alguno de los que cambian, el script puede fallar.':
+    '{campo} is computed by the database from other fields. If it uses one of those that change, the script may fail.',
   'El índice {indice} vuelve sin {detalle}, que Esquemia no guarda.':
     'The index {indice} comes back without {detalle}, which Esquemia does not keep.',
   'La base tiene vistas, funciones o triggers que Esquemia no dibuja ({nombres}). Revisa si usan algo de lo que cambia.':
     'The database has views, functions or triggers that Esquemia does not draw ({nombres}). Check whether they use anything that changes.',
   '{campo} ya no está en el diagrama, pero en la base sigue siendo obligatorio: hasta que lo borres, no se podrán agregar filas sin él.':
     '{campo} is no longer in the diagram, but it is still required in the database: until you delete it, no rows can be added without it.',
+  'Esta versión de MySQL acepta las condiciones (CHECK), pero no las guarda: no se comparan.':
+    'This MySQL version accepts conditions (CHECK) but does not store them: they are not compared.',
   'Cambios para {base}': 'Changes for {base}',
   'Revisa este script y prueba primero en una copia de la base.':
     'Review this script and try it first on a copy of the database.',

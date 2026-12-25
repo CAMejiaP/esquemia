@@ -61,7 +61,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
   };
 
   const alterar = ({ cambio, quitar, poner }: PlanTabla): string => {
-    const { despues, agregados, campos, renombrar } = cambio;
+    const { despues, agregados, quitados, campos, renombrar } = cambio;
     const principales: string[] = [];
     const lineas = principales;
     const despuesDeLlenar: string[] = [];
@@ -75,8 +75,14 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     for (const c of campos) {
       const [viejo, nuevo] = [nombreMysql(c.antes.nombre), nombreMysql(c.despues.nombre)];
       if (reales.calculados.includes(c.antes.id)) {
-        if (c.nombre) lineas.push(`RENAME COLUMN ${viejo} TO ${nuevo}`);
+        // El MySQL que no guarda las condiciones tampoco puede cambiarle el nombre así.
+        if (c.nombre && !foto.sinCondiciones) lineas.push(`RENAME COLUMN ${viejo} TO ${nuevo}`);
       } else lineas.push(`CHANGE COLUMN ${viejo} ${definicion(c.despues, c.antes)}`);
+    }
+    for (const c of quitados) {
+      const nombre = plan.nombreDe(c);
+      if (nombre === c.nombre) continue;
+      lineas.push(`CHANGE COLUMN ${nombreMysql(c.nombre)} ${definicion({ ...c, nombre }, c)}`);
     }
     for (const c of agregados) {
       const anterior = despues.campos[despues.campos.indexOf(c) - 1];
@@ -153,9 +159,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
         ),
     ),
   ];
-  const nombres = plan.renombres(
-    cmp.cambiadas.filter((c) => c.nombre).map((c) => ({ de: c.antes.nombre, a: c.despues.nombre })),
-  );
+  const nombres = plan.renombresTablas();
   if (nombres.length) {
     partes.push(
       `RENAME TABLE ${nombres.map((x) => `${nombreMysql(x.de)} TO ${nombreMysql(x.a)}`).join(', ')};`,
@@ -175,7 +179,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     ...plan.tablas.flatMap(({ cambio: c }) =>
       c.quitados.length
         ? [
-            `ALTER TABLE ${nombreMysql(c.despues.nombre)} ${c.quitados.map((x) => `DROP COLUMN ${nombreMysql(x.nombre)}`).join(', ')};`,
+            `ALTER TABLE ${nombreMysql(c.despues.nombre)} ${c.quitados.map((x) => `DROP COLUMN ${nombreMysql(plan.nombreDe(x))}`).join(', ')};`,
           ]
         : [],
     ),
@@ -183,7 +187,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     ...(cmp.borradas.length
       ? [
           'SET FOREIGN_KEY_CHECKS = 0;',
-          `DROP TABLE ${cmp.borradas.map((t) => nombreMysql(t.nombre)).join(', ')};`,
+          `DROP TABLE ${cmp.borradas.map((t) => nombreMysql(plan.nombreDe(t))).join(', ')};`,
           'SET FOREIGN_KEY_CHECKS = 1;',
         ]
       : []),

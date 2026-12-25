@@ -5,6 +5,7 @@ import {
   contenidoDiagrama,
   defectoCanonico,
   defectoDe,
+  diagramaVacio,
   type FotoBase,
   generarCambios,
   type MotorConConexion,
@@ -180,75 +181,108 @@ const activar = (script: string) => {
 };
 
 /**
- * Una base con filas, creada con el primer diagrama, tiene que quedar como el segundo sin perder
- * ninguna. Solo se admite que el script falle por las filas si antes lo avisó.
+ * Una base con filas tiene que quedar como el diagrama sin perder ninguna. Solo se admite que el
+ * script falle por las filas si antes lo avisó.
  */
+async function comprobarCambios(
+  motor: MotorSql & MotorConConexion,
+  direccion: string,
+  crear: (base: BaseDePaso) => Promise<void>,
+  antes: ContenidoDiagrama | null,
+  cambiar: (c: ContenidoDiagrama) => ContenidoDiagrama,
+) {
+  await enBaseDePaso(motor, direccion, async (base) => {
+    await crear(base);
+    const primera = await leerFoto(motor, base, antes ?? diagramaVacio(motor));
+    const partida = antes ?? primera.contenido;
+    const despues = cambiar(partida);
+    await llenar(motor, base, partida);
+    const foto = await leerFoto(motor, base, despues, primera);
+    const filas = new Map<string, Record<string, string>[]>();
+    for (const t of foto.contenido.tablas) filas.set(t.id, await filasDe(motor, base, t));
+
+    const { script, advertencias } = generarCambios(motor, foto, despues);
+    try {
+      await correr(base, script);
+    } catch (e) {
+      if (!advertencias.length) throw new Error(`${(e as Error).message}\n${script}`);
+      // Era por las filas: sin ellas tiene que funcionar.
+      await enBaseDePaso(motor, direccion, async (vacia) => {
+        await crear(vacia);
+        const suya = await leerFoto(motor, vacia, despues, primera);
+        const otro = generarCambios(motor, suya, despues).script;
+        await correr(vacia, otro).catch((e) => {
+          throw new Error(`Sin filas: ${e.message}\n${otro}`);
+        });
+        await comprobar(vacia, suya, otro);
+      });
+      return;
+    }
+    await comprobar(base, foto, script);
+
+    async function comprobar(donde: BaseDePaso, inicial: FotoBase, script: string) {
+      const nueva = await leerFoto(motor, donde, despues, { ...inicial, contenido: despues });
+      const falta = resumir(comparar(motor, nueva, despues)).filter((x) => !/^- |^.+ - \w/.test(x));
+      expect(falta, script).toEqual([]);
+      if (donde === base) {
+        for (const t of nueva.contenido.tablas) {
+          const suyas = filas.get(t.id);
+          if (!suyas) continue;
+          const ahora = await filasDe(motor, donde, t);
+          expect(ahora.length, `${t.nombre}\n${script}`).toBe(suyas.length);
+          const viejos = foto.contenido.tablas.find((x) => x.id === t.id)?.campos ?? [];
+          for (const c of viejos) {
+            const otro = t.campos.find((x) => x.id === c.id);
+            if (!otro || tipoCanonico(motor, otro) !== tipoCanonico(motor, c)) continue;
+            const valores = (x: typeof ahora) => x.map((f) => f[c.id]).sort();
+            expect(valores(ahora), `${t.nombre}.${c.nombre}\n${script}`).toEqual(valores(suyas));
+          }
+        }
+      }
+      await correr(donde, activar(script)).catch((e) => {
+        throw new Error(`Al borrar: ${e.message}\n${script}`);
+      });
+      const final = await leerFoto(motor, donde, despues, nueva);
+      expect(resumir(comparar(motor, final, despues)), script).toEqual([]);
+      expect(generarCambios(motor, final, despues).script).toBe('');
+    }
+  });
+}
+
+/** De un diagrama a otro. */
 export function probarCambios(
   motor: MotorSql & MotorConConexion,
   direcciones: string[],
   casos: Record<string, Cambio>,
 ) {
   describe.each(direcciones)(`cambiar una base de ${motor}: %s`, (direccion) => {
-    test.each(Object.entries(casos))('%s', { timeout: 60_000 }, async (_, [a, b]) => {
+    test.for(Object.entries(casos))('%s', { timeout: 60_000 }, async ([, [a, b]], { skip }) => {
       const [antes, despues] = [sinCrearBase(a), sinCrearBase(b)];
-      await enBaseDePaso(motor, direccion, async (base) => {
+      const crear = async (base: BaseDePaso) => {
         if (antes.tablas.length) await crearDiagrama(motor, base, antes);
-        await llenar(motor, base, antes);
-        const primera = await leerFoto(motor, base, antes);
-        const foto = await leerFoto(motor, base, despues, primera);
-        const filas = new Map<string, Record<string, string>[]>();
-        for (const t of foto.contenido.tablas) filas.set(t.id, await filasDe(motor, base, t));
-
-        const { script, advertencias } = generarCambios(motor, foto, despues);
-        try {
-          await correr(base, script);
-        } catch (e) {
-          if (!advertencias.length) throw new Error(`${(e as Error).message}\n${script}`);
-          // Era por las filas: sin ellas tiene que funcionar.
-          await enBaseDePaso(motor, direccion, async (vacia) => {
-            await crearDiagrama(motor, vacia, antes);
-            const suya = await leerFoto(motor, vacia, despues, primera);
-            const otro = generarCambios(motor, suya, despues).script;
-            await correr(vacia, otro).catch((e) => {
-              throw new Error(`Sin filas: ${e.message}\n${otro}`);
-            });
-            await comprobar(vacia, suya, otro);
-          });
-          return;
-        }
-        await comprobar(base, foto, script);
-
-        async function comprobar(donde: BaseDePaso, inicial: FotoBase, script: string) {
-          const nueva = await leerFoto(motor, donde, despues, { ...inicial, contenido: despues });
-          const falta = resumir(comparar(motor, nueva, despues)).filter(
-            (x) => !/^- |^.+ - \w/.test(x),
+      };
+      await comprobarCambios(motor, direccion, crear, antes, () => despues).catch(async (e) => {
+        // Algunas versiones no tienen algún tipo o función: ahí tampoco se podría crear de cero.
+        for (const c of [antes, despues].filter((c) => c.tablas.length)) {
+          await enBaseDePaso(motor, direccion, (base) => crearDiagrama(motor, base, c)).catch(
+            (e: Error) => skip(e.message),
           );
-          expect(falta, script).toEqual([]);
-          if (donde === base) {
-            for (const t of nueva.contenido.tablas) {
-              const suyas = filas.get(t.id);
-              if (!suyas) continue;
-              const ahora = await filasDe(motor, donde, t);
-              expect(ahora.length, `${t.nombre}\n${script}`).toBe(suyas.length);
-              const viejos = foto.contenido.tablas.find((x) => x.id === t.id)?.campos ?? [];
-              for (const c of viejos) {
-                const otro = t.campos.find((x) => x.id === c.id);
-                if (!otro || tipoCanonico(motor, otro) !== tipoCanonico(motor, c)) continue;
-                const valores = (x: typeof ahora) => x.map((f) => f[c.id]).sort();
-                expect(valores(ahora), `${t.nombre}.${c.nombre}\n${script}`).toEqual(
-                  valores(suyas),
-                );
-              }
-            }
-          }
-          await correr(donde, activar(script)).catch((e) => {
-            throw new Error(`Al borrar: ${e.message}\n${script}`);
-          });
-          const final = await leerFoto(motor, donde, despues, nueva);
-          expect(resumir(comparar(motor, final, despues)), script).toEqual([]);
-          expect(generarCambios(motor, final, despues).script).toBe('');
         }
+        throw e;
       });
+    });
+  });
+}
+
+/** De una base que no creó Esquemia a su diagrama con algún cambio. */
+export function probarCambiosDesde(
+  motor: MotorSql & MotorConConexion,
+  direcciones: string[],
+  casos: Record<string, [script: string, cambiar: (c: ContenidoDiagrama) => ContenidoDiagrama]>,
+) {
+  describe.each(direcciones)(`cambiar una base ajena de ${motor}: %s`, (direccion) => {
+    test.each(Object.entries(casos))('%s', { timeout: 60_000 }, async (_, [script, cambiar]) => {
+      await comprobarCambios(motor, direccion, (b) => b.ejecutar(script), null, cambiar);
     });
   });
 }

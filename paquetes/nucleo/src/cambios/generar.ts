@@ -4,6 +4,7 @@ import { comparar } from './comparar.ts';
 import type { FotoBase } from './foto.ts';
 import { cambiosMysql } from './mysql.ts';
 import type { ScriptCambios } from './plan.ts';
+import { cambiosPostgres } from './postgres.ts';
 
 /** El script que deja la base de la foto como el diagrama. Vacío si ya son iguales. */
 export function generarCambios(
@@ -12,5 +13,5 @@ export function generarCambios(
   contenido: ContenidoDiagrama,
 ): ScriptCambios {
   const cmp = comparar(motor, foto, contenido);
-  return cambiosMysql(cmp);
+  return motor === 'postgresql' ? cambiosPostgres(cmp) : cambiosMysql(cmp);
 }

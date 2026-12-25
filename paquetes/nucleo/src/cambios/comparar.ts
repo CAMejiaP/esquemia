@@ -163,6 +163,8 @@ export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagram
       return (campo && nombresNuevos.get(campo.id)) ?? nombre;
     };
   };
+  const guardadas = (piezas: Pieza[]) =>
+    foto.sinCondiciones ? piezas.filter((p) => p.clase !== 'check') : piezas;
   const comunes = antes.tablas.flatMap((vieja): CambioTabla[] => {
     const nueva = nuevas.get(vieja.id);
     if (!nueva) return [];
@@ -205,7 +207,7 @@ export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagram
         const suyo = otro && compararCampo(motor, c, otro, [vieja, nueva]);
         return suyo ? [suyo] : [];
       }),
-      ...compararPiezas(motor, hay, piezasDe(motor, despues, nueva), faltan, foto),
+      ...compararPiezas(motor, hay, guardadas(piezasDe(motor, despues, nueva)), faltan, foto),
     };
     return [cambio];
   });

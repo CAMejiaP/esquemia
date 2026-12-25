@@ -136,6 +136,8 @@ export type Lectura = {
   base: string;
   esquema: string;
   tablasEnMinusculas?: boolean;
+  /** Es un MySQL viejo, que acepta las condiciones (CHECK) y no las guarda. */
+  sinCondiciones?: boolean;
 } & (
   | { script: string }
   | { piezas: PiezaSqlite[] }
