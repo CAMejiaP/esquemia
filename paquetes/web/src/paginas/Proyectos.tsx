@@ -85,7 +85,7 @@ export function Proyectos() {
 
   return (
     <>
-      <div className="herramientas">
+      <div className="barra-lista">
         <h1>{tr('Proyectos')}</h1>
         {!!datos?.length && (
           <>

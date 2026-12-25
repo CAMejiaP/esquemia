@@ -176,7 +176,7 @@ function Contenido({ id }: { id: number }) {
         />
       ) : (
         <>
-          <div className="herramientas">
+          <div className="barra-lista">
             {pestanas}
             {proyecto.diagramas.length > 0 && (
               <>

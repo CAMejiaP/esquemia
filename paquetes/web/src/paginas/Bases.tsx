@@ -50,7 +50,7 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
   };
 
   if (error) return <p className="error">{error.message}</p>;
-  if (!datos) return <div className="herramientas">{pestanas}</div>;
+  if (!datos) return <div className="barra-lista">{pestanas}</div>;
   const puedeCrear = datos.puede === 'crear';
   const esDueno = proyecto.rol === 'dueno';
   const conSueltas = datos.puede !== 'ver' && sueltas.length > 0;
@@ -61,7 +61,7 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
 
   return (
     <section aria-label={tr('Bases')} className="seccion-bases">
-      <div className="herramientas">
+      <div className="barra-lista">
         {pestanas}
         {datos.conexiones.length > 0 && (
           <Busqueda

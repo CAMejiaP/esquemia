@@ -570,18 +570,18 @@ textarea {
 
 /* --- Listas por páginas --- */
 
-.herramientas {
+.barra-lista {
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
   align-items: center;
 }
 
-.herramientas > select {
+.barra-lista > select {
   width: auto;
 }
 
-.herramientas > .boton-principal {
+.barra-lista > .boton-principal {
   margin-left: auto;
 }
 

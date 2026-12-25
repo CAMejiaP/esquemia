@@ -494,9 +494,8 @@ kbd {
   padding: 0.35rem;
 }
 
-.editor .herramientas {
+.herramientas {
   display: flex;
-  flex-wrap: nowrap;
   gap: 0.15rem;
   max-width: calc(100% - 1rem);
   padding: 0.3rem;
@@ -1665,8 +1664,8 @@ kbd {
   }
 
   .editor-barra {
-    gap: 0.35rem;
-    padding: 0 0.5rem;
+    gap: 0.2rem;
+    padding: 0 0.35rem;
   }
 
   .editor-lugar :is(a, span),
@@ -1690,6 +1689,21 @@ kbd {
   .editor-acciones .boton-principal {
     position: sticky;
     right: 0;
+  }
+
+  /* Todo cabe en 360 píxeles de ancho, si no hay más gente. */
+  .editor-acciones :is(.boton, .boton-icono) {
+    gap: 0.2rem;
+    padding: 0.4rem 0.3rem;
+  }
+
+  .editor-acciones .boton-principal {
+    margin-left: 0.2rem;
+  }
+
+  .editor-acciones .icono-motor,
+  .editor-acciones .icono-motor svg {
+    max-width: 1.5rem;
   }
 
   .editor-lienzo {
@@ -1760,8 +1774,8 @@ kbd {
   .herramientas .boton {
     gap: 0.1rem;
     flex-direction: column;
-    padding: 0.3rem 0.35rem;
-    font-size: 0.76rem;
+    padding: 0.3rem 0.2rem;
+    font-size: 0.75rem;
   }
 }
 
