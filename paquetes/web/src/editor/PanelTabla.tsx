@@ -424,7 +424,7 @@ const METODOS: Record<MetodoIndice, string> = {
 };
 
 function IndicePostgres({ tablaId, indice }: { tablaId: string; indice: Indice }) {
-  const { aplicar } = useEditor();
+  const { aplicar, soloVer } = useEditor();
   const opciones = indicePostgres(indice);
   const cambiar = (datos: Partial<typeof opciones>) => (c: Parameters<typeof cambiarIndice>[0]) =>
     cambiarIndice(c, tablaId, indice.id, { postgres: { ...opciones, ...datos } });
@@ -434,6 +434,7 @@ function IndicePostgres({ tablaId, indice }: { tablaId: string; indice: Indice }
         <strong>Clase</strong>
         <select
           value={opciones.metodo}
+          disabled={soloVer}
           onChange={(e) => aplicar(cambiar({ metodo: e.target.value as MetodoIndice }))}
         >
           {Object.entries(METODOS).map(([metodo, texto]) => (
