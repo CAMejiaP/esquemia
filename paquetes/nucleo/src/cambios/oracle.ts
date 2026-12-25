@@ -17,6 +17,7 @@ import {
   tipoOracle,
 } from '../oracle.ts';
 import type { CambioCampo, Comparacion } from './comparar.ts';
+import { nombresReales } from './foto.ts';
 import { Plan, type PlanTabla, type Poner, type Quitar, type ScriptCambios } from './plan.ts';
 
 /** Los que inventa Oracle. */
@@ -81,14 +82,24 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
       if (reales.calculados.includes(c.antes.id)) return [];
       const { nombre } = c.despues;
       const defecto = clausulaDefectoOracle(c.despues);
+      // Con `CHECK (x IS NOT NULL)`, sigue siendo obligatorio hasta quitar la condición.
+      const condiciones = c.nulo && c.despues.nulo ? nombresReales(reales, `nn:${c.antes.id}`) : [];
       const partes = [
         c.tipo && tipoOracle(c.despues),
         c.defecto && (defecto || 'DEFAULT NULL'),
-        c.nulo && (c.despues.nulo ? 'NULL' : 'NOT NULL'),
+        c.nulo && !condiciones.length && (c.despues.nulo ? 'NULL' : 'NOT NULL'),
       ].filter(Boolean);
       return [
         ...(c.autoincremento ? [modificar(p.cambio.despues, nombre, 'DROP IDENTITY')] : []),
         ...(partes.length ? [modificar(p.cambio.despues, nombre, partes.join(' '))] : []),
+        ...(condiciones.length
+          ? [
+              ...condiciones.map(
+                (x) => `${enTabla(p.cambio.despues)} DROP CONSTRAINT ${nombreOracle(x)};`,
+              ),
+              siHaceFalta(modificar(p.cambio.despues, nombre, 'NULL'), 1451),
+            ]
+          : []),
       ];
     });
 

@@ -19,6 +19,7 @@ import {
   generarScript,
   juntar,
   type MotorSql,
+  type Resumen,
   relacionarTablas,
   resolverChoques,
   revisar,
@@ -212,4 +213,83 @@ test('una relación de dos campos con los pares en otro orden no pide otro índi
   });
   c = { ...c, relaciones: c.relaciones.map((r) => ({ ...r, pares: r.pares.toReversed() })) };
   expect(quedaIgual('mysql', generarScript('mysql', c), c)).toBe(true);
+});
+
+test('MySQL sin explicit_defaults_for_timestamp le pone fecha sola al primer TIMESTAMP', () => {
+  const c = conTabla('mysql', { nombre: 'a', tipo: 'TIMESTAMP', nulo: false });
+  const script =
+    'CREATE TABLE cosa (id int unsigned NOT NULL AUTO_INCREMENT, a timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (id));';
+  const foto = (fechasSolas: boolean) =>
+    fotoDe('mysql', { script, base: 'b', esquema: '', fechasSolas }, 'prueba', c);
+  expect(sinCambios(comparar('mysql', foto(true), c))).toBe(true);
+  expect(sinCambios(comparar('mysql', foto(false), c))).toBe(false);
+});
+
+test('MySQL quita los espacios al final del valor de un CHAR', () => {
+  const c = conTabla('mysql', { nombre: 'a', tipo: 'CHAR', parametros: '5', porDefecto: "'a '" });
+  const base = (x: string) =>
+    `CREATE TABLE cosa (id int unsigned NOT NULL AUTO_INCREMENT, a char(5) DEFAULT ${x}, PRIMARY KEY (id));`;
+  expect(quedaIgual('mysql', base("'a'"), c)).toBe(true);
+  expect(quedaIgual('mysql', base("'b'"), c)).toBe(false);
+});
+
+test('PostgreSQL ordena las claves y escribe los números de un jsonb a su manera', () => {
+  const porDefecto = '{"bb": 1e3, "a": [1, {}, "1e3"]}';
+  const c = conTabla('postgresql', { nombre: 'a', tipo: 'jsonb', porDefecto });
+  const base = (x: string) => generarScript('postgresql', c).replace(porDefecto, x);
+  expect(base('otro')).not.toBe(generarScript('postgresql', c));
+  expect(quedaIgual('postgresql', base('{"a": [1, {}, "1e3"], "bb": 1000}'), c)).toBe(true);
+  expect(quedaIgual('postgresql', base('{"a": [1, {}, "1000"], "bb": 1000}'), c)).toBe(false);
+});
+
+test.each<[MotorSql, Partial<Campo>, string]>([
+  ['mariadb', { tipo: 'LONGTEXT' }, 'json_valid(a)'],
+  ['sqlserver', { tipo: 'nvarchar', parametros: '1' }, "a IN ('a', 'b')"],
+  ['sqlserver', { tipo: 'nvarchar' }, 'ISJSON(a) = 1'],
+  ['oracle', { tipo: 'VARCHAR2', parametros: '1' }, "a IN ('a', 'b')"],
+  ['oracle', { tipo: 'NUMBER', parametros: '1' }, 'a IN (0, 1)'],
+])('en %s, %o con la condición %s no sale siempre distinto', (motor, datos, expresion) => {
+  const sin = conTabla(motor, { nombre: 'a', ...datos });
+  const c = conCheck(sin, expresion);
+  expect(quedaIgual(motor, generarScript(motor, c), c)).toBe(true);
+  expect(quedaIgual(motor, generarScript(motor, sin), c)).toBe(false);
+});
+
+test('Oracle: un campo que deja de ser obligatorio pierde también su condición', () => {
+  const sin = conTabla('oracle', { nombre: 'a', tipo: 'NUMBER' });
+  const con = conCheck(sin, 'a IS NOT NULL');
+  const foto = leer('oracle', generarScript('oracle', con), con);
+  expect(generarCambios('oracle', foto, sin).script).toMatch(/DROP CONSTRAINT "?ck_a"?/i);
+});
+
+test('Oracle no tiene el operador %', () => {
+  const con = (e: string) =>
+    revisar('oracle', conCheck(conTabla('oracle', { nombre: 'a', tipo: 'NUMBER' }), e));
+  expect(con('a % 2 = 0')).not.toEqual([]);
+  expect(con('MOD(a, 2) = 0')).toEqual([]);
+});
+
+test.each<[MotorSql, string, Resumen | null, string]>([
+  ['postgresql', 'text', 'sumar', 'SUM'],
+  ['sqlserver', 'nvarchar', 'promedio', 'AVG'],
+  ['oracle', 'CLOB', null, 'agrupar'],
+  ['mysql', 'VARCHAR', 'sumar', ''],
+])('la vista armada en %s con un %s y %s', (motor, tipo, resumen, aviso) => {
+  const c = conTabla(motor, { nombre: 'a', tipo, parametros: tipo === 'VARCHAR' ? '9' : '' });
+  const campos = [
+    { id: '1', campo: elCampo(c, 'a').id, alias: 'uno', resumen },
+    { id: '2', campo: elCampo(c, 'id').id, alias: 'dos', resumen: 'contar' as const },
+  ];
+  const vista = {
+    id: 'v',
+    clase: 'vista' as const,
+    nombre: 'resumen',
+    sql: '',
+    x: 0,
+    y: 0,
+    armado: { tabla: 't', uniones: [], campos, donde: '' },
+  };
+  const mensajes = revisar(motor, { ...c, objetos: [vista] }).map((p) => p.mensaje);
+  if (aviso) expect(mensajes.join()).toContain(aviso);
+  else expect(mensajes).toEqual([]);
 });

@@ -114,11 +114,11 @@ export function Colores({ nombre, valor, cambio }: PropsColores) {
     <fieldset className="colores">
       <legend className="oculto">{tr('Color')}</legend>
       {COLORES.map((color) => (
-        <label key={color} data-color={color} title={color}>
+        <label key={color} data-color={color} title={tr(color)}>
           <input
             type="radio"
             name={`color-${nombre}`}
-            aria-label={color}
+            aria-label={tr(color)}
             checked={valor === color}
             onChange={() => aplicar(cambio(color))}
           />

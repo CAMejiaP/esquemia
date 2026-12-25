@@ -133,6 +133,8 @@ export type Lectura = {
   tablasEnMinusculas?: boolean;
   /** Es un MySQL viejo, que acepta las condiciones (CHECK) y no las guarda. */
   sinCondiciones?: boolean;
+  /** Llena por su cuenta el primer TIMESTAMP obligatorio de cada tabla que no dice con qué. */
+  fechasSolas?: boolean;
   /** MySQL ni siquiera nombra las rutinas y los triggers que la cuenta no puede ver. */
   sinRutinas?: boolean;
 } & (

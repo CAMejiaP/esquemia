@@ -61,6 +61,7 @@ export const servidor = {
   'Con SMTP_URL también hacen falta URL_PUBLICA y CORREO_REMITENTE.':
     'SMTP_URL also needs URL_PUBLICA and CORREO_REMITENTE.',
   'El archivo no es una copia de Esquemia.': 'The file is not an Esquemia copy.',
+  'No hay datos de Esquemia en {carpeta}.': 'There is no Esquemia data in {carpeta}.',
   'La copia está dañada.': 'The copy is damaged.',
   'El archivo está dañado o no es una copia.': 'The file is damaged or is not a copy.',
   'Esquemia está en marcha. Detenla antes de restaurar.':
