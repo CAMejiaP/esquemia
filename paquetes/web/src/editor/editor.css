@@ -1800,7 +1800,81 @@ kbd {
   pointer-events: none;
 }
 
-/* Los círculos invitan a arrastrar, y un lector no puede. */
-.editor .solo-ver .react-flow__handle {
-  visibility: hidden;
+/* --- Otras personas en el diagrama --- */
+
+.aqui-ahora {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0 0 0 0.35rem;
+  list-style: none;
+}
+
+.aqui-ahora li {
+  margin-left: -0.35rem;
+}
+
+.aqui-ahora .inicial {
+  width: 1.7rem;
+  height: 1.7rem;
+  color: var(--hoja);
+  background: var(--color-tabla, var(--tenue));
+  border: 2px solid var(--hoja);
+}
+
+.cursor-ajeno {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  transition: transform 0.09s linear;
+}
+
+.cursor-ajeno > div {
+  display: flex;
+  align-items: start;
+  transform-origin: 0 0;
+}
+
+.cursor-ajeno svg {
+  flex: none;
+  fill: var(--color-tabla);
+  stroke: var(--hoja);
+  stroke-width: 1.5;
+}
+
+.cursor-ajeno span,
+.eleccion-ajena span {
+  max-width: 12rem;
+  padding: 0.05rem 0.45rem;
+  overflow: hidden;
+  color: var(--hoja);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--color-tabla);
+  border-radius: 5px;
+}
+
+.cursor-ajeno span {
+  margin: 0.8rem 0 0 -0.1rem;
+}
+
+.eleccion-ajena {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  pointer-events: none;
+  border: 2px solid var(--color-tabla);
+  border-radius: 10px;
+}
+
+.eleccion-ajena span {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 3px;
 }

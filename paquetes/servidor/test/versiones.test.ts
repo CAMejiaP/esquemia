@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   type ContenidoDiagrama,
+  crearId,
   crearTabla,
   diagramaVacio,
+  diferencia,
   VERSION_FORMATO,
 } from '@esquemia/nucleo';
 import Database from 'better-sqlite3';
@@ -39,14 +41,15 @@ async function abrir(plantilla = '') {
   const nuevo = { nombre: 'Ventas', motor: 'mysql', plantilla };
   const { id } = (await ana('POST', `/api/proyectos/${proyecto.id}/diagramas`, nuevo)).datos;
   const url = `/api/diagramas/${id}`;
-  let revision = 1;
+  let actual: ContenidoDiagrama = (await ana('GET', url)).datos.contenido;
   return {
     ana,
     url,
     guardar: async (contenido: ContenidoDiagrama, aparte?: boolean) => {
-      const r = await ana('PUT', `${url}/contenido`, { revision, contenido, aparte });
+      const parche = diferencia(actual, contenido);
+      const r = await ana('POST', `${url}/cambios`, { desde: 0, envio: crearId(), parche, aparte });
       expect(r.estado).toBe(200);
-      revision = r.datos.revision;
+      actual = r.datos.contenido;
     },
     versiones: async () => (await ana('GET', `${url}/versiones`)).datos,
     /** Cuántas tablas tiene cada versión, de la más reciente a la más antigua. */
@@ -96,8 +99,11 @@ test('un guardado rechazado no deja versión', async () => {
   const antes = await tablas();
   expect(antes).toHaveLength(1);
   await guardar(conTablas(9), true);
-  const viejo = { revision: 1, contenido: conTablas(1), aparte: true };
-  expect((await ana('PUT', `${url}/contenido`, viejo)).estado).toBe(409);
+  const roto = {
+    listas: { tablas: { poner: [{ valor: { id: 'x', campos: [], indices: [] }, tras: null }] } },
+  };
+  const envio = { desde: 1, envio: 'x', parche: roto, aparte: true };
+  expect((await ana('POST', `${url}/cambios`, envio)).estado).toBe(422);
   expect(await tablas()).toEqual([9, ...antes]);
 });
 

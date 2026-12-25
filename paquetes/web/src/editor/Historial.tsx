@@ -11,6 +11,7 @@ import {
   type Editor as TipoEditor,
   useEditor,
 } from './contexto.ts';
+import { Gente } from './gente.ts';
 import { Lienzo } from './Lienzo.tsx';
 
 interface Props {
@@ -149,6 +150,7 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
 }
 
 const nada = () => {};
+const SIN_GENTE = new Gente();
 
 /** El mismo lienzo del editor, sin poder cambiar nada. */
 function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
@@ -158,6 +160,8 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
       motor,
       soloVer: true,
       vistaPrevia: true,
+      pendiente: false,
+      gente: SIN_GENTE,
       contenido,
       aplicar: nada,
       terminarFusion: nada,

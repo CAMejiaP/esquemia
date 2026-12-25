@@ -219,11 +219,3 @@ export const diagramaVacio = (motor?: Motor): ContenidoDiagrama => ({
 
 export const opcionesBase = (c: ContenidoDiagrama): OpcionesBase =>
   c.base ?? { crear: false, nombre: '', intercalacion: 'utf8mb4_0900_ai_ci' };
-
-export const guardadoDiagrama = z.object({
-  /** Revisión sobre la que se hicieron los cambios. */
-  revision: z.number().int(),
-  contenido: contenidoDiagrama,
-  /** Conserva en el historial lo que había, aunque se guardara hace un momento. */
-  aparte: z.boolean().default(false),
-});

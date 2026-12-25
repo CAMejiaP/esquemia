@@ -188,30 +188,87 @@ test('deshacer, borrar y salir sin esperar no pierden cambios', async ({ page })
   await expect(nodo(page, 'autores')).toBeVisible();
 });
 
-test('dos pestañas con el mismo diagrama no se pisan', async ({ page, context }) => {
-  await abrirDiagrama(page, 'pestanas@x.com');
-  await crearTabla(page, 'primera', 50, 50);
+test('dos personas editan el mismo diagrama a la vez', async ({ page, browser }) => {
+  await abrirDiagrama(page, 'envivo@x.com');
+  await crearTabla(page, 'cliente', 60, 60);
+  await crearTabla(page, 'pedido', 500, 60);
   await guardado(page);
-  const otra = await context.newPage();
-  await otra.goto(page.url());
-  await expect(nodo(otra, 'primera')).toBeVisible();
+  const direccion = page.url();
+  const otro = await browser.newContext();
+  const beto = await otro.newPage();
+  const cuenta = { nombre: 'Beto', correo: 'beto-envivo@x.com', contrasena: 'una clave larga' };
+  expect((await beto.request.post('/api/cuenta', { data: cuenta })).status()).toBe(201);
+  const { proyecto } = await (
+    await page.request.get(direccion.replace('/diag', '/api/diag'))
+  ).json();
+  const miembros = `/api/proyectos/${proyecto.id}/miembros`;
+  const invitar = { correo: cuenta.correo, rol: 'editor' };
+  const { id } = await (await page.request.post(miembros, { data: invitar })).json();
+  await beto.goto(direccion);
 
-  await crearTabla(page, 'segunda', 400, 50);
-  await guardado(page);
-  await otra.getByRole('button', { name: 'Nueva tabla' }).click();
-  await expect(otra.getByRole('alert')).toContainText('cambió en otro lugar');
-  await otra.getByRole('button', { name: 'Abrir la otra versión' }).click();
-  await expect(nodo(otra, 'segunda')).toBeVisible();
-  await expect(nodo(otra, 'tabla')).toHaveCount(0);
+  // Se ven entre ellos, con el cursor y lo que tienen elegido.
+  await expect(page.getByRole('list', { name: 'Aquí ahora' })).toContainText('Beto');
+  await expect(beto.getByRole('list', { name: 'Aquí ahora' })).toContainText('Luis');
+  await nodo(beto, 'cliente').click({ position: { x: 60, y: 12 } });
+  await expect(page.locator('.cursor-ajeno')).toContainText('Beto');
+  await expect(page.locator('.eleccion-ajena')).toBeVisible();
 
-  await otra.getByRole('button', { name: 'Nueva tabla' }).click();
-  await guardado(otra);
-  await crearTabla(page, 'tercera', 50, 300);
-  await page.getByRole('button', { name: 'Quedarme con esta' }).click();
+  // Escriben a la vez en la misma tabla, y queda lo de los dos.
+  await nodo(page, 'cliente').click({ position: { x: 60, y: 12 } });
+  await Promise.all([
+    (async () => {
+      await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+      await page.keyboard.type('correo', { delay: 60 });
+    })(),
+    (async () => {
+      await panel(beto).getByRole('button', { name: 'Agregar campo' }).click();
+      await beto.keyboard.type('telefono', { delay: 60 });
+    })(),
+  ]);
+  for (const p of [page, beto]) {
+    await expect(nodo(p, 'cliente')).toContainText('correo');
+    await expect(nodo(p, 'cliente')).toContainText('telefono');
+    await guardado(p);
+  }
+
+  // Lo que se arrastra se ve moverse antes de soltarlo.
+  const antes = await nodo(beto, 'pedido').boundingBox();
+  await nodo(page, 'pedido').locator('strong').hover();
+  await page.mouse.down();
+  await page.mouse.move(900, 600, { steps: 10 });
+  await expect(async () => {
+    const ahora = await nodo(beto, 'pedido').boundingBox();
+    expect(ahora?.y).toBeGreaterThan((antes?.y ?? 0) + 100);
+  }).toPass();
+  await page.mouse.up();
   await guardado(page);
-  await otra.reload();
-  await expect(nodo(otra, 'tercera')).toBeVisible();
-  await expect(nodo(otra, 'tabla')).toHaveCount(0);
+
+  // Deshacer no toca lo de la otra persona.
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(async () => {
+    expect((await nodo(beto, 'pedido').boundingBox())?.y).toBeCloseTo(antes?.y ?? 0, 0);
+  }).toPass();
+  await expect(nodo(page, 'cliente')).toContainText('telefono');
+
+  // Sin conexión se sigue trabajando, y al volver se junta todo.
+  await otro.setOffline(true);
+  await crearTabla(beto, 'sin_red', 60, 500);
+  await expect(beto.getByRole('alert')).toContainText('No se pudo guardar');
+  await crearTabla(page, 'con_red', 500, 500);
+  await otro.setOffline(false);
+  await expect(nodo(page, 'sin_red')).toBeVisible({ timeout: 15_000 });
+  await expect(nodo(beto, 'con_red')).toBeVisible();
+  await expect(beto.getByRole('alert')).toHaveCount(0);
+
+  // Al pasar a lector deja de editar en el momento, y sigue viendo los cambios.
+  await page.request.patch(`${miembros}/${id}`, { data: { rol: 'lector' } });
+  await expect(beto.getByText('Solo lectura')).toBeVisible();
+  await crearTabla(page, 'ultima', 850, 60);
+  await expect(nodo(beto, 'ultima')).toBeVisible();
+  await page.request.delete(`${miembros}/${id}`);
+  await expect(beto.getByRole('alert')).toContainText('No encontrado');
+  await expect(page.getByRole('list', { name: 'Aquí ahora' })).toHaveCount(0);
+  await otro.close();
 });
 
 test('el historial guarda versiones y deja volver a una', async ({ page }) => {

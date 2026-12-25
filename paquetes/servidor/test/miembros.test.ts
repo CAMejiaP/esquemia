@@ -1,4 +1,4 @@
-import { diagramaVacio } from '@esquemia/nucleo';
+import { crearTabla, diagramaVacio, diferencia } from '@esquemia/nucleo';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts';
 
@@ -28,7 +28,8 @@ test('cada rol puede hacer lo suyo y nada más', async () => {
   const lector = (await compartir('caro@x.com', 'lector')).datos.id;
 
   const nuevo = { nombre: 'Otro', motor: 'mysql' };
-  const guardar = { revision: 1, contenido: diagramaVacio() };
+  const vacio = diagramaVacio();
+  const cambio = { desde: 1, envio: 'x', parche: diferencia(vacio, crearTabla(vacio, 1, 2)) };
   const intentos: [
     'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH',
     string,
@@ -40,7 +41,7 @@ test('cada rol puede hacer lo suyo y nada más', async () => {
     ['GET', diagrama, undefined, 200, 200],
     ['POST', `${url}/diagramas`, nuevo, 201, 403],
     ['PUT', diagrama, { nombre: 'Pedidos' }, 204, 403],
-    ['PUT', `${diagrama}/contenido`, guardar, 200, 403],
+    ['POST', `${diagrama}/cambios`, cambio, 200, 403],
     ['DELETE', diagrama, undefined, 403, 403],
     ['PUT', url, { nombre: 'Mío' }, 403, 403],
     ['DELETE', url, undefined, 403, 403],

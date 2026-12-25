@@ -27,12 +27,13 @@ export function crearEntorno({
   /** Un navegador con su propia cookie. */
   const navegador = () => {
     let cookie = '';
-    return async (method: InjectOptions['method'], url: string, payload?: object) => {
+    const pedir = async (method: InjectOptions['method'], url: string, payload?: object) => {
       const r = await app.inject({ method, url, payload, headers: cookie ? { cookie } : {} });
       const nueva = r.cookies[0];
       if (nueva) cookie = nueva.value ? `${nueva.name}=${nueva.value}` : '';
       return { estado: r.statusCode, datos: r.body ? r.json() : null, respuesta: r };
     };
+    return Object.assign(pedir, { cookie: () => cookie });
   };
 
   return {

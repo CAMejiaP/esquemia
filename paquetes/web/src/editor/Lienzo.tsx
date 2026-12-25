@@ -24,7 +24,7 @@ import {
   useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Acciones } from './Acciones.tsx';
 import { NodoArea, type NodoAreaTipo, NodoNota, type NodoNotaTipo } from './Adornos.tsx';
 import { AristaRelacion, type AristaTipo } from './AristaRelacion.tsx';
@@ -61,6 +61,8 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     contenido,
     soloVer,
     vistaPrevia = false,
+    pendiente,
+    gente,
     aplicar,
     seleccion,
     seleccionar,
@@ -71,6 +73,11 @@ export function Lienzo({ children }: { children?: ReactNode }) {
   const { screenToFlowPosition } = useReactFlow();
   // Mientras se arrastra, la posición vive aquí; al soltar pasa al diagrama como un solo cambio.
   const [arrastre, setArrastre] = useState<Record<string, Punto>>({});
+  const ajeno = useSyncExternalStore(gente.escuchar, gente.arrastre);
+  useEffect(() => {
+    // Al soltar se sigue mostrando hasta que el cambio llegue a los demás, para que no salte atrás.
+    if (Object.keys(arrastre).length || !pendiente) gente.mostrar({ arrastre });
+  }, [gente, arrastre, pendiente]);
   const [conectando, setConectando] = useState(false);
   const [medidas, setMedidas] = useState<Record<string, { width: number; height: number }>>({});
 
@@ -80,7 +87,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
 
   const comun = (x: { id: string; x: number; y: number }) => ({
     id: x.id,
-    position: arrastre[x.id] ?? { x: x.x, y: x.y },
+    position: arrastre[x.id] ?? ajeno[x.id] ?? { x: x.x, y: x.y },
     selected: seleccion.nodos.includes(x.id),
     ...(medidas[x.id] && { measured: medidas[x.id] }),
   });
@@ -294,15 +301,9 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       onEdgesChange={alCambiarAristas}
       onConnectStart={() => setConectando(true)}
       onConnectEnd={alConectar}
-      className={
-        vistaPrevia
-          ? 'solo-ver vista-previa'
-          : soloVer
-            ? 'solo-ver'
-            : conectando
-              ? 'conectando'
-              : undefined
-      }
+      className={[soloVer && 'solo-ver', vistaPrevia && 'vista-previa', conectando && 'conectando']
+        .filter(Boolean)
+        .join(' ')}
       onNodeDoubleClick={(_, nodo) => {
         if (nodo.type !== 'area') editar(nodo.id);
       }}
