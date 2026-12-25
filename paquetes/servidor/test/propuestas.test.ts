@@ -379,3 +379,11 @@ test('borrar el diagrama o la cuenta no deja nada roto', async () => {
   expect((await ana('GET', `/api/propuestas/${id}`)).estado).toBe(404);
   expect(await e.base.selectFrom('propuesta').selectAll().execute()).toEqual([]);
 });
+
+test('la propuesta toma el nombre nuevo de su diagrama', async () => {
+  const { ana, beto, diagrama } = await preparar();
+  const id = await proponer(beto, diagrama);
+  const ruta = `/api/diagramas/${diagrama}`;
+  expect((await ana('PUT', ruta, { nombre: 'Compras' })).estado).toBe(204);
+  expect((await beto('GET', `/api/diagramas/${id}`)).datos.nombre).toBe('Compras');
+});
