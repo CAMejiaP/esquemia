@@ -99,6 +99,10 @@ export function defectoCanonico(motor: MotorSql, c: Campo): string {
       .replace(/\s*([,{}])\s*/g, '$1')
       .replaceAll('"', '');
   }
+  if (/^(binary|varbinary|\w*blob|bytea)$/i.test(c.tipo)) {
+    const bytes = bytesCanonicos(motor, c.tipo, sql);
+    if (bytes !== null) return bytes;
+  }
   if (/^(bytea|varbinary|raw|blob)$/i.test(c.tipo) && /^('\\x|0x|hextoraw)/i.test(sql)) {
     return sql.toLowerCase();
   }
@@ -116,7 +120,7 @@ export function defectoCanonico(motor: MotorSql, c: Campo): string {
     }
   }
   // `2026-01-31` en un campo con hora vuelve como `2026-01-31 00:00:00`.
-  if (sinCitar !== undefined && /^\d{4}-\d\d-\d\d/.test(sinCitar)) {
+  if (sinCitar !== undefined && /^\d{4}-\d\d-\d\d/.test(sinCitar) && /date|time/i.test(c.tipo)) {
     if (c.tipo === 'timestamptz') {
       const conZona = sinCitar
         .replace(/^(\d{4}-\d\d-\d\d)$/, '$1T00:00:00')
@@ -143,6 +147,39 @@ export function defectoCanonico(motor: MotorSql, c: Campo): string {
   const limpio = (x: string) => x.replace(/\(\s*\d+\s*\)/g, '()');
   const momento = /timestamp|datetime|date|time/i.test(c.tipo) ? limpio(valor) : valor;
   return `${momento && expresionCanonica(momento, opcionesDe(motor))}${alCambiar && ' y al cambiar'}`;
+}
+
+const ESCAPES: Record<string, string> = { 0: '\0', n: '\n', r: '\r', t: '\t', b: '\b', Z: '\x1a' };
+
+/**
+ * Los bytes de un texto fijo en hexadecimal. MariaDB y PostgreSQL los devuelven así, y MySQL rellena
+ * un BINARY con ceros. Nulo si es otra cosa, como una función.
+ */
+function bytesCanonicos(motor: MotorSql, tipo: string, sql: string): string | null {
+  const deMysql = motor === 'mysql' || motor === 'mariadb';
+  if (!deMysql && motor !== 'postgresql') return null;
+  const limpio = sql.replace(/^\(+|\)+$/g, '');
+  const enHexa = (deMysql ? /^(?:x'([\da-f]*)'|0x([\da-f]+))$/i : /^'\\x([\da-f]*)'$/i).exec(
+    limpio,
+  );
+  const texto = (deMysql ? /^(?:_\w+)?'((?:[^'\\]|\\[\s\S]|'')*)'$/ : /^'((?:[^']|'')*)'$/).exec(
+    limpio,
+  );
+  let hexa = (enHexa?.[1] ?? enHexa?.[2])?.toLowerCase();
+  if (hexa === undefined && texto) {
+    const valor = (texto[1] ?? '').replaceAll("''", "'");
+    const escapado = deMysql
+      ? valor.replace(/\\([\s\S])/g, (_, x: string) => ESCAPES[x] ?? x)
+      : // PostgreSQL también admite `\\` y un byte en octal.
+        valor.replace(/\\(\\|[0-3][0-7]{2})/g, (_, x: string) =>
+          x === '\\' ? x : String.fromCharCode(Number.parseInt(x, 8)),
+        );
+    hexa = Array.from(new TextEncoder().encode(escapado), (n) =>
+      n.toString(16).padStart(2, '0'),
+    ).join('');
+  }
+  if (hexa === undefined) return null;
+  return `bytes:${/^binary$/i.test(tipo) ? hexa.replace(/(00)+$/, '') : hexa}`;
 }
 
 const SEGUNDOS: Record<string, number> = {

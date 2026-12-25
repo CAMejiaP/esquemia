@@ -1326,6 +1326,18 @@ td select + small {
   padding-left: 0.7rem;
 }
 
+/* En un teléfono el correo necesita toda la fila: el permiso va debajo. */
+@media (width < 34rem) {
+  .miembros > li {
+    grid-template-columns: minmax(0, 1fr) 2.1rem;
+    padding-block: 0.6rem;
+  }
+
+  .miembros .cuenta {
+    grid-column: 1 / -1;
+  }
+}
+
 .heredar {
   display: grid;
   gap: 0.8rem;

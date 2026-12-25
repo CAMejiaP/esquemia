@@ -1,8 +1,9 @@
 import type { ContenidoDiagrama, Relacion, Tabla } from '../diagrama.ts';
 import { indicesMongo } from '../mongo.ts';
 import type { Motor } from '../motor.ts';
+import { paresOrdenados } from '../mysql.ts';
 import { opcionesIndice } from '../operaciones-mongo.ts';
-import { recibeRelacion } from '../sqlserver.ts';
+import { recibeRelacion, sinNulos } from '../sqlserver.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
 import { clavesDe, opcionesDe } from './campos.ts';
 import { expresionCanonica } from './expresion.ts';
@@ -44,7 +45,9 @@ export function relacionesSinIndice(motor: Motor, c: ContenidoDiagrama, t: Tabla
   ];
   return c.relaciones.filter((r) => {
     if (r.origen !== t.id) return false;
-    const ids = [...new Set(r.pares.map((p) => p.origen))];
+    const destino = c.tablas.find((x) => x.id === r.destino);
+    const pares = destino ? paresOrdenados(r, destino) : r.pares;
+    const ids = [...new Set(pares.map((p) => p.origen))];
     const cubierta = cubiertos.some((campos) =>
       conOrden
         ? ids.every((id, i) => campos[i] === id)
@@ -112,7 +115,10 @@ export function piezasDe(
   }
   for (const i of t.indices) {
     const { metodo, donde } = indicePostgres(i);
-    const condicion = donde.trim() && expresion(donde);
+    const escrita = donde.trim() && expresion(donde);
+    // En SQL Server, la condición de no mirar las filas sin valor se pone sola: escribirla es igual.
+    const sola = i.unico && conCondicion(motor, c, t, i.campos) && sinNulos(c, t)(i.campos);
+    const condicion = sola && escrita === expresion(sola) ? '' : escrita;
     const firma =
       i.unico && !condicion
         ? unico(i.campos)

@@ -308,8 +308,77 @@ export function cambiosDe(motor: MotorSql): Record<string, Cambio> {
   pares.push(
     ['de todo a la vez, y de vuelta', [todo, a]],
     ['desde una base vacía', [diagramaVacio(motor), a]],
+    ...hallados(motor, a),
   );
   return Object.fromEntries(pares);
+}
+
+/** Lo que fallaba antes de la 2.1, encontrado con diagramas al azar. */
+function hallados(motor: MotorSql, a: ContenidoDiagrama): [string, Cambio][] {
+  const T = TIPOS[motor];
+  const de = (t: string, nombre: string, c = a) => campo(c, t, nombre).id;
+  const mas = (c: ContenidoDiagrama, t: string, nombre: string, datos: Partial<Campo> = {}) =>
+    agregarCampo(c, t, {
+      nombre,
+      tipo: T.entero,
+      parametros: '',
+      nulo: true,
+      porDefecto: null,
+      ...datos,
+    });
+  const condicion = (c: ContenidoDiagrama, expresion: string) =>
+    cambiarTabla(c, 'ped', { restricciones: [{ id: 'ck9', nombre: 'ck_nueve', expresion }] });
+
+  // Un índice que repite a otro.
+  let repetido = agregarIndice(a, 'cli');
+  const ultimo = tabla(repetido, 'cli').indices.at(-1)?.id ?? '';
+  repetido = cambiarIndice(repetido, 'cli', ultimo, {
+    nombre: 'ix_codigo',
+    campos: [de('cli', 'codigo')],
+    unico: true,
+  });
+
+  // Solo se numera un campo por tabla, y el borrado sigue ahí hasta que la persona lo quite.
+  const sola = borrarNodos(a, ['ped']);
+  const otraClave = mas(borrarCampo(sola, 'cli', de('cli', 'id')), 'cli', 'numero', {
+    tipo: T.largo,
+    nulo: false,
+    pk: true,
+    autoincremento: true,
+  });
+
+  const fk = tabla(a, 'ped').campos.find((c) => /cliente/.test(c.nombre))?.id ?? '';
+  const conDia = condicion(mas(a, 'ped', 'entrega', { tipo: T.dia }), 'entrega IS NOT NULL');
+  const otroNombre = (c: ContenidoDiagrama) => cambiarCampo(c, 'ped', fk, { nombre: 'comprador' });
+
+  return [
+    ...(motor === 'oracle'
+      ? []
+      : [
+          ['índice que repite un único', [repetido, mas(repetido, 'cli', 'x')]] as [string, Cambio],
+        ]),
+    ['clave numerada que se borra', [sola, borrarCampo(sola, 'cli', de('cli', 'id'))]],
+    ['otra clave numerada', [sola, otraClave]],
+    ['relación con otro nombre y campo nuevo', [a, mas(otroNombre(a), 'ped', 'x')]],
+    ['relación con otro nombre y condición sobre una fecha', [conDia, otroNombre(conDia)]],
+    [
+      'opcional que pasa a ser clave',
+      [
+        borrarCampo(sola, 'cli', de('cli', 'id')),
+        cambiarCampo(borrarCampo(sola, 'cli', de('cli', 'id')), 'cli', de('cli', 'saldo'), {
+          pk: true,
+          nulo: false,
+        }),
+      ],
+    ],
+    [
+      'condiciones al revés',
+      [
+        condicion(a, 'NOT (cantidad < 0 OR cantidad = 7)'),
+        condicion(mas(a, 'ped', 'x'), 'NOT (cantidad < 0 OR cantidad = 7)'),
+      ],
+    ],
+  ];
 }
 
 /** Entre dos diagramas que no tienen nada que ver: se empareja lo que se llame igual. */

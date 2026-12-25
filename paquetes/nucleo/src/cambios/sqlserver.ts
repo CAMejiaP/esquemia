@@ -210,12 +210,31 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     });
   };
 
+  /** Solo se numera un campo por tabla: el que se fue guarda sus valores en uno común. */
+  const soltarNumerado = ({ cambio }: PlanTabla): string[] => {
+    const { despues, agregados, quitados } = cambio;
+    const viejo = agregados.some((c) => c.autoincremento) && quitados.find((c) => c.autoincremento);
+    if (!viejo) return [];
+    const nombre = plan.nombreDe(viejo);
+    const paso = plan.nombreNuevo(nombre, 'valores');
+    const [de, a] = [nombreSqlserver(nombre), nombreSqlserver(paso)];
+    return [
+      `${enTabla(despues.nombre)} ADD ${a} ${reales.tipos[viejo.id] ?? tipoSqlserver(viejo)} NULL;`,
+      aparte(`UPDATE ${nombrarTabla(despues.nombre)} SET ${a} = ${de};`),
+      `${enTabla(despues.nombre)} DROP COLUMN ${de};`,
+      renombrar(`${conEsquema(despues.nombre)}.${a}`, nombre, 'COLUMN'),
+    ];
+  };
+
   const ponerPieza = (t: Tabla, { pieza, nombre }: Poner): string => {
     const suyos = plan.lista(t, pieza.campos);
     const suyo = conNombre(nombreParaVolver(nombre));
     switch (pieza.clase) {
       case 'pk':
-        return `${enTabla(t.nombre)} ADD ${suyo}PRIMARY KEY ${suyos};`;
+        // Si un campo deja de ser opcional aquí mismo, SQL Server solo lo ve en otra sentencia.
+        return pieza.campos.some((id) => plan.tocados.has(id))
+          ? aparte(`${enTabla(t.nombre)} ADD ${suyo}PRIMARY KEY ${suyos}`)
+          : `${enTabla(t.nombre)} ADD ${suyo}PRIMARY KEY ${suyos};`;
       case 'check': {
         const r = t.restricciones.find((x) => x.id === pieza.elemento.id);
         return aparte(
@@ -315,6 +334,7 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     ...cmp.nuevas.map((t) => tablaSqlserver(plan.despues, t, nombrarTabla)),
     lineas(
       plan.tablas.flatMap((p) => [
+        ...soltarNumerado(p),
         ...(p.cambio.agregados.length
           ? [
               `${enTabla(p.cambio.despues.nombre)} ADD\n  ${p.cambio.agregados.map((c) => definicionSqlserver(c)).join(',\n  ')};`,

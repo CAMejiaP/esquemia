@@ -667,7 +667,7 @@ function Contenido({ diagrama, recargar }: Props) {
               onClick={() => setVista(vista === 'script' ? null : 'script')}
             >
               <CodeXml />
-              {tr('Script')}
+              <span className={propuesta ? 'solo-sin-telefono' : undefined}>{tr('Script')}</span>
             </button>
             {propuesta && (
               <button

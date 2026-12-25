@@ -1,4 +1,4 @@
-import { Binary, type Db, Decimal128, Long, ObjectId } from 'mongodb';
+import { Binary, type Db, Decimal128, Double, Long, ObjectId } from 'mongodb';
 
 /** Ejecuta con el driver un código escrito para mongosh. */
 export async function interpretar(db: Db, codigo: string) {
@@ -37,7 +37,17 @@ export async function interpretar(db: Db, codigo: string) {
       return de(base);
     },
   });
-  new Function('db', 'NumberDecimal', 'NumberLong', 'ISODate', 'ObjectId', 'BinData', codigo)(
+  new Function(
+    'Double',
+    'db',
+    'NumberDecimal',
+    'NumberLong',
+    'ISODate',
+    'ObjectId',
+    'BinData',
+    codigo,
+  )(
+    (x: number) => new Double(x),
     de(db),
     (x: string) => Decimal128.fromString(x),
     (x: string) => Long.fromString(x),

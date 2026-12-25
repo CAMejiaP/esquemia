@@ -267,8 +267,9 @@ export async function leerOracle(
         if (deIndice.get(indice)?.length === suyas.length) conRestriccion.add(indice);
         redactor.poner(`${agregar} ${r.clase === 'P' ? 'PRIMARY KEY' : 'UNIQUE'} ${lista(suyas)};`);
       } else if (r.clase === 'C') {
-        // Un campo obligatorio también es una condición, y ya quedó dicho.
-        if (/^"(?:[^"]+)" IS NOT NULL$/.test(r.condicion ?? '')) continue;
+        // Un campo obligatorio también es una condición, y casi siempre ya quedó dicho.
+        const [, suyo] = /^"([^"]+)" IS NOT NULL$/.exec(r.condicion ?? '') ?? [];
+        if (columnas.get(r.tabla)?.some((c) => c.nombre === suyo && c.nulo === 'N')) continue;
         redactor.poner(`${agregar} CHECK (${r.condicion})${apagada};`);
       } else {
         const destino = partes.get(r.destino ?? '') ?? [];
