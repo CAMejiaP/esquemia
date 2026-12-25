@@ -141,7 +141,21 @@ describe('sin servidor de correo', () => {
   test('siempre queda una cuenta administradora', async () => {
     e = crearEntorno();
     const admin = await e.registrar('Admin', 'admin@x.com');
+    const antes = async (quien: typeof admin) => (await quien('GET', '/api/cuenta/borrar')).datos;
+    const unicas = async (quien: typeof admin) =>
+      (await quien('GET', '/api/administracion')).datos.cuentas
+        .filter((c: { unicaAdministradora: boolean }) => c.unicaAdministradora)
+        .map((c: { id: number }) => c.id);
+    expect((await e.navegador()('GET', '/api/cuenta/borrar')).estado).toBe(401);
+    expect(await antes(admin)).toEqual({
+      compartidos: [],
+      ultimaCuenta: true,
+      unicaAdministradora: false,
+    });
     const ana = await e.registrar('Ana', 'ana@x.com');
+    expect(await antes(admin)).toMatchObject({ ultimaCuenta: false, unicaAdministradora: true });
+    expect(await antes(ana)).toMatchObject({ ultimaCuenta: false, unicaAdministradora: false });
+    expect(await unicas(admin)).toEqual([1]);
     const rol = (id: number, esAdministrador: boolean) =>
       admin('PATCH', `/api/administracion/cuentas/${id}`, {
         nivel: esAdministrador ? 'administra' : 'usuario',
@@ -150,8 +164,18 @@ describe('sin servidor de correo', () => {
     expect((await admin('GET', '/api/sesion')).datos.usuario.esAdministrador).toBe(true);
     expect((await admin('POST', '/api/cuenta/borrar', { contrasena: CLAVE })).estado).toBe(409);
     await rol(2, true);
+    expect(await unicas(admin)).toEqual([]);
+    expect(await antes(admin)).toMatchObject({ unicaAdministradora: false });
     expect((await admin('POST', '/api/cuenta/borrar', { contrasena: CLAVE })).estado).toBe(204);
     expect((await ana('GET', '/api/administracion')).datos.cuentas).toHaveLength(1);
+
+    // Al borrar la última, la instalación vuelve a empezar.
+    expect(await unicas(ana)).toEqual([2]);
+    expect(await antes(ana)).toMatchObject({ ultimaCuenta: true });
+    expect((await ana('POST', '/api/cuenta/borrar', { contrasena: CLAVE })).estado).toBe(204);
+    expect((await e.navegador()('GET', '/api/sesion')).datos.hayCuentas).toBe(false);
+    const nueva = await e.registrar('Nueva', 'nueva@x.com');
+    expect((await nueva('GET', '/api/sesion')).datos.usuario.esAdministrador).toBe(true);
   });
 
   test('cerrar el registro', async () => {

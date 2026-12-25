@@ -465,6 +465,10 @@ export const web = {
   '¿Borrar tu cuenta?': 'Delete your account?',
   'No se puede deshacer. Escribe tu contraseña para continuar.':
     'This cannot be undone. Enter your password to continue.',
+  'Es la única cuenta, así que Esquemia queda vacía. La primera persona que cree una cuenta después será la administradora, sea quien sea.':
+    'This is the only account, so Esquemia will be left empty. The first person to create an account afterwards becomes the admin, whoever they are.',
+  'Siempre debe quedar alguien que administre.': 'Someone must always be an admin.',
+  'Para cambiarla, nombra antes a otra.': 'To change it, make someone else an admin first.',
   '¿Quién se queda con lo que compartes?': 'Who keeps what you share?',
   'Nadie: borrarlo': 'Nobody: delete it',
   'Nuevo diagrama': 'New diagram',

@@ -144,7 +144,8 @@ export function Administracion() {
                     <select
                       aria-label={tr('Nivel de {nombre}', { nombre: c.nombre })}
                       value={nivelDe(c)}
-                      disabled={c.administraPorGrupo}
+                      disabled={c.administraPorGrupo || c.unicaAdministradora}
+                      aria-describedby={c.unicaAdministradora ? 'unica-administradora' : undefined}
                       onChange={(e) => setCambio({ cuenta: c, nivel: e.target.value as Nivel })}
                     >
                       {NIVELES.map((n) => (
@@ -155,6 +156,16 @@ export function Administracion() {
                     </select>
                     {(c.administraPorGrupo || c.conectaPorGrupo) && (
                       <small>{tr('Por su grupo')}</small>
+                    )}
+                    {c.unicaAdministradora && !c.administraPorGrupo && (
+                      <small id="unica-administradora">
+                        {hayDirectorio
+                          ? tr(
+                              'Debe quedar al menos una cuenta administradora que no dependa del directorio.',
+                            )
+                          : tr('Siempre debe quedar alguien que administre.')}{' '}
+                        {tr('Para cambiarla, nombra antes a otra.')}
+                      </small>
                     )}
                   </td>
                   <td>{c.proyectos}</td>

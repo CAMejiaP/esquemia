@@ -113,6 +113,15 @@ export interface ProyectoCompartido {
   miembros: Miembro[];
 }
 
+/** Lo que hay que saber antes de borrar la cuenta propia. */
+export interface AntesDeBorrar {
+  compartidos: ProyectoCompartido[];
+  /** No hay más cuentas: la instalación queda vacía. */
+  ultimaCuenta: boolean;
+  /** Hay más cuentas, pero ninguna otra administradora fija. No se puede borrar. */
+  unicaAdministradora: boolean;
+}
+
 export interface Diagrama {
   id: number;
   nombre: string;
