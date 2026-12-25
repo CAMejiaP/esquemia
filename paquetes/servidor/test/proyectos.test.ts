@@ -1,4 +1,4 @@
-import { crearTabla, diagramaVacio } from '@esquemia/nucleo';
+import { crearId, crearTabla, diagramaVacio, diferencia, type Parche } from '@esquemia/nucleo';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { crearEntorno, type Entorno } from './ayuda.ts';
 
@@ -59,6 +59,23 @@ test('cada diagrama muestra su dibujo, si tiene tablas', async () => {
   expect(diagrama.miniatura.lineas.length).toBeGreaterThan(0);
 });
 
+test('un diagrama de PostgreSQL recuerda su motor al guardarse', async () => {
+  const ana = await e.registrar('Ana', 'ana@x.com');
+  const { id } = (await ana('POST', '/api/proyectos', { nombre: 'Tienda' })).datos;
+  const nuevo = { nombre: 'Ventas', motor: 'postgresql' };
+  const creado = await ana('POST', `/api/proyectos/${id}/diagramas`, nuevo);
+  expect(creado.estado).toBe(201);
+  const url = `/api/diagramas/${creado.datos.id}`;
+  const { revision, contenido } = (await ana('GET', url)).datos;
+  expect(contenido).toEqual({ motor: 'postgresql', tablas: [], relaciones: [] });
+  const cambiar = (parche: Parche) =>
+    ana('POST', `${url}/cambios`, { desde: revision, envio: crearId(), parche });
+  const conTabla = crearTabla(contenido, 0, 0);
+  expect((await cambiar(diferencia(contenido, conTabla))).estado).toBe(200);
+  expect((await cambiar({ quitar: ['motor'] })).estado).toBe(422);
+  expect((await ana('GET', url)).datos).toMatchObject({ motor: 'postgresql', contenido: conTabla });
+});
+
 test('exige nombre y un motor conocido', async () => {
   const ana = await e.registrar('Ana', 'ana@x.com');
   expect((await ana('POST', '/api/proyectos', { nombre: ' ' })).datos.campo).toBe('nombre');
@@ -83,10 +100,8 @@ test('nadie alcanza los proyectos de otra cuenta', async () => {
     beto('PUT', `/api/diagramas/${diagrama.id}`, { nombre: 'Mío' }),
     beto('DELETE', `/api/diagramas/${diagrama.id}`),
     beto('GET', `/api/diagramas/${diagrama.id}`),
-    beto('PUT', `/api/diagramas/${diagrama.id}/contenido`, {
-      revision: 1,
-      contenido: diagramaVacio(),
-    }),
+    beto('GET', `/api/diagramas/${diagrama.id}/cambios?desde=1`),
+    beto('POST', `/api/diagramas/${diagrama.id}/cambios`, { desde: 1, envio: 'x', parche: {} }),
   ];
   for (const r of await Promise.all(intentos)) expect(r.estado).toBe(404);
   expect((await ana('GET', url)).datos).toMatchObject({
@@ -95,27 +110,42 @@ test('nadie alcanza los proyectos de otra cuenta', async () => {
   });
 });
 
-test('guardar un diagrama no pisa los cambios de otra pestaña', async () => {
+test('los cambios se aplican sobre lo último guardado', async () => {
   const ana = await e.registrar('Ana', 'ana@x.com');
   const proyecto = (await ana('POST', '/api/proyectos', { nombre: 'Tienda' })).datos;
   const nuevo = { nombre: 'Ventas', motor: 'mysql' };
   const { id } = (await ana('POST', `/api/proyectos/${proyecto.id}/diagramas`, nuevo)).datos;
   const url = `/api/diagramas/${id}`;
+  const vacio = diagramaVacio();
   expect((await ana('GET', url)).datos).toEqual({
     id,
     ...nuevo,
     proyecto: { id: proyecto.id, nombre: 'Tienda' },
+    rol: 'dueno',
     revision: 1,
-    contenido: diagramaVacio(),
+    contenido: vacio,
   });
 
-  const contenido = crearTabla(diagramaVacio(), 10, 20);
-  const guardar = (revision: number, c: unknown = contenido) =>
-    ana('PUT', `${url}/contenido`, { revision, contenido: c });
-  expect((await guardar(1)).datos).toEqual({ revision: 2 });
-  expect((await guardar(1, diagramaVacio())).estado).toBe(409);
-  expect((await guardar(2, { tablas: 'x' })).estado).toBe(400);
-  expect((await ana('GET', url)).datos).toMatchObject({ revision: 2, contenido });
+  const enviar = (desde: number, envio: string, parche: unknown) =>
+    ana('POST', `${url}/cambios`, { desde, envio, parche });
+  const una = crearTabla(vacio, 10, 20, 'una');
+  const otra = crearTabla(vacio, 300, 20, 'otra');
+  const primero = diferencia(vacio, una);
+  expect((await enviar(1, 'a', primero)).datos).toEqual({
+    cambios: [{ revision: 2, envio: 'a', parche: primero }],
+  });
+  // Quien no conocía ese cambio agrega el suyo, y recibe todo.
+  const { datos } = await enviar(1, 'b', diferencia(vacio, otra));
+  expect(datos.revision).toBe(3);
+  expect(datos.contenido.tablas.map((t: { id: string }) => t.id).sort()).toEqual(['otra', 'una']);
+  expect((await ana('GET', url)).datos).toMatchObject({ revision: 3, contenido: datos.contenido });
+  expect((await ana('GET', `${url}/cambios?desde=3`)).datos).toEqual({ cambios: [] });
+  expect((await ana('GET', `${url}/cambios`)).datos.revision).toBe(3);
+
+  expect((await enviar(3, 'c', { tablas: 'x' })).estado).toBe(400);
+  const roto = { listas: { tablas: { poner: [{ valor: { id: 'x' }, tras: null }] } } };
+  expect((await enviar(3, 'd', roto)).estado).toBeGreaterThanOrEqual(400);
+  expect((await ana('GET', url)).datos.revision).toBe(3);
 });
 
 test('un diagrama puede empezar desde una plantilla', async () => {

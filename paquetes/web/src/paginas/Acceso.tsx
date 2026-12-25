@@ -20,10 +20,13 @@ function Mensaje({ titulo, children }: { titulo: string; children: ReactNode }) 
 }
 
 export function Entrar() {
-  const { actualizar, registroAbierto } = useSesion();
+  const { actualizar, registroAbierto, hayDirectorio } = useSesion();
   return (
     <>
       <h1>Entrar</h1>
+      {hayDirectorio && (
+        <p className="tenue">Usa el usuario de tu organización o tu cuenta de Esquemia.</p>
+      )}
       <Formulario
         boton="Entrar"
         enviar={async (datos) => {
@@ -31,7 +34,14 @@ export function Entrar() {
           await actualizar();
         }}
       >
-        <Campo name="correo" etiqueta="Correo" type="email" autoComplete="username" autoFocus />
+        <Campo
+          name="correo"
+          etiqueta={hayDirectorio ? 'Usuario o correo' : 'Correo'}
+          type={hayDirectorio ? 'text' : 'email'}
+          autoCapitalize="none"
+          autoComplete="username"
+          autoFocus
+        />
         <Campo
           name="contrasena"
           etiqueta="Contraseña"
@@ -105,7 +115,12 @@ export function Registro() {
 }
 
 export function Recuperar() {
-  const { hayServidorCorreo } = useSesion();
+  const { hayServidorCorreo, hayDirectorio } = useSesion();
+  const nota = hayDirectorio && (
+    <p className="tenue">
+      Si entras con el usuario de tu organización, la contraseña se cambia allá.
+    </p>
+  );
   const [enviado, setEnviado] = useState(false);
 
   if (!hayServidorCorreo) {
@@ -115,6 +130,7 @@ export function Recuperar() {
           Esta instalación no envía correos. Pide a quien administra Esquemia un enlace para elegir
           otra contraseña.
         </p>
+        {nota}
         <p className="pie">
           <Link to="/entrar">Volver a entrar</Link>
         </p>
@@ -131,6 +147,7 @@ export function Recuperar() {
   return (
     <>
       <h1>Recuperar la contraseña</h1>
+      {nota}
       <Formulario
         boton="Enviar enlace"
         enviar={async (datos) => {

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useRef } from 'react';
 interface Props {
   titulo: string;
   cerrar: () => void;
-  ancho?: boolean;
+  ancho?: boolean | 'maximo';
   children: ReactNode;
 }
 
@@ -21,7 +21,7 @@ export function Dialogo({ titulo, cerrar, ancho, children }: Props) {
     <dialog
       ref={ref}
       aria-labelledby={id}
-      className={ancho ? 'dialogo-ancho' : undefined}
+      className={ancho === 'maximo' ? 'dialogo-maximo' : ancho ? 'dialogo-ancho' : undefined}
       onCancel={(evento) => {
         evento.preventDefault();
         cerrar();

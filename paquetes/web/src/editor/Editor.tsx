@@ -22,6 +22,7 @@ import {
   envolver,
   relacionar,
   revisar,
+  seImporta,
   seTocan,
   sitioEnArea,
 } from '@esquemia/nucleo';
@@ -33,6 +34,9 @@ import {
   CloudOff,
   CloudUpload,
   CodeXml,
+  Eye,
+  FileInput,
+  History,
   ImageDown,
   LayoutDashboard,
   PanelLeft,
@@ -49,6 +53,7 @@ import { Link } from 'react-router';
 import { Marca } from '../componentes/Marca.tsx';
 import { Buscador } from './Buscador.tsx';
 import { Comienzo } from './Comienzo.tsx';
+import { AquiAhora, Cursores } from './Cursores.tsx';
 import {
   ContextoEditor,
   NADA,
@@ -57,13 +62,14 @@ import {
   type Editor as TipoEditor,
 } from './contexto.ts';
 import { DialogoImagen } from './DialogoImagen.tsx';
+import { DialogoImportar } from './DialogoImportar.tsx';
 import { Estructura } from './Estructura.tsx';
+import { Historial } from './Historial.tsx';
 import { ordenar } from './ordenar.ts';
 import './editor.css';
 import { Lienzo } from './Lienzo.tsx';
 import { Salida, type Vista } from './Salida.tsx';
-import { type EstadoGuardado, useGuardado } from './useGuardado.ts';
-import { useHistorial } from './useHistorial.ts';
+import { type EstadoGuardado, useEnVivo } from './useEnVivo.ts';
 
 interface Props {
   diagrama: Diagrama;
@@ -79,19 +85,19 @@ export const Editor = (props: Props) => (
 const TEXTO_ESTADO: Record<EstadoGuardado['tipo'], string> = {
   guardado: 'Guardado',
   guardando: 'Guardando…',
-  conflicto: 'Sin guardar',
   error: 'Sin guardar',
 };
 
 const ICONO_ESTADO = {
   guardado: CloudCheck,
   guardando: CloudUpload,
-  conflicto: CloudOff,
   error: CloudOff,
 };
 
 /** Espera a que el lienzo tenga su nuevo tamaño, después de abrir o cerrar un panel. */
 const trasPintar = (hacer: () => void) => requestAnimationFrame(() => requestAnimationFrame(hacer));
+
+const NO_APLICAR = () => {};
 
 const ALTO_NUEVA = ALTO_TITULO + ALTO_CAMPO;
 
@@ -109,18 +115,25 @@ function cajaDe(c: ContenidoDiagrama, id: string): Caja | undefined {
 function Contenido({ diagrama, recargar }: Props) {
   const { motor } = diagrama;
   const palabra = PALABRAS[motor];
-  const historial = useHistorial(diagrama.contenido);
-  const { contenido, aplicar, terminarFusion, deshacer, rehacer } = historial;
-  const { estado, guardar, conservarEsta, descartar } = useGuardado(diagrama, contenido);
+  const soloVer = diagrama.rol === 'lector';
+  const [aviso, setAviso] = useState('');
+  const { doc, documento, gente, estado, guardar, separar } = useEnVivo(diagrama, {
+    alCambiarAcceso: recargar,
+    alDescartar: (motivo) => setAviso(`Tus últimos cambios se deshicieron. ${motivo}`),
+  });
+  const { contenido } = documento;
+  const { terminarFusion, deshacer, rehacer } = doc;
+  const aplicar = soloVer ? NO_APLICAR : doc.aplicar;
   const [elegido, setElegido] = useState<Seleccion>(NADA);
   const [nueva, setNueva] = useState<string | null>(null);
-  const [aviso, setAviso] = useState('');
   const [vista, setVista] = useState<Vista | null>(null);
   const diferido = useDeferredValue(contenido);
   const problemas = useMemo(() => revisar(motor, diferido), [motor, diferido]);
   const errores = problemas.filter((p) => p.nivel === 'error').length;
   const [buscando, setBuscando] = useState(false);
   const [conImagen, setConImagen] = useState(false);
+  const [conHistorial, setConHistorial] = useState(false);
+  const [importando, setImportando] = useState(false);
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
@@ -138,6 +151,11 @@ function Contenido({ diagrama, recargar }: Props) {
     [elegido, contenido],
   );
 
+  useEffect(() => {
+    const elegidos = seleccion.relacion ? [seleccion.relacion] : seleccion.nodos;
+    gente.mostrar({ elegidos: elegidos.slice(0, 100) });
+  }, [gente, seleccion]);
+
   const seleccionar = useCallback<TipoEditor['seleccionar']>((s) => {
     setNueva(null);
     setAviso('');
@@ -146,13 +164,14 @@ function Contenido({ diagrama, recargar }: Props) {
 
   const editar = (id: string, tabla = !!buscarTabla(contenido, id)) => {
     seleccionar({ nodos: [id], relacion: null });
-    setNueva(id);
+    if (!soloVer) setNueva(id);
     if (tabla) setConPanel(true);
     trasPintar(() => alCambiarSitio.current());
   };
 
   const crear = motor === 'mongodb' ? crearColeccion : crearTabla;
   const crearTablaEn = (x: number, y: number) => {
+    if (soloVer) return;
     const id = crearId();
     const sitio = { x: Math.round(x), y: Math.round(y), ancho: ANCHO_TABLA, alto: ALTO_NUEVA };
     // Dentro de un área toma su color.
@@ -237,6 +256,15 @@ function Contenido({ diagrama, recargar }: Props) {
     fitView({ maxZoom: 1, padding: '10%' });
   };
 
+  const volverA = (version: ContenidoDiagrama, cual: string) => {
+    separar();
+    aplicar(() => version);
+    seleccionar(NADA);
+    setConHistorial(false);
+    setAviso(`Volviste a la versión «${cual}». Lo que tenías sigue en el historial.`);
+    trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }));
+  };
+
   const ir = (s: Seleccion) => {
     seleccionar(s);
     const relacion = contenido.relaciones.find((r) => r.id === s.relacion);
@@ -314,6 +342,9 @@ function Contenido({ diagrama, recargar }: Props) {
   const editor: TipoEditor = {
     motor,
     contenido,
+    soloVer,
+    pendiente: documento.pendiente,
+    gente,
     aplicar,
     terminarFusion,
     seleccion,
@@ -360,30 +391,51 @@ function Contenido({ diagrama, recargar }: Props) {
             <span aria-hidden="true">/</span>
             <h1>{diagrama.nombre}</h1>
           </div>
-          <span className="editor-estado" role="status" data-estado={estado.tipo}>
-            <IconoEstado />
-            <span>{TEXTO_ESTADO[estado.tipo]}</span>
-          </span>
+          {soloVer ? (
+            <span className="editor-estado" title="Quien es dueño del proyecto te dejó verlo">
+              <Eye />
+              <span>Solo lectura</span>
+            </span>
+          ) : (
+            <span className="editor-estado" role="status" data-estado={estado.tipo}>
+              <IconoEstado />
+              <span>{TEXTO_ESTADO[estado.tipo]}</span>
+            </span>
+          )}
+          <AquiAhora gente={gente} />
           <div className="editor-acciones">
+            {!soloVer && (
+              <>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label="Deshacer"
+                  title="Deshacer (Ctrl+Z)"
+                  disabled={!documento.puedeDeshacer}
+                  onClick={deshacer}
+                >
+                  <Undo2 />
+                </button>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label="Rehacer"
+                  title="Rehacer (Ctrl+Mayús+Z)"
+                  disabled={!documento.puedeRehacer}
+                  onClick={rehacer}
+                >
+                  <Redo2 />
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="boton-icono"
-              aria-label="Deshacer"
-              title="Deshacer (Ctrl+Z)"
-              disabled={!historial.puedeDeshacer}
-              onClick={deshacer}
+              aria-label="Historial"
+              title="Historial de versiones"
+              onClick={() => setConHistorial(true)}
             >
-              <Undo2 />
-            </button>
-            <button
-              type="button"
-              className="boton-icono"
-              aria-label="Rehacer"
-              title="Rehacer (Ctrl+Mayús+Z)"
-              disabled={!historial.puedeRehacer}
-              onClick={rehacer}
-            >
-              <Redo2 />
+              <History />
             </button>
             <span className="separador" />
             <button
@@ -398,6 +450,18 @@ function Contenido({ diagrama, recargar }: Props) {
               <span className="solo-ancho">Problemas</span>
               {problemas.length > 0 && <b>{problemas.length}</b>}
             </button>
+            {!soloVer && seImporta(motor) && (
+              <button
+                type="button"
+                className="boton boton-suave"
+                aria-label="Importar"
+                title="Dibujar las tablas de un script SQL"
+                onClick={() => setImportando(true)}
+              >
+                <FileInput />
+                <span className="solo-ancho">Importar</span>
+              </button>
+            )}
             <button
               type="button"
               className="boton boton-suave"
@@ -422,24 +486,6 @@ function Contenido({ diagrama, recargar }: Props) {
           </div>
         </header>
 
-        {estado.tipo === 'conflicto' && (
-          <div className="editor-aviso" role="alert">
-            <p>Este diagrama cambió en otra pestaña o dispositivo. Elige con qué versión seguir.</p>
-            <button
-              type="button"
-              className="boton"
-              onClick={() => {
-                descartar();
-                recargar();
-              }}
-            >
-              Abrir la otra versión
-            </button>
-            <button type="button" className="boton" onClick={conservarEsta}>
-              Quedarme con esta
-            </button>
-          </div>
-        )}
         {estado.tipo === 'error' && (
           <div className="editor-aviso" role="alert">
             <p>No se pudo guardar. {estado.mensaje}</p>
@@ -450,8 +496,16 @@ function Contenido({ diagrama, recargar }: Props) {
         )}
 
         {conPanel && <Estructura buscar={() => setBuscando(true)} />}
-        <div className="editor-lienzo" ref={lienzo}>
+        <div
+          className="editor-lienzo"
+          ref={lienzo}
+          onPointerMove={(e) =>
+            gente.mostrar({ cursor: screenToFlowPosition({ x: e.clientX, y: e.clientY }) })
+          }
+          onPointerLeave={() => gente.mostrar({ cursor: null })}
+        >
           <Lienzo>
+            <Cursores />
             {aviso && (
               <Panel position="top-center" className="editor-pista">
                 <p role="alert">{aviso}</p>
@@ -465,39 +519,48 @@ function Contenido({ diagrama, recargar }: Props) {
                 </button>
               </Panel>
             )}
-            <Panel position="bottom-center" className="herramientas">
-              <button type="button" className="boton boton-suave" onClick={crearTablaAlCentro}>
-                <Table2 />
-                Nueva {palabra.una}
-              </button>
-              <button
-                type="button"
-                className="boton boton-suave"
-                title={`Agrupa a la vista las ${palabra.varias} que elijas`}
-                onClick={crearAreaNueva}
-              >
-                <SquareDashed />
-                Nueva área
-              </button>
-              <button type="button" className="boton boton-suave" onClick={crearNotaNueva}>
-                <StickyNote />
-                Nueva nota
-              </button>
-              <button
-                type="button"
-                className="boton boton-suave"
-                title="Acomoda todo sin encimar nada"
-                disabled={vacio}
-                onClick={ordenarTodo}
-              >
-                <LayoutDashboard />
-                Ordenar
-              </button>
-            </Panel>
+            {!soloVer && (
+              <Panel position="bottom-center" className="herramientas">
+                <button type="button" className="boton boton-suave" onClick={crearTablaAlCentro}>
+                  <Table2 />
+                  Nueva {palabra.una}
+                </button>
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  title={`Agrupa a la vista las ${palabra.varias} que elijas`}
+                  onClick={crearAreaNueva}
+                >
+                  <SquareDashed />
+                  Nueva área
+                </button>
+                <button type="button" className="boton boton-suave" onClick={crearNotaNueva}>
+                  <StickyNote />
+                  Nueva nota
+                </button>
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  title="Acomoda todo sin encimar nada"
+                  disabled={vacio}
+                  onClick={ordenarTodo}
+                >
+                  <LayoutDashboard />
+                  Ordenar
+                </button>
+              </Panel>
+            )}
           </Lienzo>
-          {vacio && (
+          {vacio && soloVer && (
+            <section className="comienzo" aria-label="Diagrama vacío">
+              <h2>Este diagrama está vacío</h2>
+              <p>Todavía no tiene {palabra.varias}.</p>
+            </section>
+          )}
+          {vacio && !soloVer && (
             <Comienzo
               crear={crearTablaAlCentro}
+              importar={seImporta(motor) ? () => setImportando(true) : undefined}
               alUsar={() => trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }))}
             />
           )}
@@ -505,8 +568,31 @@ function Contenido({ diagrama, recargar }: Props) {
         {vista && (
           <Salida nombre={diagrama.nombre} vista={vista} problemas={problemas} ver={setVista} />
         )}
+        {conHistorial && (
+          <Historial
+            id={diagrama.id}
+            guardar={guardar}
+            volverA={volverA}
+            cerrar={() => setConHistorial(false)}
+          />
+        )}
       </div>
       {buscando && <Buscador cerrar={() => setBuscando(false)} />}
+      {importando && (
+        <DialogoImportar
+          cerrar={() => setImportando(false)}
+          alImportar={(ids) => {
+            seleccionar(NADA);
+            trasPintar(() =>
+              fitView({
+                ...(ids.length && { nodes: ids.map((id) => ({ id })) }),
+                maxZoom: 1,
+                padding: '10%',
+              }),
+            );
+          }}
+        />
+      )}
       {conImagen && <DialogoImagen nombre={diagrama.nombre} cerrar={() => setConImagen(false)} />}
     </ContextoEditor>
   );

@@ -22,6 +22,8 @@ describe('sin servidor de correo', () => {
       nombre: 'Ana',
       correo: 'ana@x.com',
       esAdministrador: true,
+      conContrasena: true,
+      enDirectorio: false,
     });
     const otra = await e.registrar('Ana', 'otra@x.com');
     expect((await otra('GET', '/api/sesion')).datos.usuario.esAdministrador).toBe(false);

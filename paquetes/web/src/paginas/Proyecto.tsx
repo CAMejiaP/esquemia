@@ -6,7 +6,16 @@ import {
   type Proyecto,
   type ResumenDiagrama,
 } from '@esquemia/nucleo';
-import { ChevronRight, FolderOpen, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  ChevronRight,
+  FolderOpen,
+  LogOut,
+  Pencil,
+  Plus,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { pedir } from '../api.ts';
@@ -16,14 +25,17 @@ import { EtiquetaMotor } from '../componentes/EtiquetaMotor.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
 import { fecha, haceCuanto } from '../fecha.ts';
+import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
+import { Compartir } from './Compartir.tsx';
 
 type Abierto =
-  | { tipo: 'editar' | 'borrar' | 'crear' }
+  | { tipo: 'editar' | 'borrar' | 'crear' | 'compartir' | 'salir' }
   | { tipo: 'renombrar' | 'quitar'; diagrama: ResumenDiagrama };
 
 const DESCRIPCION: Record<Motor, string> = {
   mysql: 'Tablas, relaciones y script .sql',
+  postgresql: 'Tablas, listas, jsonb y script .sql',
   mongodb: 'Colecciones, validaciones y script para mongosh',
 };
 
@@ -39,6 +51,7 @@ export function PaginaProyecto() {
   const [abierto, setAbierto] = useState<Abierto | null>(null);
   const [motor, setMotor] = useState<Motor>('mysql');
   const navegar = useNavigate();
+  const usuario = useUsuario();
   const cerrar = () => setAbierto(null);
   const terminar = async () => {
     await recargar();
@@ -48,7 +61,10 @@ export function PaginaProyecto() {
   if (error) return <ErrorCarga error={error} reintentar={recargar} />;
   if (!proyecto) return null;
 
-  const crear = (
+  const esDueno = proyecto.rol === 'dueno';
+  const puedeEditar = proyecto.rol !== 'lector';
+
+  const crear = puedeEditar && (
     <button
       type="button"
       className="boton boton-principal"
@@ -75,26 +91,51 @@ export function PaginaProyecto() {
             {proyecto.nombre}
           </h1>
           {proyecto.descripcion && <p className="tenue">{proyecto.descripcion}</p>}
+          {!esDueno && (
+            <p className="tenue compartido">
+              <Users aria-hidden="true" />
+              Proyecto de {proyecto.dueno}.{' '}
+              {puedeEditar ? 'Puedes editarlo.' : 'Solo puedes verlo.'}
+            </p>
+          )}
         </div>
         <div className="acciones">
-          <button
-            type="button"
-            className="boton-icono"
-            aria-label="Editar proyecto"
-            title="Editar proyecto"
-            onClick={() => setAbierto({ tipo: 'editar' })}
-          >
-            <Pencil />
-          </button>
-          <button
-            type="button"
-            className="boton-icono"
-            aria-label="Borrar proyecto"
-            title="Borrar proyecto"
-            onClick={() => setAbierto({ tipo: 'borrar' })}
-          >
-            <Trash2 />
-          </button>
+          {esDueno ? (
+            <>
+              <button
+                type="button"
+                className="boton"
+                onClick={() => setAbierto({ tipo: 'compartir' })}
+              >
+                <UserPlus />
+                Compartir
+                {proyecto.miembros > 0 && <small>{proyecto.miembros}</small>}
+              </button>
+              <button
+                type="button"
+                className="boton-icono"
+                aria-label="Editar proyecto"
+                title="Editar proyecto"
+                onClick={() => setAbierto({ tipo: 'editar' })}
+              >
+                <Pencil />
+              </button>
+              <button
+                type="button"
+                className="boton-icono"
+                aria-label="Borrar proyecto"
+                title="Borrar proyecto"
+                onClick={() => setAbierto({ tipo: 'borrar' })}
+              >
+                <Trash2 />
+              </button>
+            </>
+          ) : (
+            <button type="button" className="boton" onClick={() => setAbierto({ tipo: 'salir' })}>
+              <LogOut />
+              Salir del proyecto
+            </button>
+          )}
         </div>
       </div>
 
@@ -111,7 +152,7 @@ export function PaginaProyecto() {
         <div className="vacio">
           <Miniatura datos={null} />
           <h2>Este proyecto no tiene diagramas</h2>
-          <p>Empieza en blanco o con un ejemplo que puedas cambiar.</p>
+          {puedeEditar && <p>Empieza en blanco o con un ejemplo que puedas cambiar.</p>}
           {crear}
         </div>
       )}
@@ -127,24 +168,28 @@ export function PaginaProyecto() {
               </small>
             </div>
             <div className="tarjeta-acciones">
-              <button
-                type="button"
-                className="boton-icono"
-                aria-label={`Renombrar ${d.nombre}`}
-                title="Renombrar"
-                onClick={() => setAbierto({ tipo: 'renombrar', diagrama: d })}
-              >
-                <Pencil />
-              </button>
-              <button
-                type="button"
-                className="boton-icono"
-                aria-label={`Borrar ${d.nombre}`}
-                title="Borrar"
-                onClick={() => setAbierto({ tipo: 'quitar', diagrama: d })}
-              >
-                <Trash2 />
-              </button>
+              {puedeEditar && (
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={`Renombrar ${d.nombre}`}
+                  title="Renombrar"
+                  onClick={() => setAbierto({ tipo: 'renombrar', diagrama: d })}
+                >
+                  <Pencil />
+                </button>
+              )}
+              {esDueno && (
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={`Borrar ${d.nombre}`}
+                  title="Borrar"
+                  onClick={() => setAbierto({ tipo: 'quitar', diagrama: d })}
+                >
+                  <Trash2 />
+                </button>
+              )}
             </div>
           </li>
         ))}
@@ -185,6 +230,23 @@ export function PaginaProyecto() {
           </Formulario>
         </Dialogo>
       )}
+      {abierto?.tipo === 'compartir' && <Compartir proyecto={proyecto} cerrar={terminar} />}
+      {abierto?.tipo === 'salir' && (
+        <Dialogo titulo={`¿Salir de ${proyecto.nombre}?`} cerrar={cerrar}>
+          <p>
+            Dejas de ver sus diagramas. Para volver, {proyecto.dueno} tiene que invitarte otra vez.
+          </p>
+          <Formulario
+            boton="Salir del proyecto"
+            peligro
+            cancelar={cerrar}
+            enviar={async () => {
+              await pedir('DELETE', `${ruta}/miembros/${usuario.id}`);
+              navegar('/', { replace: true });
+            }}
+          />
+        </Dialogo>
+      )}
       {abierto?.tipo === 'editar' && (
         <Dialogo titulo="Editar proyecto" cerrar={cerrar}>
           <Formulario
@@ -206,7 +268,11 @@ export function PaginaProyecto() {
       )}
       {abierto?.tipo === 'borrar' && (
         <Dialogo titulo={`¿Borrar ${proyecto.nombre}?`} cerrar={cerrar}>
-          <p>Se borran también sus diagramas. No se puede deshacer.</p>
+          <p>
+            Se borran también sus diagramas
+            {proyecto.miembros > 0 && ', y lo pierden las personas con quienes lo compartes'}. No se
+            puede deshacer.
+          </p>
           <Formulario
             boton="Borrar proyecto"
             peligro

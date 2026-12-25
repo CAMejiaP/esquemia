@@ -1,7 +1,12 @@
 const formato = new Intl.DateTimeFormat('es', { dateStyle: 'medium' });
 const relativo = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
 
+const formatoMomento = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
+
 export const fecha = (iso: string) => formato.format(new Date(iso));
+
+/** Con la hora: «24 dic 2026, 19:05». */
+export const momento = (iso: string) => formatoMomento.format(new Date(iso));
 
 /** «hace 5 minutos», «ayer»… y la fecha cuando ya pasó una semana. */
 export function haceCuanto(iso: string, ahora = Date.now()): string {

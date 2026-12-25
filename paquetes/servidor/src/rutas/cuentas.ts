@@ -4,15 +4,22 @@ import {
   cambioCorreo,
   type EstadoSesion,
   entrada,
+  entradaDirectorio,
+  type ProyectoCompartido,
   perfil,
   registro,
   restablecer,
   soloCorreo,
   soloToken,
+  union,
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
+import { tieneProyectos } from '../acceso.ts';
 import { leerAjustes } from '../ajustes.ts';
 import type { Contexto } from '../app.ts';
+import type { Base } from '../base.ts';
+import { entrarConDirectorio, unirADirectorio } from '../cuentas-directorio.ts';
+import type { Persona } from '../directorio.ts';
 import { ErrorApi, leer } from '../errores.ts';
 import {
   contrasenaCorrecta,
@@ -28,10 +35,12 @@ import { consumirToken, emitirToken } from '../tokens.ts';
 
 const DEMASIADOS = 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
 const CORREO_OCUPADO = 'Ya hay una cuenta con ese correo.';
+const DE_LA_ORGANIZACION =
+  'Entras con el usuario de tu organización. El correo y la contraseña se cambian allá.';
 
 export function rutasCuentas(
   app: FastifyInstance,
-  { base, sesiones, enviar, urlPublica }: Contexto,
+  { base, sesiones, enviar, directorio, urlPublica }: Contexto,
 ) {
   const limitador = new Limitador();
   const limitar = (clave: string, maximo: number, ventana: number) => {
@@ -65,15 +74,53 @@ export function rutasCuentas(
       'Si no fuiste tú, no tienes que hacer nada.',
     ]);
 
-  const exigirContrasena = async (usuarioId: number, contrasena: string, campo: string) => {
+  const preguntar = async <T>(consulta: Promise<T>): Promise<T> => {
+    try {
+      return await consulta;
+    } catch (error) {
+      app.log.error(error, 'No se pudo consultar el directorio');
+      throw new ErrorApi(
+        503,
+        'No se pudo consultar el directorio de tu organización. Mientras tanto solo entran las cuentas con contraseña de Esquemia.',
+      );
+    }
+  };
+
+  /** Comprueba las credenciales en el directorio. `null` si no hay directorio o no son correctas. */
+  const identificar = async (
+    ip: string,
+    buscada: Promise<Persona | null> | undefined,
+    contrasena: string,
+  ): Promise<Persona | null> => {
+    if (!directorio || !buscada) return null;
+    const persona = await preguntar(buscada);
+    // Una persona tiene varios nombres (usuario, correo…): se cuentan juntos, para no bloquearle la
+    // cuenta en el directorio.
+    const clave = `directorio|${red(ip)}|${persona?.id}`;
+    if (persona) limitar(clave, 5, 15 * MINUTO);
+    if (!(await preguntar(directorio.comprobar(persona, contrasena)))) return null;
+    limitador.olvidar(clave);
+    return persona;
+  };
+
+  const exigirContrasena = async (
+    ip: string,
+    usuarioId: number,
+    contrasena: string,
+    campo: string,
+  ) => {
     const clave = `confirmar|${usuarioId}`;
     limitar(clave, 10, 15 * MINUTO);
     const fila = await base
       .selectFrom('usuario')
-      .select('hash_contrasena')
+      .select(['hash_contrasena', 'ldap_id'])
       .where('id', '=', usuarioId)
       .executeTakeFirst();
-    if (!(await contrasenaCorrecta(fila?.hash_contrasena, contrasena))) {
+    const correcta =
+      fila?.hash_contrasena === null && fila.ldap_id
+        ? await identificar(ip, directorio?.buscarPorId(fila.ldap_id), contrasena)
+        : await contrasenaCorrecta(fila?.hash_contrasena, contrasena);
+    if (!correcta) {
       throw new ErrorApi(400, 'La contraseña no es correcta.', campo);
     }
     limitador.olvidar(clave);
@@ -106,6 +153,7 @@ export function rutasCuentas(
       hayCuentas: alguna !== undefined,
       registroAbierto: registroAbierto || !alguna,
       hayServidorCorreo: enviar !== null,
+      hayDirectorio: directorio !== null,
     };
   });
 
@@ -126,12 +174,11 @@ export function rutasCuentas(
       }
       const existente = await tx
         .selectFrom('usuario')
-        .leftJoin('proyecto', 'proyecto.usuario_id', 'usuario.id')
         .select([
           'usuario.id',
           'usuario.correo_verificado',
           'usuario.es_administrador',
-          'proyecto.id as proyecto_id',
+          'usuario.ldap_id',
         ])
         .where('usuario.correo', '=', datos.correo)
         .executeTakeFirst();
@@ -142,7 +189,8 @@ export function rutasCuentas(
         const enUso =
           existente.correo_verificado ||
           existente.es_administrador ||
-          existente.proyecto_id !== null;
+          existente.ldap_id !== null ||
+          (await tieneProyectos(tx, existente.id));
         if (!verificar || enUso) {
           return { tipo: 'existente' as const };
         }
@@ -185,7 +233,7 @@ export function rutasCuentas(
   });
 
   app.post('/api/sesion', async (peticion, respuesta) => {
-    const datos = leer(entrada, peticion.body);
+    const datos = leer(directorio ? entradaDirectorio : entrada, peticion.body);
     const clave = `entrar|${red(peticion.ip)}|${datos.correo}`;
     limitar(`entrar|${red(peticion.ip)}`, 100, 15 * MINUTO);
     limitar(clave, 5, 15 * MINUTO);
@@ -196,7 +244,23 @@ export function rutasCuentas(
       .where('correo', '=', datos.correo)
       .executeTakeFirst();
     if (!(await contrasenaCorrecta(fila?.hash_contrasena, datos.contrasena)) || !fila) {
-      throw new ErrorApi(401, 'El correo o la contraseña no son correctos.');
+      const persona = await identificar(
+        peticion.ip,
+        directorio?.buscar(datos.correo),
+        datos.contrasena,
+      );
+      if (!persona) {
+        throw new ErrorApi(
+          401,
+          directorio
+            ? 'El usuario o la contraseña no son correctos.'
+            : 'El correo o la contraseña no son correctos.',
+        );
+      }
+      limitador.olvidar(clave);
+      const usuario = await entrarConDirectorio(base, persona, await seVerifica());
+      await sesiones.abrir(respuesta, usuario.id);
+      return aUsuario(usuario);
     }
     limitador.olvidar(clave);
     if (!fila.correo_verificado && (await seVerifica())) {
@@ -251,10 +315,15 @@ export function rutasCuentas(
     }
     const fila = await base
       .selectFrom('usuario')
-      .select('id')
+      .select(['id', 'hash_contrasena'])
       .where('correo', '=', correo)
       .executeTakeFirst();
-    if (fila) {
+    if (fila && directorio && fila.hash_contrasena === null) {
+      mandar(correo, 'Tu contraseña de Esquemia es la de tu organización', [
+        'Alguien pidió recuperar la contraseña de tu cuenta de Esquemia.',
+        DE_LA_ORGANIZACION,
+      ]);
+    } else if (fila) {
       const token = await emitirToken(base, fila.id, 'recuperar', HORA);
       mandar(correo, 'Recupera tu contraseña de Esquemia', [
         'Para elegir una contraseña nueva, abre este enlace. Vence en una hora:',
@@ -284,9 +353,34 @@ export function rutasCuentas(
   app.post('/api/cuenta/contrasena', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(cambioContrasena, peticion.body);
-    await exigirContrasena(usuario.id, datos.actual, 'actual');
+    if (!usuario.conContrasena) throw new ErrorApi(409, DE_LA_ORGANIZACION);
+    await exigirContrasena(peticion.ip, usuario.id, datos.actual, 'actual');
     await guardarContrasena(usuario.id, await crearHashContrasena(datos.nueva));
     await sesiones.abrir(respuesta, usuario.id);
+    return respuesta.code(204).send();
+  });
+
+  /** Desde entonces se entra a la cuenta con cualquiera de las dos contraseñas. */
+  app.post('/api/cuenta/directorio', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    const datos = leer(union, peticion.body);
+    if (!directorio) throw new ErrorApi(409, 'Esta instalación no usa un directorio.');
+    if (!usuario.conContrasena) throw new ErrorApi(409, DE_LA_ORGANIZACION);
+    await exigirContrasena(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
+    limitar(`unir|${usuario.id}`, 10, 15 * MINUTO);
+    const persona = await identificar(
+      peticion.ip,
+      directorio.buscar(datos.usuario),
+      datos.contrasenaDirectorio,
+    );
+    if (!persona) {
+      throw new ErrorApi(
+        400,
+        'El usuario o la contraseña de tu organización no son correctos.',
+        'usuario',
+      );
+    }
+    await unirADirectorio(base, usuario.id, persona);
     return respuesta.code(204).send();
   });
 
@@ -322,7 +416,8 @@ export function rutasCuentas(
   app.post('/api/cuenta/correo', async (peticion) => {
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(cambioCorreo, peticion.body);
-    await exigirContrasena(usuario.id, datos.contrasena, 'contrasena');
+    if (!usuario.conContrasena) throw new ErrorApi(409, DE_LA_ORGANIZACION);
+    await exigirContrasena(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
     if (datos.correo === usuario.correo) {
       throw new ErrorApi(400, 'Ese ya es tu correo.', 'correo');
     }
@@ -348,21 +443,70 @@ export function rutasCuentas(
     return { porConfirmar: true };
   });
 
+  /** Proyectos suyos que también usan otras personas. */
+  const compartidosDe = async (
+    conexion: Base,
+    usuarioId: number,
+  ): Promise<ProyectoCompartido[]> => {
+    const filas = await conexion
+      .selectFrom('proyecto')
+      .innerJoin('miembro', 'miembro.proyecto_id', 'proyecto.id')
+      .innerJoin('usuario', 'usuario.id', 'miembro.usuario_id')
+      .select(['proyecto.id as proyecto_id', 'proyecto.nombre as proyecto_nombre'])
+      .select(['usuario.id', 'usuario.nombre', 'usuario.correo', 'miembro.rol'])
+      .where('proyecto.usuario_id', '=', usuarioId)
+      .orderBy('proyecto.nombre')
+      // Primero quienes ya editan: son la mejor opción para quedarse con el proyecto.
+      .orderBy('miembro.rol')
+      .orderBy('miembro.fecha_creacion')
+      .execute();
+    return [...Map.groupBy(filas, (f) => f.proyecto_id)].map(([id, grupo]) => ({
+      id,
+      nombre: grupo[0]?.proyecto_nombre ?? '',
+      miembros: grupo.map((f) => ({ id: f.id, nombre: f.nombre, correo: f.correo, rol: f.rol })),
+    }));
+  };
+
+  app.get('/api/cuenta/compartidos', async (peticion) => {
+    const usuario = await sesiones.exigir(peticion);
+    return compartidosDe(base, usuario.id);
+  });
+
   app.post('/api/cuenta/borrar', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const { contrasena } = leer(borradoCuenta, peticion.body);
-    await exigirContrasena(usuario.id, contrasena, 'contrasena');
+    const { contrasena, proyectos } = leer(borradoCuenta, peticion.body);
+    await exigirContrasena(peticion.ip, usuario.id, contrasena, 'contrasena');
     await base.transaction().execute(async (tx) => {
       const otras = await tx
         .selectFrom('usuario')
-        .select('es_administrador')
+        .select(['es_administrador', 'ldap_administra'])
         .where('id', '!=', usuario.id)
         .execute();
-      if (usuario.esAdministrador && otras.length > 0 && !otras.some((o) => o.es_administrador)) {
+      // Las que administran por su grupo no cuentan: el directorio puede quitarles el rol.
+      const queda = otras.some((o) => o.es_administrador && !o.ldap_administra);
+      if (usuario.esAdministrador && otras.length > 0 && !queda) {
         throw new ErrorApi(
           409,
-          'Eres la única cuenta administradora. Nombra a otra antes de borrarla.',
+          'Eres la única cuenta administradora fija. Nombra a otra antes de borrarla.',
         );
+      }
+      for (const { id, nombre, miembros } of await compartidosDe(tx, usuario.id)) {
+        const decision = proyectos.find((p) => p.id === id);
+        const { pasarA } = decision ?? {};
+        // Pudo compartirse, o cambiar de miembros, con la pantalla de borrar ya abierta.
+        if (!decision || (pasarA && !miembros.some((m) => m.id === pasarA))) {
+          throw new ErrorApi(
+            409,
+            `Vuelve a elegir qué pasa con «${nombre}»: cambió con quién se comparte.`,
+          );
+        }
+        if (!pasarA) continue;
+        await tx.updateTable('proyecto').set({ usuario_id: pasarA }).where('id', '=', id).execute();
+        await tx
+          .deleteFrom('miembro')
+          .where('proyecto_id', '=', id)
+          .where('usuario_id', '=', pasarA)
+          .execute();
       }
       await tx.deleteFrom('usuario').where('id', '=', usuario.id).execute();
     });

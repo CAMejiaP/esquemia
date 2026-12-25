@@ -1,6 +1,7 @@
 import type { Area, ContenidoDiagrama, Motor } from '@esquemia/nucleo';
 import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
-import type { Cambio } from './useHistorial.ts';
+import type { Cambio } from './documento.ts';
+import type { Gente } from './gente.ts';
 
 export interface Seleccion {
   /** Tablas, áreas y notas. */
@@ -14,7 +15,14 @@ export const NADA: Seleccion = { nodos: [], relacion: null };
 
 export interface Editor {
   motor: Motor;
+  /** El lienzo se recorre, pero tampoco se elige nada. */
+  vistaPrevia?: boolean;
   contenido: ContenidoDiagrama;
+  /** Quien es lector recorre y exporta el diagrama: `aplicar` no hace nada. */
+  soloVer: boolean;
+  /** Hay cambios que los demás todavía no ven. */
+  pendiente: boolean;
+  gente: Gente;
   aplicar: (cambio: Cambio, fusion?: string | null) => void;
   terminarFusion: () => void;
   seleccion: Seleccion;
@@ -32,7 +40,7 @@ export interface Editor {
   crearArea: () => void;
   crearTablaEnArea: (area: Area) => void;
   /**
-   * Une dos tablas. En MySQL, `hasta` recibe la clave foránea y es de uno a muchos. En MongoDB,
+   * Une dos tablas. En los motores SQL, `hasta` recibe la clave foránea y es de uno a muchos. En MongoDB,
    * `desde` guarda el `_id` de `hasta`, que es hacia donde apunta la flecha.
    */
   relacionar: (desde: string, hasta: string) => void;
@@ -49,17 +57,20 @@ export function useEditor(): Editor {
   return editor;
 }
 
+const EN_SQL = {
+  una: 'tabla',
+  Una: 'Tabla',
+  varias: 'tablas',
+  Varias: 'Tablas',
+  union: 'relación',
+  Union: 'Relación',
+  Uniones: 'Relaciones',
+} as const;
+
 /** Cómo llama cada motor a lo que se dibuja. */
 export const PALABRAS = {
-  mysql: {
-    una: 'tabla',
-    Una: 'Tabla',
-    varias: 'tablas',
-    Varias: 'Tablas',
-    union: 'relación',
-    Union: 'Relación',
-    Uniones: 'Relaciones',
-  },
+  mysql: EN_SQL,
+  postgresql: EN_SQL,
   // MongoDB no tiene relaciones: un documento guarda el _id de otro, y nadie comprueba que exista.
   mongodb: {
     una: 'colección',

@@ -4,6 +4,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 
 - [Instalar](#instalar)
 - [Configurar](#configurar)
+- [Entrar con Active Directory u OpenLDAP](#entrar-con-active-directory-u-openldap)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
 - [Actualizar](#actualizar)
 - [Copias de seguridad](#copias-de-seguridad)
@@ -14,7 +15,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 
 ## Instalar
 
-Necesitas Git y Docker con Docker Compose. Esquemia no necesita MySQL ni MongoDB: solo genera los scripts.
+Necesitas Git y Docker con Docker Compose. Esquemia no necesita MySQL, PostgreSQL ni MongoDB: solo genera los scripts.
 
 ```bash
 git clone https://github.com/CAMejiaP/esquemia
@@ -47,6 +48,64 @@ docker compose up -d
 
 Con `SMTP_URL`, Esquemia confirma los correos y envía los enlaces para recuperar contraseñas. Sin él, la persona administradora crea esos enlaces desde **Administración**, y al registrarse se puede saber si un correo ya tiene cuenta.
 
+## Entrar con Active Directory u OpenLDAP
+
+Las personas de tu organización pueden entrar con su usuario de siempre. Es opcional, y las cuentas con contraseña de Esquemia siguen funcionando aunque el directorio no responda.
+
+Cada cambio de Esquemia se prueba con Samba como Active Directory y con OpenLDAP. Todavía no se ha probado con un Windows Server: si lo usas, [cuéntanos cómo te fue](https://github.com/CAMejiaP/esquemia/issues).
+
+1. Crea la cuenta administradora en Esquemia, si aún no existe. Esa siempre tiene contraseña propia.
+2. En el directorio, crea una cuenta normal, sin permisos especiales, para que Esquemia busque a las personas.
+3. Agrega esto a `.env`. Las comillas simples evitan problemas con los símbolos de la contraseña:
+
+   ```
+   LDAP_URL='ldaps://dc.ejemplo.com'
+   LDAP_BASE='DC=ejemplo,DC=com'
+   LDAP_USUARIO='esquemia@ejemplo.com'
+   LDAP_CLAVE='clave de esa cuenta'
+   LDAP_GRUPO_ADMIN='CN=Admins de Esquemia,OU=Grupos,DC=ejemplo,DC=com'
+   ```
+
+4. Aplica los cambios y prueba con el usuario de alguien:
+
+   ```bash
+   docker compose up -d
+   docker compose exec esquemia esquemia directorio ana
+   ```
+
+   Muestra su nombre, su correo y si administra, o el motivo por el que no se pudo.
+
+| Variable           | Para qué sirve                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `LDAP_URL`         | Servidor del directorio. Usa el nombre que aparece en su certificado, no la IP                                      |
+| `LDAP_TIPO`        | `ad`, que es lo normal, u `openldap`                                                                                |
+| `LDAP_BASE`        | Dónde buscar a las personas                                                                                         |
+| `LDAP_USUARIO`     | Cuenta con la que busca Esquemia. En OpenLDAP es su DN, como `cn=esquemia,dc=ejemplo,dc=com`                        |
+| `LDAP_CLAVE`       | Contraseña de esa cuenta                                                                                            |
+| `LDAP_GRUPO_ADMIN` | DN del grupo que administra Esquemia. En Active Directory también cuentan los grupos que están dentro               |
+| `LDAP_FILTRO`      | Condición para entrar, como `(memberOf=CN=Equipo,OU=Grupos,DC=ejemplo,DC=com)`. Sin ella entra toda la organización |
+| `LDAP_CA`          | Contenido del certificado de tu autoridad, si es interna. Puede ocupar varias líneas dentro de las comillas         |
+| `LDAP_SIN_CIFRAR`  | `si` para usar `ldap://` sin cifrar. Las contraseñas viajan a la vista: solo para pruebas                           |
+
+Con `ldap://`, Esquemia cifra la conexión con StartTLS.
+
+Si la prueba dice que el certificado no es de confianza, lo firmó una autoridad interna. En el servidor de certificados de Windows, `certutil -ca.cert ca.cer` y `certutil -encode ca.cer ca.pem` dejan en `ca.pem` lo que va en `LDAP_CA`:
+
+```
+LDAP_CA='-----BEGIN CERTIFICATE-----
+MIID...
+-----END CERTIFICATE-----'
+```
+
+Cómo funciona:
+
+- **Cuentas:** se crean solas la primera vez que alguien entra, aunque el registro esté cerrado. Se entra con el usuario o con el correo. El correo sale del directorio; en Active Directory, si no hay, se usa el nombre principal (`ana@ejemplo.com`).
+- **Quien ya tenía cuenta** con el mismo correo entra con su contraseña de Esquemia y la une a su usuario en **Tu cuenta**.
+- **Administración:** el grupo da el rol al entrar y lo quita al salir de él. Quien lo recibió dentro de Esquemia lo conserva.
+- **Bajas:** cada hora se cierran las sesiones de quienes ya no están activos en el directorio, también si su cuenta de Active Directory venció. Si alguien unió una cuenta que tenía contraseña propia, esa contraseña sigue sirviendo.
+
+Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él necesitan un enlace de contraseña, que se crea en **Administración**.
+
 ## Abrirla a otros equipos con HTTPS
 
 Las contraseñas viajan por la red, así que publica Esquemia en internet solo detrás de un proxy con HTTPS. Con [Caddy](https://caddyserver.com) instalado en el mismo servidor, este `Caddyfile` basta:
@@ -65,6 +124,17 @@ URL_PUBLICA=https://esquemia.ejemplo.com
 CONFIAR_PROXY=si
 ```
 
+La edición en vivo usa WebSocket. Caddy y Tailscale Serve lo dejan pasar sin configurar nada; con nginx, agrega esto dentro de su `location`:
+
+```
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection "upgrade";
+```
+
+Si el proxy no lo permite se puede seguir trabajando, pero no se ven los cursores y los cambios de los demás tardan unos segundos.
+
 Si cualquiera puede llegar a la dirección, crea tu cuenta y cierra el registro en **Administración**.
 
 ## Actualizar
@@ -76,6 +146,8 @@ git pull
 docker compose build --pull
 docker compose up -d
 ```
+
+Antes de poner la base al día, Esquemia deja la anterior en el volumen como `esquemia-antes-de-actualizar.db`. Sirve si algo sale mal al actualizar, pero está en el mismo disco: no reemplaza a tu copia.
 
 ## Copias de seguridad
 
@@ -124,7 +196,7 @@ docker compose run --rm -T esquemia cat /datos/esquemia-anterior.db > anterior.d
 
 ## Recuperar el acceso sin correo
 
-Si nadie puede entrar para crear el enlace desde **Administración**, créalo en el servidor:
+Si nadie puede entrar para crear el enlace desde **Administración**, créalo en el servidor. También sirve para darle una contraseña propia a una cuenta que solo entra con el directorio:
 
 ```bash
 docker compose exec esquemia esquemia enlace ana@ejemplo.com

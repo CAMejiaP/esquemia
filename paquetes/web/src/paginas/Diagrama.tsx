@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Editor } from '../editor/Editor.tsx';
-import { esperarGuardado } from '../editor/useGuardado.ts';
+import { esperarGuardado } from '../editor/useEnVivo.ts';
 import { useDatos } from '../useDatos.ts';
 
 export default function PaginaDiagrama() {
@@ -26,5 +26,11 @@ function Cargar({ id }: { id: number }) {
     );
   }
   if (!datos) return null;
-  return <Editor key={datos.revision} diagrama={datos} recargar={recargar} />;
+  return (
+    <Editor
+      key={datos.rol === 'lector' ? 'lector' : 'editor'}
+      diagrama={datos}
+      recargar={recargar}
+    />
+  );
 }

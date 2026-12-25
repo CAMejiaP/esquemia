@@ -1,11 +1,13 @@
-import { CONTRASENA_MINIMA } from '@esquemia/nucleo';
+import { CONTRASENA_MINIMA, type ProyectoCompartido } from '@esquemia/nucleo';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
+import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { guardarTema, leerTema, type Tema } from '../tema.ts';
+import { useDatos } from '../useDatos.ts';
 
 const TEMAS = [
   { id: 'sistema', nombre: 'Automático', Icono: Monitor },
@@ -26,7 +28,7 @@ function Seccion(props: { titulo: string; detalle: ReactNode; children: ReactNod
 }
 
 export function Perfil() {
-  const { actualizar } = useSesion();
+  const { actualizar, hayDirectorio } = useSesion();
   const usuario = useUsuario();
   const [avisos, setAvisos] = useState<Record<string, string>>({});
   const [tema, setTema] = useState(leerTema);
@@ -83,64 +85,116 @@ export function Perfil() {
         {aviso('nombre')}
       </Seccion>
 
-      <Seccion
-        titulo="Correo"
-        detalle={
-          <>
-            Entras con <strong>{usuario.correo}</strong>.
-          </>
-        }
-      >
-        <Formulario
-          boton="Cambiar correo"
-          limpiar
-          enviar={async (campos) => {
-            const r = await pedir<{ porConfirmar: boolean }>('POST', '/cuenta/correo', campos);
-            await actualizar();
-            avisar(
-              'correo',
-              r.porConfirmar
-                ? `Te enviamos un enlace a ${campos.correo}. El cambio se hace cuando lo abras.`
-                : 'Correo cambiado.',
-            );
-          }}
-        >
-          <Campo name="correo" etiqueta="Correo nuevo" type="email" autoComplete="email" />
-          <Campo
-            name="contrasena"
-            etiqueta="Tu contraseña"
-            type="password"
-            autoComplete="current-password"
-          />
-        </Formulario>
-        {aviso('correo')}
-      </Seccion>
+      {usuario.conContrasena ? (
+        <>
+          <Seccion
+            titulo="Correo"
+            detalle={
+              <>
+                Entras con <strong>{usuario.correo}</strong>.
+              </>
+            }
+          >
+            <Formulario
+              boton="Cambiar correo"
+              limpiar
+              enviar={async (campos) => {
+                const r = await pedir<{ porConfirmar: boolean }>('POST', '/cuenta/correo', campos);
+                await actualizar();
+                avisar(
+                  'correo',
+                  r.porConfirmar
+                    ? `Te enviamos un enlace a ${campos.correo}. El cambio se hace cuando lo abras.`
+                    : 'Correo cambiado.',
+                );
+              }}
+            >
+              <Campo name="correo" etiqueta="Correo nuevo" type="email" autoComplete="email" />
+              <Campo
+                name="contrasena"
+                etiqueta="Tu contraseña"
+                type="password"
+                autoComplete="current-password"
+              />
+            </Formulario>
+            {aviso('correo')}
+          </Seccion>
 
-      <Seccion titulo="Contraseña" detalle="Al cambiarla se cierran tus otras sesiones.">
-        <Formulario
-          boton="Cambiar contraseña"
-          limpiar
-          enviar={async (campos) => {
-            await pedir('POST', '/cuenta/contrasena', campos);
-            avisar('contrasena', 'Contraseña cambiada. Cerramos tus otras sesiones.');
-          }}
+          <Seccion titulo="Contraseña" detalle="Al cambiarla se cierran tus otras sesiones.">
+            <Formulario
+              boton="Cambiar contraseña"
+              limpiar
+              enviar={async (campos) => {
+                await pedir('POST', '/cuenta/contrasena', campos);
+                avisar('contrasena', 'Contraseña cambiada. Cerramos tus otras sesiones.');
+              }}
+            >
+              <Campo
+                name="actual"
+                etiqueta="Contraseña actual"
+                type="password"
+                autoComplete="current-password"
+              />
+              <Campo
+                name="nueva"
+                etiqueta="Contraseña nueva"
+                type="password"
+                autoComplete="new-password"
+                ayuda={`Al menos ${CONTRASENA_MINIMA} caracteres.`}
+              />
+            </Formulario>
+            {aviso('contrasena')}
+          </Seccion>
+
+          {hayDirectorio && (
+            <Seccion
+              titulo="Usuario de tu organización"
+              detalle={
+                usuario.enDirectorio
+                  ? 'Tu cuenta ya está unida: entras con ese usuario o con tu contraseña de Esquemia. Aquí puedes unirla a otro.'
+                  : 'Une tu cuenta para entrar también con ese usuario.'
+              }
+            >
+              <Formulario
+                boton="Unir mi cuenta"
+                limpiar
+                enviar={async (campos) => {
+                  await pedir('POST', '/cuenta/directorio', campos);
+                  await actualizar();
+                  avisar('directorio', 'Cuenta unida. Ya puedes entrar con ese usuario.');
+                }}
+              >
+                <Campo
+                  name="usuario"
+                  etiqueta="Usuario de tu organización"
+                  autoCapitalize="none"
+                  autoComplete="off"
+                />
+                <Campo
+                  name="contrasenaDirectorio"
+                  etiqueta="Contraseña de tu organización"
+                  type="password"
+                  autoComplete="off"
+                />
+                <Campo
+                  name="contrasena"
+                  etiqueta="Tu contraseña de Esquemia"
+                  type="password"
+                  autoComplete="current-password"
+                />
+              </Formulario>
+              {aviso('directorio')}
+            </Seccion>
+          )}
+        </>
+      ) : (
+        <Seccion
+          titulo="Correo y contraseña"
+          detalle="Entras con el usuario de tu organización, así que se cambian allá."
         >
-          <Campo
-            name="actual"
-            etiqueta="Contraseña actual"
-            type="password"
-            autoComplete="current-password"
-          />
-          <Campo
-            name="nueva"
-            etiqueta="Contraseña nueva"
-            type="password"
-            autoComplete="new-password"
-            ayuda={`Al menos ${CONTRASENA_MINIMA} caracteres.`}
-          />
-        </Formulario>
-        {aviso('contrasena')}
-      </Seccion>
+          <p>{usuario.correo}</p>
+        </Seccion>
+      )}
 
       <Seccion
         titulo="Sesiones"
@@ -157,25 +211,66 @@ export function Perfil() {
 
       <Seccion
         titulo="Borrar la cuenta"
-        detalle="Se borran tu cuenta, tus proyectos y tus diagramas."
+        detalle="Se borran tu cuenta, tus proyectos y tus diagramas. Lo que compartes se lo puedes dejar a otra persona."
       >
         <button type="button" className="boton boton-peligro" onClick={() => setBorrando(true)}>
           Borrar mi cuenta
         </button>
       </Seccion>
 
-      {borrando && (
-        <Dialogo titulo="¿Borrar tu cuenta?" cerrar={() => setBorrando(false)}>
+      {borrando && <BorrarCuenta cerrar={() => setBorrando(false)} />}
+    </>
+  );
+}
+
+function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
+  const { actualizar } = useSesion();
+  const { datos, error, recargar } = useDatos<ProyectoCompartido[]>('/cuenta/compartidos');
+  if (!datos && !error) return null;
+  return (
+    <Dialogo titulo="¿Borrar tu cuenta?" cerrar={cerrar}>
+      {error ? (
+        <ErrorCarga error={error} reintentar={recargar} />
+      ) : (
+        <>
           <p>No se puede deshacer. Escribe tu contraseña para continuar.</p>
           <Formulario
             boton="Borrar mi cuenta"
             peligro
-            cancelar={() => setBorrando(false)}
-            enviar={async (campos) => {
-              await pedir('POST', '/cuenta/borrar', campos);
+            cancelar={cerrar}
+            enviar={async ({ contrasena, ...elegidos }) => {
+              const proyectos = Object.entries(elegidos).map(([id, a]) => ({
+                id: Number(id),
+                pasarA: a ? Number(a) : null,
+              }));
+              try {
+                await pedir('POST', '/cuenta/borrar', { contrasena, proyectos });
+              } catch (e) {
+                // Pudo cambiar con quién se comparte algún proyecto.
+                await recargar();
+                throw e;
+              }
               await actualizar();
             }}
           >
+            {!!datos?.length && (
+              <fieldset className="heredar">
+                <legend>¿Quién se queda con lo que compartes?</legend>
+                {datos.map((p) => (
+                  <label key={p.id} className="campo">
+                    <span>{p.nombre}</span>
+                    <select name={`${p.id}`}>
+                      {p.miembros.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nombre} ({m.correo})
+                        </option>
+                      ))}
+                      <option value="">Nadie: borrarlo</option>
+                    </select>
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <Campo
               name="contrasena"
               etiqueta="Tu contraseña"
@@ -184,8 +279,8 @@ export function Perfil() {
               autoFocus
             />
           </Formulario>
-        </Dialogo>
+        </>
       )}
-    </>
+    </Dialogo>
   );
 }

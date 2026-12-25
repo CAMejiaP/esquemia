@@ -1,11 +1,18 @@
 import { crearMiniatura, PLANTILLAS } from '@esquemia/nucleo';
-import { Plus } from 'lucide-react';
+import { FileInput, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Miniatura } from '../componentes/Miniatura.tsx';
 import { PALABRAS, useEditor } from './contexto.ts';
 
+interface Props {
+  crear: () => void;
+  /** No está si todavía no se pueden leer scripts de este motor. */
+  importar: (() => void) | undefined;
+  alUsar: () => void;
+}
+
 /** Lo que se ve en un diagrama vacío: cómo empezar, sin tener que adivinarlo. */
-export function Comienzo({ crear, alUsar }: { crear: () => void; alUsar: () => void }) {
+export function Comienzo({ crear, importar, alUsar }: Props) {
   const { motor, aplicar } = useEditor();
   const palabra = PALABRAS[motor];
   const ejemplos = useMemo(
@@ -20,10 +27,18 @@ export function Comienzo({ crear, alUsar }: { crear: () => void; alUsar: () => v
     <section className="comienzo" aria-label="Empezar">
       <h2>Empieza tu esquema</h2>
       <p>Haz doble clic en cualquier parte del lienzo para crear una {palabra.una} ahí.</p>
-      <button type="button" className="boton boton-principal" onClick={crear}>
-        <Plus />
-        Crear la primera {palabra.una}
-      </button>
+      <div className="comienzo-botones">
+        <button type="button" className="boton boton-principal" onClick={crear}>
+          <Plus />
+          Crear la primera {palabra.una}
+        </button>
+        {importar && (
+          <button type="button" className="boton" onClick={importar}>
+            <FileInput />
+            Importar un script SQL
+          </button>
+        )}
+      </div>
       <h3>O parte de un ejemplo y cámbialo</h3>
       <div className="comienzo-ejemplos">
         {ejemplos.map((p) => (

@@ -1,11 +1,13 @@
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Motor } from '@esquemia/nucleo';
+import type { Motor, RolMiembro } from '@esquemia/nucleo';
 import Database from 'better-sqlite3';
 import { type Generated, Kysely, SqliteDialect } from 'kysely';
-import { migrar } from './migraciones.ts';
+import { hayPendientes, migrar } from './migraciones.ts';
 
 export const ARCHIVO_BASE = 'esquemia.db';
+/** La base tal como estaba antes de la última actualización, por si hay que volver atrás. */
+export const ANTES_DE_ACTUALIZAR = 'esquemia-antes-de-actualizar.db';
 
 export type UsoToken = 'verificar' | 'recuperar' | 'cambiar';
 
@@ -16,9 +18,12 @@ export interface Tablas {
     id: Generated<number>;
     nombre: string;
     correo: string;
-    hash_contrasena: string;
+    /** `null` en las cuentas que solo entran con el directorio. */
+    hash_contrasena: string | null;
     correo_verificado: Generated<number>;
     es_administrador: Generated<number>;
+    ldap_id: Generated<string | null>;
+    ldap_administra: Generated<number>;
     fecha_creacion: string;
   };
   sesion: {
@@ -43,6 +48,12 @@ export interface Tablas {
     fecha_creacion: string;
     fecha_modificacion: string;
   };
+  miembro: {
+    proyecto_id: number;
+    usuario_id: number;
+    rol: RolMiembro;
+    fecha_creacion: string;
+  };
   diagrama: {
     id: Generated<number>;
     proyecto_id: number;
@@ -53,6 +64,15 @@ export interface Tablas {
     revision: Generated<number>;
     fecha_modificacion: string;
   };
+  version_diagrama: {
+    id: Generated<number>;
+    diagrama_id: number;
+    nombre: string | null;
+    contenido: string;
+    version_formato: number;
+    fecha_inicio: string;
+    fecha: string;
+  };
 }
 
 export type Base = Kysely<Tablas>;
@@ -62,10 +82,23 @@ export function abrirBase(carpetaDatos: string): Base {
   mkdirSync(carpetaDatos, { recursive: true });
   const sqlite = new Database(join(carpetaDatos, ARCHIVO_BASE));
   sqlite.pragma('journal_mode = WAL');
+  // Al editar en vivo se guarda varias veces por segundo. Con WAL, esperar al disco en cada una no
+  // evita dañar la base: solo que un corte de luz pierda los últimos segundos.
+  sqlite.pragma('synchronous = NORMAL');
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('busy_timeout = 5000');
+  if (hayPendientes(sqlite)) guardarCopia(sqlite, join(carpetaDatos, ANTES_DE_ACTUALIZAR));
   migrar(sqlite);
   return new Kysely<Tablas>({ dialect: new SqliteDialect({ database: sqlite }) });
+}
+
+function guardarCopia(db: Database.Database, destino: string) {
+  // Con otro nombre hasta que esté completa, para no perder la que había si esta se corta.
+  const parcial = `${destino}.parcial`;
+  rmSync(parcial, { force: true });
+  db.prepare('VACUUM INTO ?').run(parcial);
+  chmodSync(parcial, 0o600);
+  renameSync(parcial, destino);
 }
 
 /** Quita las sesiones y los enlaces que ya no sirven. */

@@ -8,10 +8,10 @@ export type NodoAreaTipo = Node<{ area: Area }, 'area'>;
 export type NodoNotaTipo = Node<{ nota: Nota }, 'nota'>;
 
 function Bordes({ id, visible, minimo }: { id: string; visible: boolean; minimo: number }) {
-  const { aplicar, terminarFusion } = useEditor();
+  const { aplicar, terminarFusion, soloVer } = useEditor();
   return (
     <NodeResizer
-      isVisible={visible}
+      isVisible={visible && !soloVer}
       minWidth={minimo}
       minHeight={minimo / 2}
       color="var(--acento)"
