@@ -24,6 +24,8 @@ export interface Editor {
   /** El lienzo se recorre, pero tampoco se elige nada. */
   vistaPrevia?: boolean;
   contenido: ContenidoDiagrama;
+  /** Cambiar las tablas necesita una propuesta: `aplicar` solo acepta lo que es de presentación. */
+  protegido?: boolean;
   /** Quien es lector recorre y exporta el diagrama: `aplicar` no hace nada. */
   soloVer: boolean;
   /** Hay cambios que los demás todavía no ven. */

@@ -455,7 +455,10 @@ export function traer(
       .filter((o) => !pedido('objeto', o.id, 'diagrama'))
       .map((o) => {
         const otro = pedido('objeto', o.id, 'distinta') && buscar(base.objetos, o.id);
-        return otro ? { ...otro, x: o.x, y: o.y } : o;
+        if (!otro) return o;
+        // La base no guarda para qué sirve.
+        const { descripcion } = o;
+        return { ...otro, x: o.x, y: o.y, ...(descripcion && { descripcion }) };
       }),
     ...(base.objetos ?? []).filter((o) => pedido('objeto', o.id, 'base')),
   ];

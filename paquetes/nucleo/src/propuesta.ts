@@ -130,11 +130,16 @@ export interface Propuesta extends ResumenPropuesta {
 }
 
 /** Lo que solo es presentación: dónde está cada cosa, su color y lo que no llega a la base. */
-function sinPresentacion({ areas: _, notas: __, callados: ___, ...c }: ContenidoDiagrama) {
+function sinPresentacion(contenido: ContenidoDiagrama) {
+  const { areas: _, notas: __, callados: ___, descripcion: ____, ...c } = contenido;
   return {
     ...c,
     tablas: c.tablas.map((t) => ({ ...t, x: 0, y: 0, color: '' })),
-    objetos: (c.objetos ?? []).map(({ prueba: _, ...o }) => ({ ...o, x: 0, y: 0 })),
+    objetos: (c.objetos ?? []).map(({ prueba: _, descripcion: __, ...o }) => ({
+      ...o,
+      x: 0,
+      y: 0,
+    })),
   };
 }
 

@@ -235,6 +235,8 @@ const objeto = z.object({
   clase: z.enum(CLASES_OBJETO),
   /** En los motores SQL también está en `sql`, y se cambian a la vez. */
   nombre,
+  /** Para qué sirve. Va en el documento de la base, y no en el script. */
+  descripcion: comentario.optional(),
   /** La sentencia que lo crea. En MongoDB, los pasos de la vista. Vacía si está armada. */
   sql: z.string().max(200_000),
   /** MongoDB: la colección de la que lee la vista. */
@@ -260,6 +262,8 @@ export const formaDiagrama = z.object({
   motor: z.enum(MOTORES_GUARDADOS).optional(),
   tablas: z.array(tabla).max(1000),
   relaciones: z.array(relacion).max(5000),
+  /** Para qué es la base. Va en su documento, y no en el script. */
+  descripcion: z.string().max(5000).optional(),
   base: base.optional(),
   areas: z.array(area).max(500).optional(),
   notas: z.array(nota).max(1000).optional(),

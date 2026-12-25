@@ -111,6 +111,15 @@ export function DialogoObjeto({ objeto: o, linea, problemas, cerrar }: Props) {
             </div>
           )}
         </div>
+        <Texto
+          etiqueta={tr('Para qué sirve')}
+          marcador={tr('Para qué sirve. Va en la documentación de la base')}
+          compacto
+          valor={o.descripcion ?? ''}
+          clave={`${o.id}:descripcion`}
+          maximo={2000}
+          cambio={(descripcion) => (c) => cambiarObjeto(c, o.id, (x) => ({ ...x, descripcion }))}
+        />
         {problemas.length > 0 && (
           <ul className="objeto-problemas">
             {problemas.map((p) => (

@@ -60,6 +60,11 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   await page.getByRole('button', { name: /Descargar/ }).click();
   expect((await descarga).suggestedFilename()).toMatch(/\.sql$/);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Documentar' }).click();
+  const documento = page.waitForEvent('download');
+  await page.getByRole('dialog').getByRole('button', { name: 'PDF' }).click();
+  expect((await documento).suggestedFilename()).toBe('Cursos.pdf');
 
   // Nada salió hacia un servidor de Esquemia ni de nadie más.
   expect(peticiones.filter((u) => !u.startsWith(DEMO) && !/^(blob|data):/.test(u))).toEqual([]);

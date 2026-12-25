@@ -551,6 +551,88 @@ kbd {
   color: var(--acento);
 }
 
+/* --- Documentar --- */
+
+.documentar {
+  display: grid;
+  gap: 1rem;
+}
+
+.documentar-faltan {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.documentar-faltan summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.documentar-faltan ul {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 13rem;
+  margin: 0.6rem 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.documentar-faltan li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.documentar-faltan li > span {
+  overflow-wrap: anywhere;
+}
+
+.documentar-faltan li strong {
+  font-family: var(--codigo);
+  font-weight: 500;
+}
+
+.documentar-faltan li small {
+  color: var(--tenue);
+}
+
+.documentar-partes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.documentar-partes legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.documentar-formatos {
+  grid-template-columns: 1fr 1fr;
+}
+
+.opciones-imagen button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+@media (width < 34rem) {
+  .documentar-formatos,
+  .documentar-faltan li {
+    grid-template-columns: 1fr;
+  }
+
+  .documentar-faltan li {
+    gap: 0.25rem;
+  }
+}
+
 /* --- Historial de versiones --- */
 
 .historial {
@@ -1653,6 +1735,17 @@ kbd {
 .relacion[data-elegida] rect {
   stroke: var(--color-tabla);
   stroke-width: 3;
+}
+
+/* Para que el nombre del proyecto y el del diagrama no se corten. */
+@media (width < 92rem) {
+  .solo-muy-ancho {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @media (width < 80rem) {

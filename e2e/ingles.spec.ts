@@ -99,6 +99,10 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
     await page.getByRole('button', { name: 'Image' }).click();
     await enIngles(page);
     await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Document' }).click();
+    await page.getByText(/^\d+ of \d+ descriptions/).click();
+    await enIngles(page);
+    await page.keyboard.press('Escape');
     await page
       .getByRole('button', { name: motor === 'MongoDB' ? 'New collection' : 'New table' })
       .click();
