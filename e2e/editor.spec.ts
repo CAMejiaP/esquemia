@@ -604,3 +604,19 @@ test('importa un script pegado, y otro desde un archivo junto a lo que ya había
   await page.getByRole('button', { name: 'Deshacer' }).click();
   await expect(page.locator('.nodo')).toHaveCount(3);
 });
+
+test('importa un script de PostgreSQL con su enum y su referencia', async ({ page }) => {
+  await abrirDiagrama(page, 'importar-pg@x.com', 'En blanco', 'PostgreSQL');
+  await page.getByRole('button', { name: 'Importar un script SQL' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Importar un script SQL' });
+  await dialogo.getByLabel('Script SQL').fill(`
+    CREATE TYPE public.nivel AS ENUM ('bajo', 'alto');
+    CREATE TABLE public.rol (id bigserial PRIMARY KEY, nivel public.nivel DEFAULT 'bajo'::public.nivel);
+    CREATE TABLE public.usuario (id uuid PRIMARY KEY, rol_id bigint REFERENCES public.rol);`);
+  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación');
+  await expect(dialogo.getByRole('listitem')).toHaveCount(0);
+  await dialogo.getByRole('button', { name: 'Importar', exact: true }).click();
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  const salida = page.getByRole('region', { name: 'Script PostgreSQL' });
+  await expect(salida).toContainText("CREATE TYPE rol_nivel AS ENUM ('bajo', 'alto');");
+});

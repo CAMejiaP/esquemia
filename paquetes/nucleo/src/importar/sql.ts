@@ -4,36 +4,70 @@ import {
   type ContenidoDiagrama,
   contenidoDiagrama,
   INTERCALACIONES,
+  type Indice,
   opcionesBase,
   type Tabla,
 } from '../diagrama.ts';
 import type { Motor } from '../motor.ts';
-import { crearId, mismoTipo, nombreLibre, normalizar, nuevoCampo } from '../operaciones.ts';
+import {
+  crearId,
+  mismoTipo,
+  nombreLibre,
+  nombresDeIndices,
+  normalizar,
+  nuevoCampo,
+} from '../operaciones.ts';
 import { tablasPuente } from '../operaciones-relacion.ts';
+import { admiteIndice, campoPostgres } from '../tipos-postgres.ts';
 import { Lector } from './lector.ts';
 import { ErrorLectura, type Lexico, sentencias } from './lexico.ts';
-import { DIALECTO_MYSQL } from './mysql.ts';
+import { dialectoMysql } from './mysql.ts';
+import { dialectoPostgres } from './postgres.ts';
 
 /**
  * Lee los CREATE TABLE, ALTER TABLE y CREATE INDEX de un script y los convierte en un diagrama.
  * Lo que el diagrama no puede guardar se cuenta en los avisos: nada se pierde en silencio.
  */
 
+/** Lo que un dialecto puede hacer con lo que se lleva leído. */
+export interface Mesa {
+  avisar(mensaje: string, posicion?: number): void;
+  /** Un aviso que se da una sola vez para todas las tablas a las que les pasa. */
+  agrupar(mensaje: string, t: Tabla): void;
+  /** La tabla con ese nombre, si se está importando. */
+  buscar(nombre: string): Tabla | undefined;
+}
+
 /** Lo que cambia de un motor a otro. Lo demás de SQL es común. */
 export interface Dialecto {
   lexico: Lexico;
+  /** Palabras con las que empieza lo que no es un campo dentro de CREATE TABLE. */
+  restricciones: string[];
+  /** Lo que hace una clave foránea que no dice ON DELETE ni ON UPDATE. */
+  sinAccion: AccionFk;
+  /** En un índice, `nombre(20)` son las primeras 20 letras y no una función. */
+  indicesConLargo: boolean;
+  /** Dos nombres con la misma clave son el mismo. */
+  clave(nombre: string): string;
   /** Lee el tipo de un campo, con sus parámetros. */
   tipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo>;
   /** Lee lo que sigue a DEFAULT, y lo deja como lo escribiría una persona en el editor. */
   defecto(l: Lector, campo: Campo): string | null;
   /** Lee un atributo propio del motor. Devuelve falso si no lo conoce. */
-  atributo(l: Lector, campo: Campo): boolean;
-  /** Devuelve verdadero si la condición ya queda dicha de otra forma en la tabla. */
-  condicion(expresion: string, tabla: Tabla): boolean;
+  atributo(l: Lector, campo: Campo, t: Tabla, mesa: Mesa): boolean;
+  /** Devuelve verdadero si la condición ya quedó dicha de otra forma en la tabla. */
+  condicion?(expresion: string, tabla: Tabla): boolean;
+  /** Cambia lo que una expresión no puede llevar en el diagrama. */
+  expresion?(texto: string): string;
+  /** Lee una sentencia propia del motor. Devuelve falso si no lo es. */
+  sentencia?(l: Lector, mesa: Mesa): boolean;
 }
 
-/** Motores de los que se puede importar un script. */
-const DIALECTOS: Partial<Record<Motor, Dialecto>> = { mysql: DIALECTO_MYSQL };
+/** Motores de los que se puede importar un script. Cada lectura empieza con un dialecto nuevo. */
+const DIALECTOS: Partial<Record<Motor, () => Dialecto>> = {
+  mysql: dialectoMysql,
+  postgresql: dialectoPostgres,
+};
 
 export const seImporta = (motor: Motor): boolean => !!DIALECTOS[motor];
 
@@ -64,31 +98,21 @@ interface Foranea {
   posicion: number;
 }
 
-const clave = (nombre: string) => nombre.toLowerCase();
-const buscarCampo = (t: Tabla, nombre: string) =>
-  t.campos.find((c) => clave(c.nombre) === clave(nombre));
-
-const RESTRICCIONES = [
-  'CONSTRAINT',
-  'PRIMARY',
-  'UNIQUE',
-  'KEY',
-  'INDEX',
-  'FULLTEXT',
-  'SPATIAL',
-  'FOREIGN',
-  'CHECK',
-];
-
 const RUTINAS: Record<string, [string, string]> = {
   VIEW: ['vista', 'vistas'],
   TRIGGER: ['disparador', 'disparadores'],
   PROCEDURE: ['procedimiento', 'procedimientos'],
   FUNCTION: ['función', 'funciones'],
+  PARTITION: ['partición', 'particiones'],
   EVENT: ['evento', 'eventos'],
+  POLICY: ['política de acceso', 'políticas de acceso'],
+  RULE: ['regla', 'reglas'],
 };
 
-class Importador {
+const METODOS = ['btree', 'gin', 'gist'] as const;
+const PARTICION = 'PARTITION';
+
+class Importador implements Mesa {
   private readonly script: string;
   private readonly dialecto: Dialecto;
   private readonly base: ContenidoDiagrama;
@@ -101,6 +125,8 @@ class Importador {
   private readonly foraneas: Foranea[] = [];
   private readonly indicesNuevos = new Set<string>();
   private readonly rutinas = new Map<string, Set<string>>();
+  /** Esquemas de PostgreSQL que crea el script. */
+  private readonly esquemas = new Set<string>();
   private readonly intercalaciones = new Set<string>();
   /** Cuántas tablas usan cada una. */
   private readonly deTablas = new Map<string, number>();
@@ -114,15 +140,27 @@ class Importador {
     this.base = base;
     this.c = structuredClone(base);
     this.vacio = !base.tablas.length;
-    this.tablas = new Map(this.c.tablas.map((t) => [clave(t.nombre), t]));
+    this.tablas = new Map(this.c.tablas.map((t) => [this.clave(t.nombre), t]));
   }
 
-  private avisar(mensaje: string, posicion?: number) {
+  avisar(mensaje: string, posicion?: number) {
     this.avisos.push(posicion === undefined ? { mensaje } : { mensaje, posicion });
   }
 
-  private agrupar(mensaje: string, t: Tabla) {
+  agrupar(mensaje: string, t: Tabla) {
     this.grupos.set(mensaje, [...(this.grupos.get(mensaje) ?? []), t]);
+  }
+
+  buscar(nombre: string): Tabla | undefined {
+    return this.omitidas.has(this.clave(nombre)) ? undefined : this.tablas.get(this.clave(nombre));
+  }
+
+  private clave(nombre: string): string {
+    return this.dialecto.clave(nombre);
+  }
+
+  private buscarCampo(t: Tabla, nombre: string): Campo | undefined {
+    return t.campos.find((c) => this.clave(c.nombre) === this.clave(nombre));
   }
 
   /** Lo que no se entiende se salta, y el resto se sigue leyendo. */
@@ -136,7 +174,7 @@ class Importador {
   }
 
   importar(): Importacion {
-    const interesa = (p: string) => /^(CREATE|ALTER|DROP|RENAME)$/.test(p);
+    const interesa = (p: string) => /^(CREATE|ALTER|DROP|RENAME|COMMENT)$/.test(p);
     this.intentar(() => {
       for (const piezas of sentencias(this.script, this.dialecto.lexico, interesa)) {
         this.intentar(() => this.sentencia(new Lector(this.script, piezas)));
@@ -146,6 +184,7 @@ class Importador {
   }
 
   private sentencia(l: Lector) {
+    if (this.dialecto.sentencia?.(l, this)) return;
     if (l.tomar('ALTER')) {
       l.una('ONLINE', 'IGNORE');
       if (l.tomar('TABLE')) this.alterar(l);
@@ -161,54 +200,75 @@ class Importador {
   // --- CREATE y DROP ---
 
   private crear(l: Lector) {
-    if (l.una('DATABASE', 'SCHEMA')) {
+    const base = l.una('DATABASE', 'SCHEMA');
+    if (base) {
       l.tomar('IF', 'NOT', 'EXISTS');
       const nombre = l.nombre();
+      // El diagrama solo guarda el esquema en PostgreSQL, y public ya existe.
+      if (this.c.motor === 'postgresql') {
+        if (base === 'SCHEMA' && nombre !== 'public') this.esquemas.add(nombre);
+        return;
+      }
       if (this.vacio) this.c.base = { ...opcionesBase(this.c), crear: true, nombre };
       this.opciones(l);
       return;
     }
     l.tomar('OR', 'REPLACE');
+    l.tomar('UNLOGGED');
     if (l.tomar('TABLE')) {
       this.crearTabla(l);
       return;
     }
+    l.una('GLOBAL', 'LOCAL');
     if (l.una('TEMPORARY', 'TEMP') && l.tomar('TABLE')) {
       l.tomar('IF', 'NOT', 'EXISTS');
-      this.avisar(`${l.nombreTabla()} es una tabla temporal, y no se importa.`, l.posicion);
+      const nombre = l.nombreTabla();
+      this.omitidas.add(this.clave(nombre));
+      this.avisar(`${nombre} es una tabla temporal, y no se importa.`, l.posicion);
       return;
     }
     l.una('ONLINE', 'OFFLINE');
     const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL');
     if (l.tomar('INDEX')) {
+      l.tomar('CONCURRENTLY');
       l.tomar('IF', 'NOT', 'EXISTS');
-      const nombre = l.nombre();
+      const nombre = l.palabra() === 'ON' ? '' : l.nombre();
       if (l.tomar('USING')) l.avanzar();
       if (!l.tomar('ON')) throw new ErrorLectura('Falta la tabla del índice', l.posicion);
+      l.tomar('ONLY');
       const t = this.tabla(l);
       if (t) this.indice(l, t, nombre, especial);
       return;
     }
     // Una vista o una rutina puede traer antes su DEFINER y otras opciones.
     while (!l.fin) {
-      const tipo = l.una(...Object.keys(RUTINAS));
+      const tipo = l.una(...Object.keys(RUTINAS).filter((x) => x !== PARTICION));
       if (tipo) {
         l.tomar('IF', 'NOT', 'EXISTS');
-        const nombres = this.rutinas.get(tipo) ?? new Set();
-        this.rutinas.set(tipo, nombres.add(clave(l.nombreTabla())));
+        this.contar(tipo, l.nombreTabla());
         return;
       }
       l.avanzar();
     }
   }
 
+  /** Algo que no es una tabla. Lo que el script le haga después se pasa por alto. */
+  private contar(tipo: string, nombre: string) {
+    this.rutinas.set(tipo, (this.rutinas.get(tipo) ?? new Set()).add(this.clave(nombre)));
+    if (tipo === 'VIEW' || tipo === PARTICION) this.omitidas.add(this.clave(nombre));
+  }
+
   private crearTabla(l: Lector) {
     l.tomar('IF', 'NOT', 'EXISTS');
     const { posicion } = l;
     const nombre = l.nombreTabla();
-    if (this.tablas.has(clave(nombre))) {
-      const repetida = this.nuevas.has(this.tablas.get(clave(nombre))?.id ?? '');
-      if (!repetida) this.omitidas.add(clave(nombre));
+    if (l.tomar('PARTITION', 'OF')) {
+      this.contar(PARTICION, nombre);
+      return;
+    }
+    if (this.tablas.has(this.clave(nombre))) {
+      const repetida = this.nuevas.has(this.tablas.get(this.clave(nombre))?.id ?? '');
+      if (!repetida) this.omitidas.add(this.clave(nombre));
       this.avisar(
         repetida
           ? `${nombre} aparece más de una vez en el script. Queda la primera.`
@@ -234,12 +294,12 @@ class Importador {
       restricciones: [],
     };
     this.c.tablas.push(t);
-    this.tablas.set(clave(nombre), t);
+    this.tablas.set(this.clave(nombre), t);
     this.nuevas.add(t.id);
     // Una clave puede estar escrita antes que sus campos.
     const [campos, restricciones] = [[], []] as [Lector[], Lector[]];
     for (const parte of cuerpo.partes()) {
-      (RESTRICCIONES.includes(parte.palabra()) ? restricciones : campos).push(parte);
+      (this.dialecto.restricciones.includes(parte.palabra()) ? restricciones : campos).push(parte);
     }
     for (const parte of campos) this.intentar(() => this.agregarCampo(parte, t), nombre);
     for (const parte of restricciones) this.intentar(() => this.restriccion(parte, t), nombre);
@@ -258,14 +318,23 @@ class Importador {
     if (!l.tomar('TABLE')) return;
     l.tomar('IF', 'EXISTS');
     for (const parte of l.partes()) {
-      const nombre = clave(parte.nombreTabla());
+      const nombre = this.clave(parte.nombreTabla());
       const t = this.tablas.get(nombre);
       // Los scripts suelen borrar cada tabla antes de crearla: las del diagrama no se tocan.
       if (!t || !this.nuevas.has(t.id)) continue;
-      this.tablas.delete(nombre);
-      this.nuevas.delete(t.id);
-      this.c.tablas.splice(this.c.tablas.indexOf(t), 1);
-      this.quitarForaneas((f) => f.tabla === t);
+      this.quitarTabla(t);
+    }
+  }
+
+  private quitarTabla(t: Tabla) {
+    this.tablas.delete(this.clave(t.nombre));
+    this.nuevas.delete(t.id);
+    this.c.tablas.splice(this.c.tablas.indexOf(t), 1);
+    this.quitarForaneas((f) => f.tabla === t);
+    for (const [mensaje, tablas] of this.grupos) {
+      const quedan = tablas.filter((x) => x !== t);
+      if (quedan.length) this.grupos.set(mensaje, quedan);
+      else this.grupos.delete(mensaje);
     }
   }
 
@@ -274,10 +343,13 @@ class Importador {
     let juego = '';
     let intercalacion = '';
     while (!l.fin) {
-      const { posicion } = l;
       if (l.tomar('PARTITION')) {
-        this.avisar(`${t?.nombre}: sus particiones no se importan.`, posicion);
+        if (t) this.agrupar('sus particiones no se importan', t);
         break;
+      }
+      if (l.tomar('INHERITS')) {
+        if (t) this.agrupar(`no se importa lo que hereda de ${l.grupo().expresion()}`, t);
+        continue;
       }
       const opcion = l.tomar('CHARACTER', 'SET')
         ? 'CHARSET'
@@ -297,7 +369,7 @@ class Importador {
     }
     const usada = intercalacion || (/^utf8mb4$/i.test(juego) ? '' : juego);
     this.anotarIntercalacion(usada);
-    this.deTablas.set(clave(usada), (this.deTablas.get(clave(usada)) ?? 0) + 1);
+    this.deTablas.set(this.clave(usada), (this.deTablas.get(this.clave(usada)) ?? 0) + 1);
   }
 
   private anotarIntercalacion(nombre: string) {
@@ -310,14 +382,19 @@ class Importador {
   private tabla(l: Lector): Tabla | undefined {
     const { posicion } = l;
     const nombre = l.nombreTabla();
-    if (this.omitidas.has(clave(nombre))) return undefined;
-    const t = this.tablas.get(clave(nombre));
+    if (this.omitidas.has(this.clave(nombre))) return undefined;
+    const t = this.tablas.get(this.clave(nombre));
     if (!t) this.avisar(`El script cambia ${nombre}, pero no la crea.`, posicion);
     return t;
   }
 
   private alterar(l: Lector) {
     l.tomar('IF', 'EXISTS');
+    l.tomar('ONLY');
+    // pg_dump también cambia así el dueño de vistas y secuencias.
+    const despues = l.copia();
+    despues.nombreTabla();
+    if (despues.palabra() === 'OWNER') return;
     const t = this.tabla(l);
     if (!t) return;
     for (const parte of l.partes()) this.intentar(() => this.cambio(parte, t), t.nombre);
@@ -326,7 +403,7 @@ class Importador {
   private cambio(l: Lector, t: Tabla) {
     const { posicion } = l;
     if (l.tomar('ADD')) {
-      if (RESTRICCIONES.includes(l.palabra())) {
+      if (this.dialecto.restricciones.includes(l.palabra())) {
         this.restriccion(l, t);
         return;
       }
@@ -335,21 +412,39 @@ class Importador {
       l.tomar('IF', 'NOT', 'EXISTS');
       if (l.esSigno('(')) for (const parte of l.grupo().partes()) this.agregarCampo(parte, t);
       else this.agregarCampo(l, t);
+    } else if (l.tomar('ATTACH', 'PARTITION')) {
+      // pg_dump crea cada partición como una tabla más, y luego la une a la suya.
+      const nombre = l.nombreTabla();
+      const particion = this.buscar(nombre);
+      if (particion && this.nuevas.has(particion.id)) this.quitarTabla(particion);
+      this.contar(PARTICION, nombre);
     } else if (l.una('MODIFY', 'CHANGE')) {
       const cambia = l.ver(-1)?.valor.toUpperCase() === 'CHANGE';
       l.tomar('COLUMN');
       l.tomar('IF', 'EXISTS');
-      const viejo = buscarCampo(t, cambia ? l.nombre() : (l.ver()?.valor ?? ''));
+      const viejo = this.buscarCampo(t, cambia ? l.nombre() : (l.ver()?.valor ?? ''));
       if (!viejo) throw new ErrorLectura('Se cambia un campo que no existe', posicion);
       this.agregarCampo(l, t, viejo);
     } else if (l.tomar('DROP')) this.quitar(l, t);
     else if (l.tomar('ALTER')) {
       l.tomar('COLUMN');
-      const campo = buscarCampo(t, l.nombre());
-      if (campo && l.tomar('SET', 'DEFAULT')) campo.porDefecto = this.dialecto.defecto(l, campo);
-      else if (campo && l.tomar('DROP', 'DEFAULT')) campo.porDefecto = null;
+      const campo = this.buscarCampo(t, l.nombre());
+      if (!campo) return;
+      if (l.tomar('SET', 'DEFAULT')) campo.porDefecto = this.dialecto.defecto(l, campo);
+      else if (l.tomar('DROP', 'DEFAULT')) campo.porDefecto = null;
+      else if (l.tomar('SET', 'NOT', 'NULL')) campo.nulo = false;
+      else if (l.tomar('DROP', 'NOT', 'NULL')) campo.nulo = true;
+      else if (l.tomar('SET', 'DATA', 'TYPE') || l.tomar('TYPE')) {
+        const lugar = `${t.nombre}.${campo.nombre}`;
+        const avisar = (mensaje: string) => this.avisar(`${lugar}: ${mensaje}.`, posicion);
+        const { tipo, parametros, valores, sinSigno, postgres } = nuevoCampo(
+          this.dialecto.tipo(l, avisar),
+        );
+        Object.assign(campo, { tipo, parametros, valores, sinSigno, postgres });
+        if (!postgres) delete campo.postgres;
+      } else if (l.tomar('ADD')) this.dialecto.atributo(l, campo, t, this);
     } else if (l.tomar('RENAME')) {
-      const cual = l.una('COLUMN', 'INDEX', 'KEY');
+      const cual = l.una('COLUMN', 'INDEX', 'KEY', 'CONSTRAINT');
       if (!cual) {
         l.una('TO', 'AS');
         this.renombrar(t, l.nombreTabla());
@@ -358,11 +453,14 @@ class Importador {
       const viejo = l.nombre();
       l.tomar('TO');
       const nuevo = l.nombre();
-      if (cual === 'COLUMN') {
-        const campo = buscarCampo(t, viejo);
+      if (cual === 'CONSTRAINT') {
+        const r = t.restricciones.find((x) => this.clave(x.nombre) === this.clave(viejo));
+        if (r) r.nombre = nuevo;
+      } else if (cual === 'COLUMN') {
+        const campo = this.buscarCampo(t, viejo);
         if (campo) this.renombrarCampo(t, campo, nuevo);
       } else {
-        const indice = t.indices.find((i) => clave(i.nombre) === clave(viejo));
+        const indice = t.indices.find((i) => this.clave(i.nombre) === this.clave(viejo));
         if (indice) indice.nombre = nuevo;
       }
     } else this.opciones(l, t);
@@ -379,12 +477,12 @@ class Importador {
     const nombre = l.nombre();
     if (cual === 'INDEX' || cual === 'KEY') this.borrarIndice(t, nombre);
     else if (cual && cual !== 'COLUMN') {
-      this.quitarForaneas((f) => f.tabla === t && clave(f.nombre) === clave(nombre));
+      this.quitarForaneas((f) => f.tabla === t && this.clave(f.nombre) === this.clave(nombre));
       if (foranea) return;
-      t.restricciones = t.restricciones.filter((r) => clave(r.nombre) !== clave(nombre));
+      t.restricciones = t.restricciones.filter((r) => this.clave(r.nombre) !== this.clave(nombre));
       this.borrarIndice(t, nombre);
     } else {
-      const campo = buscarCampo(t, nombre);
+      const campo = this.buscarCampo(t, nombre);
       if (!campo) return;
       t.campos.splice(t.campos.indexOf(campo), 1);
       for (const i of t.indices) i.campos = i.campos.filter((id) => id !== campo.id);
@@ -399,22 +497,22 @@ class Importador {
   }
 
   private borrarIndice(t: Tabla, nombre: string) {
-    t.indices = t.indices.filter((i) => clave(i.nombre) !== clave(nombre));
+    t.indices = t.indices.filter((i) => this.clave(i.nombre) !== this.clave(nombre));
   }
 
   private renombrar(t: Tabla, nombre: string) {
-    const vieja = clave(t.nombre);
+    const vieja = this.clave(t.nombre);
     this.tablas.delete(vieja);
-    this.tablas.set(clave(nombre), t);
-    for (const f of this.foraneas) if (clave(f.destino) === vieja) f.destino = nombre;
+    this.tablas.set(this.clave(nombre), t);
+    for (const f of this.foraneas) if (this.clave(f.destino) === vieja) f.destino = nombre;
     t.nombre = nombre;
   }
 
   private renombrarCampo(t: Tabla, campo: Campo, nombre: string) {
-    const viejo = clave(campo.nombre);
+    const viejo = this.clave(campo.nombre);
     for (const f of this.foraneas) {
-      if (clave(f.destino) !== clave(t.nombre)) continue;
-      f.camposDestino = f.camposDestino.map((x) => (clave(x) === viejo ? nombre : x));
+      if (this.clave(f.destino) !== this.clave(t.nombre)) continue;
+      f.camposDestino = f.camposDestino.map((x) => (this.clave(x) === viejo ? nombre : x));
     }
     campo.nombre = nombre;
   }
@@ -434,21 +532,24 @@ class Importador {
       Object.assign(viejo, campo, { id, pk, unico: unico || campo.unico });
     } else t.campos.push(campo);
     const actual = viejo ?? campo;
+    // El nombre que le pone cada motor a la clave de un campo único.
+    const automatico = this.c.motor === 'postgresql' ? `${t.nombre}_${nombre}_key` : nombre;
     if (actual.unico) {
       // Como índice hasta el final, para que el script pueda borrarlo por su nombre.
       actual.unico = false;
-      this.agregarIndice(t, nombre, [actual.id], true);
+      this.agregarIndice(t, automatico, [actual.id], true);
     }
 
     let restriccion = '';
     while (!l.fin) {
+      if (this.dialecto.atributo(l, actual, t, this)) continue;
       if (l.tomar('NOT', 'NULL')) actual.nulo = false;
       else if (l.tomar('NULL')) actual.nulo = true;
       else if (l.tomar('DEFAULT')) actual.porDefecto = this.dialecto.defecto(l, actual);
-      else if (l.tomar('PRIMARY', 'KEY') || l.tomar('KEY')) actual.pk = true;
+      else if (l.tomar('PRIMARY', 'KEY')) actual.pk = true;
       else if (l.tomar('UNIQUE')) {
         l.tomar('KEY');
-        this.agregarIndice(t, restriccion || nombre, [actual.id], true);
+        this.agregarIndice(t, restriccion || automatico, [actual.id], true);
       } else if (l.tomar('CONSTRAINT')) {
         restriccion = l.palabra() === 'CHECK' ? '' : l.nombre();
       } else if (l.tomar('CHECK')) this.condicion(l, t, restriccion);
@@ -463,12 +564,12 @@ class Importador {
         avisar('es un campo calculado, y queda como uno normal');
       } else if (l.tomar('FIRST')) this.mover(t, actual, 0);
       else if (l.tomar('AFTER')) {
-        const anterior = buscarCampo(t, l.nombre());
+        const anterior = this.buscarCampo(t, l.nombre());
         if (anterior && anterior !== actual) {
           this.mover(t, actual, 0);
           this.mover(t, actual, t.campos.indexOf(anterior) + 1);
         }
-      } else if (!this.dialecto.atributo(l, actual)) {
+      } else {
         avisar(`no se importa «${l.avanzar().valor}», que Esquemia no conoce`);
         if (l.esSigno('(')) l.grupo();
       }
@@ -486,7 +587,8 @@ class Importador {
 
   private restriccion(l: Lector, t: Tabla) {
     let nombre = '';
-    if (l.tomar('CONSTRAINT') && !RESTRICCIONES.includes(l.palabra())) nombre = l.nombre();
+    if (l.tomar('CONSTRAINT') && !this.dialecto.restricciones.includes(l.palabra()))
+      nombre = l.nombre();
     l.tomar('IF', 'NOT', 'EXISTS');
     if (l.tomar('PRIMARY', 'KEY')) {
       // MySQL admite un nombre aquí, y no lo usa.
@@ -506,10 +608,17 @@ class Importador {
         .map((p) => this.exigirCampo(p, t));
       this.foranea(l, t, campos, nombre);
     } else if (l.tomar('CHECK')) this.condicion(l, t, nombre);
-    else {
+    else if (l.tomar('NOT', 'NULL')) {
+      const id = this.exigirCampo(l, t);
+      for (const c of t.campos) if (c.id === id) c.nulo = false;
+    } else if (l.tomar('EXCLUDE')) this.agrupar('sus restricciones EXCLUDE no se importan', t);
+    else if (l.tomar('LIKE')) {
+      this.agrupar(`no se importa lo que copia de ${l.nombreTabla()} con LIKE`, t);
+    } else {
       const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL');
       l.una('INDEX', 'KEY');
       l.tomar('IF', 'NOT', 'EXISTS');
+      l.tomar('NULLS', 'NOT', 'DISTINCT');
       if (!l.esSigno('(') && l.palabra() !== 'USING') nombre = l.nombre();
       this.indice(l, t, nombre, especial);
     }
@@ -518,19 +627,29 @@ class Importador {
   private exigirCampo(l: Lector, t: Tabla): string {
     const { posicion } = l;
     const nombre = l.nombre();
-    const campo = buscarCampo(t, nombre);
+    const campo = this.buscarCampo(t, nombre);
     if (!campo) throw new ErrorLectura(`Falta el campo ${nombre}`, posicion);
     return campo.id;
   }
 
   /** Nulo si se indexa una expresión y no solo campos. */
-  private camposIndice(l: Lector, t: Tabla): { campos: string[]; recortados: string[] } | null {
-    if (l.tomar('USING')) l.avanzar();
+  private camposIndice(
+    l: Lector,
+    t: Tabla,
+  ): { campos: string[]; recortados: string[]; metodo: string } | null {
+    const metodo = l.tomar('USING') ? l.nombre().toLowerCase() : 'btree';
     const partes = l.grupo().partes();
-    if (partes.some((p) => p.esSigno('('))) return null;
+    const conFuncion = (p: Lector) => p.esSigno('(', 1) && !this.dialecto.indicesConLargo;
+    if (partes.some((p) => p.esSigno('(') || conFuncion(p))) return null;
     const campos = partes.map((p) => this.exigirCampo(p, t));
     // `nombre(20)` indexa solo las primeras 20 letras.
-    return { campos, recortados: campos.filter((_, i) => partes[i]?.esSigno('(')) };
+    const recortados = campos.filter((_, i) => partes[i]?.esSigno('('));
+    const alReves = partes.some((p) => {
+      while (!p.fin) if (p.avanzar().valor.toUpperCase() === 'DESC') return true;
+      return false;
+    });
+    if (alReves) this.agrupar('sus índices con DESC quedan en el orden normal', t);
+    return { campos, recortados, metodo };
   }
 
   private indice(l: Lector, t: Tabla, nombre: string, especial: string) {
@@ -557,23 +676,53 @@ class Importador {
       );
       if (largo) return;
     }
-    this.agregarIndice(t, nombre, leido.campos, especial === 'UNIQUE');
+    let donde = '';
+    while (!l.fin) {
+      if (l.tomar('INCLUDE')) this.agrupar('sus índices no llevan los campos de INCLUDE', t);
+      else if (l.tomar('WHERE')) {
+        donde = this.expresion(l.expresion());
+        break;
+      } else l.avanzar();
+    }
+    const metodo = METODOS.find((m) => m === leido.metodo);
+    if (this.c.motor !== 'postgresql') {
+      this.agregarIndice(t, nombre, leido.campos, especial === 'UNIQUE');
+      return;
+    }
+    const campos = t.campos.filter((c) => leido.campos.includes(c.id));
+    if (!metodo || !campos.every((c) => admiteIndice(c, metodo))) {
+      this.avisar(`${lugar} es de una clase que Esquemia no tiene, y no se importa.`, posicion);
+      return;
+    }
+    const propio = metodo === 'btree' && !donde ? undefined : { metodo, donde };
+    this.agregarIndice(t, nombre, leido.campos, especial === 'UNIQUE', propio);
   }
 
-  private agregarIndice(t: Tabla, nombre: string, campos: string[], unico: boolean) {
+  private expresion(texto: string): string {
+    return this.dialecto.expresion?.(texto) ?? texto;
+  }
+
+  private agregarIndice(
+    t: Tabla,
+    nombre: string,
+    campos: string[],
+    unico: boolean,
+    postgres?: Indice['postgres'],
+  ) {
     const id = crearId();
     const nombres = campos.map((x) => t.campos.find((c) => c.id === x)?.nombre);
     const libre = nombreLibre(
       nombre || [unico ? 'uq' : 'ix', t.nombre, ...nombres].join('_').slice(0, 59),
-      t.indices.map((i) => i.nombre),
+      nombresDeIndices(this.c, t),
+      (x) => this.clave(x),
     );
-    t.indices.push({ id, nombre: libre, campos, unico });
+    t.indices.push({ id, nombre: libre, campos, unico, ...(postgres && { postgres }) });
     this.indicesNuevos.add(id);
   }
 
   private condicion(l: Lector, t: Tabla, nombre: string) {
     const { posicion } = l;
-    const expresion = l.grupo().expresion();
+    const expresion = this.expresion(l.grupo().expresion());
     if (l.tomar('NOT', 'ENFORCED')) {
       this.avisar(
         `${t.nombre}: la condición ${expresion} está desactivada, y no se importa.`,
@@ -582,9 +731,9 @@ class Importador {
       return;
     }
     l.tomar('ENFORCED');
-    if (this.dialecto.condicion(expresion, t)) return;
+    if (this.dialecto.condicion?.(expresion, t)) return;
     // MySQL numera las que no tienen nombre: se deja que lo vuelva a hacer.
-    const automatico = clave(nombre).startsWith(`${clave(t.nombre)}_chk_`);
+    const automatico = this.clave(nombre).startsWith(`${this.clave(t.nombre)}_chk_`);
     t.restricciones.push({ id: crearId(), nombre: automatico ? '' : nombre, expresion });
   }
 
@@ -604,8 +753,8 @@ class Importador {
       campos,
       destino,
       camposDestino,
-      alBorrar: 'RESTRICT',
-      alActualizar: 'RESTRICT',
+      alBorrar: this.dialecto.sinAccion,
+      alActualizar: this.dialecto.sinAccion,
       posicion,
     };
     for (;;) {
@@ -616,14 +765,21 @@ class Importador {
         f.alActualizar = this.accion(l);
       } else break;
     }
+    if (l.palabra() === 'DEFERRABLE') {
+      this.agrupar('sus claves foráneas dejan de ser DEFERRABLE', t);
+    }
     this.foraneas.push(f);
   }
 
   private accion(l: Lector): AccionFk {
-    if (l.tomar('SET', 'NULL')) return 'SET NULL';
+    if (l.tomar('SET', 'NULL')) {
+      if (l.esSigno('(')) l.grupo();
+      return 'SET NULL';
+    }
     if (l.tomar('NO', 'ACTION')) return 'NO ACTION';
     if (l.tomar('SET', 'DEFAULT')) {
-      this.avisar('SET DEFAULT queda como RESTRICT, porque InnoDB no lo admite.', l.posicion);
+      if (l.esSigno('(')) l.grupo();
+      this.avisar('SET DEFAULT queda como RESTRICT, porque Esquemia no lo tiene.', l.posicion);
       return 'RESTRICT';
     }
     return l.una('CASCADE', 'RESTRICT') === 'CASCADE' ? 'CASCADE' : 'RESTRICT';
@@ -633,14 +789,14 @@ class Importador {
 
   private relacionar() {
     for (const f of this.foraneas) {
-      const destino = this.tablas.get(clave(f.destino));
+      const destino = this.tablas.get(this.clave(f.destino));
       const lugar = `${f.tabla.nombre} apunta a ${f.destino}`;
       if (!destino) {
         this.avisar(`${lugar}, que no está en el script. Esa relación no se importa.`, f.posicion);
         continue;
       }
       const claves = f.camposDestino.length
-        ? f.camposDestino.map((n) => buscarCampo(destino, n)?.id)
+        ? f.camposDestino.map((n) => this.buscarCampo(destino, n)?.id)
         : destino.campos.filter((c) => c.pk).map((c) => c.id);
       const pares = f.campos.flatMap((origen, i) => {
         const id = claves[i];
@@ -675,10 +831,11 @@ class Importador {
       t.indices = t.indices.filter((i) => {
         if (!this.indicesNuevos.has(i.id)) return true;
         const [unico, ...mas] = i.campos;
-        const campo = !mas.length && i.unico && t.campos.find((c) => c.id === unico);
+        const completo = !i.postgres;
+        const campo = completo && !mas.length && i.unico && t.campos.find((c) => c.id === unico);
         if (campo) campo.unico = true;
         // El índice de una clave foránea lo pone el generador.
-        return !campo && (i.unico || !deForaneas.has(i.campos.join()));
+        return !campo && (i.unico || !completo || !deForaneas.has(i.campos.join()));
       });
     }
   }
@@ -708,6 +865,14 @@ class Importador {
       const mas = tablas.length - nombres.length;
       this.avisar(`${nombres.join(', ')}${mas ? ` y ${mas} más` : ''}: ${mensaje}.`);
     }
+    const [esquema, ...mas] = this.esquemas;
+    if (esquema && !mas.length && this.vacio) {
+      this.c.base = { ...opcionesBase(this.c), crear: true, nombre: esquema };
+    } else if (mas.length) {
+      this.avisar(
+        `Las tablas de todos los esquemas quedan juntas: ${[...this.esquemas].join(', ')}.`,
+      );
+    }
     if (this.rutinas.size) {
       const cuantas = [...this.rutinas].map(([tipo, nombres]) => {
         const [una, varias] = RUTINAS[tipo] as [string, string];
@@ -718,7 +883,7 @@ class Importador {
 
     const contenido = normalizar(this.c);
     const tipoSql = (c: Campo) =>
-      `${c.tipo}${c.parametros && `(${c.parametros})`}${c.sinSigno ? ' UNSIGNED' : ''}`;
+      `${c.tipo}${c.parametros && `(${c.parametros})`}${c.sinSigno ? ' UNSIGNED' : ''}${campoPostgres(c).lista ? '[]' : ''}`;
     contenido.tablas.forEach((t, i) => {
       t.campos.forEach((c, j) => {
         const leido = this.c.tablas[i]?.campos[j];
@@ -768,5 +933,5 @@ class Importador {
 export function importarSql(motor: Motor, script: string, base: ContenidoDiagrama): Importacion {
   const dialecto = DIALECTOS[motor];
   if (!dialecto) throw new Error(`No se puede importar un script de ${motor}`);
-  return new Importador(script, dialecto, base).importar();
+  return new Importador(script, dialecto(), base).importar();
 }

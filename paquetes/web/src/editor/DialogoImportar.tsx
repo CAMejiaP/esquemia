@@ -37,7 +37,7 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
   const leido = useMemo(
     () =>
       diferido.trim()
-        ? importarSql(motor, diferido, reemplazar ? diagramaVacio() : contenido)
+        ? importarSql(motor, diferido, reemplazar ? diagramaVacio(motor) : contenido)
         : null,
     [diferido, motor, contenido, reemplazar],
   );
@@ -120,7 +120,7 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
         {!archivo && (
           <textarea
             aria-label="Script SQL"
-            placeholder={'CREATE TABLE cliente (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  …'}
+            placeholder={'CREATE TABLE cliente (\n  id INTEGER PRIMARY KEY,\n  …'}
             spellCheck={false}
             value={script}
             onChange={(e) => setScript(e.target.value)}

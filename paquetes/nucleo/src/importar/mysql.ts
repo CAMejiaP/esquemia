@@ -133,8 +133,29 @@ function leerDefecto(l: Lector, campo: Campo): string | null {
 
 const NO_DIBUJADOS = ['ENGINE_ATTRIBUTE', 'SECONDARY_ENGINE_ATTRIBUTE', 'SRID'];
 
-export const DIALECTO_MYSQL: Dialecto = {
-  lexico: { comillaNombre: '`', comillaTexto: '"', escapes: true, comentariosMysql: true },
+export const dialectoMysql = (): Dialecto => ({
+  lexico: {
+    comillaNombre: '`',
+    comillaTexto: '"',
+    escapes: true,
+    comentariosMysql: true,
+    psql: false,
+  },
+  restricciones: [
+    'CONSTRAINT',
+    'PRIMARY',
+    'UNIQUE',
+    'KEY',
+    'INDEX',
+    'FULLTEXT',
+    'SPATIAL',
+    'FOREIGN',
+    'CHECK',
+  ],
+  // En InnoDB, NO ACTION es lo mismo que RESTRICT, que se entiende mejor.
+  sinAccion: 'RESTRICT',
+  indicesConLargo: true,
+  clave: (nombre) => nombre.toLowerCase(),
   tipo: leerTipo,
 
   defecto(l, campo) {
@@ -148,7 +169,8 @@ export const DIALECTO_MYSQL: Dialecto = {
   },
 
   atributo(l, campo) {
-    if (l.una('AUTO_INCREMENT', 'AUTOINCREMENT')) campo.autoincremento = true;
+    if (l.tomar('KEY')) campo.pk = true;
+    else if (l.una('AUTO_INCREMENT', 'AUTOINCREMENT')) campo.autoincremento = true;
     else if (l.tomar('COMMENT')) campo.comentario = l.avanzar().valor;
     else if (l.tomar('ON', 'UPDATE') && ahora(l)) {
       campo.porDefecto = [campo.porDefecto, 'ON UPDATE CURRENT_TIMESTAMP']
@@ -168,4 +190,4 @@ export const DIALECTO_MYSQL: Dialecto = {
     if (campo) campo.tipo = 'JSON';
     return !!campo;
   },
-};
+});

@@ -115,7 +115,7 @@ CREATE TABLE \`b\` (\`id\` int NOT NULL);`);
   expect(contenido.tablas.map((t) => t.nombre)).toEqual(['a', 'b']);
   expect(contenido.base).toMatchObject({ crear: true, nombre: 'tienda' });
   expect(avisos).toEqual([
-    { mensaje: 'a: sus particiones no se importan.', linea: 7 },
+    { mensaje: 'a: sus particiones no se importan.' },
     { mensaje: 'El diagrama solo guarda tablas. No se importa: 1 disparador, 1 vista.' },
   ]);
 });
@@ -129,7 +129,7 @@ create table usuario(id serial primary key, correo varchar(80) unique not null,
 create table tienda.rol (usuario bigint unsigned, nombre char(10),
   constraint pk primary key clave (usuario, nombre),
   foreign key (usuario) references usuario);
-create index ix_saldo on usuario (saldo desc)`);
+create index ix_saldo on usuario (saldo)`);
   expect(avisos).toEqual([]);
   expect(revisarMysql(contenido)).toEqual([]);
   expect(relaciones(contenido)).toEqual([
@@ -184,6 +184,7 @@ test.each([
   ['CREATE TABLE a (x TEXT, FULLTEXT KEY f (x))', 'FULLTEXT'],
   ['CREATE TABLE a (x TEXT, KEY f (x(20)))', 'texto largo'],
   ['CREATE TABLE a (x VARCHAR(90), KEY f (x(20)))', 'cubrirlo entero'],
+  ['CREATE TABLE a (x INT, KEY f (x DESC))', 'DESC'],
   ['CREATE TABLE a (x INT, KEY f ((x + 1)))', 'expresión'],
   ['CREATE TABLE a (x INT, y INT, PRIMARY KEY (y, x))', 'orden'],
   ['CREATE TABLE a (x INT REFERENCES z (id))', 'no está en el script'],

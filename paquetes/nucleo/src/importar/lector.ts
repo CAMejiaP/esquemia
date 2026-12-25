@@ -11,6 +11,11 @@ export class Lector {
     this.piezas = piezas;
   }
 
+  /** Otro lector en el mismo sitio, para mirar más adelante sin avanzar este. */
+  copia(): Lector {
+    return new Lector(this.script, this.piezas.slice(this.i));
+  }
+
   get fin(): boolean {
     return this.i >= this.piezas.length;
   }
@@ -94,11 +99,24 @@ export class Lector {
     return new Lector(this.script, this.piezas.slice(desde, this.i - 1));
   }
 
-  /** Lo que queda, separado por las comas que no están entre paréntesis. */
+  /** Pasa todo hasta una de estas palabras, que esté fuera de paréntesis, y lo devuelve aparte. */
+  hasta(palabras: string[]): Lector {
+    const desde = this.i;
+    do {
+      if (this.esSigno('(')) this.grupo();
+      else this.avanzar();
+    } while (!this.fin && !palabras.includes(this.palabra()));
+    return new Lector(this.script, this.piezas.slice(desde, this.i));
+  }
+
+  /** Lo que queda, separado por las comas que no están entre paréntesis ni corchetes. */
   partes(): Lector[] {
     const partes: Pieza[][] = [[]];
+    let corchetes = 0;
     while (!this.fin) {
-      if (this.signo(',')) partes.push([]);
+      if (this.esSigno('[')) corchetes++;
+      if (this.esSigno(']')) corchetes--;
+      if (!corchetes && this.signo(',')) partes.push([]);
       else {
         const desde = this.i;
         if (this.esSigno('(')) this.grupo();
@@ -109,14 +127,26 @@ export class Lector {
     return partes.filter((p) => p.length).map((p) => new Lector(this.script, p));
   }
 
-  /** Lo que queda, tal como está escrito, sin los paréntesis que lo encierran entero. */
+  /**
+   * Lo que queda, tal como está escrito, sin comentarios ni los paréntesis que lo encierran entero.
+   * Los textos `E'…'` y `$$…$$` de PostgreSQL pasan a tener comillas normales.
+   */
   expresion(): string {
     if (this.esSigno('(')) {
-      const copia = new Lector(this.script, this.piezas.slice(this.i));
+      const copia = this.copia();
       const dentro = copia.grupo();
       if (copia.fin) return dentro.expresion();
     }
-    const desde = this.ver()?.desde ?? 0;
-    return this.script.slice(desde, this.piezas.at(-1)?.hasta ?? desde);
+    let texto = '';
+    let hasta = this.posicion;
+    for (const pieza of this.piezas.slice(this.i)) {
+      const antes = this.script.slice(hasta, pieza.desde);
+      const escrito = this.script.slice(pieza.desde, pieza.hasta);
+      const especial = pieza.clase === 'texto' && /^[e$]/i.test(escrito);
+      texto += antes.trim() ? ' ' : antes;
+      texto += especial ? `'${pieza.valor.replaceAll("'", "''")}'` : escrito;
+      hasta = pieza.hasta;
+    }
+    return texto;
   }
 }
