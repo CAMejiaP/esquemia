@@ -26,7 +26,7 @@ function Seccion(props: { titulo: string; detalle: ReactNode; children: ReactNod
 }
 
 export function Perfil() {
-  const { actualizar } = useSesion();
+  const { actualizar, hayDirectorio } = useSesion();
   const usuario = useUsuario();
   const [avisos, setAvisos] = useState<Record<string, string>>({});
   const [tema, setTema] = useState(leerTema);
@@ -83,64 +83,116 @@ export function Perfil() {
         {aviso('nombre')}
       </Seccion>
 
-      <Seccion
-        titulo="Correo"
-        detalle={
-          <>
-            Entras con <strong>{usuario.correo}</strong>.
-          </>
-        }
-      >
-        <Formulario
-          boton="Cambiar correo"
-          limpiar
-          enviar={async (campos) => {
-            const r = await pedir<{ porConfirmar: boolean }>('POST', '/cuenta/correo', campos);
-            await actualizar();
-            avisar(
-              'correo',
-              r.porConfirmar
-                ? `Te enviamos un enlace a ${campos.correo}. El cambio se hace cuando lo abras.`
-                : 'Correo cambiado.',
-            );
-          }}
-        >
-          <Campo name="correo" etiqueta="Correo nuevo" type="email" autoComplete="email" />
-          <Campo
-            name="contrasena"
-            etiqueta="Tu contraseña"
-            type="password"
-            autoComplete="current-password"
-          />
-        </Formulario>
-        {aviso('correo')}
-      </Seccion>
+      {usuario.conContrasena ? (
+        <>
+          <Seccion
+            titulo="Correo"
+            detalle={
+              <>
+                Entras con <strong>{usuario.correo}</strong>.
+              </>
+            }
+          >
+            <Formulario
+              boton="Cambiar correo"
+              limpiar
+              enviar={async (campos) => {
+                const r = await pedir<{ porConfirmar: boolean }>('POST', '/cuenta/correo', campos);
+                await actualizar();
+                avisar(
+                  'correo',
+                  r.porConfirmar
+                    ? `Te enviamos un enlace a ${campos.correo}. El cambio se hace cuando lo abras.`
+                    : 'Correo cambiado.',
+                );
+              }}
+            >
+              <Campo name="correo" etiqueta="Correo nuevo" type="email" autoComplete="email" />
+              <Campo
+                name="contrasena"
+                etiqueta="Tu contraseña"
+                type="password"
+                autoComplete="current-password"
+              />
+            </Formulario>
+            {aviso('correo')}
+          </Seccion>
 
-      <Seccion titulo="Contraseña" detalle="Al cambiarla se cierran tus otras sesiones.">
-        <Formulario
-          boton="Cambiar contraseña"
-          limpiar
-          enviar={async (campos) => {
-            await pedir('POST', '/cuenta/contrasena', campos);
-            avisar('contrasena', 'Contraseña cambiada. Cerramos tus otras sesiones.');
-          }}
+          <Seccion titulo="Contraseña" detalle="Al cambiarla se cierran tus otras sesiones.">
+            <Formulario
+              boton="Cambiar contraseña"
+              limpiar
+              enviar={async (campos) => {
+                await pedir('POST', '/cuenta/contrasena', campos);
+                avisar('contrasena', 'Contraseña cambiada. Cerramos tus otras sesiones.');
+              }}
+            >
+              <Campo
+                name="actual"
+                etiqueta="Contraseña actual"
+                type="password"
+                autoComplete="current-password"
+              />
+              <Campo
+                name="nueva"
+                etiqueta="Contraseña nueva"
+                type="password"
+                autoComplete="new-password"
+                ayuda={`Al menos ${CONTRASENA_MINIMA} caracteres.`}
+              />
+            </Formulario>
+            {aviso('contrasena')}
+          </Seccion>
+
+          {hayDirectorio && (
+            <Seccion
+              titulo="Usuario de tu organización"
+              detalle={
+                usuario.enDirectorio
+                  ? 'Tu cuenta ya está unida: entras con ese usuario o con tu contraseña de Esquemia. Aquí puedes unirla a otro.'
+                  : 'Une tu cuenta para entrar también con ese usuario.'
+              }
+            >
+              <Formulario
+                boton="Unir mi cuenta"
+                limpiar
+                enviar={async (campos) => {
+                  await pedir('POST', '/cuenta/directorio', campos);
+                  await actualizar();
+                  avisar('directorio', 'Cuenta unida. Ya puedes entrar con ese usuario.');
+                }}
+              >
+                <Campo
+                  name="usuario"
+                  etiqueta="Usuario de tu organización"
+                  autoCapitalize="none"
+                  autoComplete="off"
+                />
+                <Campo
+                  name="contrasenaDirectorio"
+                  etiqueta="Contraseña de tu organización"
+                  type="password"
+                  autoComplete="off"
+                />
+                <Campo
+                  name="contrasena"
+                  etiqueta="Tu contraseña de Esquemia"
+                  type="password"
+                  autoComplete="current-password"
+                />
+              </Formulario>
+              {aviso('directorio')}
+            </Seccion>
+          )}
+        </>
+      ) : (
+        <Seccion
+          titulo="Correo y contraseña"
+          detalle="Entras con el usuario de tu organización, así que se cambian allá."
         >
-          <Campo
-            name="actual"
-            etiqueta="Contraseña actual"
-            type="password"
-            autoComplete="current-password"
-          />
-          <Campo
-            name="nueva"
-            etiqueta="Contraseña nueva"
-            type="password"
-            autoComplete="new-password"
-            ayuda={`Al menos ${CONTRASENA_MINIMA} caracteres.`}
-          />
-        </Formulario>
-        {aviso('contrasena')}
-      </Seccion>
+          <p>{usuario.correo}</p>
+        </Seccion>
+      )}
 
       <Seccion
         titulo="Sesiones"

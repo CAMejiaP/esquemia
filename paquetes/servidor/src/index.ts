@@ -2,15 +2,19 @@ import { crearApp } from './app.ts';
 import { abrirBase, borrarVencidos } from './base.ts';
 import { leerConfig } from './config.ts';
 import { crearEnvio } from './correo.ts';
-import { DIA, MINUTO } from './seguridad.ts';
+import { repasarCuentas } from './cuentas-directorio.ts';
+import { crearDirectorio } from './directorio.ts';
+import { DIA, HORA, MINUTO } from './seguridad.ts';
 
 // La base lleva correos y sesiones: solo la lee quien ejecuta el servidor.
 process.umask(0o077);
 const config = leerConfig(process.env);
 const base = abrirBase(config.carpetaDatos);
+const directorio = config.ldap ? crearDirectorio(config.ldap) : null;
 const app = crearApp({
   base,
   enviar: config.smtp ? crearEnvio(config.smtp) : null,
+  directorio,
   urlPublica: config.urlPublica,
   fastify: {
     logger: true,
@@ -25,10 +29,18 @@ await borrarVencidos(base);
 const limpieza = setInterval(() => {
   borrarVencidos(base).catch((error) => app.log.error(error, 'No se pudo limpiar la base'));
 }, DIA);
+const repaso =
+  directorio &&
+  setInterval(() => {
+    repasarCuentas(base, directorio).catch((error) =>
+      app.log.error(error, 'No se pudo consultar el directorio'),
+    );
+  }, HORA);
 
 for (const senal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(senal, async () => {
     clearInterval(limpieza);
+    if (repaso) clearInterval(repaso);
     await app.close();
     await base.destroy();
   });

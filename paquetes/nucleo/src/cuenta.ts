@@ -37,6 +37,16 @@ export const registro = z.object({
   contrasena: contrasenaNueva,
 });
 export const entrada = z.object({ correo, contrasena: contrasenaActual });
+/** Con un directorio se entra con el correo o con el nombre de usuario. Va en el mismo campo. */
+export const entradaDirectorio = z.object({
+  correo: texto('tu usuario o tu correo', 254).toLowerCase(),
+  contrasena: contrasenaActual,
+});
+export const union = z.object({
+  usuario: texto('tu usuario', 254),
+  contrasenaDirectorio: contrasenaActual,
+  contrasena: contrasenaActual,
+});
 export const soloCorreo = z.object({ correo });
 export const soloToken = z.object({ token });
 export const restablecer = z.object({ token, contrasena: contrasenaNueva });
@@ -57,6 +67,10 @@ export interface Usuario {
   nombre: string;
   correo: string;
   esAdministrador: boolean;
+  /** Falso si solo entra con la contraseña de su organización. */
+  conContrasena: boolean;
+  /** Verdadero si puede entrar con el usuario de su organización. */
+  enDirectorio: boolean;
 }
 
 export interface EstadoSesion {
@@ -64,12 +78,15 @@ export interface EstadoSesion {
   registroAbierto: boolean;
   hayCuentas: boolean;
   hayServidorCorreo: boolean;
+  hayDirectorio: boolean;
 }
 
 export interface CuentaAdministrada extends Usuario {
   correoVerificado: boolean;
   fechaCreacion: string;
   proyectos: number;
+  /** El rol viene del directorio, así que no se cambia en Esquemia. */
+  administraPorGrupo: boolean;
 }
 
 export interface EstadoAdministracion {

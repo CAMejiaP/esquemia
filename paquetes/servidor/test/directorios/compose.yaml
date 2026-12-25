@@ -1,0 +1,12 @@
+services:
+  ad:
+    build: { context: ., target: ad }
+    ports: ["127.0.0.1:3636:636", "127.0.0.1:3389:389"]
+    healthcheck: &listo
+      test: ldapsearch -x -H ldap://localhost -s base -b '' > /dev/null
+      interval: 2s
+      retries: 60
+  openldap:
+    build: { context: ., target: openldap }
+    ports: ["127.0.0.1:3390:389"]
+    healthcheck: *listo

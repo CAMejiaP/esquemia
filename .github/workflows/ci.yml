@@ -37,8 +37,13 @@ jobs:
       - run: npm ci
       - run: npm run estilo
       - run: npm run tipos
+      - name: Arrancar un Active Directory y un OpenLDAP
+        run: docker compose -f paquetes/servidor/test/directorios/compose.yaml up -d --build --wait
       - run: npm test
         env:
+          AD_URL: ldaps://localhost:3636
+          AD_URL_STARTTLS: ldap://localhost:3389
+          OPENLDAP_URL: ldap://localhost:3390
           MYSQL_URLS: mysql://root@127.0.0.1:3384,mysql://root@127.0.0.1:3397
           MONGO_URLS: mongodb://127.0.0.1:27080,mongodb://127.0.0.1:27090
           MONGOSH: docker exec ${{ job.services.mongo80.id }} mongosh --quiet,docker exec ${{ job.services.mongo90.id }} mongosh --quiet

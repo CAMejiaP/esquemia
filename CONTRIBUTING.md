@@ -46,6 +46,13 @@ docker run -d -p 27017:27017 mongo:8.0
 MYSQL_URLS=mysql://root@127.0.0.1:3306 MONGO_URLS=mongodb://127.0.0.1:27017 npm test
 ```
 
+- Si cambias la entrada con el directorio, pruébala con un Active Directory (Samba) y un OpenLDAP reales:
+
+```bash
+docker compose -f paquetes/servidor/test/directorios/compose.yaml up -d --build --wait
+AD_URL=ldaps://localhost:3636 AD_URL_STARTTLS=ldap://localhost:3389 OPENLDAP_URL=ldap://localhost:3390 npm test
+```
+
 Las pruebas automáticas usan MySQL 8.4 y 9.7 y MongoDB 8.0 y 9.0.
 
 ## Publicar una versión

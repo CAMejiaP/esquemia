@@ -10,7 +10,7 @@ import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 
 export function Administracion() {
-  const { actualizar } = useSesion();
+  const { actualizar, hayDirectorio } = useSesion();
   const { datos, error, recargar } = useDatos<EstadoAdministracion>('/administracion');
   const [fallo, setFallo] = useState('');
   const [enlace, setEnlace] = useState<{ nombre: string; url: string } | null>(null);
@@ -62,7 +62,11 @@ export function Administracion() {
         <label className="ajuste">
           <span>
             <strong>Cualquiera puede crear una cuenta</strong>
-            <small>Si lo apagas, solo entran las cuentas que ya existen.</small>
+            <small>
+              {hayDirectorio
+                ? 'Si lo apagas, solo entran las cuentas que ya existen y las personas de tu organización.'
+                : 'Si lo apagas, solo entran las cuentas que ya existen.'}
+            </small>
           </span>
           <input
             type="checkbox"
@@ -114,7 +118,12 @@ export function Administracion() {
                       <Inicial nombre={c.nombre} />
                       <span>
                         <strong>{c.nombre}</strong>
-                        {c.esAdministrador && <span className="insignia">Administra</span>}
+                        {c.esAdministrador && (
+                          <span className="insignia">
+                            {c.administraPorGrupo ? 'Administra por su grupo' : 'Administra'}
+                          </span>
+                        )}
+                        {c.enDirectorio && <span className="insignia">Organización</span>}
                         {datos.hayServidorCorreo && !c.correoVerificado && (
                           <span className="insignia">Sin confirmar</span>
                         )}
@@ -126,23 +135,27 @@ export function Administracion() {
                   <td>{fecha(c.fechaCreacion)}</td>
                   <td>
                     <div className="acciones">
-                      <button
-                        type="button"
-                        className="boton boton-suave"
-                        title="Crea un enlace para que elija otra contraseña"
-                        onClick={() => crearEnlace(c)}
-                      >
-                        <KeyRound />
-                        Enlace de contraseña
-                      </button>
-                      <button
-                        type="button"
-                        className="boton boton-suave"
-                        onClick={() => cambiarRol(c)}
-                      >
-                        {c.esAdministrador ? <ShieldMinus /> : <ShieldPlus />}
-                        {c.esAdministrador ? 'Quitar administración' : 'Dar administración'}
-                      </button>
+                      {(c.conContrasena || !hayDirectorio) && (
+                        <button
+                          type="button"
+                          className="boton boton-suave"
+                          title="Crea un enlace para que elija otra contraseña"
+                          onClick={() => crearEnlace(c)}
+                        >
+                          <KeyRound />
+                          Enlace de contraseña
+                        </button>
+                      )}
+                      {!c.administraPorGrupo && (
+                        <button
+                          type="button"
+                          className="boton boton-suave"
+                          onClick={() => cambiarRol(c)}
+                        >
+                          {c.esAdministrador ? <ShieldMinus /> : <ShieldPlus />}
+                          {c.esAdministrador ? 'Quitar administración' : 'Dar administración'}
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
