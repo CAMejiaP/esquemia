@@ -228,6 +228,10 @@ async function conLimite(d: Destino, alIrse: (cortar: () => void) => void): Prom
     const leer = await LECTORES[d.motor]();
     return await Promise.race([leer(d, (c) => (cerrar = c)), cortes.promise]);
   } catch (error) {
+    // Un intento que falló a medias podría dejar la conexión abierta.
+    Promise.resolve()
+      .then(() => cerrar())
+      .catch(() => {});
     if (error instanceof ErrorApi) throw error;
     throw new ErrorApi(422, motivo(error, d));
   } finally {

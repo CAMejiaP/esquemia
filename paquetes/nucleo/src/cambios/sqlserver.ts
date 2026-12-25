@@ -198,7 +198,6 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
       const valor =
         directo(antes, c) || /char/.test(antes.tipo) ? viejo : `CONVERT(nvarchar(max), ${viejo})`;
       return [
-        ...(c.nulo ? [] : []),
         `ALTER TABLE ${tabla} ADD ${definicionSqlserver({ ...c, nulo: true })};`,
         aparte(`UPDATE ${tabla} SET ${nombre} = CONVERT(${tipo}, ${valor});`),
         ...(c.nulo ? [] : [`ALTER TABLE ${tabla} ALTER COLUMN ${nombre} ${tipo} NOT NULL;`]),

@@ -132,6 +132,8 @@ export const baseReal = {
     'Each step is saved as soon as it ends: if one fails, fix what it says and continue from there.',
   '{campo} solo va a admitir lo que permite su tipo: falla si alguna fila tiene otra cosa.':
     '{campo} will only allow what its type permits: it fails if any row has something else.',
+  'La última lectura de la base trae algo que no debe ir en un script, y se dejó fuera. Vuelve a leerla antes de usarlo.':
+    'The last reading of the database has something that must not go in a script, and it was left out. Read it again before using it.',
   'Cambios para {base}': 'Changes for {base}',
   'Revisa este script y prueba primero en una copia de la base.':
     'Review this script and try it first on a copy of the database.',

@@ -2,12 +2,14 @@ import { VALIDOS } from '../../nucleo/test/casos-sqlserver.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import { direccionesDe, probarConexion, probarCuenta, probarLectura } from './probar-base-real.ts';
 
-probarLectura('sqlserver', direccionesDe('SQLSERVER_URLS'), {
+const direcciones = direccionesDe('SQLSERVER_URLS');
+
+probarLectura('sqlserver', direcciones, {
   ...VALIDOS,
   ...Object.fromEntries(plantillasDe('sqlserver')),
 });
 
-probarConexion('sqlserver', direccionesDe('SQLSERVER_URLS'));
+probarConexion('sqlserver', direcciones);
 
 const [[, tienda] = []] = plantillasDe('sqlserver');
-if (tienda) probarCuenta('sqlserver', direccionesDe('SQLSERVER_URLS'), tienda);
+if (tienda) probarCuenta('sqlserver', direcciones, tienda);

@@ -32,7 +32,12 @@ import {
   sinCrearBase,
 } from './bases-reales.ts';
 
-export const direccionesDe = (variable: string) => process.env[variable]?.split(',') ?? [];
+/** Las bases donde probar. Si no hay, el archivo queda con una prueba omitida que dice por qué. */
+export function direccionesDe(variable: string): string[] {
+  const direcciones = process.env[variable]?.split(',').filter(Boolean) ?? [];
+  if (!direcciones.length) test.skip(`falta ${variable}`, () => {});
+  return direcciones;
+}
 
 /** Lo que cambia, en pocas letras: así se entiende por qué falla una prueba. */
 export function resumir({ motor, nuevas, borradas, cambiadas }: Comparacion): string[] {

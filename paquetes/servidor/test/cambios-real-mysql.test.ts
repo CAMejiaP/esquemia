@@ -3,9 +3,11 @@ import { VALIDOS } from '../../nucleo/test/casos-mysql.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import { direccionesDe, probarCambios } from './probar-base-real.ts';
 
-probarCambios('mysql', direccionesDe('MYSQL_URLS'), {
+const direcciones = direccionesDe('MYSQL_URLS');
+
+probarCambios('mysql', direcciones, {
   ...cambiosDe('mysql'),
   ...cadena({ ...VALIDOS, ...Object.fromEntries(plantillasDe('mysql')) }),
 });
 
-probarCambios('mysql', direccionesDe('MYSQL_URLS'), cambiosDe('mysql'), { desdeScript: true });
+probarCambios('mysql', direcciones, cambiosDe('mysql'), { desdeScript: true });

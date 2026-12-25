@@ -67,7 +67,8 @@ export function motivo(error: unknown, d: Destino): string {
   if (codigos.some((c) => SIN_BASE.test(c))) {
     return tr('Ese servidor no tiene la base {base}.', { base: d.base });
   }
-  if (codigos.some((c) => CREDENCIALES.test(c))) {
+  // El 1045 de Oracle es una cuenta que no puede abrir sesión.
+  if (codigos.some((c) => CREDENCIALES.test(c) && !(d.motor === 'oracle' && c === '1045'))) {
     // SQL Server contesta lo mismo si la base no existe.
     if (d.motor === 'sqlserver') {
       return tr('El usuario, la contraseña o el nombre de la base no son correctos.');

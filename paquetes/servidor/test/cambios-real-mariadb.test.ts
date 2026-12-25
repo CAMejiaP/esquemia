@@ -3,7 +3,9 @@ import { VALIDOS_MARIADB } from '../../nucleo/test/casos-mariadb.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import { direccionesDe, probarCambios } from './probar-base-real.ts';
 
-probarCambios('mariadb', direccionesDe('MARIADB_URLS'), {
+const direcciones = direccionesDe('MARIADB_URLS');
+
+probarCambios('mariadb', direcciones, {
   ...cambiosDe('mariadb'),
   ...cadena({ ...VALIDOS_MARIADB, ...Object.fromEntries(plantillasDe('mariadb')) }, [
     // Sus dos tablas llevan el mismo id en su condición, y un diagrama de verdad no.
@@ -13,6 +15,6 @@ probarCambios('mariadb', direccionesDe('MARIADB_URLS'), {
   ]),
 });
 
-probarCambios('mariadb', direccionesDe('MARIADB_URLS'), cambiosDe('mariadb'), {
+probarCambios('mariadb', direcciones, cambiosDe('mariadb'), {
   desdeScript: true,
 });

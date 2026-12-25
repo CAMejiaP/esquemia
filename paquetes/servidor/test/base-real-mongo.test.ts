@@ -2,12 +2,14 @@ import { VALIDOS } from '../../nucleo/test/casos-mongo.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import { direccionesDe, probarConexion, probarCuenta, probarLectura } from './probar-base-real.ts';
 
-probarLectura('mongodb', direccionesDe('MONGO_URLS'), {
+const direcciones = direccionesDe('MONGO_URLS');
+
+probarLectura('mongodb', direcciones, {
   ...VALIDOS,
   ...Object.fromEntries(plantillasDe('mongodb')),
 });
 
-probarConexion('mongodb', direccionesDe('MONGO_URLS'));
+probarConexion('mongodb', direcciones);
 
 const [[, tienda] = []] = plantillasDe('mongodb');
-if (tienda) probarCuenta('mongodb', direccionesDe('MONGO_URLS'), tienda);
+if (tienda) probarCuenta('mongodb', direcciones, tienda);

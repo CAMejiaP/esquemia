@@ -1,11 +1,13 @@
 import type { ContenidoDiagrama } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { type Comparacion, comparar } from './comparar.ts';
+import { sinCrudosPeligrosos } from './crudos.ts';
 import type { FotoBase } from './foto.ts';
 import { cambiosMongo } from './mongo.ts';
 import { cambiosMysql } from './mysql.ts';
 import { cambiosOracle } from './oracle.ts';
-import type { ScriptCambios } from './plan.ts';
+import { comentar, type ScriptCambios } from './plan.ts';
 import { cambiosPostgres } from './postgres.ts';
 import { cambiosSqlite } from './sqlite.ts';
 import { cambiosSqlserver } from './sqlserver.ts';
@@ -26,5 +28,14 @@ export function generarCambios(
   foto: FotoBase,
   contenido: ContenidoDiagrama,
 ): ScriptCambios {
-  return GENERADORES[motor](comparar(motor, foto, contenido));
+  const [limpia, habia] = sinCrudosPeligrosos(motor, foto);
+  const cambios = GENERADORES[motor](comparar(motor, limpia, contenido));
+  if (!habia || !cambios.script) return cambios;
+  const mensaje = tr(
+    'La última lectura de la base trae algo que no debe ir en un script, y se dejó fuera. Vuelve a leerla antes de usarlo.',
+  );
+  return {
+    script: `${comentar(mensaje)}\n${cambios.script}`,
+    advertencias: [{ mensaje }, ...cambios.advertencias],
+  };
 }
