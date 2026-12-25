@@ -12,13 +12,16 @@ import { getSmoothStepPath, Position } from '@xyflow/react';
 
 /** Cómo se dibuja una relación. El lienzo y la imagen usan lo mismo. */
 
+const EN_SQL = {
+  'uno-uno': { color: 'azul', texto: '1:1' },
+  'uno-muchos': { color: 'verde', texto: '1:N' },
+  'muchos-muchos': { color: 'naranja', texto: 'N:M' },
+} as const;
+
 /** Cada tipo tiene su color y su texto, para distinguirlos de un vistazo. */
 export const DISENO = {
-  mysql: {
-    'uno-uno': { color: 'azul', texto: '1:1' },
-    'uno-muchos': { color: 'verde', texto: '1:N' },
-    'muchos-muchos': { color: 'naranja', texto: 'N:M' },
-  },
+  mysql: EN_SQL,
+  postgresql: EN_SQL,
   // Una referencia es una flecha hacia el documento cuyo _id se guarda.
   mongodb: {
     'uno-uno': { color: 'azul', texto: 'única' },

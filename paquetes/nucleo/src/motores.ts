@@ -2,12 +2,24 @@ import type { ContenidoDiagrama } from './diagrama.ts';
 import { generarMongo } from './mongo.ts';
 import type { Motor } from './motor.ts';
 import { generarMysql } from './mysql.ts';
+import { generarPostgres } from './postgres.ts';
 import type { Problema } from './problema.ts';
 import { revisarMongo } from './revision-mongo.ts';
 import { revisarMysql } from './revision-mysql.ts';
+import { revisarPostgres } from './revision-postgres.ts';
 
-export const generarScript = (motor: Motor, c: ContenidoDiagrama): string =>
-  motor === 'mongodb' ? generarMongo(c) : generarMysql(c);
+const GENERAR = {
+  mysql: generarMysql,
+  postgresql: generarPostgres,
+  mongodb: generarMongo,
+} as const satisfies Record<Motor, unknown>;
 
-export const revisar = (motor: Motor, c: ContenidoDiagrama): Problema[] =>
-  motor === 'mongodb' ? revisarMongo(c) : revisarMysql(c);
+const REVISAR = {
+  mysql: revisarMysql,
+  postgresql: revisarPostgres,
+  mongodb: revisarMongo,
+} as const satisfies Record<Motor, unknown>;
+
+export const generarScript = (motor: Motor, c: ContenidoDiagrama): string => GENERAR[motor](c);
+
+export const revisar = (motor: Motor, c: ContenidoDiagrama): Problema[] => REVISAR[motor](c);

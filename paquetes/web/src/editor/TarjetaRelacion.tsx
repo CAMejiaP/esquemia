@@ -37,12 +37,20 @@ const EXPLICACION: Record<AccionFk, string> = {
   'NO ACTION': 'Sin acción (en MySQL, igual que impedirlo)',
 };
 
+const explicarAccion = (motor: Motor, accion: AccionFk) =>
+  motor === 'postgresql' && accion === 'NO ACTION'
+    ? 'Impedirlo, pero se comprueba al final de la orden'
+    : EXPLICACION[accion];
+
+const EN_SQL: Record<TipoRelacion, string> = {
+  'uno-uno': 'Uno a uno',
+  'uno-muchos': 'Uno a muchos',
+  'muchos-muchos': 'Muchos a muchos',
+};
+
 const NOMBRE_TIPO: Record<Motor, Record<TipoRelacion, string>> = {
-  mysql: {
-    'uno-uno': 'Uno a uno',
-    'uno-muchos': 'Uno a muchos',
-    'muchos-muchos': 'Muchos a muchos',
-  },
+  mysql: EN_SQL,
+  postgresql: EN_SQL,
   mongodb: {
     'uno-uno': 'Un _id único',
     'uno-muchos': 'Un _id',
@@ -53,6 +61,7 @@ const NOMBRE_TIPO: Record<Motor, Record<TipoRelacion, string>> = {
 /** Los tipos, en el orden en que se ofrecen: primero lo más común en cada motor. */
 const TIPOS: Record<Motor, TipoRelacion[]> = {
   mysql: ['uno-uno', 'uno-muchos', 'muchos-muchos'],
+  postgresql: ['uno-uno', 'uno-muchos', 'muchos-muchos'],
   mongodb: ['uno-muchos', 'uno-uno', 'muchos-muchos'],
 };
 
@@ -65,7 +74,7 @@ function Dibujo({ motor, tipo }: { motor: Motor; tipo: TipoRelacion }) {
       </span>
     );
   }
-  const [de, a] = DISENO.mysql[tipo].texto.split(':') as [string, string];
+  const [de, a] = DISENO[motor][tipo].texto.split(':') as [string, string];
   return (
     <span className="dibujo-relacion" data-tipo={tipo} aria-hidden="true">
       <b data-muchos={de !== '1' || undefined}>{de}</b>
@@ -110,7 +119,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
   const elegirTipo = (nuevo: TipoRelacion) => {
     const con = cambiarTipoRelacion(contenido, r.id, nuevo);
     aplicar(() => con);
-    // En MySQL, muchos a muchos la cambia por dos: se queda en la primera.
+    // En los motores SQL, muchos a muchos la cambia por dos: se queda en la primera.
     if (!con.relaciones.some((x) => x.id === r.id)) {
       seleccionar({ nodos: [], relacion: con.relaciones.at(-2)?.id ?? null });
     }
@@ -128,7 +137,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
       >
         {ACCIONES_FK.map((a) => (
           <option key={a} value={a} disabled={a === 'SET NULL' && !puedeSerOpcional(contenido, r)}>
-            {a}: {EXPLICACION[a]}
+            {a}: {explicarAccion(motor, a)}
           </option>
         ))}
       </select>
@@ -144,7 +153,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
       etiqueta={Union}
     >
       <header>
-        <h2>{esMongo ? Union : NOMBRE_TIPO.mysql[tipo]}</h2>
+        <h2>{esMongo ? Union : EN_SQL[tipo]}</h2>
         <button
           type="button"
           className="boton-icono boton-borrar"

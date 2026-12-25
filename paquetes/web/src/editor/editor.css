@@ -1080,6 +1080,10 @@ kbd {
   font-size: 0.89rem;
 }
 
+.campo-fila select {
+  padding-inline: 0.45rem 1.35rem;
+}
+
 .campo-fila :is(input[type="text"], select):not(:hover, :focus-visible) {
   border-color: var(--borde);
 }
