@@ -89,7 +89,10 @@ export function probarLaboratorio(motor: MotorSqlDePrueba, casos: Casos) {
       y: 0,
       ...(llamada && { prueba: { datos: [], llamada } }),
     });
-  for (const direccion of direccionesDe(motor)) {
+  const direcciones = direccionesDe(motor);
+  // Sin contenedor se salta: un archivo sin ninguna prueba cuenta como fallo.
+  if (!direcciones.length) test.skip(`${motor}, sin contenedor`, () => {});
+  for (const direccion of direcciones) {
     describe(`${motor} en ${new URL(direccion).port}`, { timeout: 300_000 }, () => {
       test('todo lo que sale de Esquemia se prueba sin tocar nada', async () => {
         const { probar, vacio } = abrirLaboratorio(motor, direccion);

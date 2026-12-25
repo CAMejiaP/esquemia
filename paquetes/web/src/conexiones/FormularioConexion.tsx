@@ -11,6 +11,7 @@ import {
 } from '@esquemia/nucleo';
 import { useState } from 'react';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 
 /** Cómo se llama lo que cada motor pone entre la base y sus tablas. En MySQL no hay nada. */
 const esquemaDe = (motor: MotorConConexion) => {
@@ -72,13 +73,16 @@ export function FormularioConexion({ motor: fijo, conexion, boton, enviar, cance
         {!fijo && (
           <label className="campo">
             <strong>{tr('Motor')}</strong>
-            <select value={motor} onChange={(e) => setMotor(e.target.value as MotorConConexion)}>
-              {MOTORES_CON_CONEXION.map((m) => (
-                <option key={m} value={m}>
-                  {nombreMotor(m)}
-                </option>
-              ))}
-            </select>
+            <span className="con-icono-motor">
+              <IconoMotor motor={motor} />
+              <select value={motor} onChange={(e) => setMotor(e.target.value as MotorConConexion)}>
+                {MOTORES_CON_CONEXION.map((m) => (
+                  <option key={m} value={m}>
+                    {nombreMotor(m)}
+                  </option>
+                ))}
+              </select>
+            </span>
           </label>
         )}
         <div className="con-puerto">

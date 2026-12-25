@@ -82,6 +82,8 @@ const resumen = ({ id, nombre, descripcion, fecha }: FilaProyecto) => ({
   nombre,
   descripcion,
   fechaModificacion: fecha,
+  // Sin servidor no hay conexiones.
+  bases: [],
   ...PROPIO,
 });
 

@@ -42,7 +42,13 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
       .select(['diagrama.id', 'diagrama.nombre', 'diagrama.motor', 'diagrama.proyecto_id'])
       .orderBy('diagrama.fecha_modificacion', 'desc')
       .execute();
+    const bases = await alAlcance(base, usuario.id)
+      .innerJoin('conexion', 'conexion.proyecto_id', 'proyecto.id')
+      .select(['conexion.nombre', 'conexion.motor', 'proyecto.id as proyecto_id'])
+      .orderBy('conexion.nombre')
+      .execute();
     const porProyecto = Map.groupBy(diagramas, (d) => d.proyecto_id);
+    const basesDe = Map.groupBy(bases, (b) => b.proyecto_id);
     return proyectos.map((p) => ({
       id: p.id,
       nombre: p.nombre,
@@ -56,6 +62,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
         nombre,
         motor,
       })),
+      bases: (basesDe.get(p.id) ?? []).map(({ nombre, motor }) => ({ nombre, motor })),
     }));
   });
 
@@ -86,6 +93,12 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
       .where('proyecto_id', '=', proyecto.id)
       .orderBy('fecha_modificacion', 'desc')
       .execute();
+    const bases = await base
+      .selectFrom('conexion')
+      .select(['nombre', 'motor'])
+      .where('proyecto_id', '=', proyecto.id)
+      .orderBy('nombre')
+      .execute();
     const { miembros } = await base
       .selectFrom('miembro')
       .select((e) => e.fn.countAll<number>().as('miembros'))
@@ -99,6 +112,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
       rol: proyecto.rol,
       dueno: proyecto.dueno,
       miembros: Number(miembros),
+      bases,
       diagramas: diagramas.map(({ contenido: texto, ...d }) => {
         const contenido: ContenidoDiagrama = JSON.parse(texto);
         return { ...d, tablas: contenido.tablas.length, miniatura: crearMiniatura(contenido) };

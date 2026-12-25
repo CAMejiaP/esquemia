@@ -88,6 +88,13 @@ test('cada quien ve y hace lo que le toca', async () => {
     conexiones: [{ id, nombre: 'Producción', motor: 'mysql' }],
   });
   expect((await eva('GET', `/api/proyectos/${proyecto}/conexiones`)).estado).toBe(404);
+  // En los proyectos salen solo su nombre y su motor, a quien llega al proyecto.
+  const bases = [{ nombre: 'Producción', motor: 'mysql' }];
+  for (const quien of [ana, beto, caro, dani]) {
+    expect((await quien('GET', '/api/proyectos')).datos[0].bases).toEqual(bases);
+    expect((await quien('GET', `/api/proyectos/${proyecto}`)).datos.bases).toEqual(bases);
+  }
+  expect((await eva('GET', '/api/proyectos')).datos).toEqual([]);
 
   const intentos = (quien: Persona) =>
     Promise.all([

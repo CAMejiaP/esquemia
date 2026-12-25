@@ -20,6 +20,9 @@ export function PieDePagina() {
       <a href={CODIGO} target="_blank" rel="noreferrer">
         {tr('Código abierto, AGPL-3.0')}
       </a>
+      <a href={`${CODIGO}#${tr('marcas')}`} target="_blank" rel="noreferrer">
+        {tr('Las marcas son de sus dueños')}
+      </a>
       <SelectorIdioma />
     </footer>
   );

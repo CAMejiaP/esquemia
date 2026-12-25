@@ -1,11 +1,20 @@
-import type { Conexion, ConexionNueva, ListaConexiones, Proyecto } from '@esquemia/nucleo';
-import { nombreMotor, tr } from '@esquemia/nucleo';
+import type {
+  Conexion,
+  ConexionNueva,
+  ListaConexiones,
+  Proyecto,
+  ResumenConexion,
+} from '@esquemia/nucleo';
+import { sinAcentos, tr } from '@esquemia/nucleo';
 import { FolderInput, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { pedir } from '../api.ts';
+import { Busqueda } from '../componentes/Busqueda.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
+import { marcaMotor } from '../componentes/marcaMotor.ts';
+import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
 import { FormularioConexion } from '../conexiones/FormularioConexion.tsx';
 import { donde, leerBase } from '../conexiones/lectura.ts';
 import { useUsuario } from '../sesion.tsx';
@@ -17,62 +26,90 @@ type Abierto =
 
 interface Props {
   proyecto: Proyecto;
+  pestanas: React.ReactNode;
+  /** Cuenta sus bases en la pestaña. */
+  recargarProyecto: () => Promise<void>;
   crearDiagrama: (conexion: number) => void;
 }
 
+const MEDIDAS: Medidas = { ancho: 20, alto: 7.4, hueco: 0.8, minimo: 2 };
+
 /** Las conexiones a bases reales del proyecto. Las usan todos los que lo pueden editar. */
-export function Bases({ proyecto, crearDiagrama }: Props) {
+export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: Props) {
   const ruta = `/proyectos/${proyecto.id}/conexiones`;
   const { datos, error, recargar } = useDatos<ListaConexiones>(ruta);
   const { datos: sueltas = [], recargar: recargarSueltas } = useDatos<Conexion[]>('/conexiones');
   const { conectaBases } = useUsuario();
   const [abierto, setAbierto] = useState<Abierto | null>(null);
+  const [texto, setTexto] = useState('');
+  const [pagina, setPagina] = useState(0);
   const cerrar = () => setAbierto(null);
   const terminar = async () => {
-    await Promise.all([recargar(), recargarSueltas()]);
+    await Promise.all([recargar(), recargarSueltas(), recargarProyecto()]);
     cerrar();
   };
 
   if (error) return <p className="error">{error.message}</p>;
-  if (!datos) return null;
+  if (!datos) return <div className="herramientas">{pestanas}</div>;
   const puedeCrear = datos.puede === 'crear';
   const esDueno = proyecto.rol === 'dueno';
   const conSueltas = datos.puede !== 'ver' && sueltas.length > 0;
-  if (!datos.conexiones.length && !puedeCrear && !conSueltas) return null;
+  const buscado = sinAcentos(texto.trim());
+  const visibles = datos.conexiones.filter((c) =>
+    sinAcentos(`${c.nombre} ${marcaMotor(c.motor)}`).includes(buscado),
+  );
 
   return (
-    <section aria-labelledby="bases">
-      <div className="encabezado subencabezado">
-        <h2 id="bases">
-          {tr('Bases')} {datos.conexiones.length > 0 && <small>{datos.conexiones.length}</small>}
-        </h2>
+    <section aria-label={tr('Bases')} className="seccion-bases">
+      <div className="herramientas">
+        {pestanas}
+        {datos.conexiones.length > 0 && (
+          <Busqueda
+            etiqueta={tr('Buscar base o motor')}
+            valor={texto}
+            cambiar={(x) => {
+              setTexto(x);
+              setPagina(0);
+            }}
+          />
+        )}
         {puedeCrear && (
-          <button type="button" className="boton" onClick={() => setAbierto({ tipo: 'nueva' })}>
+          <button
+            type="button"
+            className="boton boton-principal"
+            onClick={() => setAbierto({ tipo: 'nueva' })}
+          >
             <Plus />
             {tr('Nueva conexión')}
           </button>
         )}
       </div>
-      {!datos.conexiones.length && puedeCrear && (
+      {!datos.conexiones.length && (
         <p className="nota">
-          {tr(
-            'Conecta una base que ya existe para dibujarla y sacar los cambios. Quienes puedan editar el proyecto también podrán usarla.',
-          )}
+          {puedeCrear
+            ? tr(
+                'Conecta una base que ya existe para dibujarla y sacar los cambios. Quienes puedan editar el proyecto también podrán usarla.',
+              )
+            : tr('Este proyecto no tiene bases conectadas.')}
         </p>
       )}
-      <ul className="bases">
-        {datos.puede === 'ver'
-          ? datos.conexiones.map((c) => (
-              <li key={c.id} className="conexion">
-                <IconoMotor motor={c.motor} />
-                <span>
-                  <strong>{c.nombre}</strong>
-                  <small>{nombreMotor(c.motor)}</small>
-                </span>
-              </li>
-            ))
-          : datos.conexiones.map((c) => (
-              <Fila key={c.id} conexion={c}>
+      {datos.conexiones.length > 0 && !visibles.length && (
+        <p className="sin-resultados" role="status">
+          {tr('No hay bases con esa búsqueda.')}
+        </p>
+      )}
+      {visibles.length > 0 && (
+        <Paginas
+          lista={visibles}
+          nombre={tr('Bases')}
+          clase="bases"
+          medidas={MEDIDAS}
+          pagina={pagina}
+          irA={setPagina}
+        >
+          {(c) => (
+            <Fila key={c.id} conexion={c}>
+              {datos.puede !== 'ver' && (
                 <button
                   type="button"
                   className="boton boton-suave"
@@ -80,28 +117,30 @@ export function Bases({ proyecto, crearDiagrama }: Props) {
                   onClick={() => crearDiagrama(c.id)}
                 >
                   <Workflow />
-                  <span className="solo-ancho">{tr('Crear diagrama')}</span>
+                  {tr('Crear diagrama')}
                 </button>
-                {puedeCrear && (
-                  <button
-                    type="button"
-                    className="boton-icono"
-                    aria-label={tr('Cambiar {nombre}', { nombre: c.nombre })}
-                    title={tr('Cambiar')}
-                    onClick={() => setAbierto({ tipo: 'cambiar', conexion: c })}
-                  >
-                    <Pencil />
-                  </button>
-                )}
-                {(puedeCrear || esDueno) && (
-                  <BotonBorrar
-                    nombre={c.nombre}
-                    borrar={() => setAbierto({ tipo: 'borrar', conexion: c })}
-                  />
-                )}
-              </Fila>
-            ))}
-      </ul>
+              )}
+              {puedeCrear && (
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={tr('Cambiar {nombre}', { nombre: c.nombre })}
+                  title={tr('Cambiar')}
+                  onClick={() => setAbierto({ tipo: 'cambiar', conexion: c as Conexion })}
+                >
+                  <Pencil />
+                </button>
+              )}
+              {(puedeCrear || esDueno) && (
+                <BotonBorrar
+                  nombre={c.nombre}
+                  borrar={() => setAbierto({ tipo: 'borrar', conexion: c as Conexion })}
+                />
+              )}
+            </Fila>
+          )}
+        </Paginas>
+      )}
 
       {conSueltas && (
         <>
@@ -114,7 +153,7 @@ export function Bases({ proyecto, crearDiagrama }: Props) {
                   'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.',
                 )}
           </p>
-          <ul className="bases">
+          <ul className="bases-sueltas">
             {sueltas.map((c) => (
               <Fila key={c.id} conexion={c}>
                 {conectaBases && (
@@ -125,7 +164,7 @@ export function Bases({ proyecto, crearDiagrama }: Props) {
                     onClick={() => setAbierto({ tipo: 'pasar', conexion: c })}
                   >
                     <FolderInput />
-                    <span className="solo-ancho">{tr('Pasar a este proyecto')}</span>
+                    {tr('Pasar a este proyecto')}
                   </button>
                 )}
                 <BotonBorrar
@@ -142,7 +181,9 @@ export function Bases({ proyecto, crearDiagrama }: Props) {
         <EditarConexion
           ruta={ruta}
           conexion={abierto.tipo === 'cambiar' ? abierto.conexion : null}
-          recargar={recargar}
+          recargar={async () => {
+            await Promise.all([recargar(), recargarProyecto()]);
+          }}
           cerrar={cerrar}
         />
       )}
@@ -211,15 +252,22 @@ export function Bases({ proyecto, crearDiagrama }: Props) {
   );
 }
 
-const Fila = ({ conexion: c, children }: { conexion: Conexion; children: React.ReactNode }) => (
-  <li className="conexion">
+interface PropsFila {
+  conexion: Conexion | ResumenConexion;
+  children: React.ReactNode;
+}
+
+/** Quien solo puede ver el proyecto no sabe en qué servidor está la base. */
+const Fila = ({ conexion: c, children }: PropsFila) => (
+  <li className="tarjeta base">
     <IconoMotor motor={c.motor} />
-    <span>
+    <span className="base-texto">
       <strong>{c.nombre}</strong>
-      <small>
-        {donde(c)}
-        {!c.guardada && ` · ${tr('Pide la contraseña')}`}
+      <small title={'servidor' in c ? donde(c) : undefined}>
+        {marcaMotor(c.motor)}
+        {'servidor' in c && ` · ${donde(c)}`}
       </small>
+      {'guardada' in c && !c.guardada && <small>{tr('Pide la contraseña')}</small>}
     </span>
     <span className="acciones">{children}</span>
   </li>

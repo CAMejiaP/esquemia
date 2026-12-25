@@ -15,6 +15,7 @@ import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
+import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
 import { pasarLectura } from '../conexiones/lectura.ts';
 import { useDatos } from '../useDatos.ts';
@@ -103,7 +104,7 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
                   onChange={() => setMotor(m.id)}
                 />
                 <IconoMotor motor={m.id} />
-                <strong>{m.nombre}</strong>
+                <strong>{marcaMotor(m.id)}</strong>
               </label>
             ))}
             <small aria-live="polite">{tr(DESCRIPCION[motor])}</small>

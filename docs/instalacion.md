@@ -117,7 +117,7 @@ Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él 
 
 Esquemia puede leer una base, dibujar su diagrama y, cuando lo cambies, escribir el script que lleva la base a como quedó. Solo mira la estructura: no lee los datos ni cambia la base. El script lo revisas y lo ejecutas tú.
 
-Las conexiones son del proyecto. Se agregan en su sección **Bases**, al crear un diagrama o con el botón **Base real** de uno que ya tengas.
+Las conexiones son del proyecto. Se agregan en su pestaña **Bases**, al crear un diagrama o con el botón **Base real** de uno que ya tengas.
 
 Quien administra decide en **Administración** qué puede hacer cada cuenta:
 

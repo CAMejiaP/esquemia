@@ -1,6 +1,7 @@
-import { type Proyecto, type ResumenDiagrama, tr } from '@esquemia/nucleo';
+import { type Proyecto, type ResumenDiagrama, sinAcentos, tr } from '@esquemia/nucleo';
 import {
   ChevronRight,
+  Database,
   FolderOpen,
   LogOut,
   Pencil,
@@ -8,20 +9,25 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Workflow,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EN_DEMO, pedir } from '../api.ts';
+import { Busqueda } from '../componentes/Busqueda.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
-import { EtiquetaMotor } from '../componentes/EtiquetaMotor.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
+import { marcaMotor } from '../componentes/marcaMotor.ts';
+import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
 import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
 import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 import { Bases } from './Bases.tsx';
+import { CambiarProyecto } from './CambiarProyecto.tsx';
 import { Compartir } from './Compartir.tsx';
 import { NuevoDiagrama } from './NuevoDiagrama.tsx';
 
@@ -35,13 +41,24 @@ const cuantas = ({ motor, tablas: n }: ResumenDiagrama) => {
   return `${n} ${n === 1 ? una : varias}`;
 };
 
+const MEDIDAS: Medidas = { ancho: 16, alto: 9.2, hueco: 0.8, minimo: 2 };
+
+/** Cada proyecto empieza de cero: sin la búsqueda ni la página del anterior. */
 export function PaginaProyecto() {
   const { id } = useParams();
+  return <Contenido key={id} id={Number(id)} />;
+}
+
+function Contenido({ id }: { id: number }) {
   const ruta = `/proyectos/${id}`;
   const { datos: proyecto, error, recargar } = useDatos<Proyecto>(ruta);
   const [abierto, setAbierto] = useState<Abierto | null>(null);
   const navegar = useNavigate();
   const usuario = useUsuario();
+  const [parametros] = useSearchParams();
+  const enBases = !EN_DEMO && parametros.get('ver') === 'bases';
+  const [texto, setTexto] = useState('');
+  const [pagina, setPagina] = useState(0);
   const cerrar = () => setAbierto(null);
   const terminar = async () => {
     await recargar();
@@ -53,6 +70,24 @@ export function PaginaProyecto() {
 
   const esDueno = proyecto.rol === 'dueno';
   const puedeEditar = proyecto.rol !== 'lector';
+
+  const buscado = sinAcentos(texto.trim());
+  const visibles = proyecto.diagramas.filter((d) =>
+    sinAcentos(`${d.nombre} ${marcaMotor(d.motor)}`).includes(buscado),
+  );
+
+  const pestanas = !EN_DEMO && (
+    <nav className="pestanas" aria-label={tr('Partes del proyecto')}>
+      <Link to={`/proyectos/${id}`} replace aria-current={enBases ? undefined : 'page'}>
+        <Workflow aria-hidden="true" />
+        {tr('Diagramas')} <small>{proyecto.diagramas.length}</small>
+      </Link>
+      <Link to={`/proyectos/${id}?ver=bases`} replace aria-current={enBases ? 'page' : undefined}>
+        <Database aria-hidden="true" />
+        {tr('Bases')} <small>{proyecto.bases.length}</small>
+      </Link>
+    </nav>
+  );
 
   const crear = puedeEditar && (
     <button
@@ -73,10 +108,11 @@ export function PaginaProyecto() {
             <Link to="/">{tr('Proyectos')}</Link>
             <ChevronRight aria-hidden="true" />
           </p>
-          <h1 className="titulo-proyecto">
+          <div className="titulo-proyecto">
             <FolderOpen aria-hidden="true" />
-            {proyecto.nombre}
-          </h1>
+            <h1>{proyecto.nombre}</h1>
+            <CambiarProyecto actual={proyecto.id} />
+          </div>
           {proyecto.descripcion && <p className="tenue">{proyecto.descripcion}</p>}
           {!esDueno && (
             <p className="tenue compartido">
@@ -130,67 +166,94 @@ export function PaginaProyecto() {
         </div>
       </div>
 
-      {proyecto.diagramas.length > 0 && (
-        <div className="encabezado subencabezado">
-          <h2>
-            {tr('Diagramas')} <small>{proyecto.diagramas.length}</small>
-          </h2>
-          {crear}
-        </div>
-      )}
-
-      {proyecto.diagramas.length === 0 && (
-        <div className="vacio">
-          <Miniatura datos={null} />
-          <h2>{tr('Este proyecto no tiene diagramas')}</h2>
-          {puedeEditar && <p>{tr('Empieza en blanco o con un ejemplo que puedas cambiar.')}</p>}
-          {crear}
-        </div>
-      )}
-      <ul className="tarjetas">
-        {proyecto.diagramas.map((d) => (
-          <li key={d.id} className="tarjeta">
-            <Miniatura datos={d.miniatura} />
-            <div className="tarjeta-texto">
-              <Link to={`/diagramas/${d.id}`}>{d.nombre}</Link>
-              <small title={fecha(d.fechaModificacion)}>
-                <EtiquetaMotor motor={d.motor} />
-                {`${cuantas(d)} · ${haceCuanto(d.fechaModificacion)}`}
-              </small>
-            </div>
-            <div className="tarjeta-acciones">
-              {puedeEditar && (
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Renombrar {nombre}', { nombre: d.nombre })}
-                  title={tr('Renombrar')}
-                  onClick={() => setAbierto({ tipo: 'renombrar', diagrama: d })}
-                >
-                  <Pencil />
-                </button>
-              )}
-              {esDueno && (
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Borrar {nombre}', { nombre: d.nombre })}
-                  title={tr('Borrar')}
-                  onClick={() => setAbierto({ tipo: 'quitar', diagrama: d })}
-                >
-                  <Trash2 />
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      {!EN_DEMO && (
+      {enBases ? (
         <Bases
           proyecto={proyecto}
+          pestanas={pestanas}
+          recargarProyecto={recargar}
           crearDiagrama={(conexion) => setAbierto({ tipo: 'crear', conexion })}
         />
+      ) : (
+        <>
+          <div className="herramientas">
+            {pestanas}
+            {proyecto.diagramas.length > 0 && (
+              <>
+                <Busqueda
+                  etiqueta={tr('Buscar diagrama o motor')}
+                  valor={texto}
+                  cambiar={(x) => {
+                    setTexto(x);
+                    setPagina(0);
+                  }}
+                />
+                {crear}
+              </>
+            )}
+          </div>
+          {proyecto.diagramas.length === 0 && (
+            <div className="vacio">
+              <Miniatura datos={null} />
+              <h2>{tr('Este proyecto no tiene diagramas')}</h2>
+              {puedeEditar && <p>{tr('Empieza en blanco o con un ejemplo que puedas cambiar.')}</p>}
+              {crear}
+            </div>
+          )}
+          {proyecto.diagramas.length > 0 &&
+            (visibles.length ? (
+              <Paginas
+                lista={visibles}
+                nombre={tr('Diagramas')}
+                clase="tarjetas"
+                medidas={MEDIDAS}
+                pagina={pagina}
+                irA={setPagina}
+              >
+                {(d) => (
+                  <li key={d.id} className="tarjeta tarjeta-diagrama">
+                    <Miniatura datos={d.miniatura} />
+                    <IconoMotor motor={d.motor} />
+                    <div className="tarjeta-texto">
+                      <Link to={`/diagramas/${d.id}`}>{d.nombre}</Link>
+                      <small
+                        title={`${fecha(d.fechaModificacion)} (${haceCuanto(d.fechaModificacion)})`}
+                      >
+                        {`${marcaMotor(d.motor)} · ${cuantas(d)}`}
+                      </small>
+                    </div>
+                    <div className="tarjeta-acciones">
+                      {puedeEditar && (
+                        <button
+                          type="button"
+                          className="boton-icono"
+                          aria-label={tr('Renombrar {nombre}', { nombre: d.nombre })}
+                          title={tr('Renombrar')}
+                          onClick={() => setAbierto({ tipo: 'renombrar', diagrama: d })}
+                        >
+                          <Pencil />
+                        </button>
+                      )}
+                      {esDueno && (
+                        <button
+                          type="button"
+                          className="boton-icono"
+                          aria-label={tr('Borrar {nombre}', { nombre: d.nombre })}
+                          title={tr('Borrar')}
+                          onClick={() => setAbierto({ tipo: 'quitar', diagrama: d })}
+                        >
+                          <Trash2 />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                )}
+              </Paginas>
+            ) : (
+              <p className="sin-resultados" role="status">
+                {tr('No hay diagramas con esa búsqueda.')}
+              </p>
+            ))}
+        </>
       )}
 
       {abierto?.tipo === 'crear' && (

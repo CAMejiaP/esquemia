@@ -69,6 +69,7 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
 
 test('la demo tiene historial y se pone al día entre pestañas', async ({ page, context }) => {
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
   await expect(tabla(page, 'producto')).toBeVisible();
   const otra = await context.newPage();
@@ -114,6 +115,7 @@ test('la demo se usa en inglés', async ({ browser }) => {
   await expect(page.getByRole('button', { name: 'New diagram' })).toBeVisible();
   await enIngles(page);
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Sample project' }).click();
   await page.getByRole('link', { name: 'Store in MySQL' }).click();
   await expect(page.getByRole('status')).toHaveText('Saved in this browser');
   await enIngles(page);
@@ -125,6 +127,7 @@ test('la demo se usa en inglés', async ({ browser }) => {
 
 test('la demo dice qué pasa cuando el navegador no la deja guardar', async ({ page, context }) => {
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
   await guardado(page);
   // Lo que hace un navegador lleno: cancela la transacción a la mitad.
@@ -182,6 +185,7 @@ test('la demo lee un archivo de SQLite, y lo recuerda', async ({ page }) => {
 
   // Sin servidor no hay a quién conectarse, y se dice qué hacer.
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
   await page.getByRole('button', { name: 'Base real' }).click();
   await page.getByRole('button', { name: 'Importar un script' }).click();

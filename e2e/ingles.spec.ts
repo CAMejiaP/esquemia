@@ -127,6 +127,13 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
   await expect(page.getByRole('heading', { name: 'Store' })).toBeVisible();
   expect((await page.locator('header').boundingBox())?.width).toBe(1440);
   await enIngles(page);
+  await page.getByRole('button', { name: 'Go to another project' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search projects' })).toBeFocused();
+  await enIngles(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Databases' }).click();
+  await expect(page.getByText('This project has no connected databases')).toBeVisible();
+  await enIngles(page);
   await page.getByRole('button', { name: 'Share' }).click();
   await enIngles(page);
   await page.keyboard.press('Escape');

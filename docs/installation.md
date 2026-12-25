@@ -117,7 +117,7 @@ If you stop using the directory, delete `LDAP_URL`. People who only signed in wi
 
 Esquemia can read a database, draw its diagram and, once you change it, write the script that takes the database to the new design. It only looks at the structure: it does not read the data or change the database. You review the script and run it yourself.
 
-Connections belong to the project. Add them in its **Databases** section, when you create a diagram, or with the **Real database** button of one you already have.
+Connections belong to the project. Add them in its **Databases** tab, when you create a diagram, or with the **Real database** button of one you already have.
 
 The admin decides in **Administration** what each account can do:
 

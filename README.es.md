@@ -42,6 +42,10 @@ Lee [CONTRIBUTING.md](CONTRIBUTING.md) para preparar el proyecto y enviar cambio
 
 Esquemia es gratis. Si te sirve, puedes [donar en Ko-fi](https://ko-fi.com/esquemia).
 
+## Marcas
+
+Los logos de los motores solo dicen de qué base se trata. MySQL y Oracle son marcas de Oracle Corporation; MongoDB® es una marca registrada de MongoDB, Inc.; PostgreSQL y su elefante, de la PostgreSQL Community Association of Canada; MariaDB, de MariaDB; SQLite, de Hipp, Wyrick & Company; y Microsoft SQL Server, de Microsoft. Ninguna respalda ni patrocina Esquemia, y la licencia de Esquemia no cubre sus logos. Los archivos vienen de [Devicon](https://devicon.dev) (MIT) y de `@leafygreen-ui/logo` (Apache-2.0); el icono de SQL Server es propio.
+
 ## Licencia
 
 [AGPL-3.0](LICENSE). Si ofreces por red una versión modificada, debes ofrecer su código a quienes la usen.

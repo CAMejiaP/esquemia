@@ -29,7 +29,13 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await page.getByRole('button', { name: 'Crear proyecto' }).click();
   await expect(page.getByRole('heading', { name: 'Tienda' })).toBeVisible();
 
+  // Quien conecta bases tiene una opción más, y también cabe.
+  await page.setViewportSize({ width: 1280, height: 605 });
   await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await expect(page.getByRole('radio', { name: 'Desde una base que ya existe' })).toBeVisible();
+  expect(
+    await page.locator('.dialogo-cuerpo').evaluate((e) => e.scrollHeight - e.clientHeight),
+  ).toBe(0);
   await page.getByLabel('Nombre').fill('Eventos');
   await page.getByRole('radio', { name: 'MongoDB' }).check();
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
@@ -184,4 +190,68 @@ test('el menú de un diagrama nuevo cabe en una pantalla baja', async ({ page })
   await page.keyboard.press('ArrowLeft');
   await expect(dialogo.getByRole('radio', { name: 'MongoDB' })).toBeChecked();
   await expect(dialogo.getByText('Colecciones, validaciones y script para mongosh')).toBeVisible();
+});
+
+test('con muchos proyectos, la lista va por páginas que caben en la ventana', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '10.0.2.2' });
+  await page.setViewportSize({ width: 1280, height: 605 });
+  await registrar(page, 'Flor', 'flor@x.com');
+  await page.evaluate(async () => {
+    const crear = async (ruta: string, datos: object) => {
+      const r = await fetch(`/api${ruta}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(datos),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      return (await r.json()) as { id: number };
+    };
+    for (let n = 1; n <= 40; n++) {
+      const nombre = `Proyecto ${String(n).padStart(2, '0')}`;
+      const { id } = await crear('/proyectos', { nombre, descripcion: '' });
+      const motor = n % 2 ? 'mysql' : 'oracle';
+      if (n < 3) await crear(`/proyectos/${id}/diagramas`, { nombre: `Nómina ${n}`, motor });
+    }
+  });
+  await page.reload();
+  const lista = page.getByRole('list', { name: 'Proyectos' }).getByRole('listitem');
+  const cabe = () =>
+    expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight))
+      .toBeLessThanOrEqual(0);
+  await expect(page.getByText('1 a 12 de 40')).toBeVisible();
+  await expect(lista).toHaveCount(12);
+  await cabe();
+  await page.getByRole('button', { name: 'Página 4' }).click();
+  await expect(page.getByText('37 a 40 de 40')).toBeVisible();
+  await expect(lista).toHaveCount(4);
+
+  // En lista entran más, y se queda así la próxima vez.
+  await page.getByRole('button', { name: 'Ver en lista' }).click();
+  await page.reload();
+  await expect(page.getByText('1 a 21 de 40')).toBeVisible();
+  await cabe();
+
+  // Busca también adentro, y lleva derecho al diagrama.
+  const buscar = page.getByRole('searchbox', { name: 'Buscar proyecto, diagrama o base' });
+  await buscar.fill('nomina');
+  await expect(lista).toHaveCount(2);
+  await page.getByRole('button', { name: 'Oracle' }).click();
+  await expect(lista).toHaveCount(1);
+  await expect(lista.getByRole('link', { name: 'Diagrama: Nómina 2' })).toBeVisible();
+
+  // Al volver de un proyecto sigue la búsqueda, y de uno se salta a otro.
+  await lista.getByRole('link', { name: 'Proyecto 02' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Nómina 2' })).toContainText('Oracle');
+  await page.goBack();
+  await expect(buscar).toHaveValue('nomina');
+  await buscar.fill('no existe');
+  await expect(page.getByText('No hay proyectos con esos filtros.')).toBeVisible();
+  await page.getByRole('button', { name: 'Quitarlos' }).click();
+  await expect(lista).toHaveCount(21);
+  await page.getByRole('link', { name: 'Proyecto 40' }).click();
+  await page.getByRole('button', { name: 'Ir a otro proyecto' }).click();
+  await page.getByRole('searchbox', { name: 'Buscar proyecto' }).fill('07');
+  await page.getByRole('link', { name: 'Proyecto 07' }).click();
+  await expect(page.getByRole('heading', { name: 'Proyecto 07' })).toBeVisible();
 });

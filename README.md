@@ -42,6 +42,10 @@ Read [CONTRIBUTING.en.md](CONTRIBUTING.en.md) to set up the project and send cha
 
 Esquemia is free. If it is useful to you, you can [donate on Ko-fi](https://ko-fi.com/esquemia).
 
+## Trademarks
+
+The engine logos only say which database is meant. MySQL and Oracle are trademarks of Oracle Corporation; MongoDB® is a registered trademark of MongoDB, Inc.; PostgreSQL and its elephant, of the PostgreSQL Community Association of Canada; MariaDB, of MariaDB; SQLite, of Hipp, Wyrick & Company; and Microsoft SQL Server, of Microsoft. None of them endorses or sponsors Esquemia, and Esquemia's license does not cover their logos. The files come from [Devicon](https://devicon.dev) (MIT) and `@leafygreen-ui/logo` (Apache-2.0); the SQL Server icon is our own.
+
 ## License
 
 [AGPL-3.0](LICENSE). If you offer a modified version over a network, you must offer its code to the people who use it.

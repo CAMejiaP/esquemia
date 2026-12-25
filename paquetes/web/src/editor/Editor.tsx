@@ -43,7 +43,6 @@ import {
   CloudOff,
   CloudUpload,
   CodeXml,
-  Database,
   Eye,
   FileInput,
   History,
@@ -61,7 +60,9 @@ import {
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EN_DEMO } from '../api.ts';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Marca } from '../componentes/Marca.tsx';
+import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { olvidarLectura, verLectura } from '../conexiones/lectura.ts';
 import { BaseReal } from './BaseReal.tsx';
 import { Buscador } from './Buscador.tsx';
@@ -463,6 +464,7 @@ function Contenido({ diagrama, recargar }: Props) {
             </Link>
             <span aria-hidden="true">/</span>
             <h1>{diagrama.nombre}</h1>
+            <IconoMotor motor={motor} conNombre={marcaMotor(motor)} />
           </div>
           {soloVer ? (
             <span className="editor-estado" title={tr('Quien es dueño del proyecto te dejó verlo')}>
@@ -531,7 +533,7 @@ function Contenido({ diagrama, recargar }: Props) {
                 title={tr('Leer una base que ya existe y compararla')}
                 onClick={() => setLeyendo(true)}
               >
-                <Database />
+                <IconoMotor motor={motor} />
                 <span className="solo-ancho">{tr('Base real')}</span>
               </button>
             )}

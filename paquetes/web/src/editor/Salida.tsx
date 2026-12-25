@@ -17,6 +17,7 @@ import {
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { momento } from '../fecha.ts';
 import { trNodos } from '../idioma.tsx';
 import { palabras, useEditor } from './contexto.ts';
@@ -133,7 +134,10 @@ function Script({ nombre, problemas, ver, lectura, modo, elegirModo }: Omit<Prop
   return (
     <>
       <header>
-        <h2>{titulo(motor)}</h2>
+        <h2 className="con-logo">
+          <IconoMotor motor={motor} />
+          {titulo(motor)}
+        </h2>
         {foto && (
           <fieldset className="modos">
             <legend className="oculto">{tr('Qué hace el script')}</legend>

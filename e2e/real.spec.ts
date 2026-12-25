@@ -190,6 +190,7 @@ test('cada quien usa las bases del proyecto según su nivel y su papel', async (
   await page.getByLabel('Nombre').fill('Bodega');
   await page.getByRole('button', { name: 'Crear proyecto' }).click();
 
+  await page.getByRole('link', { name: 'Bases' }).click();
   // Se guarda aunque no conteste, y se corrige en el mismo diálogo.
   await page.getByRole('button', { name: 'Nueva conexión' }).click();
   await cabe(page);
@@ -223,6 +224,7 @@ test('cada quien usa las bases del proyecto según su nivel y su papel', async (
   // Como usuaria, la usa pero no la cambia ni crea otras.
   await irene.reload();
   await irene.getByRole('link', { name: 'Bodega' }).click();
+  await irene.getByRole('link', { name: 'Bases 1' }).click();
   await expect(bases(irene)).toContainText('esquemia@127.0.0.1:1/tienda');
   await expect(bases(irene).getByRole('button')).toHaveCount(1);
   await bases(irene).getByRole('button', { name: 'Crear un diagrama desde tienda' }).click();
