@@ -14,6 +14,9 @@ export class ErrorComando extends Error {}
 
 /** Deja en un archivo temporal una copia completa. Funciona aunque Esquemia esté en uso. */
 export function copiar(carpetaDatos: string): { archivo: string; borrar: () => void } {
+  if (!existsSync(join(carpetaDatos, ARCHIVO_BASE))) {
+    throw new ErrorComando(tr('No hay datos de Esquemia en {carpeta}.', { carpeta: carpetaDatos }));
+  }
   const db = new Database(join(carpetaDatos, ARCHIVO_BASE), { fileMustExist: true });
   // Va junto a la base: en el contenedor es el único sitio donde se puede escribir.
   borrarAbandonadas(carpetaDatos);

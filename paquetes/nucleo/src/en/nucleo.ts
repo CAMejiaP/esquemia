@@ -299,6 +299,10 @@ export const nucleo = {
     '{nombre} will find nothing in {otroNombre}, which is not text',
   '{nombre} sobra, porque {otro} ya tiene los mismos campos':
     '{nombre} is not needed, because {otro} already has the same fields',
+  '{motor} no admite {funcion} con {campo}, que es {tipo}':
+    '{motor} does not support {funcion} on {campo}, which is {tipo}',
+  '{motor} no puede agrupar por {campo}, que es {tipo}: quítalo o quita los resúmenes':
+    '{motor} cannot group by {campo}, which is {tipo}: remove it or remove the summaries',
   '{nombre} no puede juntar dos listas: {valor}': '{nombre} cannot combine two arrays: {valor}',
   ' y ': ' and ',
   'Que no caduquen': 'Do not expire',
