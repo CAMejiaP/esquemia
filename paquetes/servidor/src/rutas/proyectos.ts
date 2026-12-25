@@ -6,20 +6,18 @@ import {
   datosDiagrama,
   datosProyecto,
   diagramaVacio,
-  guardadoDiagrama,
   PLANTILLAS,
   type Proyecto,
   type ResumenProyecto,
   VERSION_FORMATO,
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
-import { alAlcance, exigirDiagrama, exigirProyecto, rolDe } from '../acceso.ts';
+import { alAlcance, exigirDiagrama, exigirProyecto, marcarModificado, rolDe } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
-import { ErrorApi, leer } from '../errores.ts';
+import { leer } from '../errores.ts';
 
 export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Contexto) {
-  const tocarProyecto = (id: number, fecha: string) =>
-    base.updateTable('proyecto').set({ fecha_modificacion: fecha }).where('id', '=', id).execute();
+  const tocarProyecto = (id: number, fecha: string) => marcarModificado(base, id, fecha);
 
   app.get('/api/proyectos', async (peticion): Promise<ResumenProyecto[]> => {
     const usuario = await sesiones.exigir(peticion);
@@ -152,43 +150,21 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
   app.get('/api/diagramas/:id', async (peticion): Promise<Diagrama> => {
     const usuario = await sesiones.exigir(peticion);
     const d = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
+    const { revision, contenido } = await base
+      .selectFrom('diagrama')
+      .select(['revision', 'contenido'])
+      .where('id', '=', d.id)
+      .executeTakeFirstOrThrow();
     return {
       id: d.id,
       nombre: d.nombre,
       motor: d.motor,
       proyecto: { id: d.proyecto_id, nombre: d.proyecto_nombre },
       rol: d.rol,
-      revision: d.revision,
-      contenido: JSON.parse(d.contenido),
+      revision,
+      contenido: JSON.parse(contenido),
     };
   });
-
-  app.put(
-    '/api/diagramas/:id/contenido',
-    { bodyLimit: 10 * 1024 * 1024 },
-    async (peticion): Promise<{ revision: number }> => {
-      const usuario = await sesiones.exigir(peticion);
-      const diagrama = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
-      const { revision, contenido } = leer(guardadoDiagrama, peticion.body);
-      const ahora = new Date().toISOString();
-      const { numUpdatedRows } = await base
-        .updateTable('diagrama')
-        .set({
-          contenido: JSON.stringify(contenido),
-          version_formato: VERSION_FORMATO,
-          revision: revision + 1,
-          fecha_modificacion: ahora,
-        })
-        .where('id', '=', diagrama.id)
-        .where('revision', '=', revision)
-        .executeTakeFirst();
-      if (!numUpdatedRows) {
-        throw new ErrorApi(409, 'Este diagrama cambió en otro lugar mientras lo editabas.');
-      }
-      await tocarProyecto(diagrama.proyecto_id, ahora);
-      return { revision: revision + 1 };
-    },
-  );
 
   app.put('/api/diagramas/:id', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);

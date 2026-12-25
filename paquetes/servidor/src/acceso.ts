@@ -55,7 +55,9 @@ export async function exigirDiagrama(
 ) {
   const fila = await alAlcance(base, usuarioId)
     .innerJoin('diagrama', 'diagrama.proyecto_id', 'proyecto.id')
-    .selectAll('diagrama')
+    // Sin el contenido, que puede ser grande y casi nunca hace falta.
+    .select(['diagrama.id', 'diagrama.nombre', 'diagrama.motor', 'diagrama.proyecto_id'])
+    .select(['diagrama.revision'])
     .select(['proyecto.nombre as proyecto_nombre', 'miembro.rol as rol_miembro'])
     .where('diagrama.id', '=', id)
     .executeTakeFirst();
@@ -64,3 +66,10 @@ export async function exigirDiagrama(
   exigirRol(rol, minimo);
   return { ...fila, rol };
 }
+
+export const marcarModificado = (base: Base, proyectoId: number, fecha: string) =>
+  base
+    .updateTable('proyecto')
+    .set({ fecha_modificacion: fecha })
+    .where('id', '=', proyectoId)
+    .execute();

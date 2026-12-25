@@ -2,12 +2,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import cookies from '@fastify/cookie';
 import estaticos from '@fastify/static';
+import websocket from '@fastify/websocket';
 import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import type { Base } from './base.ts';
 import type { Enviar } from './correo.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { rutasAdministracion } from './rutas/administracion.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
+import { rutasEnVivo } from './rutas/en-vivo.ts';
 import { rutasMiembros } from './rutas/miembros.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
 import { Sesiones } from './sesiones.ts';
@@ -54,6 +56,25 @@ export function idDe(peticion: FastifyRequest): number {
   return id;
 }
 
+function comprobarOrigen(origen: string, host: string | undefined, urlPublica: string | null) {
+  if (origen === urlPublica) return;
+  const url = URL.canParse(origen) ? new URL(origen) : null;
+  // La cookie de una instalación con HTTPS no se guarda sin HTTPS: se entraría sin quedar dentro.
+  if (
+    urlPublica?.startsWith('https:') &&
+    url?.protocol === 'http:' &&
+    !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  ) {
+    throw new ErrorApi(403, `Esta dirección no es segura. Entra desde ${urlPublica}`);
+  }
+  if (url?.host !== host) {
+    throw new ErrorApi(
+      403,
+      'La petición viene de otra dirección. Si usas un proxy, configura URL_PUBLICA.',
+    );
+  }
+}
+
 export function crearApp({ base, enviar = null, urlPublica = null, fastify = {} }: OpcionesApp) {
   const app = Fastify(fastify);
   const contexto: Contexto = {
@@ -64,6 +85,8 @@ export function crearApp({ base, enviar = null, urlPublica = null, fastify = {} 
   };
 
   app.register(cookies);
+  // Lo único que llega por aquí es la presencia; los cambios van por peticiones normales.
+  app.register(websocket, { options: { maxPayload: 256 * 1024 } });
 
   app.addHook('onSend', async (peticion, respuesta) => {
     respuesta.headers(CABECERAS);
@@ -73,24 +96,10 @@ export function crearApp({ base, enviar = null, urlPublica = null, fastify = {} 
 
   // Otra página no puede hacer cambios con la sesión de quien la visita.
   app.addHook('onRequest', async (peticion) => {
-    const { origin } = peticion.headers;
-    if (peticion.method === 'GET' || peticion.method === 'HEAD' || !origin) return;
-    if (origin === urlPublica) return;
-    const url = URL.canParse(origin) ? new URL(origin) : null;
-    // La cookie de una instalación con HTTPS no se guarda sin HTTPS: se entraría sin quedar dentro.
-    if (
-      urlPublica?.startsWith('https:') &&
-      url?.protocol === 'http:' &&
-      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-    ) {
-      throw new ErrorApi(403, `Esta dirección no es segura. Entra desde ${urlPublica}`);
-    }
-    if (url?.host !== peticion.headers.host) {
-      throw new ErrorApi(
-        403,
-        'La petición viene de otra dirección. Si usas un proxy, configura URL_PUBLICA.',
-      );
-    }
+    const { origin, host } = peticion.headers;
+    // Un WebSocket empieza con un GET, y el navegador deja abrirlo desde cualquier página.
+    const soloLee = /^(GET|HEAD)$/.test(peticion.method) && !peticion.ws;
+    if (!soloLee && origin) comprobarOrigen(origin, host, urlPublica);
   });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, peticion, respuesta) => {
@@ -118,6 +127,7 @@ export function crearApp({ base, enviar = null, urlPublica = null, fastify = {} 
   rutasAdministracion(app, contexto);
   rutasProyectos(app, contexto);
   rutasMiembros(app, contexto);
+  rutasEnVivo(app, contexto);
 
   const hayWeb = existsSync(WEB);
   if (hayWeb) app.register(estaticos, { root: WEB });

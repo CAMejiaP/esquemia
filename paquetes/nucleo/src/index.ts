@@ -1,5 +1,6 @@
 export * from './cuenta.ts';
 export * from './diagrama.ts';
+export * from './en-vivo.ts';
 export * from './geometria.ts';
 export * from './miniatura.ts';
 export * from './mongo.ts';
@@ -9,6 +10,7 @@ export * from './mysql.ts';
 export * from './operaciones.ts';
 export * from './operaciones-mongo.ts';
 export * from './operaciones-relacion.ts';
+export * from './parche.ts';
 export * from './plantillas.ts';
 export * from './problema.ts';
 export * from './proyecto.ts';

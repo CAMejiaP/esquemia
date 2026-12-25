@@ -162,7 +162,7 @@ function conservar(t: Tabla, campos: Campo[], indices: Indice[]): Tabla {
   return sinCambios ? t : { ...t, campos: propios, indices };
 }
 
-function iguales(a: unknown, b: unknown): boolean {
+export function iguales(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
   const claves = Object.keys(a);

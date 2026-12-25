@@ -68,6 +68,9 @@ export function abrirBase(carpetaDatos: string): Base {
   mkdirSync(carpetaDatos, { recursive: true });
   const sqlite = new Database(join(carpetaDatos, ARCHIVO_BASE));
   sqlite.pragma('journal_mode = WAL');
+  // Al editar en vivo se guarda varias veces por segundo. Con WAL, esperar al disco en cada una no
+  // evita dañar la base: solo que un corte de luz pierda los últimos segundos.
+  sqlite.pragma('synchronous = NORMAL');
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('busy_timeout = 5000');
   migrar(sqlite);
