@@ -18,6 +18,7 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 - **Tells you if the database changed:** if you turn it on, it compares the real database with the diagram every day, and tells you if someone modified it or if your script has not been run.
 - **With history:** go back to any earlier version of the diagram, and name the ones you want to keep.
 - **For teams:** share a project with other accounts in your installation, to edit or just to view. People can work on the same diagram at the same time and see each other's changes and cursors.
+- **With approval, if you want it:** changes are proposed on a copy; someone else sees them marked on the diagram, comments and approves. You can require it on the diagrams that matter.
 - **Yours:** its own accounts or those in Active Directory and OpenLDAP, several projects, and all the data on your server.
 - **In English and Spanish:** it uses your browser's language, and you can change it at the bottom of the page.
 

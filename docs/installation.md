@@ -8,6 +8,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 - [Configure](#configure)
 - [Sign in with Active Directory or OpenLDAP](#sign-in-with-active-directory-or-openldap)
 - [Connect to existing databases](#connect-to-existing-databases)
+- [Approve changes before they go in](#approve-changes-before-they-go-in)
 - [Testing on other engines](#testing-on-other-engines)
 - [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
 - [Update](#update)
@@ -159,6 +160,22 @@ It is off by default. People who can connect databases turn it on, because the s
 
 Before you run a change script, make a copy of the database and try it there. Anything that deletes data is at the end, commented out.
 
+## Approve changes before they go in
+
+In the editor, **Propose** opens a copy of the diagram. Change whatever you want and, with **Request review**, say what changes and who reviews it. That person sees the changes marked on the diagram and the script that would have to be run, comments on them and chooses:
+
+- **Approve:** the changes go into the diagram, and the history keeps a version with the title of the proposal. The real database does not change: you run the script yourself.
+- **Request changes:** the proposal goes back to the person who made it, with the comment.
+
+They are all in **Proposals**, on the project page, where you also see which ones are waiting for you. With `SMTP_URL`, whoever has to review or fix one also gets an email.
+
+- **Who approves:** the project owner, and the editors given **Editor, can approve** in **Share**. One is enough. Viewers can look and comment. Only the owner can approve their own proposals, and it is recorded that nobody else reviewed them.
+- **Require it on a diagram:** the owner turns it on with the shield next to its name. From then on nobody changes its tables directly, not even by importing, bringing something from the real database or going back to an earlier version. Moving, coloring, grouping and adding notes stays free. It is off by default.
+- **If two people change the same thing**, the proposal says so, and the person who made it chooses what to keep before it is approved.
+- **When it reaches the database:** when the real database is read after the approval, the proposal becomes "Already in the database", or says that the script still has to be run.
+
+The script of a proposal that is not approved says so on its first line.
+
 ## Testing on other engines
 
 Views, functions, procedures and triggers can be tried from the editor, on a throwaway database with made-up data. PostgreSQL and SQLite run in the browser and need nothing. The others run in separate containers, which you turn on only if you want them:
@@ -267,7 +284,7 @@ docker compose run --rm -T esquemia esquemia restore < esquemia-backup.db
 docker compose up -d
 ```
 
-The command checks the backup before touching anything. The data that was there stays in the volume as `esquemia-anterior.db`, until the next restore. To recover it:
+The command checks the backup before touching anything. It also upgrades it to the version that runs it: to go back to an earlier version, change the image in `compose.yaml` first and then restore. The data that was there stays in the volume as `esquemia-anterior.db`, until the next restore. To recover it:
 
 ```bash
 docker compose run --rm -T esquemia cat /datos/esquemia-anterior.db > previous.db

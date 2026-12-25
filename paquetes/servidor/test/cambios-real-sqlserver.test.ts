@@ -1,7 +1,12 @@
 import { cadena, cambiando, cambiosDe } from '../../nucleo/test/casos-cambios.ts';
 import { VALIDOS } from '../../nucleo/test/casos-sqlserver.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
-import { direccionesDe, probarCambios, probarCambiosDesde } from './probar-base-real.ts';
+import {
+  direccionesDe,
+  probarCambios,
+  probarCambiosDesde,
+  probarPropuestas,
+} from './probar-base-real.ts';
 
 const direcciones = direccionesDe('SQLSERVER_URLS');
 
@@ -68,3 +73,5 @@ probarCambiosDesde('sqlserver', direcciones, {
 });
 
 probarCambios('sqlserver', direcciones, cambiosDe('sqlserver'), { desdeScript: true });
+
+probarPropuestas('sqlserver', direcciones, cambiosDe('sqlserver'));

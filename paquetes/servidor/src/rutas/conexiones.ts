@@ -17,7 +17,7 @@ import {
 } from '@esquemia/nucleo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Selectable } from 'kysely';
-import { exigirDiagrama, exigirProyecto } from '../acceso.ts';
+import { exigirDiagrama, exigirOriginal, exigirProyecto } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
 import type { Tablas } from '../base.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
@@ -218,11 +218,12 @@ export function rutasConexiones(
 
   app.get('/api/diagramas/:id/foto', async (peticion): Promise<{ foto: FotoBase | null }> => {
     const usuario = await sesiones.exigir(peticion);
-    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
+    const d = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
     const fila = await base
       .selectFrom('foto_base')
       .select('contenido')
-      .where('diagrama_id', '=', id)
+      // Una propuesta se compara con la base del diagrama de donde salió.
+      .where('diagrama_id', '=', d.propuesta_de ?? d.id)
       .executeTakeFirst();
     return { foto: fila ? JSON.parse(fila.contenido) : null };
   });
@@ -230,7 +231,7 @@ export function rutasConexiones(
   /** Con `conexion`, el diagrama recuerda de cuál salió, para volver a compararlo. */
   app.put('/api/diagramas/:id/foto', { bodyLimit: MAXIMO_FOTO }, async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const d = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const d = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
     const foto = leer(fotoBase, peticion.body);
     const pedida = Number((peticion.query as { conexion?: string }).conexion);
     const conexion = Number.isSafeInteger(pedida)
@@ -248,7 +249,7 @@ export function rutasConexiones(
 
   app.delete('/api/diagramas/:id/foto', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const { id } = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
     await revisor.olvidar(id);
     return respuesta.code(204).send();
   });
@@ -266,7 +267,7 @@ export function rutasConexiones(
   /** Lo último que se leyó de la base, aunque todavía nadie lo haya comparado. */
   app.get('/api/diagramas/:id/revision/foto', async (peticion): Promise<{ foto: FotoBase }> => {
     const usuario = await sesiones.exigir(peticion);
-    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const { id } = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
     const foto = await revisor.foto(id);
     if (!foto) throw noEncontrado();
     return { foto };
@@ -276,7 +277,7 @@ export function rutasConexiones(
   app.post('/api/diagramas/:id/revision', async (peticion, respuesta): Promise<EstadoRevision> => {
     const usuario = await sesiones.exigir(peticion);
     const { contrasena } = leer(pedidoLectura, peticion.body);
-    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const { id } = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
     const c = await revisor.conexionDe(id);
     if (!c) throw new ErrorApi(409, tr('Este diagrama no tiene conexión. Elige una para leerla.'));
     const lectura = await lecturas.pedir(usuario.id, c, contrasena, (alIrse) =>
@@ -290,7 +291,7 @@ export function rutasConexiones(
   app.put('/api/diagramas/:id/revision', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const { diaria } = leer(pedidoRevision, peticion.body);
-    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const { id } = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
     if (diaria) {
       // Desde ahí el servidor se conecta solo: lo decide quien puede conectar bases.
       exigirConecta(usuario);

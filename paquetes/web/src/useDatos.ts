@@ -13,7 +13,12 @@ export function useDatos<T>(ruta: string) {
     } catch (error) {
       // La sesión venció o se cerró en otro dispositivo: esto lleva a la pantalla de entrada.
       if (error instanceof ErrorPeticion && error.estado === 401) await actualizar();
-      setResultado({ ruta, error: error as Error });
+      // Lo que ya se había cargado sigue ahí, por si a la página todavía le sirve.
+      setResultado((antes) => ({
+        ruta,
+        error: error as Error,
+        ...(antes?.ruta === ruta && antes.datos !== undefined && { datos: antes.datos }),
+      }));
     }
   }, [ruta, actualizar]);
 

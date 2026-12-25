@@ -34,6 +34,10 @@
   white-space: nowrap;
 }
 
+.editor-lugar .icono-motor {
+  align-self: center;
+}
+
 .editor-lugar :is(a, h1) {
   overflow: hidden;
   font-size: 1rem;
@@ -2026,34 +2030,6 @@ kbd {
   background: var(--hoja);
 }
 
-.modos {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--borde-control);
-  border-radius: 7px;
-}
-
-.modos label {
-  padding: 0.25rem 0.75rem;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.modos label:has(:checked) {
-  color: var(--acento);
-  background: var(--acento-suave);
-}
-
-.modos label:has(:focus-visible) {
-  outline: 2px solid var(--acento);
-}
-
-.modos input {
-  position: absolute;
-  opacity: 0;
-}
-
 .advertencias {
   display: grid;
   gap: 0.6rem;
@@ -2539,5 +2515,365 @@ kbd {
   .objeto-armado {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
+
+/* --- Propuestas de cambio --- */
+
+.editor-copia {
+  background: color-mix(in srgb, var(--clave) 12%, var(--hoja));
+  border-bottom-color: color-mix(in srgb, var(--clave) 40%, var(--borde));
+}
+
+.editor-protegido {
+  display: grid;
+  flex: none;
+  color: var(--acento);
+}
+
+.editor-barra .estado-propuesta {
+  margin: 0;
+}
+
+.editor-pista .boton {
+  flex: none;
+}
+
+.editor-pista:has(.boton) {
+  align-items: center;
+  max-width: min(44rem, 100% - 2rem);
+}
+
+.vista-previa .conector-tabla {
+  display: none;
+}
+
+.revision {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(20rem, 26rem) minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  font-size: 14px;
+}
+
+.revision .editor-lienzo {
+  grid-row: 2;
+}
+
+.revision-vacia {
+  padding: 2rem;
+  text-align: center;
+}
+
+.revision-panel {
+  display: flex;
+  flex-direction: column;
+  grid-row: 2;
+  min-height: 0;
+  background: var(--hoja);
+  border-right: 1px solid var(--borde);
+}
+
+.revision-titulo {
+  display: grid;
+  flex: none;
+  gap: 0.3rem;
+  max-height: 30%;
+  padding: 0.8rem 1rem 0.5rem;
+  overflow-y: auto;
+}
+
+.revision-titulo h1 {
+  font-size: 1.15rem;
+}
+
+.revision-atrasada {
+  padding: 0.4rem 1rem;
+}
+
+.choques {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 0.5rem;
+  justify-items: start;
+  max-height: 45%;
+  padding: 0.7rem 1rem;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--clave) 12%, var(--hoja));
+  border-block: 1px solid color-mix(in srgb, var(--clave) 40%, var(--borde));
+}
+
+.choques h2 {
+  font-size: 1rem;
+}
+
+.choques ul {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choques li {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.choques .opcion {
+  align-items: baseline;
+}
+
+.choques .opcion > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.revision-pestanas {
+  display: flex;
+  flex: none;
+  gap: 0.3rem;
+  padding: 0.3rem 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--borde);
+}
+
+.revision-pestanas button {
+  padding: 0.35rem 0.7rem;
+  color: var(--tenue);
+  font-weight: 500;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.revision-pestanas button:hover {
+  background: var(--realce);
+}
+
+.revision-pestanas [aria-selected="true"] {
+  color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.revision-cuerpo {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+  padding: 0.7rem 1rem;
+  overflow-y: auto;
+}
+
+.revision-cuerpo pre {
+  flex: none;
+  margin: 0;
+  padding: 0.7rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.revision-cambios,
+.comentarios {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revision-cambios {
+  margin: 0 -1rem;
+}
+
+.revision-cambios > li {
+  border-top: 1px solid var(--borde);
+}
+
+.revision-cambios > li > button {
+  display: flex;
+  gap: 0.7rem;
+  align-items: start;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.revision-cambios > li > button:is(:hover, [aria-expanded="true"]) {
+  background: var(--realce);
+}
+
+.revision-cambios > li > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.revision-cambio {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.revision-cambio strong {
+  font-family: var(--codigo);
+  font-size: 0.93rem;
+}
+
+.revision-cambio :is(del, ins) {
+  font-family: var(--codigo);
+  font-size: 0.93em;
+}
+
+.revision-cambio ins {
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.signo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-family: var(--codigo);
+  font-weight: 700;
+  border-radius: 5px;
+}
+
+.revision-dichos {
+  display: flex;
+  flex: none;
+  gap: 0.3rem;
+  align-items: center;
+  color: var(--clave);
+}
+
+.revision-abierto {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 1rem 0.6rem 3.2rem;
+}
+
+.revision-abierto:not(:has(li, pre)) {
+  display: none;
+}
+
+.comentarios {
+  gap: 0.8rem;
+}
+
+.comentarios > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.comentarios small {
+  display: block;
+}
+
+.revision-pie {
+  display: grid;
+  flex: none;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--borde);
+}
+
+.revision-pie .boton {
+  flex: 1;
+  justify-content: center;
+  padding-inline: 0.5rem;
+}
+
+.revision-pie textarea {
+  field-sizing: content;
+  min-height: 2.4rem;
+  max-height: 9rem;
+  resize: none;
+}
+
+.revision-errores {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--clave);
+}
+
+/* Las marcas en el lienzo: el color de la tabla no compite con ellas. */
+:is([data-marca="nueva"], .signo[data-estado="diagrama"]) {
+  --marca: var(--acento);
+}
+
+:is([data-marca="cambia"], .signo[data-estado="distinta"]) {
+  --marca: var(--clave);
+}
+
+:is([data-marca="quita"], .signo[data-estado="base"]) {
+  --marca: var(--peligro);
+}
+
+.signo,
+.nodo li[data-marca] {
+  color: var(--marca);
+  background: color-mix(in srgb, var(--marca) 16%, var(--hoja));
+}
+
+.nodo li[data-marca] {
+  box-shadow: inset 3px 0 var(--marca);
+}
+
+.nodo del {
+  margin-right: 0.5em;
+}
+
+.nodo li[data-marca="quita"] .nodo-campo,
+.nodo[data-marca="quita"] :is(.nodo-titulo strong, .nodo-campo) {
+  text-decoration: line-through;
+}
+
+.nodo[data-marca] {
+  border: 2px dashed var(--marca);
+}
+
+.nodo[data-marca="cambia"] {
+  border-style: solid;
+}
+
+.nodo[data-marca]:not([data-marca="cambia"]) .nodo-titulo {
+  color: var(--marca);
+  background: color-mix(in srgb, var(--marca) 16%, var(--hoja));
+}
+
+.relacion[data-marca] {
+  --color-tabla: var(--marca);
+}
+
+.relacion[data-marca="quita"] {
+  opacity: 0.7;
+}
+
+/* En un teléfono, el diagrama arriba y la revisión debajo. */
+@media (width < 50rem) {
+  .revision {
+    grid-template: auto minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
+  }
+
+  .revision .editor-lienzo {
+    grid-column: 1;
+  }
+
+  .revision-panel {
+    grid-row: 3;
+    border-top: 1px solid var(--borde);
+    border-right: 0;
   }
 }

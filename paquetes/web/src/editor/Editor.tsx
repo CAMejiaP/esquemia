@@ -23,11 +23,14 @@ import {
   crearObjeto,
   crearTabla,
   type Diagrama,
+  diferencia,
   envolver,
   estaCallado,
   esVacio,
   type Frase,
+  mismaEstructura,
   type Objeto,
+  type Parche,
   perdidos,
   relacionar,
   revisar,
@@ -47,12 +50,14 @@ import {
   CodeXml,
   Eye,
   FileInput,
+  GitPullRequestArrow,
   History,
   ImageDown,
   LayoutDashboard,
   Lightbulb,
   PanelLeft,
   Redo2,
+  Send,
   SquareDashed,
   StickyNote,
   Table2,
@@ -61,13 +66,15 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
-import { EN_DEMO } from '../api.ts';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { EN_DEMO, pedir } from '../api.ts';
 import { avisoLargo } from '../componentes/avisoBase.ts';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Marca } from '../componentes/Marca.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { olvidarLectura, verLectura } from '../conexiones/lectura.ts';
+import { Estado } from '../propuestas/estado.tsx';
+import { PedirRevision } from '../propuestas/PedirRevision.tsx';
 import { BaseReal } from './BaseReal.tsx';
 import { Buscador } from './Buscador.tsx';
 import { Comienzo } from './Comienzo.tsx';
@@ -86,6 +93,7 @@ import { Estructura } from './Estructura.tsx';
 import { Historial } from './Historial.tsx';
 import { NuevoObjeto } from './NuevoObjeto.tsx';
 import { ordenar } from './ordenar.ts';
+import { Proteccion } from './Proteccion.tsx';
 import './editor.css';
 import { Lienzo } from './Lienzo.tsx';
 import { type ModoScript, Salida, type Vista } from './Salida.tsx';
@@ -132,6 +140,9 @@ function Contenido({ diagrama, recargar }: Props) {
   const { motor } = diagrama;
   const palabra = palabras(motor);
   const soloVer = diagrama.rol === 'lector';
+  /** Se trabaja en la copia de una propuesta, y no en el diagrama. */
+  const { propuesta } = diagrama;
+  const protegido = diagrama.protegido && !propuesta;
   const [aviso, setAviso] = useState('');
   const { doc, documento, gente, estado, guardar, separar } = useEnVivo(diagrama, {
     alCambiarAcceso: recargar,
@@ -140,10 +151,41 @@ function Contenido({ diagrama, recargar }: Props) {
   });
   const { contenido } = documento;
   const { terminarFusion, deshacer, rehacer } = doc;
+  const navegar = useNavigate();
+  const lugar = useLocation();
+  /** Lo que se quiso hacer en un diagrama que solo cambia con propuestas. */
+  const [retenido, setRetenido] = useState<Parche | null>(null);
+  const [aprobada, setAprobada] = useState<{ id: number; titulo: string } | null>(
+    lugar.state?.aprobada ?? null,
+  );
+  const [pidiendo, setPidiendo] = useState(false);
+  const [creandoPropuesta, setCreandoPropuesta] = useState(false);
+  const proponer = async (parche?: Parche) => {
+    setCreandoPropuesta(true);
+    try {
+      if (!(await guardar())) return;
+      const { id } = await pedir<{ id: number }>('POST', `/diagramas/${diagrama.id}/propuestas`, {
+        ...(parche && { parche }),
+      });
+      navegar(`/diagramas/${id}`);
+    } catch (e) {
+      setRetenido(null);
+      setAviso((e as Error).message);
+    } finally {
+      setCreandoPropuesta(false);
+    }
+  };
   /** Avisa si lo que se quitó todavía lo usa una vista, una función, un procedimiento o un trigger. */
   const aplicarYAvisar = useCallback<TipoEditor['aplicar']>(
     (cambio, fusion) => {
       const antes = doc.estado().contenido;
+      if (protegido) {
+        const despues = cambio(antes);
+        if (!mismaEstructura(antes, despues)) {
+          setRetenido(diferencia(antes, despues));
+          return;
+        }
+      }
       doc.aplicar(cambio, fusion);
       const quitado = perdidos(motor, antes, doc.estado().contenido);
       if (!quitado.length) return;
@@ -155,7 +197,7 @@ function Contenido({ diagrama, recargar }: Props) {
       // Después de lo que el mismo clic selecciona, que quita el aviso anterior.
       queueMicrotask(() => setAviso(mensaje));
     },
-    [doc, motor],
+    [doc, motor, protegido],
   );
   const aplicar = soloVer ? NO_APLICAR : aplicarYAvisar;
   const [elegido, setElegido] = useState<Seleccion>(NADA);
@@ -174,7 +216,7 @@ function Contenido({ diagrama, recargar }: Props) {
     olvidarLectura(diagrama.id);
   }, [diagrama.id]);
   const lectura = useFoto(diagrama.id);
-  const enRevision = useRevision(diagrama.id, motor, guardar);
+  const enRevision = useRevision(diagrama.id, motor, guardar, !propuesta);
   const [visto, setVisto] = useState(false);
   const deLaBase = !visto && enRevision.aviso;
   const consejos = useMemo(
@@ -446,6 +488,7 @@ function Contenido({ diagrama, recargar }: Props) {
     relacionar: relacionarCon,
     embeber,
     avisar: setAviso,
+    sinAprobar: !!propuesta,
   };
 
   const IconoEstado = ICONO_ESTADO[estado.tipo];
@@ -479,6 +522,10 @@ function Contenido({ diagrama, recargar }: Props) {
             <h1>{diagrama.nombre}</h1>
             <IconoMotor motor={motor} conNombre={marcaMotor(motor)} />
           </div>
+          {propuesta && <Estado estado={propuesta.estado} />}
+          {!EN_DEMO && !propuesta && (
+            <Proteccion diagrama={diagrama} recargar={recargar} guardar={guardar} />
+          )}
           {soloVer ? (
             <span className="editor-estado" title={tr('Quien es dueño del proyecto te dejó verlo')}>
               <Eye />
@@ -547,7 +594,7 @@ function Contenido({ diagrama, recargar }: Props) {
                 <span className="solo-ancho">{tr('Problemas')}</span>
                 {pendientes > 0 && <b>{pendientes}</b>}
               </button>
-              {!soloVer && (
+              {!soloVer && !propuesta && (
                 <button
                   type="button"
                   className="boton boton-suave"
@@ -583,10 +630,23 @@ function Contenido({ diagrama, recargar }: Props) {
                 <ImageDown />
                 <span className="solo-ancho">{tr('Imagen')}</span>
               </button>
+              {!EN_DEMO && !soloVer && !propuesta && (
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  aria-label={tr('Proponer un cambio')}
+                  title={tr('Trabajar en una copia, para que otra persona la revise antes')}
+                  disabled={creandoPropuesta}
+                  onClick={() => proponer()}
+                >
+                  <GitPullRequestArrow />
+                  <span className="solo-ancho">{tr('Proponer')}</span>
+                </button>
+              )}
             </div>
             <button
               type="button"
-              className="boton boton-principal"
+              className={propuesta ? 'boton boton-suave' : 'boton boton-principal'}
               title={tr('Ver y descargar el script de la base')}
               aria-pressed={vista === 'script'}
               onClick={() => setVista(vista === 'script' ? null : 'script')}
@@ -594,6 +654,18 @@ function Contenido({ diagrama, recargar }: Props) {
               <CodeXml />
               {tr('Script')}
             </button>
+            {propuesta && (
+              <button
+                type="button"
+                className="boton boton-principal"
+                onClick={async () => {
+                  if (await guardar()) setPidiendo(true);
+                }}
+              >
+                <Send />
+                {propuesta.estado === 'revision' ? tr('Cambiar el pedido') : tr('Pedir revisión')}
+              </button>
+            )}
           </div>
         </header>
 
@@ -603,6 +675,24 @@ function Contenido({ diagrama, recargar }: Props) {
             <button type="button" className="boton" onClick={guardar}>
               {tr('Reintentar')}
             </button>
+          </div>
+        )}
+
+        {propuesta && estado.tipo !== 'error' && (
+          <div className="editor-aviso editor-copia">
+            <p>
+              {propuesta.estado === 'cambios'
+                ? tr('Te pidieron corregir algo. Cámbialo aquí y vuelve a pedir la revisión.')
+                : propuesta.estado === 'revision'
+                  ? tr('Está en revisión. Si cambias algo, quien la revisa lo ve antes de aprobar.')
+                  : tr(
+                      'Trabajas en una copia. El diagrama no cambia hasta que alguien lo apruebe.',
+                    )}
+            </p>
+            <Link to={`/propuestas/${diagrama.id}`}>
+              {propuesta.estado === 'cambios' ? tr('Leer los comentarios') : tr('Ver los cambios')}
+            </Link>
+            <Link to={`/diagramas/${propuesta.diagrama}`}>{tr('Volver al diagrama')}</Link>
           </div>
         )}
 
@@ -617,7 +707,59 @@ function Contenido({ diagrama, recargar }: Props) {
         >
           <Lienzo>
             <Cursores />
-            {aviso && (
+            {retenido && (
+              <Panel position="top-center" className="editor-pista">
+                <p role="alert">
+                  {tr(
+                    'Aquí los cambios se aprueban antes. Lo que hiciste puede ir en una propuesta.',
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="boton boton-principal"
+                  disabled={creandoPropuesta}
+                  onClick={() => proponer(retenido)}
+                >
+                  {tr('Proponer este cambio')}
+                </button>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={tr('Ahora no')}
+                  title={tr('Ahora no')}
+                  onClick={() => {
+                    setRetenido(null);
+                    setAviso('');
+                  }}
+                >
+                  <X />
+                </button>
+              </Panel>
+            )}
+            {!retenido && !aviso && aprobada && (
+              <Panel position="top-center" className="editor-pista">
+                <p role="status">
+                  {tr(
+                    '«{titulo}» ya está en el diagrama. Falta ejecutar su script en la base real.',
+                    {
+                      titulo: aprobada.titulo,
+                    },
+                  )}
+                </p>
+                <Link className="boton" to={`/propuestas/${aprobada.id}?ver=script`}>
+                  {tr('Ver el script')}
+                </Link>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={tr('Entendido')}
+                  onClick={() => setAprobada(null)}
+                >
+                  <X />
+                </button>
+              </Panel>
+            )}
+            {!retenido && aviso && (
               <Panel position="top-center" className="editor-pista">
                 <p role="alert">{aviso}</p>
                 <button
@@ -630,7 +772,7 @@ function Contenido({ diagrama, recargar }: Props) {
                 </button>
               </Panel>
             )}
-            {!aviso && deLaBase && !leyendo && (
+            {!retenido && !aviso && !aprobada && deLaBase && !leyendo && (
               <Panel position="top-center" className="editor-pista">
                 <p role="status">{avisoLargo(deLaBase)}</p>
                 {!soloVer && (
@@ -737,6 +879,8 @@ function Contenido({ diagrama, recargar }: Props) {
         <DialogoImportar
           cerrar={() => setImportando(false)}
           guardarFoto={async (foto) => {
+            // Lo que se leyó de la base es del diagrama, no de la copia.
+            if (propuesta) return;
             await lectura.guardar(foto);
             setModo('cambios');
           }}
@@ -766,6 +910,7 @@ function Contenido({ diagrama, recargar }: Props) {
           }}
         />
       )}
+      {pidiendo && <PedirRevision id={diagrama.id} cerrar={() => setPidiendo(false)} />}
       {creando && <NuevoObjeto cerrar={() => setCreando(false)} crear={crearObjetoNuevo} />}
       {objeto && (
         <DialogoObjeto

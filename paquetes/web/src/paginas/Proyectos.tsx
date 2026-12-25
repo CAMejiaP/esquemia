@@ -259,12 +259,25 @@ function Coincidencia({ por }: Pick<Hallazgo, 'por'>) {
   );
 }
 
+/** Hay propuestas que esperan a quien mira. */
+const TeToca = ({ proyecto: { id, propuestas } }: Pick<Hallazgo, 'proyecto'>) =>
+  propuestas.teTocan > 0 && (
+    <Link
+      to={`/proyectos/${id}?ver=propuestas`}
+      className="insignia te-toca"
+      title={tr('Propuestas que esperan que las revises o las corrijas')}
+    >
+      {tr('Te tocan {n}', { n: propuestas.teTocan })}
+    </Link>
+  );
+
 function Carpeta({ proyecto: p, por }: Hallazgo) {
   return (
     <li className="tarjeta carpeta">
       <span className="carpeta-nombre">
         <Folder aria-hidden="true" />
         <Enlace proyecto={p} />
+        <TeToca proyecto={p} />
       </span>
       <Motores motores={motoresDe(p)} />
       {por ? (
@@ -301,6 +314,7 @@ const Renglon = ({ proyecto: p, por }: Hallazgo) => (
     <Folder aria-hidden="true" />
     <Enlace proyecto={p} />
     <Coincidencia por={por} />
+    <TeToca proyecto={p} />
     <Motores motores={motoresDe(p)} />
   </li>
 );

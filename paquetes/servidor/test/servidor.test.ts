@@ -27,7 +27,7 @@ test('la salud informa la versión de la base', async () => {
   const respuesta = await app.inject('/api/salud');
   expect(respuesta.statusCode).toBe(200);
   expect(respuesta.headers['cache-control']).toBe('no-store');
-  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 10 });
+  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 11 });
   expect((await app.inject('/api/no-existe')).statusCode).toBe(404);
   await app.close();
   await base.destroy();
@@ -100,6 +100,9 @@ test('antes de actualizar una base con datos guarda una copia', async () => {
   expect(existsSync(antes)).toBe(false);
 
   const vieja = new Database(join(carpeta, 'esquemia.db'));
+  vieja.exec(`DROP TABLE propuesta_comentario; DROP TABLE propuesta_revisor; DROP TABLE propuesta;
+      DROP INDEX ix_diagrama_propuesta_de; ALTER TABLE diagrama DROP COLUMN propuesta_de;
+      ALTER TABLE diagrama DROP COLUMN protegido;`);
   vieja.exec('DROP TRIGGER tr_usuario_conexiones');
   vieja.exec(
     'DROP TABLE revision_base; DROP TABLE miembro; DROP TABLE conexion; DROP TABLE foto_base; DELETE FROM migracion WHERE version >= 4',

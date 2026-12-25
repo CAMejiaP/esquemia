@@ -14,6 +14,13 @@ const ROLES: Record<RolMiembro, Frase> = {
   lector: 'Lector: solo ve y exporta',
 };
 
+/** Quien aprueba también edita: es un solo menú, y no se puede elegir algo sin sentido. */
+const PERMISOS = {
+  editor: { rol: 'editor', aprueba: false },
+  aprueba: { rol: 'editor', aprueba: true },
+  lector: { rol: 'lector', aprueba: false },
+} as const;
+
 const opciones = () =>
   (Object.entries(ROLES) as [RolMiembro, Frase][]).map(([rol, texto]) => (
     <option key={rol} value={rol}>
@@ -87,12 +94,19 @@ export function Compartir({ proyecto, cerrar }: { proyecto: Proyecto; cerrar: ()
             <Persona nombre={m.nombre} correo={m.correo} />
             <select
               aria-label={tr('Qué puede hacer {nombre}', { nombre: m.nombre })}
-              value={m.rol}
+              value={m.aprueba ? 'aprueba' : m.rol}
               onChange={(e) =>
-                hacer(() => pedir('PATCH', `${ruta}/${m.id}`, { rol: e.target.value }))
+                hacer(() =>
+                  pedir(
+                    'PATCH',
+                    `${ruta}/${m.id}`,
+                    PERMISOS[e.target.value as keyof typeof PERMISOS],
+                  ),
+                )
               }
             >
               <option value="editor">{tr('Editor')}</option>
+              <option value="aprueba">{tr('Editor, y aprueba')}</option>
               <option value="lector">{tr('Lector')}</option>
             </select>
             <button
@@ -107,6 +121,11 @@ export function Compartir({ proyecto, cerrar }: { proyecto: Proyecto; cerrar: ()
           </li>
         ))}
       </ul>
+      {!!datos?.length && (
+        <p className="nota">
+          {tr('Quien aprueba puede aceptar los cambios que otra persona propone en un diagrama.')}
+        </p>
+      )}
     </Dialogo>
   );
 }

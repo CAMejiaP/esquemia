@@ -1,6 +1,13 @@
 import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Cifrado, Motor, MotorConConexion, RolMiembro } from '@esquemia/nucleo';
+import type {
+  Cifrado,
+  ClaseComentario,
+  EstadoPropuesta,
+  Motor,
+  MotorConConexion,
+  RolMiembro,
+} from '@esquemia/nucleo';
 import Database from 'better-sqlite3';
 import { type Generated, Kysely, SqliteDialect } from 'kysely';
 import { hayPendientes, migrar } from './migraciones.ts';
@@ -54,6 +61,7 @@ export interface Tablas {
     proyecto_id: number;
     usuario_id: number;
     rol: RolMiembro;
+    aprueba: Generated<number>;
     fecha_creacion: string;
   };
   diagrama: {
@@ -65,6 +73,9 @@ export interface Tablas {
     version_formato: number;
     revision: Generated<number>;
     fecha_modificacion: string;
+    protegido: Generated<number>;
+    /** En la copia de una propuesta, el diagrama de donde salió. */
+    propuesta_de: Generated<number | null>;
   };
   version_diagrama: {
     id: Generated<number>;
@@ -110,6 +121,31 @@ export interface Tablas {
     pendientes_desde: string | null;
     /** `null` si hay que volver a contar. */
     revision_diagrama: number | null;
+  };
+  propuesta: {
+    /** La copia donde se trabaja. */
+    diagrama_id: number;
+    autor_id: number | null;
+    titulo: Generated<string>;
+    motivo: Generated<string>;
+    estado: Generated<EstadoPropuesta>;
+    partida: string;
+    aprobada_por: number | null;
+    fecha_fin: string | null;
+    elementos: Generated<string>;
+    en_base: Generated<number>;
+    fecha_modificacion: string;
+  };
+  propuesta_revisor: { propuesta_id: number; usuario_id: number };
+  propuesta_comentario: {
+    id: Generated<number>;
+    propuesta_id: number;
+    usuario_id: number | null;
+    clase: ClaseComentario;
+    elemento: string | null;
+    sobre: string;
+    texto: string;
+    fecha: string;
   };
 }
 

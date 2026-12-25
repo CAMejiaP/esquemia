@@ -1,7 +1,7 @@
 import type { Diagrama } from '@esquemia/nucleo';
 import { tr } from '@esquemia/nucleo';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Editor } from '../editor/Editor.tsx';
 import { esperarGuardado } from '../editor/useEnVivo.ts';
@@ -27,6 +27,10 @@ function Cargar({ id }: { id: number }) {
     );
   }
   if (!datos) return null;
+  // En una propuesta ajena, o ya terminada, no hay nada que editar.
+  if (datos.propuesta && datos.rol === 'lector') {
+    return <Navigate to={`/propuestas/${id}`} replace />;
+  }
   return (
     <Editor
       key={datos.rol === 'lector' ? 'lector' : 'editor'}

@@ -84,6 +84,7 @@ const resumen = ({ id, nombre, descripcion, fecha }: FilaProyecto) => ({
   fechaModificacion: fecha,
   // Sin servidor no hay conexiones.
   bases: [],
+  propuestas: { abiertas: 0, teTocan: 0 },
   ...PROPIO,
 });
 
@@ -185,6 +186,7 @@ const RUTAS: Record<string, Accion> = {
         tablas: d.contenido.tablas.length,
         miniatura: crearMiniatura(d.contenido),
         aviso: null,
+        protegido: false,
       })),
     };
   },
@@ -218,6 +220,8 @@ const RUTAS: Record<string, Accion> = {
       rol: PROPIO.rol,
       revision,
       contenido,
+      protegido: false,
+      propuesta: null,
     };
   },
 

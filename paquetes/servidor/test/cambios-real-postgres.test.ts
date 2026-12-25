@@ -2,7 +2,12 @@ import { borrarCampo } from '@esquemia/nucleo';
 import { cadena, cambiando, cambiosDe } from '../../nucleo/test/casos-cambios.ts';
 import { VALIDOS } from '../../nucleo/test/casos-postgres.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
-import { direccionesDe, probarCambios, probarCambiosDesde } from './probar-base-real.ts';
+import {
+  direccionesDe,
+  probarCambios,
+  probarCambiosDesde,
+  probarPropuestas,
+} from './probar-base-real.ts';
 
 const direcciones = direccionesDe('POSTGRES_URLS');
 
@@ -108,3 +113,5 @@ probarCambiosDesde('postgresql', direcciones, {
 });
 
 probarCambios('postgresql', direcciones, cambiosDe('postgresql'), { desdeScript: true });
+
+probarPropuestas('postgresql', direcciones, cambiosDe('postgresql'));

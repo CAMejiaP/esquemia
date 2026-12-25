@@ -3,12 +3,15 @@ import {
   type ClaseObjeto,
   type ContenidoDiagrama,
   cajasDe,
+  type Diferencia,
   type Frase,
+  type Motor,
   nombreClase,
   type Objeto,
   tr,
 } from '@esquemia/nucleo';
 import { Eye, type LucideIcon, SquareFunction, SquareTerminal, Zap } from 'lucide-react';
+import { palabras } from './contexto.ts';
 
 /** Cómo se ve cada clase de objeto en el editor. */
 export const ICONO_OBJETO: Record<ClaseObjeto, LucideIcon> = {
@@ -44,3 +47,24 @@ export function enLienzo(c: ContenidoDiagrama, ids: string[]): string[] {
   const cajas = new Set(cajasDe(c).map((x) => x.id));
   return ids.filter((id) => cajas.has(id));
 }
+
+const CLASES: Record<Diferencia['clase'], Frase> = {
+  tabla: 'tabla',
+  campo: 'campo',
+  indice: 'índice',
+  condicion: 'condición',
+  relacion: 'relación',
+  objeto: 'vista',
+};
+
+export const claseDe = (motor: Motor, d: Diferencia) =>
+  d.clase === 'tabla'
+    ? palabras(motor).una
+    : d.clase === 'relacion'
+      ? palabras(motor).union
+      : d.objeto
+        ? nombreClase(d.objeto).toLowerCase()
+        : tr(CLASES[d.clase]);
+
+/** El texto de una vista o de una función no cabe en una línea. */
+export const esCorto = (c: Diferencia['cambios'][number]) => !/\n|.{120}/.test(c.base + c.diagrama);

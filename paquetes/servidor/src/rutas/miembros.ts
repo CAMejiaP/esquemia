@@ -21,14 +21,15 @@ export function rutasMiembros(
   app.get('/api/proyectos/:id/miembros', async (peticion): Promise<Miembro[]> => {
     const usuario = await sesiones.exigir(peticion);
     const { id } = await exigirProyecto(base, idDe(peticion), usuario.id, 'dueno');
-    return base
+    const filas = await base
       .selectFrom('miembro')
       .innerJoin('usuario', 'usuario.id', 'miembro.usuario_id')
-      .select(['usuario.id', 'usuario.nombre', 'usuario.correo', 'miembro.rol'])
+      .select(['usuario.id', 'usuario.nombre', 'usuario.correo', 'miembro.rol', 'miembro.aprueba'])
       .where('miembro.proyecto_id', '=', id)
       .orderBy('miembro.fecha_creacion')
       .orderBy('usuario.id')
       .execute();
+    return filas.map((f) => ({ ...f, aprueba: !!f.aprueba }));
   });
 
   app.post('/api/proyectos/:id/miembros', async (peticion, respuesta) => {
@@ -92,10 +93,16 @@ export function rutasMiembros(
   app.patch('/api/proyectos/:id/miembros/:usuario', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const { id } = await exigirProyecto(base, idDe(peticion), usuario.id, 'dueno');
-    const { rol } = leer(cambioMiembro, peticion.body);
+    const { rol, aprueba } = leer(cambioMiembro, peticion.body);
     const { numUpdatedRows } = await base
       .updateTable('miembro')
-      .set({ rol })
+      // Quien solo ve no aprueba: si vuelve a editar, hay que dárselo otra vez.
+      .set({
+        rol,
+        ...(rol === 'lector'
+          ? { aprueba: 0 }
+          : aprueba !== undefined && { aprueba: Number(aprueba) }),
+      })
       .where('proyecto_id', '=', id)
       .where('usuario_id', '=', miembroDe(peticion))
       .executeTakeFirst();

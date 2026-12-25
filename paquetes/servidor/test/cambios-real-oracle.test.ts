@@ -1,7 +1,12 @@
 import { cadena, cambiando, cambiosDe } from '../../nucleo/test/casos-cambios.ts';
 import { VALIDOS } from '../../nucleo/test/casos-oracle.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
-import { direccionesDe, probarCambios, probarCambiosDesde } from './probar-base-real.ts';
+import {
+  direccionesDe,
+  probarCambios,
+  probarCambiosDesde,
+  probarPropuestas,
+} from './probar-base-real.ts';
 
 const direcciones = direccionesDe('ORACLE_URLS');
 
@@ -77,3 +82,5 @@ probarCambiosDesde('oracle', direcciones, {
     },
   ],
 });
+
+probarPropuestas('oracle', direcciones, cambiosDe('oracle'));

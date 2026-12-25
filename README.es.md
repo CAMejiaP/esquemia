@@ -18,6 +18,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Avisa si la base cambió:** si lo activas, compara cada día la base real con el diagrama, y te dice si alguien la modificó o si falta ejecutar tu script.
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean. Pueden trabajar a la vez en el mismo diagrama, con los cambios y los cursores de cada quien a la vista.
+- **Con aprobación, si la quieres:** los cambios se proponen en una copia, otra persona los ve marcados en el diagrama, los comenta y los aprueba. Puedes exigirlo en los diagramas que importan.
 - **Tuya:** cuentas propias o de Active Directory y OpenLDAP, varios proyectos y todos los datos en tu servidor.
 - **En español y en inglés:** usa el idioma de tu navegador, y se cambia al pie de la página.
 

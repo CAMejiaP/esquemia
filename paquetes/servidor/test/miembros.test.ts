@@ -74,7 +74,7 @@ test('invitar, cambiar el rol, quitar y salirse', async () => {
   const { id: deBeto } = (await compartir('beto@x.com', 'lector')).datos;
   expect((await compartir('beto@x.com', 'editor')).estado).toBe(409);
   expect((await ana('GET', `${url}/miembros`)).datos).toEqual([
-    { id: deBeto, nombre: 'Beto', correo: 'beto@x.com', rol: 'lector' },
+    { id: deBeto, nombre: 'Beto', correo: 'beto@x.com', rol: 'lector', aprueba: false },
   ]);
 
   expect((await ana('PATCH', `${url}/miembros/${deBeto}`, { rol: 'editor' })).estado).toBe(204);

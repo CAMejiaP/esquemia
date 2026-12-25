@@ -17,9 +17,17 @@ import {
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
-import { alAlcance, exigirDiagrama, exigirProyecto, marcarModificado, rolDe } from '../acceso.ts';
+import {
+  alAlcance,
+  exigirDiagrama,
+  exigirOriginal,
+  exigirProyecto,
+  marcarModificado,
+  rolDe,
+} from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
 import { leer, noEncontrado } from '../errores.ts';
+import { contarPropuestas, SIN_PROPUESTAS } from '../propuestas.ts';
 import { anotarVersion } from '../versiones.ts';
 
 export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }: Contexto) {
@@ -42,6 +50,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
     const diagramas = await alAlcance(base, usuario.id)
       .innerJoin('diagrama', 'diagrama.proyecto_id', 'proyecto.id')
       .select(['diagrama.id', 'diagrama.nombre', 'diagrama.motor', 'diagrama.proyecto_id'])
+      .where('diagrama.propuesta_de', 'is', null)
       .orderBy('diagrama.fecha_modificacion', 'desc')
       .execute();
     const bases = await alAlcance(base, usuario.id)
@@ -49,6 +58,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       .select(['conexion.nombre', 'conexion.motor', 'proyecto.id as proyecto_id'])
       .orderBy('conexion.nombre')
       .execute();
+    const propuestas = await contarPropuestas(base, usuario.id);
     const porProyecto = Map.groupBy(diagramas, (d) => d.proyecto_id);
     const basesDe = Map.groupBy(bases, (b) => b.proyecto_id);
     return proyectos.map((p) => ({
@@ -65,6 +75,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
         motor,
       })),
       bases: (basesDe.get(p.id) ?? []).map(({ nombre, motor }) => ({ nombre, motor })),
+      propuestas: propuestas.get(p.id) ?? SIN_PROPUESTAS,
     }));
   });
 
@@ -92,7 +103,9 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
     const diagramas = await base
       .selectFrom('diagrama')
       .select(['id', 'nombre', 'motor', 'contenido', 'fecha_modificacion as fechaModificacion'])
+      .select('protegido')
       .where('proyecto_id', '=', proyecto.id)
+      .where('propuesta_de', 'is', null)
       .orderBy('fecha_modificacion', 'desc')
       .execute();
     const bases = await base
@@ -121,13 +134,16 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       dueno: proyecto.dueno,
       miembros: Number(miembros),
       bases,
-      diagramas: diagramas.map(({ contenido: texto, ...d }) => {
+      propuestas:
+        (await contarPropuestas(base, usuario.id, proyecto.id)).get(proyecto.id) ?? SIN_PROPUESTAS,
+      diagramas: diagramas.map(({ contenido: texto, protegido, ...d }) => {
         const contenido: ContenidoDiagrama = JSON.parse(texto);
         return {
           ...d,
           tablas: contenido.tablas.length,
           miniatura: crearMiniatura(contenido),
           aviso: avisar(d.id),
+          protegido: !!protegido,
         };
       }),
     };
@@ -195,6 +211,12 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       proyecto: { id: d.proyecto_id, nombre: d.proyecto_nombre },
       rol: d.rol,
       revision,
+      protegido: !!d.protegido,
+      propuesta: d.estado && {
+        titulo: d.titulo ?? '',
+        estado: d.estado,
+        diagrama: d.propuesta_de ?? d.id,
+      },
       contenido: JSON.parse(contenido),
     };
   });
@@ -242,7 +264,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
 
   app.put('/api/diagramas/:id', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const diagrama = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const diagrama = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
     const { nombre } = leer(cambioDiagrama, peticion.body);
     const ahora = new Date().toISOString();
     await base
@@ -256,7 +278,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
 
   app.delete('/api/diagramas/:id', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const diagrama = await exigirDiagrama(base, idDe(peticion), usuario.id, 'dueno');
+    const diagrama = await exigirOriginal(base, idDe(peticion), usuario.id, 'dueno');
     await base.deleteFrom('diagrama').where('id', '=', diagrama.id).execute();
     await tocarProyecto(diagrama.proyecto_id, new Date().toISOString());
     return respuesta.code(204).send();

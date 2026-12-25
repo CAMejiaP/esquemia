@@ -2,10 +2,14 @@ import { antepasados, type Campo, campoPostgres, type Tabla, tr } from '@esquemi
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
 import { KeyRound, Link2, Spline } from 'lucide-react';
 import { memo } from 'react';
+import type { Marcas } from './contexto.ts';
 
 export const CONECTOR_TABLA = 'tabla';
 
-export type NodoTablaTipo = Node<{ tabla: Tabla; foraneas: Map<string, string> }, 'tabla'>;
+export type NodoTablaTipo = Node<
+  { tabla: Tabla; foraneas: Map<string, string>; marcas: Marcas | undefined },
+  'tabla'
+>;
 
 /** Cuánto entra un campo por estar dentro de otros objetos. Hay un tope para que el nombre quepa. */
 export const sangria = (t: Tabla, c: Campo) =>
@@ -18,8 +22,13 @@ export function textoTipo(c: Campo): string {
 }
 
 export const NodoTabla = memo(
-  ({ data: { tabla, foraneas }, selected }: NodeProps<NodoTablaTipo>) => (
-    <div className="nodo" data-color={tabla.color} data-elegida={selected || undefined}>
+  ({ data: { tabla, foraneas, marcas }, selected }: NodeProps<NodoTablaTipo>) => (
+    <div
+      className="nodo"
+      data-color={tabla.color}
+      data-marca={marcas?.get(`tabla:${tabla.id}`)?.marca}
+      data-elegida={selected || undefined}
+    >
       <div className="nodo-titulo">
         <strong>{tabla.nombre || tr('Sin nombre')}</strong>
         <Handle
@@ -38,7 +47,7 @@ export const NodoTabla = memo(
       </div>
       <ul>
         {tabla.campos.map((c) => (
-          <li key={c.id} data-campo={c.id}>
+          <li key={c.id} data-campo={c.id} data-marca={marcas?.get(`campo:${c.id}`)?.marca}>
             <Handle id={`${c.id}:izq`} type="source" position={Position.Left} />
             <span className="nodo-clave">
               {c.pk && (
@@ -65,6 +74,9 @@ export const NodoTabla = memo(
               {c.nombre || tr('sin nombre')}
             </span>
             <span className="nodo-tipo" title={textoTipo(c)}>
+              {marcas?.get(`campo:${c.id}`)?.antes && (
+                <del>{marcas.get(`campo:${c.id}`)?.antes}</del>
+              )}
               {textoTipo(c)}
             </span>
             {c.nulo && (
@@ -85,5 +97,6 @@ export const NodoTabla = memo(
   (a, b) =>
     a.selected === b.selected &&
     a.data.tabla === b.data.tabla &&
+    a.data.marcas === b.data.marcas &&
     a.data.tabla.campos.every((c) => a.data.foraneas.get(c.id) === b.data.foraneas.get(c.id)),
 );

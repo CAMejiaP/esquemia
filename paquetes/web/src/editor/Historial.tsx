@@ -5,14 +5,8 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { haceCuanto, momento } from '../fecha.ts';
-import {
-  ContextoEditor,
-  NADA,
-  palabras,
-  type Editor as TipoEditor,
-  useEditor,
-} from './contexto.ts';
-import { Gente } from './gente.ts';
+import { ContextoEditor, palabras, useEditor } from './contexto.ts';
+import { editorFijo } from './editorFijo.ts';
 import { Lienzo } from './Lienzo.tsx';
 
 interface Props {
@@ -156,39 +150,10 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
   );
 }
 
-const nada = () => {};
-const SIN_GENTE = new Gente();
-
 /** El mismo lienzo del editor, sin poder cambiar nada. */
 function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
   const { id, motor } = useEditor();
-  const editor = useMemo(
-    (): TipoEditor => ({
-      id,
-      motor,
-      soloVer: true,
-      vistaPrevia: true,
-      pendiente: false,
-      gente: SIN_GENTE,
-      contenido,
-      aplicar: nada,
-      terminarFusion: nada,
-      seleccion: NADA,
-      seleccionar: nada,
-      nueva: null,
-      crearTablaEn: nada,
-      ir: nada,
-      editar: nada,
-      abrirObjeto: nada,
-      conPanel: false,
-      crearArea: nada,
-      crearTablaEnArea: nada,
-      relacionar: nada,
-      embeber: nada,
-      avisar: nada,
-    }),
-    [id, motor, contenido],
-  );
+  const editor = useMemo(() => editorFijo(id, motor, contenido), [id, motor, contenido]);
   if (esVacio(contenido)) {
     return <p className="nota">{tr('Esta versión está vacía.')}</p>;
   }

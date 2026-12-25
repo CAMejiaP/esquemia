@@ -7,7 +7,7 @@ const MAXIMO = 200;
 
 /**
  * Anota el contenido recién guardado en el historial, donde la última versión siempre es la actual.
- * Con `aparte`, la anterior se conserva aunque sea de hace un momento.
+ * Con `aparte` o con un nombre, la anterior se conserva aunque sea de hace un momento.
  */
 export async function anotarVersion(
   base: Base,
@@ -15,6 +15,7 @@ export async function anotarVersion(
   contenido: ContenidoDiagrama,
   fecha: string,
   aparte = false,
+  nombre: string | null = null,
 ) {
   const texto = JSON.stringify(contenido);
   const ultima = await base
@@ -25,6 +26,8 @@ export async function anotarVersion(
     .limit(1)
     .executeTakeFirst();
   if (ultima?.contenido === texto) return;
+  // Una con nombre siempre se conserva: no puede reemplazar a la anterior.
+  aparte ||= nombre !== null;
 
   if (
     ultima &&
@@ -51,7 +54,7 @@ export async function anotarVersion(
     .insertInto('version_diagrama')
     .values({
       diagrama_id: diagramaId,
-      nombre: null,
+      nombre,
       contenido: texto,
       version_formato: VERSION_FORMATO,
       fecha_inicio: fecha,

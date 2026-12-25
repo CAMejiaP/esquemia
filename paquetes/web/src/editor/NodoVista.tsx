@@ -1,10 +1,13 @@
-import { type Columna, type Resumen, tr } from '@esquemia/nucleo';
+import { type Columna, type Marca, type Resumen, tr } from '@esquemia/nucleo';
 import type { Node, NodeProps } from '@xyflow/react';
 import { Eye } from 'lucide-react';
 import { memo } from 'react';
 
 /** Las columnas son nulas si la vista está escrita a mano. */
-export type NodoVistaTipo = Node<{ nombre: string; columnas: Columna[] | null }, 'vista'>;
+export type NodoVistaTipo = Node<
+  { nombre: string; columnas: Columna[] | null; marca: Marca | undefined },
+  'vista'
+>;
 
 export const textoResumen = (r: Resumen) =>
   ({
@@ -24,8 +27,13 @@ const mismas = (a: Columna[] | null, b: Columna[] | null) =>
     }));
 
 export const NodoVista = memo(
-  ({ data: { nombre, columnas }, selected }: NodeProps<NodoVistaTipo>) => (
-    <div className="nodo nodo-vista" data-color="gris" data-elegida={selected || undefined}>
+  ({ data: { nombre, columnas, marca }, selected }: NodeProps<NodoVistaTipo>) => (
+    <div
+      className="nodo nodo-vista"
+      data-color="gris"
+      data-marca={marca}
+      data-elegida={selected || undefined}
+    >
       <div className="nodo-titulo" title={tr('Vista')}>
         <strong>{nombre || tr('Sin nombre')}</strong>
         <Eye aria-hidden="true" />
@@ -50,5 +58,6 @@ export const NodoVista = memo(
   (a, b) =>
     a.selected === b.selected &&
     a.data.nombre === b.data.nombre &&
+    a.data.marca === b.data.marca &&
     mismas(a.data.columnas, b.data.columnas),
 );

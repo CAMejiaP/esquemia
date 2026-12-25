@@ -51,12 +51,14 @@ const listaDe = (interior: z.ZodType<Parche>): z.ZodType<ParcheLista> =>
     orden: z.array(texto).optional(),
   });
 
+export const parcheRecibido = parcheDe(NIVELES);
+
 export const envioCambio = z.object({
   /** Última revisión que tiene quien envía: la respuesta trae lo que le falta. */
   desde: z.number().int(),
   /** Identifica el envío, por si se repite al perderse la respuesta. */
   envio: texto.min(1),
-  parche: parcheDe(NIVELES),
+  parche: parcheRecibido,
   /** Conserva en el historial lo que había, aunque se guardara hace un momento. */
   aparte: z.boolean().default(false),
 });

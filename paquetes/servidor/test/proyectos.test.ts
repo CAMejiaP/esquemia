@@ -124,6 +124,8 @@ test('los cambios se aplican sobre lo último guardado', async () => {
     rol: 'dueno',
     revision: 1,
     contenido: vacio,
+    protegido: false,
+    propuesta: null,
   });
 
   const enviar = (desde: number, envio: string, parche: unknown) =>

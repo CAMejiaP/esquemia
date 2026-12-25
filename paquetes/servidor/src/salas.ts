@@ -146,6 +146,12 @@ export class Salas {
     );
   }
 
+  /** Hace que quienes lo tienen abierto lo vuelvan a pedir. */
+  avisar(diagrama: number) {
+    const sala = this.#salas.get(diagrama);
+    if (sala) this.#difundir(sala, { tipo: 'acceso' });
+  }
+
   /** Una conexión puede cortarse sin avisar: se cierra la que no conteste. */
   latir() {
     for (const { conexiones } of this.#salas.values()) {
