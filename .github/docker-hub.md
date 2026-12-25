@@ -73,15 +73,15 @@ Do you already have a database? Use **Import** to open its SQL script, or **Real
 
 Everything is optional. Create a file named `.env` next to `compose.yaml` with the settings you need, then run `docker compose up -d` again.
 
-| Variable | What it is for |
-| --- | --- |
-| `PUERTO_WEB` | Port where it opens. By default, `127.0.0.1:3000`: only from the same machine. With `3000`, from the whole network |
-| `URL_PUBLICA` | Address people use to open it, for example `https://esquemia.example.com` |
-| `CONFIAR_PROXY` | `yes` when it is behind a reverse proxy that sends `X-Forwarded-For` |
-| `SMTP_URL` | Mail server, for example `smtps://user:password@smtp.example.com`. It also needs `URL_PUBLICA` and `CORREO_REMITENTE` |
-| `CORREO_REMITENTE` | Address the emails are sent from |
-| `IDIOMA` | `en` for the server's commands and logs to be in English |
-| `SERVIDORES_PERMITIDOS` | The only servers it can connect to for reading a database, separated by commas |
+| Variable                | What it is for                                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `PUERTO_WEB`            | Port where it opens. By default, `127.0.0.1:3000`: only from the same machine. With `3000`, from the whole network    |
+| `URL_PUBLICA`           | Address people use to open it, for example `https://esquemia.example.com`                                             |
+| `CONFIAR_PROXY`         | `yes` when it is behind a reverse proxy that sends `X-Forwarded-For`                                                  |
+| `SMTP_URL`              | Mail server, for example `smtps://user:password@smtp.example.com`. It also needs `URL_PUBLICA` and `CORREO_REMITENTE` |
+| `CORREO_REMITENTE`      | Address the emails are sent from                                                                                      |
+| `IDIOMA`                | `en` for the server's commands and logs to be in English                                                              |
+| `SERVIDORES_PERMITIDOS` | The only servers it can connect to for reading a database, separated by commas                                        |
 
 To sign in with Active Directory or OpenLDAP, see [the guide](https://github.com/CAMejiaP/esquemia/blob/main/docs/installation.md#sign-in-with-active-directory-or-openldap).
 
@@ -144,11 +144,11 @@ The [full guide](https://github.com/CAMejiaP/esquemia/blob/main/docs/installatio
 
 ## Tags
 
-| Tag | What you get |
-| --- | --- |
-| `2` | The latest version 2. Recommended |
-| `2.1` | The latest fixes for 2.1 |
-| `2.1.0` | Exactly that version |
+| Tag      | What you get                                         |
+| -------- | ---------------------------------------------------- |
+| `2`      | The latest version 2. Recommended                    |
+| `2.1`    | The latest fixes for 2.1                             |
+| `2.1.0`  | Exactly that version                                 |
 | `latest` | The latest version, even if the major number changes |
 
 Every tag works on `linux/amd64` and `linux/arm64`. The same image is on GitHub as `ghcr.io/camejiap/esquemia`.
