@@ -15,7 +15,11 @@ export default defineConfig({
     baseURL: `http://localhost:${PUERTO}`,
     locale: 'es',
     trace: 'retain-on-failure',
-    launchOptions: process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
+    launchOptions: {
+      // Con las barras de desplazamiento a la vista, como las tiene cualquiera.
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+      ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
+    },
   },
   projects: [
     { name: 'chromium' },

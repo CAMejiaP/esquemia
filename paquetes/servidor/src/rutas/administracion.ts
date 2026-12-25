@@ -32,6 +32,8 @@ export function rutasAdministracion(
       )
       .orderBy('id')
       .execute();
+    // Las que administran por su grupo no cuentan: el directorio puede quitarles el nivel.
+    const fijas = filas.filter((f) => f.es_administrador && !f.ldap_administra);
     return {
       cuentas: filas.map((f) => ({
         ...aUsuario(f),
@@ -40,6 +42,7 @@ export function rutasAdministracion(
         proyectos: f.proyectos ?? 0,
         administraPorGrupo: directorio !== null && f.ldap_administra === 1,
         conectaPorGrupo: directorio !== null && f.ldap_conecta === 1,
+        unicaAdministradora: f.es_administrador === 1 && !fijas.some((o) => o.id !== f.id),
         conexiones: f.conexiones ?? 0,
       })),
       ajustes: await leerAjustes(base),

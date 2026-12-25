@@ -1,6 +1,7 @@
-import { CONTRASENA_MINIMA, type Frase, type ProyectoCompartido, tr } from '@esquemia/nucleo';
+import { type AntesDeBorrar, CONTRASENA_MINIMA, type Frase, tr } from '@esquemia/nucleo';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Link } from 'react-router';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
@@ -242,14 +243,33 @@ export function Perfil() {
 
 function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
   const { actualizar } = useSesion();
-  const { datos, error, recargar } = useDatos<ProyectoCompartido[]>('/cuenta/compartidos');
+  const { datos, error, recargar } = useDatos<AntesDeBorrar>('/cuenta/borrar');
   if (!datos && !error) return null;
   return (
     <Dialogo titulo={tr('¿Borrar tu cuenta?')} cerrar={cerrar}>
       {error ? (
         <ErrorCarga error={error} reintentar={recargar} />
+      ) : datos?.unicaAdministradora ? (
+        <>
+          <p>{tr('Eres la única cuenta administradora fija. Nombra a otra antes de borrarla.')}</p>
+          <div className="acciones">
+            <button type="button" className="boton" onClick={cerrar}>
+              {tr('Cancelar')}
+            </button>
+            <Link className="boton boton-principal" to="/administracion">
+              {tr('Administración')}
+            </Link>
+          </div>
+        </>
       ) : (
         <>
+          {datos?.ultimaCuenta && (
+            <p className="aviso">
+              {tr(
+                'Es la única cuenta, así que Esquemia queda vacía. La primera persona que cree una cuenta después será la administradora, sea quien sea.',
+              )}
+            </p>
+          )}
           <p>{tr('No se puede deshacer. Escribe tu contraseña para continuar.')}</p>
           <Formulario
             boton={tr('Borrar mi cuenta')}
@@ -270,10 +290,10 @@ function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
               await actualizar();
             }}
           >
-            {!!datos?.length && (
+            {!!datos?.compartidos.length && (
               <fieldset className="heredar">
                 <legend>{tr('¿Quién se queda con lo que compartes?')}</legend>
-                {datos.map((p) => (
+                {datos.compartidos.map((p) => (
                   <label key={p.id} className="campo">
                     <span>{p.nombre}</span>
                     <select name={`${p.id}`}>

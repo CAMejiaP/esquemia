@@ -112,8 +112,12 @@ test('al borrar la cuenta se decide qué pasa con cada proyecto compartido', asy
   const { id: deBeto } = (await compartir('beto@x.com', 'editor')).datos;
   await ana('POST', '/api/proyectos', { nombre: 'Solo mío' });
 
-  const { datos } = await ana('GET', '/api/cuenta/compartidos');
-  expect(datos).toMatchObject([{ id, miembros: [{ id: deBeto }, { id: deCaro }] }]);
+  const { datos } = await ana('GET', '/api/cuenta/borrar');
+  expect(datos).toMatchObject({
+    compartidos: [{ id, miembros: [{ id: deBeto }, { id: deCaro }] }],
+    ultimaCuenta: false,
+    unicaAdministradora: true,
+  });
   const borrar = (proyectos?: object[]) =>
     ana('POST', '/api/cuenta/borrar', { contrasena: CLAVE, ...(proyectos && { proyectos }) });
   expect((await borrar()).estado).toBe(409);

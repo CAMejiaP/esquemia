@@ -227,6 +227,12 @@ test('siempre queda una cuenta administradora que no depende del directorio', as
   personas = [persona('ana', { administra: true })];
   await entrar('ana');
   const { id } = (await admin('GET', '/api/sesion')).datos.usuario;
+  const { cuentas } = (await admin('GET', '/api/administracion')).datos;
+  expect(cuentas).toMatchObject([
+    { id, unicaAdministradora: true },
+    { administraPorGrupo: true, unicaAdministradora: false },
+  ]);
+  expect((await admin('GET', '/api/cuenta/borrar')).datos.unicaAdministradora).toBe(true);
   const quitar = { nivel: 'usuario' };
   expect((await admin('PATCH', `/api/administracion/cuentas/${id}`, quitar)).estado).toBe(409);
   expect((await admin('POST', '/api/cuenta/borrar', { contrasena: CLAVE })).estado).toBe(409);

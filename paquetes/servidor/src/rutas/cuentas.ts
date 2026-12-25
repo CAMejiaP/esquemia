@@ -1,4 +1,5 @@
 import {
+  type AntesDeBorrar,
   borradoCuenta,
   cambioContrasena,
   cambioCorreo,
@@ -12,6 +13,7 @@ import {
   soloCorreo,
   soloToken,
   tr,
+  type Usuario,
   union,
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
@@ -485,9 +487,26 @@ export function rutasCuentas(
     }));
   };
 
-  app.get('/api/cuenta/compartidos', async (peticion) => {
+  const sinEsta = async (conexion: Base, usuario: Usuario) => {
+    const otras = await conexion
+      .selectFrom('usuario')
+      .select(['es_administrador', 'ldap_administra'])
+      .where('id', '!=', usuario.id)
+      .execute();
+    // Las que administran por su grupo no cuentan: el directorio puede quitarles el rol.
+    const queda = otras.some((o) => o.es_administrador && !o.ldap_administra);
+    return {
+      ultimaCuenta: otras.length === 0,
+      unicaAdministradora: usuario.esAdministrador && otras.length > 0 && !queda,
+    };
+  };
+
+  app.get('/api/cuenta/borrar', async (peticion): Promise<AntesDeBorrar> => {
     const usuario = await sesiones.exigir(peticion);
-    return compartidosDe(base, usuario.id);
+    return {
+      compartidos: await compartidosDe(base, usuario.id),
+      ...(await sinEsta(base, usuario)),
+    };
   });
 
   app.post('/api/cuenta/borrar', async (peticion, respuesta) => {
@@ -495,14 +514,7 @@ export function rutasCuentas(
     const { contrasena, proyectos } = leer(borradoCuenta, peticion.body);
     await exigirContrasena(peticion.ip, usuario.id, contrasena, 'contrasena');
     await base.transaction().execute(async (tx) => {
-      const otras = await tx
-        .selectFrom('usuario')
-        .select(['es_administrador', 'ldap_administra'])
-        .where('id', '!=', usuario.id)
-        .execute();
-      // Las que administran por su grupo no cuentan: el directorio puede quitarles el rol.
-      const queda = otras.some((o) => o.es_administrador && !o.ldap_administra);
-      if (usuario.esAdministrador && otras.length > 0 && !queda) {
+      if ((await sinEsta(tx, usuario)).unicaAdministradora) {
         throw new ErrorApi(
           409,
           tr('Eres la única cuenta administradora fija. Nombra a otra antes de borrarla.'),

@@ -24,10 +24,54 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await page.getByLabel('Correo').fill('luis@x.com');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
 
+  // La única cuenta no puede quedarse sin administrar, y borrarla deja vacía la instalación.
+  await page.getByRole('link', { name: 'Administración' }).click();
+  await expect(page.getByLabel('Nivel de Luis')).toBeDisabled();
+  await expect(page.getByLabel('Nivel de Luis')).toHaveAccessibleDescription(/nombra antes a otra/);
+  await page.getByRole('link', { name: 'Luis' }).click();
+  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Esquemia queda vacía');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('link', { name: 'Proyectos' }).click();
+
   await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
   await page.getByLabel('Nombre').fill('Tienda');
   await page.getByRole('button', { name: 'Crear proyecto' }).click();
   await expect(page.getByRole('heading', { name: 'Tienda' })).toBeVisible();
+
+  // Todas las pantallas miden lo mismo, tengan o no barra de desplazamiento.
+  const medidas = new Set<string>();
+  const pestanas = new Set<number | undefined>();
+  const direccionProyecto = new URL(page.url()).pathname;
+  for (const ruta of [
+    '/',
+    direccionProyecto,
+    `${direccionProyecto}?ver=bases`,
+    `${direccionProyecto}?ver=propuestas`,
+    '/administracion',
+    '/perfil',
+  ]) {
+    await page.goto(ruta);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const sitio = await page.getByRole('main').boundingBox();
+    const cuenta = await page.getByRole('link', { name: 'Luis' }).boundingBox();
+    medidas.add(`${sitio?.x} ${sitio?.y} ${sitio?.width} ${cuenta?.x}`);
+    if (ruta.startsWith(direccionProyecto)) {
+      const partes = page.getByRole('navigation', { name: 'Partes del proyecto' });
+      pestanas.add((await partes.boundingBox())?.y);
+    }
+    // En un teléfono, nada se sale por el lado.
+    await page.setViewportSize({ width: 390, height: 800 });
+    const sobra = () => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    };
+    await expect.poll(() => page.evaluate(sobra), ruta).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  expect([...medidas]).toHaveLength(1);
+  expect([...pestanas]).toHaveLength(1);
+  await page.goto(direccionProyecto);
 
   // Quien conecta bases tiene una opción más, y también cabe.
   await page.setViewportSize({ width: 1280, height: 605 });
@@ -54,6 +98,13 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await expect(ana.getByRole('link', { name: 'Administración' })).toHaveCount(0);
   await ana.goto(direccion);
   await expect(ana.getByRole('alert')).toContainText('No encontrado');
+
+  // Con más cuentas, la única administradora no puede irse: lo dice antes de pedir la contraseña.
+  await page.goto('/perfil');
+  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Nombra a otra antes de borrarla');
+  await expect(page.getByRole('dialog').getByLabel('Tu contraseña')).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
 
   // La administración le entrega un enlace para cambiar la contraseña.
   await page.getByRole('link', { name: 'Administración' }).click();

@@ -125,7 +125,10 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
   }
   // Los estilos del editor, que ya se cargaron, no tocan los de esta página.
   await expect(page.getByRole('heading', { name: 'Store' })).toBeVisible();
-  expect((await page.locator('header').boundingBox())?.width).toBe(1440);
+  // Todo el ancho, menos el sitio de la barra de desplazamiento.
+  const ancho = (await page.locator('body').boundingBox())?.width;
+  expect(ancho).toBeGreaterThan(1420);
+  expect((await page.locator('header').boundingBox())?.width).toBe(ancho);
   await enIngles(page);
   await page.getByRole('button', { name: 'Go to another project' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search projects' })).toBeFocused();
