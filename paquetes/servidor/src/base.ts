@@ -16,9 +16,12 @@ export interface Tablas {
     id: Generated<number>;
     nombre: string;
     correo: string;
-    hash_contrasena: string;
+    /** `null` en las cuentas que solo entran con el directorio. */
+    hash_contrasena: string | null;
     correo_verificado: Generated<number>;
     es_administrador: Generated<number>;
+    ldap_id: Generated<string | null>;
+    ldap_administra: Generated<number>;
     fecha_creacion: string;
   };
   sesion: {

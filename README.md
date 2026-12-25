@@ -12,7 +12,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Avisa antes de fallar:** la lista de problemas te lleva a lo que haría fallar el script.
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean.
-- **Tuya:** cuentas propias, varios proyectos y todos los datos en tu servidor.
+- **Tuya:** cuentas propias o de Active Directory y OpenLDAP, varios proyectos y todos los datos en tu servidor.
 
 ## Instalar
 

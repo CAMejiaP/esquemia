@@ -16,6 +16,7 @@
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.10",
     "kysely": "^0.29.10",
+    "ldapts": "^9.3.11",
     "nodemailer": "^11.1.0"
   },
   "devDependencies": {

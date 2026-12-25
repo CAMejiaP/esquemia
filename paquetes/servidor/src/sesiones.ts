@@ -22,7 +22,14 @@ export class Sesiones {
     const fila = await this.#base
       .selectFrom('sesion')
       .innerJoin('usuario', 'usuario.id', 'sesion.usuario_id')
-      .select(['usuario.id', 'usuario.nombre', 'usuario.correo', 'usuario.es_administrador'])
+      .select([
+        'usuario.id',
+        'usuario.nombre',
+        'usuario.correo',
+        'usuario.es_administrador',
+        'usuario.hash_contrasena',
+        'usuario.ldap_id',
+      ])
       .where('sesion.hash_token', '=', hashToken(token))
       .where('sesion.fecha_expiracion', '>', new Date().toISOString())
       .executeTakeFirst();
@@ -80,11 +87,15 @@ export function aUsuario(fila: {
   nombre: string;
   correo: string;
   es_administrador: number;
+  hash_contrasena: string | null;
+  ldap_id: string | null;
 }): Usuario {
   return {
     id: fila.id,
     nombre: fila.nombre,
     correo: fila.correo,
     esAdministrador: fila.es_administrador === 1,
+    conContrasena: fila.hash_contrasena !== null,
+    enDirectorio: fila.ldap_id !== null,
   };
 }

@@ -5,16 +5,22 @@ import type { InjectOptions } from 'fastify';
 import { crearApp } from '../src/app.ts';
 import { abrirBase } from '../src/base.ts';
 import type { Mensaje } from '../src/correo.ts';
+import type { Directorio } from '../src/directorio.ts';
 
 export const CLAVE = 'una clave larga';
 
-export function crearEntorno({ conCorreo = false, urlPublica = 'http://esquemia.test' } = {}) {
+export function crearEntorno({
+  conCorreo = false,
+  urlPublica = 'http://esquemia.test',
+  directorio = null as Directorio | null,
+} = {}) {
   const carpeta = mkdtempSync(join(tmpdir(), 'esquemia-'));
   const base = abrirBase(carpeta);
   const correos: Mensaje[] = [];
   const app = crearApp({
     base,
     urlPublica,
+    directorio,
     enviar: conCorreo ? async (m) => correos.push(m) : null,
   });
 

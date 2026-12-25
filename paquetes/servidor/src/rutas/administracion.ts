@@ -7,12 +7,15 @@ import { DIA } from '../seguridad.ts';
 import { aUsuario } from '../sesiones.ts';
 import { emitirToken } from '../tokens.ts';
 
-export function rutasAdministracion(app: FastifyInstance, { base, sesiones, enviar }: Contexto) {
+export function rutasAdministracion(
+  app: FastifyInstance,
+  { base, sesiones, enviar, directorio }: Contexto,
+) {
   app.get('/api/administracion', async (peticion): Promise<EstadoAdministracion> => {
     await sesiones.exigirAdministrador(peticion);
     const filas = await base
       .selectFrom('usuario')
-      .select(['id', 'nombre', 'correo', 'es_administrador', 'correo_verificado', 'fecha_creacion'])
+      .selectAll()
       .select((e) =>
         e
           .selectFrom('proyecto')
@@ -28,6 +31,7 @@ export function rutasAdministracion(app: FastifyInstance, { base, sesiones, envi
         correoVerificado: f.correo_verificado === 1,
         fechaCreacion: f.fecha_creacion,
         proyectos: f.proyectos ?? 0,
+        administraPorGrupo: directorio !== null && f.ldap_administra === 1,
       })),
       ajustes: await leerAjustes(base),
       hayServidorCorreo: enviar !== null,
@@ -45,12 +49,20 @@ export function rutasAdministracion(app: FastifyInstance, { base, sesiones, envi
     const id = idDe(peticion);
     const { esAdministrador } = leer(rol, peticion.body);
     await base.transaction().execute(async (tx) => {
-      const cambio = await tx
-        .updateTable('usuario')
-        .set({ es_administrador: esAdministrador ? 1 : 0 })
+      const cuenta = await tx
+        .selectFrom('usuario')
+        .select('ldap_administra')
         .where('id', '=', id)
         .executeTakeFirst();
-      if (!cambio.numUpdatedRows) throw noEncontrado();
+      if (!cuenta) throw noEncontrado();
+      if (directorio && cuenta.ldap_administra) {
+        throw new ErrorApi(409, 'Administra por su grupo del directorio. Cámbialo allá.');
+      }
+      await tx
+        .updateTable('usuario')
+        .set({ es_administrador: esAdministrador ? 1 : 0, ldap_administra: 0 })
+        .where('id', '=', id)
+        .execute();
       const queda = await tx
         .selectFrom('usuario')
         .select('id')
@@ -68,10 +80,13 @@ export function rutasAdministracion(app: FastifyInstance, { base, sesiones, envi
     const id = idDe(peticion);
     const cuenta = await base
       .selectFrom('usuario')
-      .select('id')
+      .select('hash_contrasena')
       .where('id', '=', id)
       .executeTakeFirst();
     if (!cuenta) throw noEncontrado();
+    if (directorio && cuenta.hash_contrasena === null) {
+      throw new ErrorApi(409, 'Esta cuenta entra con la contraseña de su organización.');
+    }
     const token = await emitirToken(base, id, 'recuperar', DIA);
     return { ruta: `/restablecer#token=${token}` };
   });
