@@ -111,12 +111,22 @@ export class Lector {
 
   /** Lo que queda, tal como está escrito, sin los paréntesis que lo encierran entero. */
   expresion(): string {
-    if (this.esSigno('(')) {
-      const copia = new Lector(this.script, this.piezas.slice(this.i));
-      const dentro = copia.grupo();
-      if (copia.fin) return dentro.expresion();
+    const cierres = new Map<number, number>();
+    const abiertos: number[] = [];
+    for (let i = this.i; i < this.piezas.length; i++) {
+      const pieza = this.piezas[i];
+      if (pieza?.clase !== 'signo') continue;
+      if (pieza.valor === '(') abiertos.push(i);
+      const abre = pieza.valor === ')' ? abiertos.pop() : undefined;
+      if (abre !== undefined) cierres.set(abre, i);
     }
-    const desde = this.ver()?.desde ?? 0;
-    return this.script.slice(desde, this.piezas.at(-1)?.hasta ?? desde);
+    let primera = this.i;
+    let ultima = this.piezas.length - 1;
+    while (primera < ultima && cierres.get(primera) === ultima) {
+      primera++;
+      ultima--;
+    }
+    const desde = this.piezas[primera]?.desde ?? 0;
+    return primera > ultima ? '' : this.script.slice(desde, this.piezas[ultima]?.hasta);
   }
 }

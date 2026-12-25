@@ -6,6 +6,7 @@ import { useEditor } from './contexto.ts';
 import { colocarNuevas } from './ordenar.ts';
 
 const MAXIMO_MB = 100;
+const MAXIMO_AVISOS = 200;
 
 /** Las copias hechas desde PowerShell quedan en UTF-16. */
 async function leerArchivo(archivo: File): Promise<string> {
@@ -155,12 +156,15 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
         </p>
         {!!leido?.avisos.length && (
           <ul className="importar-avisos" aria-label="Lo que cambia o no se importa">
-            {leido.avisos.map((a) => (
+            {leido.avisos.slice(0, MAXIMO_AVISOS).map((a) => (
               <li key={`${a.linea}:${a.mensaje}`}>
                 {a.linea && <small>Línea {a.linea}. </small>}
                 {a.mensaje}
               </li>
             ))}
+            {leido.avisos.length > MAXIMO_AVISOS && (
+              <li>Y {leido.avisos.length - MAXIMO_AVISOS} avisos más.</li>
+            )}
           </ul>
         )}
         <div className="acciones">

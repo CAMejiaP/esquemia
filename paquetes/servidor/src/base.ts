@@ -1,11 +1,13 @@
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Motor, RolMiembro } from '@esquemia/nucleo';
 import Database from 'better-sqlite3';
 import { type Generated, Kysely, SqliteDialect } from 'kysely';
-import { migrar } from './migraciones.ts';
+import { hayPendientes, migrar } from './migraciones.ts';
 
 export const ARCHIVO_BASE = 'esquemia.db';
+/** La base tal como estaba antes de la última actualización, por si hay que volver atrás. */
+export const ANTES_DE_ACTUALIZAR = 'esquemia-antes-de-actualizar.db';
 
 export type UsoToken = 'verificar' | 'recuperar' | 'cambiar';
 
@@ -82,8 +84,18 @@ export function abrirBase(carpetaDatos: string): Base {
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('busy_timeout = 5000');
+  if (hayPendientes(sqlite)) guardarCopia(sqlite, join(carpetaDatos, ANTES_DE_ACTUALIZAR));
   migrar(sqlite);
   return new Kysely<Tablas>({ dialect: new SqliteDialect({ database: sqlite }) });
+}
+
+function guardarCopia(db: Database.Database, destino: string) {
+  // Con otro nombre hasta que esté completa, para no perder la que había si esta se corta.
+  const parcial = `${destino}.parcial`;
+  rmSync(parcial, { force: true });
+  db.prepare('VACUUM INTO ?').run(parcial);
+  chmodSync(parcial, 0o600);
+  renameSync(parcial, destino);
 }
 
 /** Quita las sesiones y los enlaces que ya no sirven. */

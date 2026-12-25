@@ -68,6 +68,17 @@ const clave = (nombre: string) => nombre.toLowerCase();
 const buscarCampo = (t: Tabla, nombre: string) =>
   t.campos.find((c) => clave(c.nombre) === clave(nombre));
 
+/** Lo que admite cada parte de un diagrama. */
+const MAXIMO = {
+  nombre: 1000,
+  expresion: 2000,
+  parametros: 20,
+  valor: 255,
+  valores: 20_000,
+  indices: 64,
+  restricciones: 100,
+};
+
 const RESTRICCIONES = [
   'CONSTRAINT',
   'PRIMARY',
@@ -683,6 +694,48 @@ class Importador {
     }
   }
 
+  /** Lo que no cabe se quita y se avisa: que una parte sea muy larga no impide importar el resto. */
+  private ajustar() {
+    const recortar = <T extends { nombre: string }>(x: T, de: string) => {
+      if (x.nombre.length <= MAXIMO.nombre) return;
+      this.avisar(`Un nombre muy largo se recorta en ${de}.`);
+      x.nombre = x.nombre.slice(0, MAXIMO.nombre);
+    };
+    for (const t of this.c.tablas) {
+      recortar(t, 'una tabla');
+      for (const c of t.campos) {
+        recortar(c, t.nombre);
+        const lugar = `${t.nombre}.${c.nombre}`;
+        if ((c.porDefecto?.length ?? 0) > MAXIMO.expresion) {
+          this.avisar(`${lugar}: su valor por defecto es muy largo, y no se importa.`);
+          c.porDefecto = null;
+        }
+        if (c.parametros.length > MAXIMO.parametros) {
+          this.avisar(`${lugar}: no se importa (${c.parametros.slice(0, 20)}…).`);
+          c.parametros = '';
+        }
+        const caben = c.valores.filter((v) => v.length <= MAXIMO.valor).slice(0, MAXIMO.valores);
+        if (caben.length < c.valores.length) {
+          this.avisar(`${lugar}: algunos de sus valores no caben, y no se importan.`);
+          c.valores = caben;
+        }
+      }
+      for (const x of [...t.indices, ...t.restricciones]) recortar(x, t.nombre);
+      const cortas = t.restricciones.filter((x) => x.expresion.length <= MAXIMO.expresion);
+      if (cortas.length < t.restricciones.length) {
+        this.avisar(`${t.nombre}: una condición es muy larga, y no se importa.`);
+      }
+      if (cortas.length > MAXIMO.restricciones) {
+        this.avisar(`${t.nombre}: solo se importan ${MAXIMO.restricciones} condiciones.`);
+      }
+      t.restricciones = cortas.slice(0, MAXIMO.restricciones);
+      if (t.indices.length > MAXIMO.indices) {
+        this.avisar(`${t.nombre}: solo se importan ${MAXIMO.indices} índices.`);
+        t.indices = t.indices.slice(0, MAXIMO.indices);
+      }
+    }
+  }
+
   private elegirIntercalacion() {
     const veces = (x: string) => this.deTablas.get(x) ?? 0;
     const conocida = INTERCALACIONES.filter(veces).sort((a, b) => veces(b) - veces(a))[0];
@@ -702,6 +755,7 @@ class Importador {
     const antes = this.c.relaciones.length;
     this.relacionar();
     this.ordenarIndices();
+    this.ajustar();
     this.elegirIntercalacion();
     for (const [mensaje, tablas] of this.grupos) {
       const nombres = tablas.slice(0, 3).map((t) => t.nombre);
@@ -735,14 +789,9 @@ class Importador {
         this.nuevas.has(t.id) && puentes.has(t.id) ? { ...t, color: 'gris' } : t,
       ),
     };
-    const avisos = this.avisos.map(({ mensaje, posicion }) =>
-      posicion === undefined
-        ? { mensaje }
-        : { mensaje, linea: this.script.slice(0, posicion).split('\n').length },
-    );
     if (!contenidoDiagrama.safeParse(final).success) {
       const mensaje =
-        'El script pasa de lo que admite un diagrama: 1000 tablas y 1000 campos por tabla.';
+        'El script pasa de lo que admite un diagrama: 1000 tablas, 1000 campos por tabla y 5000 relaciones.';
       return {
         contenido: this.base,
         nuevas: [],
@@ -759,8 +808,28 @@ class Importador {
         (t) => antesDe.has(t.id) && antesDe.get(t.id) !== JSON.stringify(t),
       ).length,
       relaciones: final.relaciones.length - antes,
-      avisos,
+      avisos: this.conLineas(),
     };
+  }
+
+  /** Los avisos con su línea, contando los saltos una sola vez. Los repetidos se dicen una vez. */
+  private conLineas(): AvisoImportacion[] {
+    const vistos = new Set<string>();
+    const unicos = this.avisos.filter(({ mensaje }) => !vistos.has(mensaje) && vistos.add(mensaje));
+    const enOrden = unicos
+      .flatMap(({ posicion }) => (posicion === undefined ? [] : [posicion]))
+      .sort((a, b) => a - b);
+    const lineas = new Map<number, number>();
+    let linea = 1;
+    let salto = this.script.indexOf('\n');
+    for (const posicion of enOrden) {
+      for (; salto >= 0 && salto < posicion; salto = this.script.indexOf('\n', salto + 1)) linea++;
+      lineas.set(posicion, linea);
+    }
+    return unicos.map(({ mensaje, posicion }) => {
+      const suya = posicion === undefined ? undefined : lineas.get(posicion);
+      return suya === undefined ? { mensaje } : { mensaje, linea: suya };
+    });
   }
 }
 
