@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { mensaje } from './idioma.ts';
-import type { Motor } from './motor.ts';
+import { MOTORES_GUARDADOS, type Motor } from './motor.ts';
 
 /** Aumenta cuando cambia la estructura de `ContenidoDiagrama`, para poder convertir los antiguos. */
 export const VERSION_FORMATO = 1;
@@ -19,6 +19,16 @@ export type Color = (typeof COLORES)[number];
 
 export const ACCIONES_FK = ['RESTRICT', 'CASCADE', 'SET NULL', 'NO ACTION'] as const;
 export type AccionFk = (typeof ACCIONES_FK)[number];
+
+const SIN_RESTRICT: readonly AccionFk[] = ['NO ACTION', 'CASCADE', 'SET NULL'];
+
+/** Lo que cada motor deja hacer al borrar o cambiar la clave a la que se apunta. */
+export function accionesDe(motor: Motor = 'mysql'): Record<Lado, readonly AccionFk[]> {
+  if (motor === 'sqlserver') return { alBorrar: SIN_RESTRICT, alActualizar: SIN_RESTRICT };
+  if (motor === 'oracle') return { alBorrar: SIN_RESTRICT, alActualizar: ['NO ACTION'] };
+  return { alBorrar: ACCIONES_FK, alActualizar: ACCIONES_FK };
+}
+type Lado = 'alBorrar' | 'alActualizar';
 
 const id = z.string().min(1).max(40);
 // Más que lo que deja escribir el editor: un nombre generado junta varios.
@@ -61,6 +71,7 @@ const campo = z.object({
   porDefecto: z.string().max(2000).nullable(),
   comentario,
   mongo: campoMongo.optional(),
+  /** Se llama así porque PostgreSQL fue el primero: los motores que vinieron después también lo usan. */
   postgres: z
     .object({
       /** Guarda una lista de valores de su tipo: `text[]`. */
@@ -89,6 +100,7 @@ const indice = z.object({
       caduca: z.string().max(10),
     })
     .optional(),
+  /** Igual que en un campo: SQLite y SQL Server también tienen índices parciales. */
   postgres: z
     .object({
       metodo: z.enum(['btree', 'gin', 'gist']),
@@ -146,26 +158,36 @@ const relacion = z.object({
   alActualizar: z.enum(ACCIONES_FK),
 });
 
-export const INTERCALACIONES = [
-  'utf8mb4_0900_ai_ci',
-  'utf8mb4_es_0900_ai_ci',
-  'utf8mb4_0900_as_cs',
-  'utf8mb4_bin',
-] as const;
-export type Intercalacion = (typeof INTERCALACIONES)[number];
+/** Las formas de comparar textos que ofrece cada motor. La primera es la de un diagrama nuevo. */
+const INTERCALACIONES = {
+  // La primera es la que usa MySQL desde la 8.0 si no se le pide otra.
+  mysql: ['utf8mb4_0900_ai_ci', 'utf8mb4_es_0900_ai_ci', 'utf8mb4_0900_as_cs', 'utf8mb4_bin'],
+  mariadb: [
+    'utf8mb4_unicode_ci',
+    'utf8mb4_spanish_ci',
+    'utf8mb4_general_ci',
+    'utf8mb4_uca1400_ai_ci',
+    'utf8mb4_bin',
+  ],
+} as const;
+export type Intercalacion = (typeof INTERCALACIONES)['mysql' | 'mariadb'][number];
+export const INTERCALACION_INICIAL = INTERCALACIONES.mysql[0];
+
+export const intercalacionesDe = (motor?: Motor): readonly [Intercalacion, ...Intercalacion[]] =>
+  motor === 'mariadb' ? INTERCALACIONES.mariadb : INTERCALACIONES.mysql;
 
 /** Opciones de la base que no se dibujan. */
 const base = z.object({
   /** Empieza el script con CREATE DATABASE, o con CREATE SCHEMA en PostgreSQL. */
   crear: z.boolean(),
   nombre,
-  intercalacion: z.enum(INTERCALACIONES),
+  intercalacion: z.enum([...INTERCALACIONES.mysql, ...INTERCALACIONES.mariadb]),
 });
 
 /** La forma y los límites de un diagrama, sin comprobar que sus partes se correspondan. */
 export const formaDiagrama = z.object({
-  /** Solo en PostgreSQL: dice qué tipos llevan los campos nuevos. */
-  motor: z.literal('postgresql').optional(),
+  /** Dice qué tipos llevan los campos nuevos. En MySQL y MongoDB falta. */
+  motor: z.enum(MOTORES_GUARDADOS).optional(),
   tablas: z.array(tabla).max(1000),
   relaciones: z.array(relacion).max(5000),
   base: base.optional(),
@@ -216,10 +238,12 @@ export type Nota = z.infer<typeof nota>;
 export type Relacion = z.infer<typeof relacion>;
 
 export const diagramaVacio = (motor?: Motor): ContenidoDiagrama => ({
-  ...(motor === 'postgresql' && { motor }),
+  ...(MOTORES_GUARDADOS.some((m) => m === motor) && {
+    motor: motor as ContenidoDiagrama['motor'],
+  }),
   tablas: [],
   relaciones: [],
 });
 
 export const opcionesBase = (c: ContenidoDiagrama): OpcionesBase =>
-  c.base ?? { crear: false, nombre: '', intercalacion: 'utf8mb4_0900_ai_ci' };
+  c.base ?? { crear: false, nombre: '', intercalacion: intercalacionesDe(c.motor)[0] };

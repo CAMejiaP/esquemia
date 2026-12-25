@@ -1,8 +1,8 @@
 {
   "name": "esquemia",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "Diseña bases de datos MySQL, PostgreSQL y MongoDB en un diagrama y exporta sus scripts",
+  "description": "Diseña bases de datos MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB en un diagrama y exporta sus scripts",
   "license": "AGPL-3.0-only",
   "type": "module",
   "workspaces": [
@@ -25,9 +25,13 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
     "@playwright/test": "^1.66.1",
+    "@types/mssql": "^12.3.2",
+    "@types/oracledb": "^26.1.0",
     "@types/pg": "^8.23.1",
     "mongodb": "^8.0.0",
+    "mssql": "^12.8.9",
     "mysql2": "^3.27.0",
+    "oracledb": "^26.2.0",
     "pg": "^8.23.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

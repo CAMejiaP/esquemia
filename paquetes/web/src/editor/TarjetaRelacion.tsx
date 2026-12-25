@@ -1,6 +1,6 @@
 import {
-  ACCIONES_FK,
   type AccionFk,
+  accionesDe,
   borrarRelacion,
   buscarTabla,
   type ContenidoDiagrama,
@@ -15,6 +15,7 @@ import {
   invertirRelacion,
   type Motor,
   marcarObligatoria,
+  nombreMotor,
   puedeAnidarse,
   puedeCambiarTipo,
   puedeInvertirse,
@@ -37,13 +38,18 @@ const EXPLICACION: Record<AccionFk, Frase> = {
   RESTRICT: 'Impedirlo',
   CASCADE: 'Hacer lo mismo aquí',
   'SET NULL': 'Dejar el campo vacío',
-  'NO ACTION': 'Sin acción (en MySQL, igual que impedirlo)',
+  'NO ACTION': 'Sin acción (en {motor}, igual que impedirlo)',
 };
 
-const explicarAccion = (motor: Motor, accion: AccionFk) =>
-  motor === 'postgresql' && accion === 'NO ACTION'
-    ? tr('Impedirlo, pero se comprueba al final de la orden')
-    : tr(EXPLICACION[accion]);
+function explicarAccion(motor: Motor, accion: AccionFk) {
+  if (accion === 'NO ACTION') {
+    if (motor === 'sqlserver' || motor === 'oracle') return tr('Impedirlo');
+    if (motor === 'postgresql' || motor === 'sqlite') {
+      return tr('Impedirlo, pero se comprueba al final de la orden');
+    }
+  }
+  return tr(EXPLICACION[accion], { motor: nombreMotor(motor) });
+}
 
 const EN_SQL: Record<TipoRelacion, Frase> = {
   'uno-uno': 'Uno a uno',
@@ -51,22 +57,15 @@ const EN_SQL: Record<TipoRelacion, Frase> = {
   'muchos-muchos': 'Muchos a muchos',
 };
 
-const NOMBRE_TIPO: Record<Motor, Record<TipoRelacion, Frase>> = {
-  mysql: EN_SQL,
-  postgresql: EN_SQL,
-  mongodb: {
-    'uno-uno': 'Un _id único',
-    'uno-muchos': 'Un _id',
-    'muchos-muchos': 'Lista de _id',
-  },
+const EN_MONGO: Record<TipoRelacion, Frase> = {
+  'uno-uno': 'Un _id único',
+  'uno-muchos': 'Un _id',
+  'muchos-muchos': 'Lista de _id',
 };
 
 /** Los tipos, en el orden en que se ofrecen: primero lo más común en cada motor. */
-const TIPOS: Record<Motor, TipoRelacion[]> = {
-  mysql: ['uno-uno', 'uno-muchos', 'muchos-muchos'],
-  postgresql: ['uno-uno', 'uno-muchos', 'muchos-muchos'],
-  mongodb: ['uno-muchos', 'uno-uno', 'muchos-muchos'],
-};
+const TIPOS_SQL: TipoRelacion[] = ['uno-uno', 'uno-muchos', 'muchos-muchos'];
+const TIPOS_MONGO: TipoRelacion[] = ['uno-muchos', 'uno-uno', 'muchos-muchos'];
 
 /** El mismo dibujo que tiene la relación en el lienzo. */
 function Dibujo({ motor, tipo }: { motor: Motor; tipo: TipoRelacion }) {
@@ -147,7 +146,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
           aplicar((c) => cambiarAcciones(c, r.id, { [dato]: valor }));
         }}
       >
-        {ACCIONES_FK.map((a) => (
+        {accionesDe(motor)[dato].map((a) => (
           <option key={a} value={a} disabled={a === 'SET NULL' && !puedeSerOpcional(contenido, r)}>
             {a}: {explicarAccion(motor, a)}
           </option>
@@ -194,7 +193,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
       <fieldset className="tarjeta-cuerpo" disabled={soloVer}>
         <fieldset className="tipos-relacion">
           <legend className="oculto">{tr('Tipo de {union}', { union })}</legend>
-          {TIPOS[motor].map((t) => (
+          {(esMongo ? TIPOS_MONGO : TIPOS_SQL).map((t) => (
             <button
               key={t}
               type="button"
@@ -204,7 +203,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
               onClick={() => elegirTipo(t)}
             >
               <Dibujo motor={motor} tipo={t} />
-              {tr(NOMBRE_TIPO[motor][t])}
+              {tr((esMongo ? EN_MONGO : EN_SQL)[t])}
             </button>
           ))}
         </fieldset>
@@ -314,10 +313,11 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
               {trNodos('Al borrar o cambiar {codigo}', { codigo: <code>{destino.nombre}</code> })}
             </summary>
             {accion('alBorrar', tr('Al borrar en {nombre}', { nombre: destino.nombre }))}
-            {accion(
-              'alActualizar',
-              tr('Al cambiar la clave en {nombre}', { nombre: destino.nombre }),
-            )}
+            {accionesDe(motor).alActualizar.length > 1 &&
+              accion(
+                'alActualizar',
+                tr('Al cambiar la clave en {nombre}', { nombre: destino.nombre }),
+              )}
           </details>
         )}
         {esMongo && (

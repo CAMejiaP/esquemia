@@ -181,6 +181,7 @@ export const VALIDOS: Record<string, ContenidoDiagrama> = {
   tienda: tienda(),
   'todos los tipos': todosLosTipos(false),
   'listas de todos los tipos': todosLosTipos(true),
+  'uuid ordenado por fecha': conCampo({ tipo: 'uuid', porDefecto: '(uuidv7())' }),
   'valores por defecto': DEFECTOS.reduce(
     (c, [datos, porDefecto], i) => agregarCampo(c, 't0', { ...datos, nombre: `c${i}`, porDefecto }),
     conTablas('defectos'),

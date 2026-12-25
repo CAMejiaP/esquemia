@@ -19,6 +19,7 @@ import {
   revisarPostgres,
   seTocan,
   tipoRelacion,
+  versionesMinimas,
 } from '../src/index.ts';
 import {
   campo,
@@ -187,6 +188,14 @@ describe.each(direcciones)('en PostgreSQL, %s', (direccion: string) => {
   }
 
   test.concurrent.each([...Object.entries(VALIDOS), ...plantillas])('crea: %s', async (_, c) => {
+    const actual = await enBase(async (conexion) => {
+      const { rows } = await conexion.query('SHOW server_version_num');
+      return Number(rows[0].server_version_num) / 10_000;
+    });
+    if (versionesMinimas('postgresql', c).some((v) => actual < Number(v.version))) {
+      await expect(enBase((conexion) => conexion.query(generarPostgres(c)))).rejects.toThrow();
+      return;
+    }
     const { avisos, nombres } = await enBase(async (conexion) => {
       const avisos: string[] = [];
       // Un nombre recortado solo da un aviso.

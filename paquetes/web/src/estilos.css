@@ -646,9 +646,29 @@ textarea {
   background: light-dark(#e4eff9, #1d3347);
 }
 
+.motor[data-motor="mariadb"] {
+  color: light-dark(#7a4a16, #f0c08a);
+  background: light-dark(#f8ecdf, #40301d);
+}
+
 .motor[data-motor="postgresql"] {
   color: light-dark(#4c3d8f, #c3b8f5);
   background: light-dark(#edeaf9, #2d2748);
+}
+
+.motor[data-motor="sqlite"] {
+  color: light-dark(#0b5c63, #8ad6dc);
+  background: light-dark(#e0f2f4, #15383b);
+}
+
+.motor[data-motor="sqlserver"] {
+  color: light-dark(#a11d2d, #ffb0b4);
+  background: light-dark(#fdeaec, #45191f);
+}
+
+.motor[data-motor="oracle"] {
+  color: light-dark(#8a3b12, #ffb68f);
+  background: light-dark(#fdece2, #43200f);
 }
 
 .motor[data-motor="mongodb"] {

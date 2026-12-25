@@ -17,7 +17,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 
 ## Install
 
-You need Git and Docker with Docker Compose. Esquemia does not need MySQL, PostgreSQL or MongoDB: it only generates the scripts.
+You need Git and Docker with Docker Compose. You do not need the engine you are designing for: Esquemia only generates the scripts.
 
 ```bash
 git clone https://github.com/CAMejiaP/esquemia

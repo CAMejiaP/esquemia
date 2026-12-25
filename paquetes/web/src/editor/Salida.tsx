@@ -4,14 +4,15 @@ import {
   cambiarBase,
   type Frase,
   generarScript,
-  INTERCALACIONES,
   type Intercalacion,
-  MOTORES,
+  intercalacionesDe,
   type Motor,
+  nombreMotor,
   opcionesBase,
   type Problema,
   sinAcentos,
   tr,
+  versionesMinimas,
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
@@ -27,17 +28,23 @@ const DESCRIPCION: Record<Intercalacion, Frase> = {
   utf8mb4_0900_ai_ci: 'No distingue mayúsculas ni acentos',
   utf8mb4_es_0900_ai_ci: 'Español: tampoco, pero la ñ es otra letra',
   utf8mb4_0900_as_cs: 'Distingue mayúsculas y acentos',
+  utf8mb4_unicode_ci: 'No distingue mayúsculas ni acentos',
+  utf8mb4_spanish_ci: 'Español: tampoco, pero la ñ es otra letra',
+  utf8mb4_general_ci: 'Igual que la primera, con reglas más antiguas',
+  utf8mb4_uca1400_ai_ci: 'Igual que la primera, con reglas más nuevas',
   utf8mb4_bin: 'Compara exactamente, byte a byte',
 };
 
-const ARCHIVO = {
-  mysql: { extension: 'sql', tipo: 'application/sql' },
-  postgresql: { extension: 'sql', tipo: 'application/sql' },
-  mongodb: { extension: 'js', tipo: 'text/javascript' },
-} as const satisfies Record<Motor, object>;
+const archivoDe = (motor: Motor) =>
+  motor === 'mongodb'
+    ? { extension: 'js', tipo: 'text/javascript' }
+    : { extension: 'sql', tipo: 'application/sql' };
 
-const CREAR: Record<Motor, Frase> = {
+/** En SQLite la base es un archivo, y en Oracle ya existe: se elige al ejecutar el script. */
+const CREAR: Partial<Record<Motor, Frase>> = {
   mysql: 'Crear también la base de datos',
+  mariadb: 'Crear también la base de datos',
+  sqlserver: 'Crear también la base de datos',
   postgresql: 'Crear las tablas en su propio esquema',
   mongodb: 'Elegir la base en el script',
 };
@@ -50,8 +57,7 @@ const nombreInicial = (motor: Motor, nombre: string) =>
         .replace(/^_+|_+$/g, '')
     : nombre.trim();
 
-const titulo = (motor: Motor) =>
-  tr('Script {nombre}', { nombre: MOTORES.find((m) => m.id === motor)?.nombre });
+const titulo = (motor: Motor) => tr('Script {nombre}', { nombre: nombreMotor(motor) });
 
 interface Props {
   nombre: string;
@@ -97,7 +103,8 @@ async function copiar(texto: string, elemento: HTMLElement | null) {
 
 function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
   const { motor, contenido, soloVer, aplicar } = useEditor();
-  const { extension, tipo } = ARCHIVO[motor];
+  const { extension, tipo } = archivoDe(motor);
+  const crear = CREAR[motor];
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
   const script = useMemo(() => generarScript(motor, diferido), [motor, diferido]);
   const pintado = useMemo(() => resaltar(script, motor), [script, motor]);
@@ -157,56 +164,60 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           </button>
         </p>
       )}
-      <details>
-        <summary>{tr('Opciones de la base')}</summary>
-        <div className="salida-opciones">
-          <Casilla
-            etiqueta={tr(CREAR[motor])}
-            valor={base.crear}
-            cambio={(crear) => (c) => {
-              const actual = opcionesBase(c).nombre;
-              return cambiarBase(c, { crear, nombre: actual || nombreInicial(motor, nombre) });
-            }}
-          />
-          {base.crear && (
-            <Texto
-              etiqueta={motor === 'postgresql' ? tr('Nombre del esquema') : tr('Nombre de la base')}
-              valor={base.nombre}
-              clave="base:nombre"
-              cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
+      {crear && (
+        <details>
+          <summary>{tr('Opciones de la base')}</summary>
+          <div className="salida-opciones">
+            <Casilla
+              etiqueta={tr(crear)}
+              valor={base.crear}
+              cambio={(crear) => (c) => {
+                const actual = opcionesBase(c).nombre;
+                return cambiarBase(c, { crear, nombre: actual || nombreInicial(motor, nombre) });
+              }}
             />
-          )}
-          {motor === 'mysql' && (
-            <label className="campo">
-              <strong>{tr('Al comparar textos')}</strong>
-              <select
-                value={base.intercalacion}
-                disabled={soloVer}
-                onChange={(e) => {
-                  const intercalacion = e.target.value as Intercalacion;
-                  aplicar((c) => cambiarBase(c, { intercalacion }));
-                }}
-              >
-                {INTERCALACIONES.map((x) => (
-                  <option key={x} value={x}>
-                    {tr(DESCRIPCION[x])} ({x})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {motor === 'postgresql' && !base.crear && (
-            <p className="nota">{tr('Sin un esquema propio, las tablas quedan en public.')}</p>
-          )}
-          {motor === 'mongodb' && (
-            <p className="nota">
-              {base.crear
-                ? tr('MongoDB crea la base sola, con la primera colección.')
-                : tr('Sin elegirla, se usa la de la dirección con la que te conectes.')}
-            </p>
-          )}
-        </div>
-      </details>
+            {base.crear && (
+              <Texto
+                etiqueta={
+                  motor === 'postgresql' ? tr('Nombre del esquema') : tr('Nombre de la base')
+                }
+                valor={base.nombre}
+                clave="base:nombre"
+                cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
+              />
+            )}
+            {(motor === 'mysql' || motor === 'mariadb') && (
+              <label className="campo">
+                <strong>{tr('Al comparar textos')}</strong>
+                <select
+                  value={base.intercalacion}
+                  disabled={soloVer}
+                  onChange={(e) => {
+                    const intercalacion = e.target.value as Intercalacion;
+                    aplicar((c) => cambiarBase(c, { intercalacion }));
+                  }}
+                >
+                  {intercalacionesDe(contenido.motor).map((x) => (
+                    <option key={x} value={x}>
+                      {tr(DESCRIPCION[x])} ({x})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {motor === 'postgresql' && !base.crear && (
+              <p className="nota">{tr('Sin un esquema propio, las tablas quedan en public.')}</p>
+            )}
+            {motor === 'mongodb' && (
+              <p className="nota">
+                {base.crear
+                  ? tr('MongoDB crea la base sola, con la primera colección.')
+                  : tr('Sin elegirla, se usa la de la dirección con la que te conectes.')}
+              </p>
+            )}
+          </div>
+        </details>
+      )}
       {motor === 'mongodb' && script && (
         <p className="nota">
           {trNodos('Ejecútalo con {codigo}', {
@@ -222,6 +233,26 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           )}
         </p>
       )}
+      {motor === 'sqlite' && script && (
+        <p className="nota">
+          {trNodos(
+            'Ejecútalo con {codigo}. SQLite solo cumple las relaciones si cada conexión empieza con {pragma}, y no comprueba el tipo ni el largo de lo que guardas.',
+            {
+              codigo: <code>{tr('sqlite3 base.db ".read archivo.sql"')}</code>,
+              pragma: <code>PRAGMA foreign_keys = ON;</code>,
+            },
+          )}
+        </p>
+      )}
+      {motor === 'oracle' && script && (
+        <p className="nota">
+          {trNodos(
+            'Ejecútalo con {codigo}, conectado con el usuario que tendrá las tablas. Si algo falla, Oracle no deshace las que ya creó.',
+            { codigo: <code>{tr('sqlplus usuario@servidor/base @archivo.sql')}</code> },
+          )}
+        </p>
+      )}
+      <Versiones />
       {script ? (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: así se puede desplazar con el teclado.
         <pre tabIndex={0}>
@@ -234,6 +265,18 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
       )}
     </>
   );
+}
+
+/** Lo que no funciona en todas las versiones del motor. Solo aparece si el diagrama lo usa. */
+function Versiones() {
+  const { motor, contenido } = useEditor();
+  const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
+  const minimas = useMemo(() => versionesMinimas(motor, diferido), [motor, diferido]);
+  return minimas.map((v) => (
+    <p key={v.mensaje} className="nota">
+      {v.mensaje}
+    </p>
+  ));
 }
 
 function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
@@ -288,6 +331,7 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
           ))}
         </ul>
       )}
+      <Versiones />
     </>
   );
 }

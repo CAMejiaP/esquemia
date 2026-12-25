@@ -7,7 +7,10 @@ const nodo = (page: Page, nombre: string) =>
   page.getByRole('group', { name: `Tabla ${nombre}`, exact: true });
 const guardado = (page: Page) => expect(page.getByRole('status')).toHaveText('Guardado');
 
+let visitas = 0;
+
 async function abrirDiagrama(page: Page, correo: string, plantilla = 'En blanco', motor = 'MySQL') {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.0.0.${++visitas}` });
   await page.goto('/registro');
   await page.getByLabel('Nombre').fill('Luis');
   await page.getByLabel('Correo').fill(correo);
@@ -335,6 +338,11 @@ test('los errores bloquean la descarga y se corrigen desde la lista', async ({ p
   await script.getByLabel('Crear también la base de datos').check();
   await expect(script.locator('code')).toContainText('CREATE DATABASE IF NOT EXISTS `Ventas`');
   await expect(script.getByRole('button', { name: 'Copiar' })).toBeEnabled();
+
+  // La versión solo se menciona si lo que se usa no está en todas.
+  await expect(script).not.toContainText('o posterior');
+  await script.getByLabel('Al comparar textos').selectOption('utf8mb4_0900_as_cs');
+  await expect(script).toContainText('necesita MySQL 8.0 o posterior');
 });
 
 test('una plantilla se ordena, se busca en ella y se descarga como imagen', async ({ page }) => {
@@ -716,3 +724,43 @@ test('importa un script de PostgreSQL con su enum y su referencia', async ({ pag
   const salida = page.getByRole('region', { name: 'Script PostgreSQL' });
   await expect(salida).toContainText("CREATE TYPE rol_nivel AS ENUM ('bajo', 'alto');");
 });
+
+/** Lo propio de cada motor que se ve en su tienda: un tipo que ofrece y algo de su script. */
+const TIENDAS = [
+  ['MariaDB', 'UUID', 'COLLATE utf8mb4_unicode_ci'],
+  ['SQLite', 'JSON', 'json_valid(extra)'],
+  ['Oracle', 'JSON', 'CHECK (extra IS JSON)'],
+  ['SQL Server', 'uniqueidentifier', 'uniqueidentifier NULL'],
+] as const;
+
+for (const [motor, tipo, texto] of TIENDAS) {
+  test(`${motor}: la tienda se abre, se cambia y se vuelve a importar`, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await abrirDiagrama(page, `${motor.replace(' ', '')}@x.com`, 'Tienda en línea', motor);
+    await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+    await nodo(page, 'pago').click({ position: { x: 60, y: 12 } });
+    await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+    await page.keyboard.type('extra');
+    await panel(page).getByLabel('Tipo de extra').selectOption(tipo);
+    await expect(nodo(page, 'pago')).toContainText(tipo);
+    await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Script', exact: true }).click();
+    const salida = page.getByRole('region', { name: `Script ${motor}` });
+    await expect(salida.locator('pre')).toContainText(texto);
+    const script = (await salida.locator('pre code').textContent()) ?? '';
+    await salida.getByRole('button', { name: 'Cerrar' }).click();
+    await guardado(page);
+    const antes = await estado(page);
+    await page.reload();
+    await expect(page.locator('.relacion')).toHaveCount(antes.lineas);
+    expect(await estado(page)).toEqual(antes);
+
+    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Importar un script SQL' });
+    await dialogo.getByLabel('Script SQL').fill(script);
+    await dialogo.getByLabel('Reemplazar todo el diagrama').check();
+    await expect(dialogo.getByRole('status')).toHaveText('6 tablas nuevas, 5 relaciones');
+    await expect(dialogo.getByRole('listitem')).toHaveCount(0);
+  });
+}

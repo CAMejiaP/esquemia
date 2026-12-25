@@ -16,11 +16,15 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
   await page.goto(DEMO);
   await expect(page.getByText('Versión de prueba.')).toBeVisible();
 
-  // Trae la misma tienda en los tres motores, y nada de lo que pide un servidor.
+  // Trae la misma tienda en cada motor, y nada de lo que pide un servidor.
   await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await expect(page.getByRole('link', { name: /^Tienda en/ })).toHaveText([
     'Tienda en MySQL',
+    'Tienda en MariaDB',
     'Tienda en PostgreSQL',
+    'Tienda en SQL Server',
+    'Tienda en Oracle',
+    'Tienda en SQLite',
     'Tienda en MongoDB',
   ]);
   await expect(page.getByRole('button', { name: 'Compartir' })).toHaveCount(0);

@@ -38,7 +38,11 @@ type Abierto =
 
 const DESCRIPCION: Record<Motor, Frase> = {
   mysql: 'Tablas, relaciones y script .sql',
+  mariadb: 'Tablas, UUID, IP y script .sql',
   postgresql: 'Tablas, listas, jsonb y script .sql',
+  sqlserver: 'Tablas, IDENTITY, índices con filtro y script .sql',
+  oracle: 'NUMBER, VARCHAR2, IDENTITY y script .sql',
+  sqlite: 'Una base en un solo archivo, y script .sql',
   mongodb: 'Colecciones, validaciones y script para mongosh',
 };
 

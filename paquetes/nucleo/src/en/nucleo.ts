@@ -11,6 +11,63 @@ export const nucleo = {
   'La contraseña no es correcta.': 'The password is not correct.',
   'El enlace no es válido.': 'The link is not valid.',
   'El diagrama tiene referencias que no existen.': 'The diagram has references that do not exist.',
+  'Otra restricción o una tabla ya se llama {nombre}, y en {motor} no se pueden repetir.':
+    'Another constraint or a table is already called {nombre}, and {motor} does not allow repeats.',
+  'SET DEFAULT queda como {accion}, porque Esquemia no lo tiene.':
+    'SET DEFAULT becomes {accion}, because Esquemia does not have it.',
+  '{tabla}: {nombre} puede llegar a {bytes} bytes, y SQL Server rechaza las filas que pasen de {maximo}.':
+    '{tabla}: {nombre} can reach {bytes} bytes, and SQL Server rejects rows over {maximo}.',
+  '{tabla} no cabe en una fila de {maximo} bytes: usa nvarchar o varchar en vez de nchar o char.':
+    '{tabla} does not fit in a {maximo}-byte row: use nvarchar or varchar instead of nchar or char.',
+  '{origen} → {destino}: SQL Server no admite que un mismo cambio llegue a una tabla por dos caminos, ni que vuelva a la tabla donde empezó.':
+    '{origen} → {destino}: SQL Server does not allow a change to reach a table through two paths, or to come back to the table where it started.',
+  'Usar NO ACTION en esta relación': 'Use NO ACTION in this relationship',
+  '{tabla}: el filtro del índice {nombre} no puede usar {campo}, que es {tipo}.':
+    '{tabla}: the filter of index {nombre} cannot use {campo}, which is {tipo}.',
+  '{tabla} tiene más de un autoincremento, y {motor} admite uno: {campos}.':
+    '{tabla} has more than one auto-increment, and {motor} allows one: {campos}.',
+  '{nombre} tiene una relación de un campo con él mismo.':
+    '{nombre} has a relationship from a field to itself.',
+  'Antes de {motor} {version}, solo el primer TIMESTAMP obligatorio de una tabla puede ir sin valor por defecto: {campos}.':
+    'Before {motor} {version}, only the first required TIMESTAMP of a table can go without a default value: {campos}.',
+  '{tabla}.{campo} no puede actualizarse sola: en un disparador de SQL Server, {tabla} son las filas que cambiaron.':
+    '{tabla}.{campo} cannot update itself: in a SQL Server trigger, {tabla} means the rows that changed.',
+  '{tabla}.{campo} no puede actualizarse sola: Oracle no admite disparadores en una tabla que se llama como el tipo de uno de sus campos.':
+    '{tabla}.{campo} cannot update itself: Oracle does not allow triggers on a table named after the type of one of its columns.',
+  '{origen} → {destino}: ya hay otra relación con los mismos campos.':
+    '{origen} → {destino}: there is already another relationship with the same fields.',
+  '{tabla}: la restricción {nombre} no puede empezar con #.':
+    '{tabla}: the constraint {nombre} cannot start with #.',
+  '{tabla}: {nombre} ocupa siempre {bytes} bytes, y {motor} admite hasta {maximo}.':
+    '{tabla}: {nombre} always takes {bytes} bytes, and {motor} allows up to {maximo}.',
+  '{tabla} empieza con #, y sería una tabla temporal.':
+    '{tabla} starts with #, so it would be a temporary table.',
+  'Quitar el #': 'Remove the #',
+  '{tabla}.{campo} se actualiza sola, y para eso la tabla necesita una clave primaria.':
+    '{tabla}.{campo} updates itself, and for that the table needs a primary key.',
+  '{tabla}.{campo}: como otra tabla apunta a él, SQL Server solo deja una fila sin valor.':
+    '{tabla}.{campo}: because another table points to it, SQL Server only allows one row without a value.',
+  'Hacerlo obligatorio': 'Make it required',
+  'datetime empieza en 1753': 'datetime starts in 1753',
+  'el tipo {escrito} no está en Esquemia, y queda como {queda}':
+    'the type {escrito} is not in Esquemia, so it becomes {queda}',
+  'su numeración empieza en 1, y no en IDENTITY({inicio})':
+    'its numbering starts at 1, not at IDENTITY({inicio})',
+  'sus campos quedan sin {nombre}': 'its fields lose {nombre}',
+  'sus campos únicos pasan a aceptar varias filas sin valor':
+    'its unique fields now accept several rows without a value',
+  'usa {usado}, que ahí se escribe {escrito}':
+    'uses {usado}, which must be written {escrito} there',
+  '{tabla}: {nombre} puede llegar a {bytes} bytes, y Oracle admite hasta {maximo}.':
+    '{tabla}: {nombre} can reach {bytes} bytes, and Oracle allows up to {maximo}.',
+  '{tabla}.{campo}: para Oracle un texto vacío es lo mismo que NULL, y el campo es obligatorio.':
+    '{tabla}.{campo}: for Oracle an empty text is the same as NULL, and the field is required.',
+  '{tabla}.{campo}: para Oracle un texto vacío es lo mismo que NULL, y no puede ser uno de sus valores.':
+    '{tabla}.{campo}: for Oracle an empty text is the same as NULL, and it cannot be one of its values.',
+  'Quitarlo de la lista': 'Remove it from the list',
+  'su numeración empieza en 1, y no en {inicio}': 'its numbering starts at 1, not at {inicio}',
+  paquete: 'package',
+  paquetes: 'packages',
   'Falta algo al final': 'Something is missing at the end',
   'Falta un nombre': 'A name is missing',
   'Falta un paréntesis': 'A parenthesis is missing',
@@ -20,10 +77,11 @@ export const nucleo = {
   'Falta el {dolares} que cierra': 'The closing {dolares} is missing',
   'el tipo {escrito} no está en Esquemia, y queda como VARCHAR(255)':
     'the type {escrito} is not in Esquemia, so it becomes VARCHAR(255)',
-  '{tipo}({parametros}) queda como {tipo2}, porque MySQL ya no recomienda indicar cifras':
-    '{tipo}({parametros}) becomes {tipo2}, because MySQL no longer recommends setting digits',
-  '{tipo} queda sin UNSIGNED, porque MySQL ya solo lo recomienda en enteros':
-    '{tipo} loses UNSIGNED, because MySQL now only recommends it for integers',
+  '{tipo}({parametros}) queda como {tipo2}, sin decir cuántas cifras muestra':
+    '{tipo}({parametros}) becomes {tipo2}, without saying how many digits it shows',
+  '{tipo} queda sin UNSIGNED, que Esquemia solo ofrece en enteros':
+    '{tipo} loses UNSIGNED, which Esquemia only offers for integers',
+  'no se importa que guarde su historial': 'keeping its history is not imported',
   'Esquemia no tiene horas con zona, y queda como time':
     'Esquemia has no times with time zone, so it becomes time',
   'el tipo {escrito} no está en Esquemia, y queda como text':
@@ -74,8 +132,6 @@ export const nucleo = {
     '{nombre}: the condition {expresion} is disabled, so it is not imported.',
   'Falta REFERENCES': 'REFERENCES is missing',
   'sus claves foráneas dejan de ser DEFERRABLE': 'their foreign keys are no longer DEFERRABLE',
-  'SET DEFAULT queda como RESTRICT, porque Esquemia no lo tiene.':
-    'SET DEFAULT becomes RESTRICT, because Esquemia does not have it.',
   '{nombre} apunta a {destino}': '{nombre} points to {destino}',
   '{lugar}, que no está en el script. Esa relación no se importa.':
     '{lugar}, which is not in the script. That relationship is not imported.',
@@ -96,6 +152,20 @@ export const nucleo = {
   'El script usa {otras}. En el diagrama todo queda con {intercalacion}, que puedes cambiar en Script, Opciones de la base.':
     'The script uses {otras}. In the diagram everything uses {intercalacion}, which you can change in Script, Database options.',
   ' y {mas} más': ' and {mas} more',
+  'La forma de comparar textos que elegiste necesita MySQL 8.0 o posterior.':
+    'The way of comparing text that you chose needs MySQL 8.0 or later.',
+  'Estos valores por defecto necesitan MySQL 8.0.13 o posterior: {campos}.':
+    'These default values need MySQL 8.0.13 or later: {campos}.',
+  'Antes de {motor} {version}, estos TIMESTAMP obligatorios toman la fecha actual si no se les da una: {campos}.':
+    'Before {motor} {version}, these required TIMESTAMP fields take the current date when none is given: {campos}.',
+  'El tipo UUID necesita MariaDB 10.7 o posterior: {campos}.':
+    'The UUID type needs MariaDB 10.7 or later: {campos}.',
+  'La forma de comparar textos que elegiste necesita MariaDB 10.10 o posterior.':
+    'The way of comparing text that you chose needs MariaDB 10.10 or later.',
+  'Las condiciones CHECK necesitan MySQL 8.0.16 o posterior. Las versiones anteriores las aceptan, pero no las comprueban.':
+    'CHECK conditions need MySQL 8.0.16 or later. Earlier versions accept them but do not enforce them.',
+  'Estos valores por defecto necesitan PostgreSQL 18 o posterior: {campos}.':
+    'These default values need PostgreSQL 18 or later: {campos}.',
   'Las tablas de todos los esquemas quedan juntas: {valor}.':
     'The tables of all the schemas are put together: {valor}.',
   'El diagrama solo guarda tablas. No se importa: {cuantas}.':
@@ -229,8 +299,8 @@ export const nucleo = {
     '{nombre} will not delete anything, because {nombre2} is not a date',
   'termina con un espacio': 'ends with a space',
   'tiene un nombre de más de {maximo} letras': 'has a name longer than {maximo} characters',
-  'tiene símbolos que MySQL no admite': 'has symbols that MySQL does not accept',
-  'no es un tipo de MySQL': 'is not a MySQL type',
+  'tiene símbolos que {motor} no admite': 'has symbols that {motor} does not accept',
+  'no es un tipo de {motor}': 'is not a {motor} type',
   'necesita al menos un valor permitido': 'needs at least one allowed value',
   'admite 64 valores como máximo': 'accepts 64 values at most',
   'no admite comas dentro de sus valores': 'does not accept commas inside its values',
@@ -242,8 +312,8 @@ export const nucleo = {
   'admite de {minimo} a {maximo}': 'accepts from {minimo} to {maximo}',
   'La base de datos {problema}.': 'The database {problema}.',
   'No crear la base en el script': 'Do not create the database in the script',
-  'Hay más de una tabla llamada {nombre}. MySQL en Windows no distingue mayúsculas.':
-    'There is more than one table named {nombre}. MySQL on Windows is not case sensitive.',
+  'Hay más de una tabla llamada {nombre}. {motor} en Windows no distingue mayúsculas.':
+    'There is more than one table named {nombre}. {motor} on Windows is not case sensitive.',
   'Hay más de una restricción llamada {nombre}. En MySQL no se pueden repetir en toda la base.':
     'There is more than one constraint named {nombre}. In MySQL they cannot repeat anywhere in the database.',
   'Quitarle el nombre': 'Remove its name',
@@ -260,8 +330,8 @@ export const nucleo = {
   '{lugar}: el comentario pasa de 1024 letras.':
     '{lugar}: the comment is longer than 1024 characters.',
   'Usar {tipo}({inicial})': 'Use {tipo}({inicial})',
-  '{lugar}: MySQL considera repetido el valor {valor}.':
-    '{lugar}: MySQL treats the value {valor} as repeated.',
+  '{lugar}: {motor} considera repetido el valor {valor}.':
+    '{lugar}: {motor} treats the value {valor} as repeated.',
   '{lugar}: el valor por defecto {porDefecto} no sirve, {error}.':
     '{lugar}: the default value {porDefecto} does not work, {error}.',
   '{lugar}: un autoincremento debe ser clave primaria o único.':
@@ -274,8 +344,16 @@ export const nucleo = {
   '{tabla}: una restricción no tiene condición.': '{tabla}: a constraint has no condition.',
   '{nombre} tiene paréntesis o comillas sin cerrar, o un comentario.':
     '{nombre} has unclosed parentheses or quotes, or a comment.',
-  '{nombre} usa {usa}, y MySQL solo admite condiciones con un resultado fijo.':
-    '{nombre} uses {usa}, and MySQL only accepts conditions with a fixed result.',
+  '{lugar}: el valor por defecto usa {falta}, que MariaDB no tiene.':
+    '{lugar}: the default value uses {falta}, which MariaDB does not have.',
+  '{nombre} usa {falta}, que MariaDB no tiene.':
+    '{nombre} uses {falta}, which MariaDB does not have.',
+  'Cambiarlo a UUID': 'Change it to UUID',
+  'debe ser UUID(), o un UUID escrito completo': 'must be UUID(), or a full UUID',
+  'debe ser una dirección como 2001:db8::1 o ::ffff:10.0.0.1':
+    'must be an address like 2001:db8::1 or ::ffff:10.0.0.1',
+  '{nombre} usa {usa}, y {motor} solo admite condiciones con un resultado fijo.':
+    '{nombre} uses {usa}, and {motor} only accepts conditions with a fixed result.',
   '{nombre} usa {usado}, que no es un campo de la tabla.':
     '{nombre} uses {usado}, which is not a field of the table.',
   '{nombre} no puede usar {usado}, que es autoincremento.':
@@ -294,8 +372,8 @@ export const nucleo = {
   '{tabla}.{nombre}: un campo {tipo} no puede estar en {nombre2}.':
     '{tabla}.{nombre}: a {tipo} field cannot be in {nombre2}.',
   'Cambiarlo a VARCHAR(255)': 'Change it to VARCHAR(255)',
-  '{tabla}: {nombre} es demasiado largo. MySQL admite 3072 bytes, y {largoNombre} usa {bytes}.':
-    '{tabla}: {nombre} is too long. MySQL accepts 3072 bytes, and {largoNombre} uses {bytes}.',
+  '{tabla}: {nombre} es demasiado largo. {motor} admite 3072 bytes, y {largoNombre} usa {bytes}.':
+    '{tabla}: {nombre} is too long. {motor} accepts 3072 bytes, and {largoNombre} uses {bytes}.',
   '{tabla}: {nombre} tiene más de 16 campos.': '{tabla}: {nombre} has more than 16 fields.',
   '{tabla}: {nombre} sobra, porque {repetidoNombre} ya cubre los mismos campos.':
     '{tabla}: {nombre} is not needed, because {repetidoNombre} already covers the same fields.',
@@ -372,6 +450,8 @@ export const nucleo = {
   partición: 'partition',
   particiones: 'partitions',
   evento: 'event',
+  secuencia: 'sequence',
+  secuencias: 'sequences',
   eventos: 'events',
   'política de acceso': 'access policy',
   'políticas de acceso': 'access policies',
@@ -392,6 +472,37 @@ export const nucleo = {
   Números: 'Numbers',
   Binarios: 'Binary',
   Otros: 'Other',
+  // SQLite, SQL Server y Oracle
+  'debe ser una fecha como 2026-01-31, o {funcion}': 'must be a date like 2026-01-31, or {funcion}',
+  'debe ser una hora como 08:30:00, o {funcion}': 'must be a time like 08:30:00, or {funcion}',
+  'debe ser {funcion} o una fecha como 2026-01-31 08:30:00':
+    'must be {funcion} or a date like 2026-01-31 08:30:00',
+  'debe ser un UUID, o {funcion}': 'must be a UUID, or {funcion}',
+  'debe ser una lista de bytes como 0x1f2e': 'must be a list of bytes like 0x1f2e',
+  'necesita una precisión de 1 a {maximo}, y no más decimales que la precisión':
+    'needs a precision from 1 to {maximo}, and no more decimals than the precision',
+  '{tabla}: el índice {nombre} se llama como una tabla.':
+    '{tabla}: the index {nombre} is named like a table.',
+  '{tabla}: ya hay otro índice llamado {nombre}.':
+    '{tabla}: there is already another index named {nombre}.',
+  '{lugar}: en {motor}, un autoincremento debe ser toda la clave primaria.':
+    '{lugar}: in {motor}, an auto-increment must be the whole primary key.',
+  'Quitar el autoincremento': 'Remove the auto-increment',
+  'tiene paréntesis o comillas sin cerrar, o un comentario':
+    'has unclosed parentheses or quotes, or a comment',
+  'usa {usa}, y {motor} no lo admite ahí': 'uses {usa}, and {motor} does not allow it there',
+  '{tabla}: {nombre} tiene más de {maximo} campos.':
+    '{tabla}: {nombre} has more than {maximo} fields.',
+  'el tipo {escrito} no está en Esquemia, y queda como TEXT':
+    'the type {escrito} is not in Esquemia, and becomes TEXT',
+  'no dice su tipo, y queda como TEXT': 'does not say its type, and becomes TEXT',
+  '{lugar} solo mira algunas filas, y no se importa.':
+    '{lugar} only covers some rows, and is not imported.',
+  'tabla virtual': 'virtual table',
+  'tablas virtuales': 'virtual tables',
+  'no puede empezar con sqlite_, que es de SQLite':
+    'cannot start with sqlite_, which belongs to SQLite',
+  'UUID y red': 'UUID and network',
   'Booleano y UUID': 'Boolean and UUID',
   JSON: 'JSON',
   Rangos: 'Ranges',

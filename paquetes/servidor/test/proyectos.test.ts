@@ -80,7 +80,7 @@ test('exige nombre y un motor conocido', async () => {
   const ana = await e.registrar('Ana', 'ana@x.com');
   expect((await ana('POST', '/api/proyectos', { nombre: ' ' })).datos.campo).toBe('nombre');
   const { id } = (await ana('POST', '/api/proyectos', { nombre: 'Tienda' })).datos;
-  const r = await ana('POST', `/api/proyectos/${id}/diagramas`, { nombre: 'X', motor: 'oracle' });
+  const r = await ana('POST', `/api/proyectos/${id}/diagramas`, { nombre: 'X', motor: 'db2' });
   expect(r).toMatchObject({ estado: 400, datos: { campo: 'motor', error: 'Elige un motor.' } });
 });
 

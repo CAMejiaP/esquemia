@@ -1,8 +1,8 @@
-import { createConnection } from 'mysql2/promise';
 import { describe, expect, test } from 'vitest';
 import {
   type ContenidoDiagrama,
   cajaTabla,
+  cambiarBase,
   cambiarTabla,
   contenidoDiagrama,
   contiene,
@@ -10,9 +10,11 @@ import {
   relacionarTablas,
   revisarMysql,
   seTocan,
+  versionesMinimas,
 } from '../src/index.ts';
 import { conCampo, conTablas, INVALIDOS, VALIDOS } from './casos-mysql.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
+import { alcanza, consultar, ejecutar, version } from './servidor-mysql.ts';
 
 const errores = (c: ContenidoDiagrama) => revisarMysql(c).filter((p) => p.nivel === 'error');
 
@@ -21,14 +23,14 @@ test('genera las tablas y al final las claves foráneas', () => {
   expect(generarMysql(c)).toBe(`CREATE TABLE \`rol\` (
   \`id\` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   PRIMARY KEY (\`id\`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE \`usuario\` (
   \`id\` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   \`rol_id\` INT UNSIGNED NOT NULL,
   PRIMARY KEY (\`id\`),
   KEY \`ix_usuario_rol_id\` (\`rol_id\`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE \`usuario\`
   ADD CONSTRAINT \`fk_usuario_rol\` FOREIGN KEY (\`rol_id\`)
@@ -71,6 +73,41 @@ test('una condición no puede cerrar la tabla ni comentar el resto', () => {
   }
 });
 
+test('dice qué versión necesita, solo si el diagrama usa algo que la pide', () => {
+  const versiones = (c: ContenidoDiagrama) => versionesMinimas('mysql', c).map((v) => v.version);
+  const c = conCampo({ nombre: 'token', tipo: 'CHAR', parametros: '36', porDefecto: '(UUID())' });
+  expect(versiones(conTablas('a'))).toEqual([]);
+  expect(versiones(conCampo({ tipo: 'INT', porDefecto: '1' }))).toEqual([]);
+  expect(versionesMinimas('mysql', c)).toMatchObject([
+    { version: '8.0.13', mensaje: expect.stringContaining('a.token') },
+  ]);
+  expect(versiones(cambiarBase(c, { intercalacion: 'utf8mb4_bin' }))).toEqual(['8.0.13']);
+  expect(versiones(cambiarBase(conTablas('a'), { intercalacion: 'utf8mb4_0900_as_cs' }))).toEqual([
+    '8.0',
+  ]);
+  expect(versiones(conCampo({ tipo: 'TIMESTAMP', nulo: false }))).toEqual(['8.0']);
+  const dos = conCampo(
+    { tipo: 'TIMESTAMP', nulo: false },
+    conCampo({ nombre: 'y', tipo: 'TIMESTAMP', nulo: false }),
+  );
+  expect(versionesMinimas('mysql', dos)).toEqual([
+    { version: '8.0', mensaje: expect.stringContaining('solo el primer TIMESTAMP') },
+  ]);
+  const restricciones = [{ id: 'r', nombre: '', expresion: 'id > 0' }];
+  expect(versiones(cambiarTabla(conTablas('a'), 't0', { restricciones }))).toEqual(['8.0.16']);
+});
+
+/** Lo que las versiones anteriores a la indicada aceptan, aunque sea un error en las demás. */
+const RECHAZADO_DESDE: Record<string, string> = {
+  'relación a media clave': '8.4',
+  'condición sobre una clave en cascada': '8.0.16',
+  'restricciones con el mismo nombre': '8.0.16',
+  'condición con un campo que no existe': '8.0.16',
+  'condición sobre un autoincremento': '8.0.16',
+  'condición con la fecha de hoy': '8.0.16',
+  'condición con una función variable': '8.0.16',
+};
+
 // Direcciones separadas por comas, por ejemplo mysql://root@localhost:3306.
 const direcciones = process.env.MYSQL_URLS?.split(',') ?? [];
 
@@ -87,26 +124,21 @@ test.each(plantillas)('la plantilla %s no tiene problemas ni tablas encimadas', 
 });
 
 describe.each(direcciones)('en MySQL, %s', (direccion: string) => {
-  async function ejecutar(c: ContenidoDiagrama) {
-    const conexion = await createConnection({ uri: direccion, multipleStatements: true });
-    const base = `esquemia_${crypto.randomUUID().replaceAll('-', '')}`;
-    try {
-      await conexion.query(`CREATE DATABASE ${base}; USE ${base}`);
-      await conexion.query(generarMysql(c));
-      const [filas] = await conexion.query('SHOW FULL TABLES');
-      return (filas as unknown[]).length;
-    } finally {
-      await conexion.query(`DROP DATABASE IF EXISTS ${base}`);
-      if (c.base?.crear) {
-        await conexion.query('DROP DATABASE IF EXISTS ??', [c.base.nombre]).catch(() => {});
-      }
-      await conexion.end();
-    }
-  }
   test.each([...Object.entries(VALIDOS), ...plantillas])('crea: %s', async (_, c) => {
-    expect(await ejecutar(c)).toBe(c.tablas.length);
+    const actual = await version(direccion);
+    const falta = versionesMinimas('mysql', c).some(
+      (v) => !v.enSilencio && !alcanza(actual, v.version),
+    );
+    if (falta) await expect(ejecutar(direccion, c)).rejects.toThrow();
+    else expect(await ejecutar(direccion, c)).toBe(c.tablas.length);
   });
-  test.each(Object.entries(INVALIDOS))('rechaza: %s', async (_, c) => {
-    await expect(ejecutar(c)).rejects.toThrow();
+  test.each(Object.entries(INVALIDOS))('rechaza: %s', async (caso, c) => {
+    if (!alcanza(await version(direccion), RECHAZADO_DESDE[caso] ?? '0')) return;
+    await expect(ejecutar(direccion, c)).rejects.toThrow();
+  });
+  test('un TIMESTAMP que acepta NULL se queda así', async () => {
+    const c = conCampo({ tipo: 'TIMESTAMP' });
+    const [fila] = await consultar(direccion, c, "SHOW COLUMNS FROM a LIKE 'x'");
+    expect(fila).toMatchObject({ Null: 'YES', Default: null, Extra: '' });
   });
 });

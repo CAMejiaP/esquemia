@@ -68,24 +68,20 @@ const EN_SQL = {
   Uniones: 'Relaciones',
 } as const;
 
-const PALABRAS = {
-  mysql: EN_SQL,
-  postgresql: EN_SQL,
-  // MongoDB no tiene relaciones: un documento guarda el _id de otro, y nadie comprueba que exista.
-  mongodb: {
-    una: 'colección',
-    Una: 'Colección',
-    varias: 'colecciones',
-    Varias: 'Colecciones',
-    union: 'referencia',
-    Union: 'Referencia',
-    Uniones: 'Referencias',
-  },
-} as const satisfies Record<Motor, object>;
+/** MongoDB no tiene relaciones: un documento guarda el _id de otro, y nadie comprueba que exista. */
+const EN_MONGO = {
+  una: 'colección',
+  Una: 'Colección',
+  varias: 'colecciones',
+  Varias: 'Colecciones',
+  union: 'referencia',
+  Union: 'Referencia',
+  Uniones: 'Referencias',
+} as const;
 
 /** Cómo llama cada motor a lo que se dibuja. */
 export function palabras(motor: Motor) {
-  const p = PALABRAS[motor];
+  const p = motor === 'mongodb' ? EN_MONGO : EN_SQL;
   return {
     una: tr(p.una),
     Una: tr(p.Una),

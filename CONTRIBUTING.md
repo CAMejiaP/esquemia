@@ -6,7 +6,7 @@ Gracias por ayudar. Se agradecen los reportes de errores, las ideas y los cambio
 
 ## Reportar un error o proponer algo
 
-Abre un [issue](https://github.com/CAMejiaP/esquemia/issues). Para un error, cuenta qué hiciste, qué esperabas y qué pasó, con tu versión de Esquemia y tu navegador. Si falla un script generado, incluye el script y el mensaje de MySQL, PostgreSQL o MongoDB.
+Abre un [issue](https://github.com/CAMejiaP/esquemia/issues). Para un error, cuenta qué hiciste, qué esperabas y qué pasó, con tu versión de Esquemia y tu navegador. Si falla un script generado, incluye el script y el mensaje del motor, con su versión.
 
 Los problemas de seguridad se reportan en privado: lee [SECURITY.md](SECURITY.md).
 
@@ -44,14 +44,20 @@ npm run test:e2e    # la primera vez: npx playwright install chromium
 - La página, la guía, el README y este documento existen en los dos idiomas: cambia ambos. Si no escribes uno de los dos, dilo en el pull request.
 - Todo cambio de comportamiento lleva su prueba.
 - Si cambias la base de Esquemia, agrega un archivo nuevo en `paquetes/servidor/migraciones`. No edites los que ya existen.
-- Si cambias un generador, ejecuta los scripts en bases reales, que es la única forma de saber que funcionan. Indica una o varias separadas por comas. Cada prueba crea su propia base y la borra:
+- Si cambias un generador, ejecuta los scripts en bases reales, que es la única forma de saber que funcionan. Indica una o varias separadas por comas. Cada prueba crea su propia base y la borra, menos en Oracle: ahí **borra todas las tablas del usuario** con el que entra, así que dale uno que solo sirva para probar. SQLite se prueba sin instalar nada:
 
 ```bash
 docker run -d -p 3306:3306 -e MYSQL_ALLOW_EMPTY_PASSWORD=yes mysql:8.4
+docker run -d -p 3307:3306 -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=yes mariadb:11.4
 docker run -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:19
+docker run -d -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Esquemia_2026 mcr.microsoft.com/mssql/server:2022-latest
+docker run -d -p 1521:1521 -e ORACLE_PASSWORD=Esquemia_2026 -e APP_USER=esquemia -e APP_USER_PASSWORD=Esquemia_2026 gvenzl/oracle-free:slim-faststart
 docker run -d -p 27017:27017 mongo:8.0
 MYSQL_URLS=mysql://root@127.0.0.1:3306 \
+  MARIADB_URLS=mysql://root@127.0.0.1:3307 \
   POSTGRES_URLS=postgres://postgres@127.0.0.1:5432/postgres \
+  SQLSERVER_URLS=mssql://sa:Esquemia_2026@127.0.0.1:1433 \
+  ORACLE_URLS=oracle://esquemia:Esquemia_2026@127.0.0.1:1521/FREEPDB1 \
   MONGO_URLS=mongodb://127.0.0.1:27017 npm test
 ```
 
@@ -62,7 +68,7 @@ docker compose -f paquetes/servidor/test/directorios/compose.yaml up -d --build 
 AD_URL=ldaps://localhost:3636 AD_URL_STARTTLS=ldap://localhost:3389 OPENLDAP_URL=ldap://localhost:3390 npm test
 ```
 
-Las pruebas automáticas usan MySQL 8.4 y 9.7, PostgreSQL 15 y 19 y MongoDB 8.0 y 9.0.
+Las pruebas automáticas usan MySQL 5.7, 8.0, 8.4 y 9.7, MariaDB 10.6, 10.11, 11.4 y 12.3, PostgreSQL 14, 16 y 19, SQL Server 2017, 2019, 2022 y 2025, Oracle 18c, 21c y 26ai y MongoDB 7.0, 8.0 y 9.0.
 
 ## Publicar una versión
 

@@ -1,5 +1,6 @@
 import type { Campo } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
+import type { Motor } from '../motor.ts';
 import { tipoMysql } from '../tipos-mysql.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto } from './sql.ts';
@@ -41,7 +42,7 @@ function ahora(l: Lector): boolean {
   return true;
 }
 
-function leerTipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo> {
+function leerTipo(l: Lector, avisar: (mensaje: string) => void, motor: Motor): Partial<Campo> {
   if (l.tomar('SERIAL')) {
     return { tipo: 'BIGINT', sinSigno: true, autoincremento: true, nulo: false, unico: true };
   }
@@ -56,8 +57,12 @@ function leerTipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo> 
 
   const dentro = l.esSigno('(') ? l.grupo() : null;
   const enTipo = tipoMysql(tipo);
-  if (!enTipo) {
+  // MySQL no tiene los tipos propios de MariaDB: se usa un texto donde caben.
+  if (motor !== 'mariadb') {
     if (tipo === 'UUID') return { tipo: 'CHAR', parametros: '36' };
+    if (tipo === 'INET6') return { tipo: 'VARCHAR', parametros: '39' };
+  }
+  if (!enTipo) {
     avisar(tr('el tipo {escrito} no está en Esquemia, y queda como VARCHAR(255)', { escrito }));
     return { tipo: 'VARCHAR', parametros: '255' };
   }
@@ -80,7 +85,7 @@ function leerTipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo> 
   if (tipo === 'FLOAT' && Number(parametros) > 24) tipo = 'DOUBLE';
   else if ((tipo === 'FLOAT' || tipo === 'DOUBLE') && parametros.includes(',')) {
     avisar(
-      tr('{tipo}({parametros}) queda como {tipo2}, porque MySQL ya no recomienda indicar cifras', {
+      tr('{tipo}({parametros}) queda como {tipo2}, sin decir cuántas cifras muestra', {
         tipo,
         parametros,
         tipo2: tipo,
@@ -88,9 +93,7 @@ function leerTipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo> 
     );
   }
   if (sinSigno && !enTipo.sinSigno) {
-    avisar(
-      tr('{tipo} queda sin UNSIGNED, porque MySQL ya solo lo recomienda en enteros', { tipo }),
-    );
+    avisar(tr('{tipo} queda sin UNSIGNED, que Esquemia solo ofrece en enteros', { tipo }));
   }
   return {
     tipo,
@@ -140,7 +143,7 @@ function leerDefecto(l: Lector, campo: Campo): string | null {
 
 const NO_DIBUJADOS = ['ENGINE_ATTRIBUTE', 'SECONDARY_ENGINE_ATTRIBUTE', 'SRID'];
 
-export const dialectoMysql = (): Dialecto => ({
+export const dialectoMysql = (motor: Motor = 'mysql'): Dialecto => ({
   lexico: {
     comillaNombre: '`',
     comillaTexto: '"',
@@ -163,7 +166,7 @@ export const dialectoMysql = (): Dialecto => ({
   sinAccion: 'RESTRICT',
   indicesConLargo: true,
   clave: (nombre) => nombre.toLowerCase(),
-  tipo: leerTipo,
+  tipo: (l, avisar) => leerTipo(l, avisar, motor),
 
   defecto(l, campo) {
     const alCambiar = /ON UPDATE.*/.exec(campo.porDefecto ?? '')?.[0];

@@ -13,26 +13,22 @@ import { getSmoothStepPath, Position } from '@xyflow/react';
 
 /** Cómo se dibuja una relación. El lienzo y la imagen usan lo mismo. */
 
+/** Cada tipo tiene su color y su texto, para distinguirlos de un vistazo. */
 const EN_SQL = {
   'uno-uno': { color: 'azul', texto: '1:1' },
   'uno-muchos': { color: 'verde', texto: '1:N' },
   'muchos-muchos': { color: 'naranja', texto: 'N:M' },
 } as const;
 
-/** Cada tipo tiene su color y su texto, para distinguirlos de un vistazo. */
-const DISENO = {
-  mysql: EN_SQL,
-  postgresql: EN_SQL,
-  // Una referencia es una flecha hacia el documento cuyo _id se guarda.
-  mongodb: {
-    'uno-uno': { color: 'azul', texto: 'única' },
-    'uno-muchos': { color: 'verde', texto: '_id' },
-    'muchos-muchos': { color: 'naranja', texto: '[_id]' },
-  },
-} as const satisfies Record<Motor, Record<TipoRelacion, { color: Color; texto: string }>>;
+/** Una referencia es una flecha hacia el documento cuyo _id se guarda. */
+const EN_MONGO = {
+  'uno-uno': { color: 'azul', texto: 'única' },
+  'uno-muchos': { color: 'verde', texto: '_id' },
+  'muchos-muchos': { color: 'naranja', texto: '[_id]' },
+} as const;
 
 export function diseno(motor: Motor, tipo: TipoRelacion): { color: Color; texto: string } {
-  const { color, texto } = DISENO[motor][tipo];
+  const { color, texto } = (motor === 'mongodb' ? EN_MONGO : EN_SQL)[tipo];
   return { color, texto: texto === 'única' ? tr(texto) : texto };
 }
 
