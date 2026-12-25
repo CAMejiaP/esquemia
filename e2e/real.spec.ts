@@ -300,6 +300,7 @@ test('los consejos se arreglan con un botón, y se pueden callar', async ({ page
     .first()
     .click();
   await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+  await expect(page.locator('.editor-estado')).toContainText('Guardado');
   await page.reload();
   await page.getByRole('button', { name: 'Problemas (0)' }).click();
   await panelProblemas.getByRole('button', { name: 'Volver a mostrar' }).click();
