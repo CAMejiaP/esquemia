@@ -1,6 +1,13 @@
 import type { Campo, ContenidoDiagrama, Tabla } from '../diagrama.ts';
 import { ErrorLectura } from '../importar/lexico.ts';
-import { Codigo, cantidad, escribirValor, limiteNumero, type Valor } from '../mongo.ts';
+import {
+  Codigo,
+  cantidad,
+  conDecimales,
+  escribirValor,
+  limiteNumero,
+  type Valor,
+} from '../mongo.ts';
 import { tipoMongo } from '../tipos-mongo.ts';
 import { esObjeto, leerValorMongo, type Paso } from '../tuberia.ts';
 import { FILAS_DE_EJEMPLO, textoDe } from './ejemplos.ts';
@@ -17,13 +24,13 @@ function numeroDe(c: Campo, n: number): Valor {
     return limite ? Number(/-?[\d.]+(?:e[+-]?\d+)?/i.exec(limite.texto)?.[0]) : null;
   };
   const [minimo, maximo] = [leer(c.mongo?.minimo), leer(c.mongo?.maximo)];
-  const conDecimales = /^(double|decimal|number)$/.test(c.tipo);
-  let valor = conDecimales ? n * 10 + 0.5 : n;
+  const admiteDecimales = /^(double|decimal|number)$/.test(c.tipo);
+  let valor = admiteDecimales ? n * 10 + 0.5 : n;
   if (minimo !== null && valor < minimo) valor = minimo + n - 1;
   if (maximo !== null && valor > maximo) valor = Math.max(maximo - n + 1, minimo ?? -Infinity);
   if (c.tipo === 'decimal') return new Codigo(`NumberDecimal("${valor}")`);
   if (c.tipo === 'long') return new Codigo(`NumberLong("${valor}")`);
-  return valor;
+  return c.tipo === 'double' ? conDecimales(valor) : valor;
 }
 
 export class Documentos {

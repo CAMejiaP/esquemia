@@ -408,6 +408,12 @@ export function traer(
       return lista;
     };
     const entera = pedido('tabla', t.id, 'distinta');
+    // La clave llega completa: lo que solo está en el diagrama deja de ser parte de ella.
+    const suClave = suya.campos.filter((c) => c.pk);
+    const conSuClave =
+      entera &&
+      suClave.length > 0 &&
+      suClave.every((c) => buscar(t.campos, c.id) || pedido('campo', c.id, 'base'));
     return {
       ...t,
       ...(entera && {
@@ -423,7 +429,8 @@ export function traer(
         ...(motor === 'mongodb' && { porDefecto: propio.porDefecto }),
       })).map((c) => {
         const otro = entera && buscar(suya.campos, c.id);
-        return otro ? { ...c, pk: otro.pk, nulo: otro.pk ? false : c.nulo } : c;
+        if (otro) return { ...c, pk: otro.pk, nulo: otro.pk ? false : c.nulo };
+        return conSuClave ? { ...c, pk: false } : c;
       }),
       indices: cambiar('indice', t.indices, suya.indices, (_, otro) => otro),
       restricciones: cambiar('condicion', t.restricciones, suya.restricciones, (_, otra) => otra),

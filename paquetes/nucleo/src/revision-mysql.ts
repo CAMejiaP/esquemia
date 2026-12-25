@@ -533,6 +533,8 @@ function revisarIndices(
     if (contenido.motor !== 'mariadb' || foranea || campos === pk) return false;
     const unico = id === null || t.indices.some((i) => i.id === id && i.unico);
     if (!unico) return campos.length === 1;
+    // Lo que se numera solo no puede ir en un índice resumido.
+    if (campos.length > 1 && campos.some((x) => campo(x)?.autoincremento)) return false;
     return !apuntados.some((x) => x.length === campos.length && x.every((y) => campos.includes(y)));
   };
   const avisados = new Set<string>();
@@ -636,6 +638,32 @@ export function revisarRelacion(
       ),
       relacion: r.id,
       arreglo: { etiqueta: tr('Borrar la relación'), aplicar: (c) => borrarRelacion(c, r.id) },
+    });
+  }
+  const vacio = r.pares.find((p) => {
+    const campo = origen.campos.find((c) => c.id === p.origen);
+    const clave = destino.campos.find((c) => c.id === p.destino);
+    return campo && clave && !campo.nulo && clave.nulo && !clave.pk;
+  });
+  if (contenido.motor === 'mariadb' && r.alActualizar === 'CASCADE' && vacio) {
+    const de = origen.campos.find((c) => c.id === vacio.origen);
+    const a = destino.campos.find((c) => c.id === vacio.destino);
+    agregar({
+      nivel: 'error',
+      mensaje: tr(
+        '{nombre}.{campo} es obligatorio y apunta a {destino}.{clave}, que puede quedar vacío: MariaDB no admite CASCADE al cambiar la clave.',
+        { nombre: origen.nombre, campo: de?.nombre, destino: destino.nombre, clave: a?.nombre },
+      ),
+      relacion: r.id,
+      arreglo: {
+        etiqueta: tr('Poner RESTRICT al cambiar la clave'),
+        aplicar: (c) => ({
+          ...c,
+          relaciones: c.relaciones.map((x) =>
+            x.id === r.id ? { ...x, alActualizar: 'RESTRICT' } : x,
+          ),
+        }),
+      },
     });
   }
   if (apuntaAClave) return;

@@ -1,4 +1,5 @@
 import type { Campo, ContenidoDiagrama, Objeto, Tabla } from '../diagrama.ts';
+import { comoLista } from '../importar/comun.ts';
 import { reglasCampo } from '../mongo.ts';
 import type { Motor } from '../motor.ts';
 import { opcionesColeccion } from '../operaciones-mongo.ts';
@@ -124,13 +125,18 @@ function compararPiezas(
 ): Pick<CambioTabla, 'quitar' | 'poner' | 'renombrar' | 'iguales'> {
   const quitar = new Set(antes);
   const poner = new Set(despues);
+  const camposDe = (relacion: string) =>
+    foto.contenido.relaciones.find((r) => r.id === relacion)?.pares.map((p) => p.origen);
   const renombrar: CambioTabla['renombrar'] = [];
   const iguales: CambioTabla['iguales'] = [];
   const nombreReal = (p: Pieza) => foto.reales.nombres[p.llave] ?? p.nombre;
   const igualar = (vieja: Pieza, nueva: Pieza) => {
     const real = nombreReal(vieja);
     // Los índices cambian de nombre sin volver a crearse, salvo en MongoDB. Una condición tampoco.
-    const otro = nueva.nombre && real && !mismoNombre(motor, real, nueva.nombre);
+    const repetido = Object.entries(foto.reales.nombres).some(
+      ([llave, x]) => llave.startsWith(`${vieja.llave}#`) && mismoNombre(motor, x, nueva.nombre),
+    );
+    const otro = nueva.nombre && real && !repetido && !mismoNombre(motor, real, nueva.nombre);
     if (otro && (nueva.clase === 'check' || motor === 'mongodb')) return;
     if (otro) renombrar.push({ pieza: vieja, real, nombre: nueva.nombre });
     iguales.push({ vieja, nueva });
@@ -153,6 +159,26 @@ function compararPiezas(
   }
   buscar((v, n) => !!n.nombre && nombreReal(v) === n.nombre);
   buscar(() => true);
+  // Al leer, un índice que repite otro se junta con él: solo queda su nombre, y con eso se sabe que está.
+  const { nombres } = foto.reales;
+  const seVan = new Set([...quitar].map((p) => p.llave));
+  for (const nueva of [...poner]) {
+    if (motor === 'mongodb' || !/^(unico|indice)$/.test(nueva.clase)) continue;
+    const esta = Object.entries(nombres).some(([llave, real]) => {
+      if (seVan.has(llave.split('#')[0] ?? '')) return false;
+      const [, prefijo, id] = /^(uq|ix):([^#]+)/.exec(llave) ?? [];
+      const suyos =
+        prefijo === 'uq'
+          ? nueva.clase === 'unico' && [id]
+          : nueva.clase === 'indice' && camposDe(id ?? '');
+      return (
+        suyos &&
+        suyos.join() === nueva.campos.join() &&
+        (!nueva.nombre || mismoNombre(motor, real, nueva.nombre))
+      );
+    });
+    if (esta) poner.delete(nueva);
+  }
   // Una relación que ya estaba sin índice se queda como estaba.
   for (const nueva of [...poner]) {
     if (nueva.llave.startsWith('ix:') && faltan.some((f) => f.firma === nueva.firma)) {
@@ -162,7 +188,53 @@ function compararPiezas(
   return { quitar: [...quitar], poner: [...poner], renombrar, iguales };
 }
 
-export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagrama): Comparacion {
+/** En SQLite, un TEXT con `CHECK (x IN ('a', 'b'))` y una lista de valores son lo mismo. */
+function conListas(c: ContenidoDiagrama): ContenidoDiagrama {
+  const tablas = c.tablas.map((t) => {
+    let { campos } = t;
+    const restricciones = t.restricciones.filter((r) => {
+      const lista = comoLista(r.expresion.trim(), { ...t, campos }, (x) => x.tipo === 'TEXT');
+      if (!lista) return true;
+      const { valores } = lista;
+      campos = campos.map((x) => (x === lista.campo ? { ...x, tipo: 'ENUM', valores } : x));
+      return false;
+    });
+    return campos === t.campos ? t : { ...t, campos, restricciones };
+  });
+  return { ...c, tablas };
+}
+
+/** Oracle no distingue `CHECK (x IS NOT NULL)` de NOT NULL: los dos dejan el campo obligatorio. */
+function comoSeLee(motor: Motor, c: ContenidoDiagrama): ContenidoDiagrama {
+  if (motor === 'sqlite') return conListas(c);
+  if (motor !== 'oracle') return c;
+  const tablas = c.tablas.map((t) => {
+    if (!t.restricciones.length) return t;
+    const suyas = piezasDe(motor, c, t).filter(
+      (p) =>
+        p.clase === 'check' &&
+        p.campos.length === 1 &&
+        /^\["check","\(not \(is null nombre:.*\)\)"\]$/.test(p.firma),
+    );
+    if (!suyas.length) return t;
+    const ids = new Set(suyas.map((p) => p.elemento.id));
+    const obligatorios = new Set(suyas.flatMap((p) => p.campos));
+    return {
+      ...t,
+      campos: t.campos.map((x) => (obligatorios.has(x.id) ? { ...x, nulo: false } : x)),
+      restricciones: t.restricciones.filter((r) => !ids.has(r.id)),
+    };
+  });
+  return { ...c, tablas };
+}
+
+export function comparar(
+  motor: Motor,
+  fotoLeida: FotoBase,
+  diagrama: ContenidoDiagrama,
+): Comparacion {
+  const foto = { ...fotoLeida, contenido: comoSeLee(motor, fotoLeida.contenido) };
+  const despues = comoSeLee(motor, diagrama);
   const { contenido: antes, reales } = foto;
   const viejas = new Map(antes.tablas.map((t) => [t.id, t]));
   const nuevas = new Map(despues.tablas.map((t) => [t.id, t]));

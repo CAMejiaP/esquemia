@@ -20,7 +20,7 @@ import type { CambioCampo, Comparacion } from './comparar.ts';
 import { Plan, type PlanTabla, type Poner, type Quitar, type ScriptCambios } from './plan.ts';
 
 /** Los que inventa Oracle. */
-const conNombrePropio = (nombre: string) => (/^SYS_C\d+$/.test(nombre) ? '' : nombre);
+const conNombrePropio = (nombre: string) => (/^SYS_C\d+$/i.test(nombre) ? '' : nombre);
 const citar = (texto: string) => `'${texto.replaceAll("'", "''")}'`;
 
 /** Oracle guarda cada cambio apenas termina: el script va por pasos, y cada uno dice cuál es. */
@@ -91,6 +91,15 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
         ...(partes.length ? [modificar(p.cambio.despues, nombre, partes.join(' '))] : []),
       ];
     });
+
+  /** Solo se numera un campo por tabla: el que se fue tiene que dejar de hacerlo antes. */
+  const soltarNumerado = ({ cambio, copian }: PlanTabla): string[] => {
+    const nuevos = [...cambio.agregados, ...copian.map((c) => c.despues)];
+    if (!nuevos.some((c) => c.autoincremento)) return [];
+    return [...cambio.quitados, ...copian.map((c) => c.antes)]
+      .filter((c) => c.autoincremento)
+      .map((c) => modificar(cambio.despues, plan.nombreDe(c), 'DROP IDENTITY'));
+  };
 
   /** Al dejar de numerarse o de ser clave, un campo puede perder también lo de obligatorio. */
   const asegurar = ({ cambio, quitar }: PlanTabla): string[] => {
@@ -230,6 +239,7 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
     ...cmp.nuevas.map((t) => tablaOracle(plan.despues, t)),
     ...plan.tablas.map((p) =>
       lineas([
+        ...soltarNumerado(p),
         ...(p.cambio.agregados.length
           ? [
               `${enTabla(p.cambio.despues)} ADD (\n  ${p.cambio.agregados.map(definicionOracle).join(',\n  ')}\n);`,
@@ -376,7 +386,10 @@ function valorPara(antes: Campo, despues: Campo, nombre: string): string {
       case 'largo':
         return hacia === 'largo' || hacia === 'xml' ? nombre : `TO_CHAR(${nombre})`;
       case 'bytes':
-        return `RAWTOHEX(${nombre})`;
+        // De un BLOB solo salen 2000 bytes: uno más largo detiene el script, en vez de recortarse.
+        return antes.tipo === 'BLOB'
+          ? `RAWTOHEX(DBMS_LOB.SUBSTR(${nombre}, GREATEST(DBMS_LOB.GETLENGTH(${nombre}), 1), 1))`
+          : `RAWTOHEX(${nombre})`;
       case 'xml':
         return `XMLSERIALIZE(CONTENT ${nombre} AS CLOB)`;
       default:

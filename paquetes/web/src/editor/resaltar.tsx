@@ -13,7 +13,7 @@ const PIEZAS_SQL =
 
 /** Comentario, texto, nombre de un dato y palabra, en el mismo orden que en SQL. */
 const PIEZAS_JS =
-  /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*"(?!:))|("(?:[^"\\]|\\.)*"(?=:)|[\w$]+(?=:))|\b(db|createCollection|getCollection|createIndex|getSiblingDB|NumberDecimal|NumberLong|ISODate|ObjectId|BinData|true|false|null)\b/g;
+  /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*"(?!:))|("(?:[^"\\]|\\.)*"(?=:)|[\w$]+(?=:))|\b(db|createCollection|getCollection|createIndex|getSiblingDB|Double|NumberDecimal|NumberLong|ISODate|ObjectId|BinData|true|false|null)\b/g;
 
 const PIEZAS: Record<Motor, RegExp> = {
   mysql: PIEZAS_MYSQL,

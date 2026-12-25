@@ -27,7 +27,7 @@ import { tablasPuente } from '../operaciones-relacion.ts';
 import { recibeRelacion } from '../sqlserver.ts';
 import type { MotorSql } from '../tipos.ts';
 import { admiteIndice, campoPostgres } from '../tipos-postgres.ts';
-import { ATRIBUTOS } from './comun.ts';
+import { ATRIBUTOS, sinCitar } from './comun.ts';
 import { Lector } from './lector.ts';
 import { ErrorLectura, type Lexico, type Pieza, sentencias } from './lexico.ts';
 import { dialectoMysql } from './mysql.ts';
@@ -1209,7 +1209,8 @@ class Importador implements Mesa {
     }
     const partes = i.postgres.donde
       .split(/\s+AND\s+/i)
-      .map((x) => this.clave(/^\(?\[?(.+?)\]?\s+IS\s+NOT\s+NULL\)?$/i.exec(x.trim())?.[1] ?? ''));
+      .map((x) => /^\(?(.+?)\s+IS\s+NOT\s+NULL\)?$/i.exec(x.trim())?.[1] ?? '')
+      .map((x) => this.clave(sinCitar(x)));
     const mismos =
       partes.length === nulos.length && nulos.every((c) => partes.includes(this.clave(c.nombre)));
     // Así lo escribe Esquemia, y no hace falta decirlo.

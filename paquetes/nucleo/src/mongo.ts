@@ -274,11 +274,15 @@ function repetir(texto: string, minimo: number, maximo: number): string {
   return Array.from({ length: largo }, (_, i) => letras[i % letras.length]).join('');
 }
 
+/** mongosh guarda un `2` como entero, y un campo `double` no lo acepta. */
+export const conDecimales = (n: number): Valor =>
+  Number.isInteger(n) ? new Codigo(`Double(${n})`) : n;
+
 function ejemploNumero(c: Campo): Valor {
   const minimo = limiteNumero(c.tipo, c.mongo?.minimo ?? '');
   const maximo = limiteNumero(c.tipo, c.mongo?.maximo ?? '');
   const limite = minimo ?? maximo;
-  if (limite) return limite;
+  if (limite) return c.tipo === 'double' ? conDecimales(Number(limite.texto)) : limite;
   if (c.tipo === 'decimal') return new Codigo('NumberDecimal("19.90")');
   if (c.tipo === 'long') return new Codigo('NumberLong("1")');
   return c.tipo === 'double' ? 1.5 : 1;
