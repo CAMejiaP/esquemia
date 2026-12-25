@@ -161,9 +161,10 @@ const SIN_GENTE = new Gente();
 
 /** El mismo lienzo del editor, sin poder cambiar nada. */
 function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
-  const { motor } = useEditor();
+  const { id, motor } = useEditor();
   const editor = useMemo(
     (): TipoEditor => ({
+      id,
       motor,
       soloVer: true,
       vistaPrevia: true,
@@ -186,7 +187,7 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
       embeber: nada,
       avisar: nada,
     }),
-    [motor, contenido],
+    [id, motor, contenido],
   );
   if (esVacio(contenido)) {
     return <p className="nota">{tr('Esta versión está vacía.')}</p>;

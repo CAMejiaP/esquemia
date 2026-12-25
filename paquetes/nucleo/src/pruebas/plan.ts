@@ -102,7 +102,13 @@ function rutinasDe(motor: MotorSql, sql: string): { nombre: string; linea: numbe
       const cuerpo =
         motor === 'postgresql' &&
         piezas.find((p, i) => p.clase === 'texto' && piezas[i - 1]?.valor.toLowerCase() === 'as');
-      const linea = cuerpo ? sql.slice(0, cuerpo.desde).split('\n').length : 1;
+      // Y Oracle, en un trigger, desde donde empieza su bloque.
+      const bloque =
+        motor === 'oracle' &&
+        cabecera.clase === 'trigger' &&
+        piezas.find((p) => p.clase === 'palabra' && /^(DECLARE|BEGIN)$/i.test(p.valor));
+      const desde = cuerpo || bloque;
+      const linea = desde ? sql.slice(0, desde.desde).split('\n').length : 1;
       return [{ nombre: cabecera.nombre, linea }];
     });
   } catch (e) {
@@ -131,7 +137,10 @@ export function necesarios(
   const agregarTabla = (id: string) => {
     if (tablas.has(id)) return;
     tablas.add(id);
-    for (const r of c.relaciones) if (r.origen === id) agregarTabla(r.destino);
+    // MongoDB no comprueba que exista el documento al que apunta una referencia.
+    if (motor !== 'mongodb') {
+      for (const r of c.relaciones) if (r.origen === id) agregarTabla(r.destino);
+    }
     for (const x of deTabla.get(id) ?? []) agregar(x);
   };
   const agregar = (x: Objeto) => {
@@ -210,8 +219,10 @@ export function planear(
     estructura: partir(motor, generarScript(motor, soloCon(c, tablas))).map((x) => x.sql),
     filas,
     objetos: objetos.flatMap((x) => {
-      const sql = sqlDe(motor, c, x);
-      if (!sql) return [];
+      const escrito = sqlDe(motor, c, x, true);
+      if (!escrito) return [];
+      // En Oracle, el punto y coma final de una rutina es parte de ella.
+      const sql = motor === 'oracle' && x.clase !== 'vista' ? `${escrito};` : escrito;
       const antes = x.armado ? '' : (/^\s*/.exec(x.sql)?.[0] ?? '');
       return [
         {

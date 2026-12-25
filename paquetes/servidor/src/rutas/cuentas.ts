@@ -41,7 +41,7 @@ const DE_LA_ORGANIZACION =
 
 export function rutasCuentas(
   app: FastifyInstance,
-  { base, sesiones, enviar, directorio, urlPublica }: Contexto,
+  { base, sesiones, enviar, directorio, urlPublica, laboratorio }: Contexto,
 ) {
   const limitador = new Limitador();
   const limitar = (clave: string, maximo: number, ventana: number) => {
@@ -153,12 +153,15 @@ export function rutasCuentas(
   app.get('/api/sesion', async (peticion): Promise<EstadoSesion> => {
     const alguna = await base.selectFrom('usuario').select('id').limit(1).executeTakeFirst();
     const { registroAbierto } = await leerAjustes(base);
+    const usuario = await sesiones.usuario(peticion);
     return {
-      usuario: await sesiones.usuario(peticion),
+      usuario,
       hayCuentas: alguna !== undefined,
       registroAbierto: registroAbierto || !alguna,
       hayServidorCorreo: enviar !== null,
       hayDirectorio: directorio !== null,
+      // Qué hay encendido solo le sirve a quien ya entró.
+      motoresDePrueba: usuario ? laboratorio.motores : [],
     };
   });
 

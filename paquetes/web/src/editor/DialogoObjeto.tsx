@@ -15,7 +15,6 @@ import {
 import { CircleAlert, FlaskConical, Lightbulb, PencilLine, Trash2 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
-import { enNavegador } from '../probar/probar.ts';
 import { ArmarVista } from './ArmarVista.tsx';
 import { palabras, useEditor } from './contexto.ts';
 import { Texto } from './controles.tsx';
@@ -76,18 +75,16 @@ export function DialogoObjeto({ objeto: o, linea, problemas, cerrar }: Props) {
           )}
           {!soloVer && (
             <div className="acciones">
-              {enNavegador(motor) && (
-                <button
-                  type="button"
-                  className="boton"
-                  aria-pressed={probando}
-                  title={tr('Ejecutarlo en una base de prueba, con filas de ejemplo')}
-                  onClick={() => setProbando(!probando)}
-                >
-                  <FlaskConical />
-                  {tr('Probar')}
-                </button>
-              )}
+              <button
+                type="button"
+                className="boton"
+                aria-pressed={probando}
+                title={tr('Ejecutarlo en una base de prueba, con filas de ejemplo')}
+                onClick={() => setProbando(!probando)}
+              >
+                <FlaskConical />
+                {tr('Probar')}
+              </button>
               {armado && (
                 <button
                   type="button"

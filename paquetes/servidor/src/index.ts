@@ -8,6 +8,7 @@ import { repasarCuentas } from './cuentas-directorio.ts';
 import { crearDirectorio } from './directorio.ts';
 import { idiomaDelProceso } from './idioma.ts';
 import { Llavero } from './llavero.ts';
+import { Laboratorio } from './pruebas/laboratorio.ts';
 import { DIA, HORA, MINUTO } from './seguridad.ts';
 
 // La base lleva correos y sesiones: solo la lee quien ejecuta el servidor.
@@ -23,6 +24,9 @@ const app = crearApp({
   directorio,
   urlPublica: config.urlPublica,
   servidoresPermitidos: config.servidoresPermitidos,
+  laboratorio: new Laboratorio(config.pruebas, {
+    alFallar: (error) => app.log.warn(error, tr('Falló un motor de pruebas')),
+  }),
   fastify: {
     logger: true,
     // Solo se cree la última dirección de X-Forwarded-For, que es la que agrega el proxy: las

@@ -1,3 +1,17 @@
+# Los motores de abajo solo sirven para probar vistas, funciones, procedimientos y triggers. Ninguno se
+# enciende si no se pide en COMPOSE_PROFILES (.env). Cómo se hace: docs/instalacion.md
+x-pruebas: &pruebas
+  restart: unless-stopped
+  # Sin puertos publicados y en una red sin salida: solo los ve Esquemia.
+  networks: [pruebas]
+  init: true
+  pids_limit: 500
+  cpus: 1
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "2" }
+
 services:
   esquemia:
     image: ghcr.io/camejiap/esquemia:1
@@ -12,6 +26,8 @@ services:
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
       IDIOMA: ${IDIOMA:-}
       SERVIDORES_PERMITIDOS: ${SERVIDORES_PERMITIDOS:-}
+      MOTORES_DE_PRUEBA: ${COMPOSE_PROFILES:-}
+      CLAVE_DE_PRUEBAS: ${CLAVE_DE_PRUEBAS:-}
       LDAP_URL: ${LDAP_URL:-}
       LDAP_TIPO: ${LDAP_TIPO:-}
       LDAP_BASE: ${LDAP_BASE:-}
@@ -24,6 +40,7 @@ services:
       LDAP_SIN_CIFRAR: ${LDAP_SIN_CIFRAR:-}
     volumes:
       - datos:/datos
+    networks: [default, pruebas]
     # Solo puede escribir en sus datos, y no puede ganar permisos.
     init: true
     read_only: true
@@ -34,5 +51,79 @@ services:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }
 
+  pruebas-mysql:
+    <<: *pruebas
+    profiles: [mysql]
+    image: mysql:8.4
+    # Con el registro binario, una cuenta sin permisos de administración no puede crear funciones.
+    command:
+      - --skip-log-bin
+      - --event-scheduler=OFF
+      - --local-infile=OFF
+      - --secure-file-priv=NULL
+      - --performance-schema=OFF
+      - --max-allowed-packet=16M
+      - --innodb-temp-data-file-path=ibtmp1:12M:autoextend:max:1G
+    environment:
+      MYSQL_ROOT_PASSWORD: ${CLAVE_DE_PRUEBAS:-}
+    mem_limit: 1g
+    volumes: ["pruebas-mysql:/var/lib/mysql"]
+
+  pruebas-mariadb:
+    <<: *pruebas
+    profiles: [mariadb]
+    image: mariadb:11.8
+    command:
+      - --event-scheduler=OFF
+      - --local-infile=OFF
+      - --max-allowed-packet=16M
+      - --innodb-temp-data-file-path=ibtmp1:12M:autoextend:max:1G
+    environment:
+      MARIADB_ROOT_PASSWORD: ${CLAVE_DE_PRUEBAS:-}
+    mem_limit: 512m
+    volumes: ["pruebas-mariadb:/var/lib/mysql"]
+
+  pruebas-sqlserver:
+    <<: *pruebas
+    profiles: [sqlserver]
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      # Solo arranca si aceptas su licencia: https://go.microsoft.com/fwlink/?linkid=857698
+      ACCEPT_EULA: ${ACCEPT_EULA:-}
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: Aa1-${CLAVE_DE_PRUEBAS:-}
+    mem_limit: 2g
+    volumes: ["pruebas-sqlserver:/var/opt/mssql"]
+
+  pruebas-oracle:
+    <<: *pruebas
+    profiles: [oracle]
+    image: gvenzl/oracle-free:slim-faststart
+    environment:
+      ORACLE_PASSWORD: ${CLAVE_DE_PRUEBAS:-}
+    mem_limit: 5g
+    pids_limit: 2000
+    volumes: ["pruebas-oracle:/opt/oracle/oradata"]
+
+  pruebas-mongodb:
+    <<: *pruebas
+    profiles: [mongodb]
+    image: mongo:8.0
+    command: [--wiredTigerCacheSizeGB, "0.25"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${CLAVE_DE_PRUEBAS:-}
+    mem_limit: 1g
+    volumes: ["pruebas-mongodb:/data/db"]
+
+networks:
+  pruebas:
+    internal: true
+
 volumes:
   datos:
+  pruebas-mysql:
+  pruebas-mariadb:
+  pruebas-sqlserver:
+  pruebas-oracle:
+  pruebas-mongodb:

@@ -7,6 +7,7 @@ import { abrirBase } from '../src/base.ts';
 import type { Mensaje } from '../src/correo.ts';
 import type { Directorio } from '../src/directorio.ts';
 import { Llavero } from '../src/llavero.ts';
+import type { Laboratorio } from '../src/pruebas/laboratorio.ts';
 
 export const CLAVE = 'una clave larga';
 
@@ -15,6 +16,7 @@ export function crearEntorno({
   urlPublica = 'http://esquemia.test',
   directorio = null as Directorio | null,
   servidoresPermitidos = [] as string[],
+  laboratorio = undefined as Laboratorio | undefined,
 } = {}) {
   const carpeta = mkdtempSync(join(tmpdir(), 'esquemia-'));
   const base = abrirBase(carpeta);
@@ -25,6 +27,7 @@ export function crearEntorno({
     urlPublica,
     directorio,
     servidoresPermitidos,
+    ...(laboratorio && { laboratorio }),
     enviar: conCorreo ? async (m) => correos.push(m) : null,
   });
 

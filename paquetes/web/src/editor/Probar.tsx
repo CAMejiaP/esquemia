@@ -1,23 +1,30 @@
 import {
   analizar,
   type Campo,
+  type ContenidoDiagrama,
   cambiarObjeto,
+  Documentos,
   Ejemplos,
   type Fila,
+  idiomaActual,
   llamadaInicial,
-  type MotorSql,
+  type Motor,
   necesarios,
   nombreMotor,
   type Objeto,
+  type PlanPrueba,
   type Prueba,
-  planear,
+  planDe,
   type Resultado,
   type Tabla,
   tr,
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Lightbulb, Play, Plus, Square, Trash2 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { probarAqui } from '../probar/probar.ts';
+import { EN_DEMO, pedir } from '../api.ts';
+import { CODIGO } from '../componentes/Marco.tsx';
+import { enNavegador, probarAqui } from '../probar/probar.ts';
+import { useSesion } from '../sesion.tsx';
 import { useEditor } from './contexto.ts';
 
 type Estado =
@@ -27,12 +34,13 @@ type Estado =
   | { tipo: 'error'; mensaje: string };
 
 /** Un motor en el que se prueba sin salir de la página. */
-const VERSION: Partial<Record<MotorSql, string>> = { postgresql: 'PostgreSQL 19' };
+const VERSION: Partial<Record<Motor, string>> = { postgresql: 'PostgreSQL 19' };
 
 /** Prueba un objeto en una base de usar y tirar, con filas inventadas. */
 export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolean }) {
-  const { motor: suyo, contenido, aplicar, terminarFusion, abrirObjeto } = useEditor();
-  const motor = suyo as MotorSql;
+  const { id: diagrama, motor, contenido, aplicar, terminarFusion, abrirObjeto } = useEditor();
+  const { motoresDePrueba } = useSesion();
+  const aqui = enNavegador(motor);
   const id = useId();
   const [estado, setEstado] = useState<Estado>({ tipo: 'quieto' });
   const salida = useRef<HTMLDivElement>(null);
@@ -64,7 +72,11 @@ export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolea
     corriendo.current = cancelar;
     setEstado({ tipo: 'corriendo', cancelar });
     try {
-      const resultado = await probarAqui(planear(motor, contenido, o), cancelar.signal);
+      const plan = planDe(motor, contenido, o);
+      const resultado = aqui
+        ? await probarAqui(plan as PlanPrueba, cancelar.signal)
+        : await pedir<Resultado>('POST', `/diagramas/${diagrama}/probar`, plan, cancelar.signal);
+      if (cancelar.signal.aborted) return setEstado({ tipo: 'quieto' });
       setEstado({ tipo: 'listo', resultado });
     } catch (e) {
       if (cancelar.signal.aborted) return setEstado({ tipo: 'quieto' });
@@ -77,27 +89,36 @@ export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolea
     }
   }, [estado]);
 
+  if (!aqui && !motoresDePrueba.includes(motor)) {
+    return (
+      <section className="probar" aria-label={tr('Probar')}>
+        <SinMotor motor={motor} />
+      </section>
+    );
+  }
   return (
     <section className="probar" aria-label={tr('Probar')}>
-      <div className="campo">
-        <label htmlFor={id}>{tr('Qué se ejecuta')}</label>
-        <textarea
-          id={id}
-          className="probar-llamada"
-          rows={Math.min(Math.max((o.prueba?.llamada || inicial).split('\n').length, 2), 8)}
-          spellCheck={false}
-          maxLength={20_000}
-          value={o.prueba?.llamada || inicial}
-          onChange={(e) => {
-            const llamada = e.target.value === inicial ? '' : e.target.value;
-            guardar((p) => ({ ...p, llamada }), 'llamada');
-          }}
-          onBlur={terminarFusion}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ejecutar();
-          }}
-        />
-      </div>
+      {motor !== 'mongodb' && (
+        <div className="campo">
+          <label htmlFor={id}>{tr('Qué se ejecuta')}</label>
+          <textarea
+            id={id}
+            className="probar-llamada"
+            rows={Math.min(Math.max((o.prueba?.llamada || inicial).split('\n').length, 2), 8)}
+            spellCheck={false}
+            maxLength={20_000}
+            value={o.prueba?.llamada || inicial}
+            onChange={(e) => {
+              const llamada = e.target.value === inicial ? '' : e.target.value;
+              guardar((p) => ({ ...p, llamada }), 'llamada');
+            }}
+            onBlur={terminarFusion}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ejecutar();
+            }}
+          />
+        </div>
+      )}
       <div className="acciones">
         {estado.tipo === 'corriendo' ? (
           <button type="button" className="boton" onClick={() => estado.cancelar.abort()}>
@@ -147,24 +168,71 @@ export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolea
       {tablas.length > 0 && (
         <div className="probar-datos">
           <h3>{tr('Datos de ejemplo')}</h3>
-          {tablas.map((t) => (
-            <DatosDe
-              key={t.id}
-              tabla={t}
-              objeto={o}
-              abierta={usadas.has(t.id) && usadas.size === 1}
-              guardar={guardar}
-            />
-          ))}
+          {tablas.map((t) =>
+            motor === 'mongodb' ? (
+              <DocumentosDe
+                key={t.id}
+                tabla={t}
+                objeto={o}
+                abierta={tablas.length === 1}
+                guardar={guardar}
+              />
+            ) : (
+              <DatosDe
+                key={t.id}
+                tabla={t}
+                objeto={o}
+                abierta={usadas.has(t.id) && usadas.size === 1}
+                guardar={guardar}
+              />
+            ),
+          )}
         </div>
       )}
       <p className="nota">
         {tr(
-          'Se prueba en una base vacía de {motor} que se crea en tu navegador y se borra al terminar, con filas inventadas. Nunca toca tu base real.',
+          aqui
+            ? 'Se prueba en una base vacía de {motor} que se crea en tu navegador y se borra al terminar, con filas inventadas. Nunca toca tu base real.'
+            : 'Se prueba en una base vacía de {motor} que se crea en el servidor de Esquemia y se borra al terminar, con datos inventados. Nunca toca tu base real.',
           { motor: VERSION[motor] ?? nombreMotor(motor) },
         )}
       </p>
     </section>
+  );
+}
+
+const GUIA = {
+  es: `${CODIGO}/blob/main/docs/instalacion.md#probar-en-otros-motores`,
+  en: `${CODIGO}/blob/main/docs/installation.md#testing-on-other-engines`,
+};
+
+/** Lo que falta para probar en los motores que no corren en el navegador. */
+function SinMotor({ motor }: { motor: Motor }) {
+  const nombre = nombreMotor(motor);
+  return (
+    <>
+      <p className="probar-aviso">
+        <Lightbulb />
+        <span>
+          {EN_DEMO
+            ? tr(
+                'Aquí se prueban PostgreSQL y SQLite, que corren en tu navegador. Con {motor} se prueba en tu propia instalación de Esquemia.',
+                { motor: nombre },
+              )
+            : tr(
+                'Para probar aquí hace falta un {motor} aparte, que solo sirve para eso. Quien administra Esquemia puede encenderlo.',
+                { motor: nombre },
+              )}
+        </span>
+      </p>
+      {!EN_DEMO && (
+        <p className="nota">
+          <a href={GUIA[idiomaActual()]} target="_blank" rel="noreferrer">
+            {tr('Cómo encenderlo')}
+          </a>
+        </p>
+      )}
+    </>
   );
 }
 
@@ -284,6 +352,48 @@ function DatosDe({ tabla: t, objeto: o, abierta, guardar }: PropsDatos) {
   );
 }
 
+const escritos = (c: ContenidoDiagrama, t: Tabla) => new Documentos(c).escritos(t);
+
+/** Los documentos de ejemplo de una colección, escritos como en mongosh. */
+function DocumentosDe({ tabla: t, objeto: o, abierta, guardar }: PropsDatos) {
+  const { contenido, terminarFusion } = useEditor();
+  const inventados = useMemo(() => escritos(contenido, t), [contenido, t]);
+  const suyos = o.prueba?.datos.find((d) => d.tabla === t.id)?.documentos;
+  const cambiar = (documentos: string | undefined) =>
+    guardar(
+      (p) => ({
+        ...p,
+        datos: [
+          ...p.datos.filter((d) => d.tabla !== t.id),
+          ...(documentos === undefined ? [] : [{ tabla: t.id, filas: [], documentos }]),
+        ],
+      }),
+      `${t.id}:documentos`,
+    );
+  return (
+    <details open={abierta}>
+      <summary>
+        <code>{t.nombre}</code>
+      </summary>
+      <textarea
+        className="probar-llamada"
+        aria-label={tr('Documentos de {tabla}', { tabla: t.nombre })}
+        rows={10}
+        spellCheck={false}
+        maxLength={100_000}
+        value={suyos ?? inventados}
+        onChange={(e) => cambiar(e.target.value === inventados ? undefined : e.target.value)}
+        onBlur={terminarFusion}
+      />
+      {suyos !== undefined && (
+        <button type="button" className="enlace" onClick={() => cambiar(undefined)}>
+          {tr('Volver a los inventados')}
+        </button>
+      )}
+    </details>
+  );
+}
+
 interface PropsSalida {
   resultado: Resultado;
   objeto: Objeto;
@@ -291,6 +401,7 @@ interface PropsSalida {
 }
 
 function Salida({ resultado: r, objeto: o, ir }: PropsSalida) {
+  const { motor } = useEditor();
   const { fallo } = r;
   const enOtro = fallo?.objeto && fallo.objeto !== o.id ? fallo.nombre : null;
   return (
@@ -349,8 +460,8 @@ function Salida({ resultado: r, objeto: o, ir }: PropsSalida) {
             {t.total > t.filas.length
               ? tr('Las primeras {n} de {total} filas.', { n: t.filas.length, total: t.total })
               : t.total === 1
-                ? tr('1 fila')
-                : tr('{n} filas', { n: t.total })}
+                ? tr(motor === 'mongodb' ? '1 documento' : '1 fila')
+                : tr(motor === 'mongodb' ? '{n} documentos' : '{n} filas', { n: t.total })}
           </p>
         </div>
       ))}

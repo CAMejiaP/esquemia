@@ -11,7 +11,7 @@ import { Inicial } from './Inicial.tsx';
 import { Marca } from './Marca.tsx';
 
 /** La licencia pide ofrecer el código a quien usa Esquemia. Si la modificas, enlaza el tuyo. */
-const CODIGO = 'https://github.com/CAMejiaP/esquemia';
+export const CODIGO = 'https://github.com/CAMejiaP/esquemia';
 
 export function PieDePagina() {
   return (

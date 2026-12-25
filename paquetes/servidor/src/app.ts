@@ -11,12 +11,14 @@ import type { Directorio } from './directorio.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { enIdiomaDe, idiomaPorPeticion } from './idioma.ts';
 import type { Llavero } from './llavero.ts';
+import { Laboratorio } from './pruebas/laboratorio.ts';
 import { rutasAdministracion } from './rutas/administracion.ts';
 import { rutasConexiones } from './rutas/conexiones.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
 import { rutasEnVivo } from './rutas/en-vivo.ts';
 import { rutasMiembros } from './rutas/miembros.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
+import { rutasPruebas } from './rutas/pruebas.ts';
 import { Sesiones } from './sesiones.ts';
 
 const WEB = join(import.meta.dirname, '..', '..', 'web', 'dist');
@@ -53,6 +55,8 @@ export interface Contexto {
   llavero: Llavero;
   /** Vacía, no limita. */
   servidoresPermitidos: string[];
+  /** Sin motores cuando la instalación no encendió ninguno para probar. */
+  laboratorio: Laboratorio;
 }
 
 export interface OpcionesApp {
@@ -62,6 +66,7 @@ export interface OpcionesApp {
   directorio?: Directorio | null;
   urlPublica?: string | null;
   servidoresPermitidos?: string[];
+  laboratorio?: Laboratorio;
   fastify?: FastifyServerOptions;
 }
 
@@ -100,6 +105,7 @@ export function crearApp({
   directorio = null,
   urlPublica = null,
   servidoresPermitidos = [],
+  laboratorio = new Laboratorio({}),
   fastify = {},
 }: OpcionesApp) {
   const app = Fastify(fastify);
@@ -110,6 +116,7 @@ export function crearApp({
     directorio,
     urlPublica,
     servidoresPermitidos,
+    laboratorio,
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
   };
 
@@ -163,6 +170,7 @@ export function crearApp({
   rutasMiembros(app, contexto);
   rutasEnVivo(app, contexto);
   rutasConexiones(app, contexto);
+  rutasPruebas(app, contexto);
 
   const hayWeb = existsSync(WEB);
   if (hayWeb) app.register(estaticos, { root: WEB, preCompressed: true });

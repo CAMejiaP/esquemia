@@ -52,6 +52,18 @@ DELIMITER ;
   expect(revisarObjetos('mysql', contenido)).toEqual([]);
 });
 
+test('el delimitador puede ir pegado a la última palabra', () => {
+  for (const fin of ['$$', '//', ';;', '$fin$']) {
+    const { lista, avisos } = leer(
+      'mysql',
+      `DELIMITER ${fin}\nCREATE PROCEDURE p()\nBEGIN\n  SELECT 1;\nEND${fin}\nCREATE FUNCTION f() RETURNS INT DETERMINISTIC RETURN 1${fin}\nDELIMITER ;`,
+    );
+    expect(avisos).toEqual([]);
+    expect(lista.map(([, nombre]) => nombre)).toEqual(['p', 'f']);
+    expect(lista[0]?.[2]).toBe('CREATE PROCEDURE p()\nBEGIN\n  SELECT 1;\nEND');
+  }
+});
+
 test('una rutina de MySQL sin DELIMITER viene cortada, y se dice', () => {
   const { lista, avisos } = leer(
     'mysql',

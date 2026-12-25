@@ -20,6 +20,7 @@ const NIVELES = 60;
 const PALABRA = /[A-Za-z_$][\w$]*/y;
 const NUMERO = /-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?![\w$])/iy;
 const LITERAL = /\(\s*("[^"\n]*"|'[^'\n]*'|[+-]?\d+)\s*\)/y;
+const BINARIO = /BinData\(\s*(\d{1,3})\s*,\s*["']([A-Za-z0-9+/]*={0,2})["']\s*\)/y;
 const PATRON = /\/((?:[^/\\\n\r[]|\\[^\n\r]|\[(?:[^\]\\\n\r]|\\[^\n\r])*\])+)\/([imsu]*)(?![\w$])/y;
 const BLANCO = /(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/y;
 const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v' };
@@ -116,6 +117,9 @@ export function leerValorMongo(texto: string): Valor {
     const [patron, cuerpo = '', opciones = ''] = coincidir(PATRON) ?? [];
     if (patron && esPatron(cuerpo, opciones)) return new Codigo(patron);
     i = inicio;
+    const [binario, clase, datos] = coincidir(BINARIO) ?? [];
+    if (binario && Number(clase) < 256) return new Codigo(`BinData(${clase}, "${datos}")`);
+    i = inicio;
     const palabra = coincidir(PALABRA)?.[0];
     if (palabra === 'true' || palabra === 'false') return palabra === 'true';
     if (palabra === 'null') return new Codigo('null');
@@ -139,7 +143,7 @@ export function leerValorMongo(texto: string): Valor {
 
 export type Paso = { [clave: string]: Valor };
 
-const esPaso = (x: Valor): x is Paso =>
+export const esObjeto = (x: Valor): x is Paso =>
   typeof x === 'object' && !Array.isArray(x) && !(x instanceof Codigo);
 
 export function leerTuberia(texto: string): Paso[] {
@@ -148,7 +152,7 @@ export function leerTuberia(texto: string): Paso[] {
     throw new ErrorLectura(tr('Los pasos van en una lista, entre corchetes'), 0);
   }
   return leido.map((x) => {
-    const claves = esPaso(x) ? Object.keys(x) : [];
+    const claves = esObjeto(x) ? Object.keys(x) : [];
     if (claves.length !== 1 || !claves[0]?.startsWith('$')) {
       throw new ErrorLectura(tr('Cada paso lleva una sola operación, como { $match: { … } }'), 0);
     }
@@ -163,6 +167,30 @@ const CON_TIPO: Record<string, string> = {
   $numberInt: 'NumberInt',
   $numberDecimal: 'NumberDecimal',
 };
+
+const TIPO_DE = Object.fromEntries(Object.entries(CON_TIPO).map(([k, v]) => [v, k]));
+
+/** Lo contrario de `desdeJson`: un valor como JSON, para el driver. */
+export function aJson(x: Valor): unknown {
+  if (Array.isArray(x)) return x.map(aJson);
+  if (!(x instanceof Codigo)) {
+    return typeof x === 'object'
+      ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, aJson(v)]))
+      : x;
+  }
+  if (x.texto === 'null') return null;
+  const [, tipo = '', dentro = ''] = /^(\w+)\("?([^"]*)"?\)$/.exec(x.texto) ?? [];
+  const clave = TIPO_DE[tipo];
+  if (clave) return { [clave]: dentro };
+  const [, clase = '', base64 = ''] = /^BinData\((\d+), "([^"]*)"\)$/.exec(x.texto) ?? [];
+  if (clase) {
+    return { $binary: { base64, subType: Number(clase).toString(16).padStart(2, '0') } };
+  }
+  const [, pattern, options = ''] = /^\/(.*)\/([a-z]*)$/s.exec(x.texto) ?? [];
+  if (pattern !== undefined) return { $regularExpression: { pattern, options } };
+  // `1.0` es un número con decimales aunque no los tenga.
+  return /[.e]/i.test(x.texto) ? { $numberDouble: String(Number(x.texto)) } : Number(x.texto);
+}
 
 /** Un valor que llegó como JSON, con sus tipos propios aparte: `{"$numberLong": "5"}`. */
 export function desdeJson(x: unknown): Valor {

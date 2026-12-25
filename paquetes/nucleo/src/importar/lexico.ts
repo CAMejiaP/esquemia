@@ -266,6 +266,11 @@ export function* sentencias(
         if (otra) break;
       }
       const pieza = leerPieza(script, i, lexico, guardar);
+      if (pieza.hasta > tope && pieza.clase === 'palabra') {
+        // `END$$`: el delimitador va antes que la palabra, aunque `$` pueda ser parte de un nombre.
+        pieza.hasta = tope;
+        pieza.valor = pieza.valor.slice(0, tope - pieza.desde);
+      }
       if (delimitador === ';' && pieza.valor === ';' && pieza.clase === 'signo') {
         // Una rutina sigue hasta su separador o, si el motor no tiene uno, hasta su END.
         if (!rutina || (!lexico.separador && /^end$/i.test(anterior) && abiertos <= 0)) break;

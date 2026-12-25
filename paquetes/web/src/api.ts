@@ -16,7 +16,12 @@ export class ErrorPeticion extends Error {
 
 export type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export async function pedir<T = void>(metodo: Metodo, ruta: string, datos?: unknown): Promise<T> {
+export async function pedir<T = void>(
+  metodo: Metodo,
+  ruta: string,
+  datos?: unknown,
+  señal?: AbortSignal,
+): Promise<T> {
   if (EN_DEMO) {
     const { responder } = await import('./demo/api.ts');
     return (await responder(metodo, ruta, datos)) as T;
@@ -30,6 +35,7 @@ export async function pedir<T = void>(metodo: Metodo, ruta: string, datos?: unkn
         ...(datos !== undefined && { 'content-type': 'application/json' }),
       },
       ...(datos !== undefined && { body: JSON.stringify(datos) }),
+      ...(señal && { signal: señal }),
     });
   } catch {
     throw new ErrorPeticion(0, tr('No hay conexión con el servidor. Vuelve a intentarlo.'));

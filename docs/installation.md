@@ -8,6 +8,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 - [Configure](#configure)
 - [Sign in with Active Directory or OpenLDAP](#sign-in-with-active-directory-or-openldap)
 - [Connect to existing databases](#connect-to-existing-databases)
+- [Testing on other engines](#testing-on-other-engines)
 - [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
 - [Update](#update)
 - [Backups](#backups)
@@ -144,6 +145,35 @@ SERVIDORES_PERMITIDOS=db.example.com,10.0.0.0/24,*.internal.local:5432
 If you come from 1.4.0, your connections appear in each project as **without a project**: only you see them, and from there you move them to the one you want. The server list in Administration is no longer used. If you need it, copy it to `SERVIDORES_PERMITIDOS`: the server log shows it once at startup.
 
 Before you run a change script, make a copy of the database and try it there. Anything that deletes data is at the end, commented out.
+
+## Testing on other engines
+
+Views, functions, procedures and triggers can be tried from the editor, on a throwaway database with made-up data. PostgreSQL and SQLite run in the browser and need nothing. The others run in separate containers, which you turn on only if you want them:
+
+| Engine     | Name        | Memory, roughly | Limit  |
+| ---------- | ----------- | --------------- | ------ |
+| MySQL      | `mysql`     | 250 MB          | 1 GB   |
+| MariaDB    | `mariadb`   | 100 MB          | 512 MB |
+| SQL Server | `sqlserver` | 800 MB          | 2 GB   |
+| MongoDB    | `mongodb`   | 400 MB          | 1 GB   |
+| Oracle     | `oracle`    | 2 to 4 GB       | 5 GB   |
+
+Create a password with `openssl rand -hex 24` and write the ones you want in `.env`, separated by commas:
+
+```
+COMPOSE_PROFILES=mysql,mongodb
+CLAVE_DE_PRUEBAS=the password you got
+```
+
+Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn them off, take them out of the list and run `docker compose up -d --remove-orphans`.
+
+- **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
+- **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
+- **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.
+- **The password** is set the first time each engine is turned on. To change it, delete its volume first, which holds nothing of yours: `docker compose down` and `docker volume rm esquemia_pruebas-mysql`.
+- **SQL Server** only starts if you accept [its license](https://go.microsoft.com/fwlink/?linkid=857698) with `ACCEPT_EULA=Y` in `.env`. The Express edition is used.
+- **Oracle** uses the free [gvenzl/oracle-free](https://github.com/gvenzl/oci-oracle-free) image.
+- **Processors:** SQL Server only has an image for `amd64`. MongoDB needs AVX, and MySQL 8.4 an `x86-64-v2` processor: computers from before 2011 usually cannot run them.
 
 ## Open it to other machines over HTTPS
 

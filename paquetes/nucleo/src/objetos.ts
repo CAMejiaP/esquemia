@@ -122,7 +122,7 @@ function sinLineasVacias(texto: string, piezas: Pieza[], hasta: number): string 
 }
 
 /** El texto de un objeto sin blancos ni punto y coma al final, listo para cerrarlo. */
-function sinCierre(motor: MotorSql, sql: string): string {
+function sinCierre(motor: MotorSql, sql: string, conVacias: boolean): string {
   const texto = sql.replaceAll('\r\n', '\n').trim();
   let hasta = texto.length;
   try {
@@ -130,7 +130,7 @@ function sinCierre(motor: MotorSql, sql: string): string {
     // En Oracle, el de una rutina es una pieza más.
     const piezas = partesDe(motor, texto).flat();
     hasta = piezas.findLast((p) => p.valor !== ';' || p.clase !== 'signo')?.hasta ?? hasta;
-    if (motor === 'oracle') return sinLineasVacias(texto, piezas, hasta);
+    if (motor === 'oracle' && !conVacias) return sinLineasVacias(texto, piezas, hasta);
   } catch {
     return texto;
   }
@@ -139,8 +139,8 @@ function sinCierre(motor: MotorSql, sql: string): string {
 }
 
 /** El texto con el que se crea un objeto, tal como lo recibe el motor. Vacío si le falta algo. */
-export function sqlDe(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): string {
-  if (!o.armado) return sinCierre(motor, o.sql);
+export function sqlDe(motor: MotorSql, c: ContenidoDiagrama, o: Objeto, conVacias = false): string {
+  if (!o.armado) return sinCierre(motor, o.sql, conVacias);
   const consulta = consultaDe(motor, c, o.armado);
   // En Oracle el script no se deshace si falla a la mitad: así se puede volver a ejecutar.
   const crear = motor === 'oracle' ? 'CREATE OR REPLACE' : 'CREATE';
@@ -151,17 +151,25 @@ export function sqlDe(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): string 
 export const pasosEscritos = (c: ContenidoDiagrama, o: Objeto): string =>
   o.armado ? escribirValor(pasosDe(c, o.armado)) : o.sql;
 
-/** La orden de mongosh que crea una vista, o vacía si sus pasos no se pueden leer. */
-export function vistaMongo(c: ContenidoDiagrama, o: Objeto): string {
+/** De qué colección lee una vista de MongoDB y con qué pasos, o `null` si no se pueden leer. */
+export function vistaLeida(c: ContenidoDiagrama, o: Objeto) {
   const origen = c.tablas.find((t) => t.id === (o.armado?.tabla ?? o.coleccion));
-  if (!origen) return '';
+  if (!origen) return null;
   try {
     const pasos = o.armado ? pasosDe(c, o.armado) : leerTuberia(o.sql);
-    return `db.createView(${escribirTexto(o.nombre)}, ${escribirTexto(origen.nombre)}, ${escribirValor(pasos)});`;
+    return { coleccion: origen.nombre, pasos };
   } catch (e) {
-    if (e instanceof ErrorLectura) return '';
+    if (e instanceof ErrorLectura) return null;
     throw e;
   }
+}
+
+/** La orden de mongosh que crea una vista, o vacía si sus pasos no se pueden leer. */
+export function vistaMongo(c: ContenidoDiagrama, o: Objeto): string {
+  const leida = vistaLeida(c, o);
+  return leida
+    ? `db.createView(${escribirTexto(o.nombre)}, ${escribirTexto(leida.coleccion)}, ${escribirValor(leida.pasos)});`
+    : '';
 }
 
 const NOMBRES =

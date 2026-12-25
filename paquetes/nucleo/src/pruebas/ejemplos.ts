@@ -33,6 +33,9 @@ function deLaCondicion(t: Tabla, c: Campo): string[] {
   return [];
 }
 
+const COMPARACION =
+  /^\W*([\p{L}_][\p{L}\p{N}_$]*)\W{0,3}?\s*([<>])=?\s*\W?([\p{L}_][\p{L}\p{N}_$]*)\W*$/u;
+
 /** Tipos que solo se pueden escribir con una expresión del motor. */
 const EXPRESIONES: Partial<Record<Motor, Record<string, (n: number) => string>>> = {
   postgresql: {
@@ -60,7 +63,7 @@ EXPRESIONES.mysql = DE_MYSQL;
 EXPRESIONES.mariadb = DE_MYSQL;
 
 /** Un texto que diga algo: se entiende mejor un resultado con «Ana» que con «aaa». */
-function textoDe(nombre: string, tabla: string, n: number): string {
+export function textoDe(nombre: string, tabla: string, n: number): string {
   const persona = PERSONAS[(n - 1) % PERSONAS.length] ?? '';
   if (/correo|e-?mail/i.test(nombre)) {
     return `${persona
@@ -242,6 +245,21 @@ export class Ejemplos {
 
   /** La fila `n` que inventa Esquemia. Lo que la base numera sola no va. */
   inventada(t: Tabla, n: number): Fila {
+    const fila = this.#suelta(t, n);
+    // `hora_fin > hora_inicio`: al que va después le toca un valor más adelante.
+    for (const { expresion } of t.restricciones) {
+      const [, uno = '', signo, otro = ''] = COMPARACION.exec(expresion) ?? [];
+      const [a, b] = [uno, otro].map((x) =>
+        t.campos.find((y) => y.nombre.toLowerCase() === x.toLowerCase()),
+      );
+      const mayor = signo?.startsWith('>') ? a : b;
+      if (!a || !b || !mayor || typeof fila[mayor.id] !== 'string') continue;
+      fila[mayor.id] = valorDeEjemplo(this.#motor, t, mayor, n + 10);
+    }
+    return fila;
+  }
+
+  #suelta(t: Tabla, n: number): Fila {
     return Object.fromEntries(
       t.campos.flatMap((x) => {
         if (x.autoincremento || this.#loPoneElMotor(x)) return [];

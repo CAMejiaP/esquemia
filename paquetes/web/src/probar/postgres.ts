@@ -38,7 +38,10 @@ export async function abrirPostgres(): Promise<Sesion & { cerrar(): Promise<void
       try {
         const dadas = await base.exec(sql, {
           rowMode: 'array',
-          onNotice: ({ message }) => avisos.push(message ?? ''),
+          // Un ciclo puede decir lo mismo un millón de veces.
+          onNotice: ({ message }) => {
+            if (avisos.length < 1000) avisos.push(message ?? '');
+          },
         });
         return dadas
           .filter((x) => x.fields.length)

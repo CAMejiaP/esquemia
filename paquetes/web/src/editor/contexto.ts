@@ -15,6 +15,8 @@ export interface Seleccion {
 export const NADA: Seleccion = { nodos: [], relacion: null };
 
 export interface Editor {
+  /** El id del diagrama. */
+  id: number;
   motor: Motor;
   /** El lienzo se recorre, pero tampoco se elige nada. */
   vistaPrevia?: boolean;

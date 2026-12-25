@@ -411,6 +411,7 @@ function Contenido({ diagrama, recargar }: Props) {
   const vacio = esVacio(contenido);
 
   const editor: TipoEditor = {
+    id: diagrama.id,
     motor,
     contenido,
     soloVer,

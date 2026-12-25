@@ -201,3 +201,16 @@ test('SQLite se prueba en el navegador', async ({ page }) => {
   await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
   await expect(panel.getByRole('row')).toContainText(['nombre', 'producto 2', 'producto 3']);
 });
+
+test('sin un motor de pruebas encendido, dice qué falta', async ({ page }) => {
+  await abrir(page, 'probar-mysql@x.com', 'MySQL');
+  await importar(page, 'CREATE VIEW caros AS SELECT nombre FROM producto;');
+  await vista(page, 'caros').dblclick();
+  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
+  await expect(dialogo(page)).toContainText('hace falta un MySQL aparte');
+  await expect(dialogo(page).getByRole('link', { name: 'Cómo encenderlo' })).toHaveAttribute(
+    'href',
+    /instalacion\.md#probar-en-otros-motores$/,
+  );
+  await expect(dialogo(page).getByRole('button', { name: 'Ejecutar' })).toHaveCount(0);
+});

@@ -8,6 +8,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 - [Configurar](#configurar)
 - [Entrar con Active Directory u OpenLDAP](#entrar-con-active-directory-u-openldap)
 - [Conectarse a bases que ya existen](#conectarse-a-bases-que-ya-existen)
+- [Probar en otros motores](#probar-en-otros-motores)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
 - [Actualizar](#actualizar)
 - [Copias de seguridad](#copias-de-seguridad)
@@ -144,6 +145,35 @@ SERVIDORES_PERMITIDOS=db.ejemplo.com,10.0.0.0/24,*.interno.local:5432
 Si vienes de la 1.4.0, tus conexiones salen en cada proyecto como **sin proyecto**: solo las ves tú, y desde ahí las pasas al que quieras. La lista de servidores de Administración ya no se usa. Si la necesitas, cópiala en `SERVIDORES_PERMITIDOS`: al arrancar, el registro del servidor la muestra una vez.
 
 Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en ella. Lo que borra datos va al final, comentado.
+
+## Probar en otros motores
+
+Las vistas, funciones, procedimientos y triggers se pueden probar desde el editor, en una base de usar y tirar con datos inventados. PostgreSQL y SQLite corren en el navegador y no necesitan nada. Los demás corren en contenedores aparte, que enciendes solo si los vas a usar:
+
+| Motor      | Nombre      | Memoria, más o menos | Límite |
+| ---------- | ----------- | -------------------- | ------ |
+| MySQL      | `mysql`     | 250 MB               | 1 GB   |
+| MariaDB    | `mariadb`   | 100 MB               | 512 MB |
+| SQL Server | `sqlserver` | 800 MB               | 2 GB   |
+| MongoDB    | `mongodb`   | 400 MB               | 1 GB   |
+| Oracle     | `oracle`    | 2 a 4 GB             | 5 GB   |
+
+Crea una clave con `openssl rand -hex 24` y escribe en `.env` los que quieras, separados por comas:
+
+```
+COMPOSE_PROFILES=mysql,mongodb
+CLAVE_DE_PRUEBAS=la clave que salió
+```
+
+Después ejecuta `docker compose up -d`. La primera vez tardan un momento en estar listos. Para apagarlos, quítalos de la lista y ejecuta `docker compose up -d --remove-orphans`.
+
+- **Prueban** el dueño del proyecto y los editores. Los lectores ven el código, pero no lo ejecutan.
+- **Cada prueba** tiene su propia base y su propia cuenta, que no llega a ninguna otra, y las dos se borran al terminar. Lo que tarde más de 10 segundos se corta.
+- **Nunca se usan tus bases.** Las conexiones de tus proyectos no sirven para probar, y los contenedores de prueba están en una red sin salida y sin puertos publicados. Si Esquemia encuentra en ellos una base que no creó, no prueba ahí.
+- **La clave** se fija la primera vez que se enciende cada motor. Para cambiarla, borra antes su volumen, que no guarda nada tuyo: `docker compose down` y `docker volume rm esquemia_pruebas-mysql`.
+- **SQL Server** solo arranca si aceptas [su licencia](https://go.microsoft.com/fwlink/?linkid=857698) con `ACCEPT_EULA=Y` en `.env`. Se usa la edición Express.
+- **Oracle** usa la imagen gratuita de [gvenzl/oracle-free](https://github.com/gvenzl/oci-oracle-free).
+- **Procesadores:** SQL Server solo tiene imagen para `amd64`. MongoDB necesita AVX, y MySQL 8.4 un procesador `x86-64-v2`: los equipos de antes de 2011 no suelen poder con ellos.
 
 ## Abrirla a otros equipos con HTTPS
 

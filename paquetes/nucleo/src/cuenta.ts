@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Frase, mensaje } from './idioma.ts';
+import type { Motor } from './motor.ts';
 
 const texto = (falta: Frase, maximo: number) =>
   z
@@ -98,6 +99,8 @@ export interface EstadoSesion {
   hayCuentas: boolean;
   hayServidorCorreo: boolean;
   hayDirectorio: boolean;
+  /** En cuáles se pueden probar los objetos, además de los que corren en el navegador. */
+  motoresDePrueba: Motor[];
 }
 
 export interface CuentaAdministrada extends Usuario {
