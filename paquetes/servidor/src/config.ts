@@ -1,6 +1,7 @@
 import { tr } from '@esquemia/nucleo';
 import { FilterParser } from 'ldapts';
 import type { ConfigLdap } from './directorio.ts';
+import { leerEntrada } from './permitidos.ts';
 
 export interface Config {
   puerto: number;
@@ -11,6 +12,8 @@ export interface Config {
   ldap: ConfigLdap | null;
   /** Detrás de un proxy inverso, la IP real llega en `X-Forwarded-For`. */
   confiarProxy: boolean;
+  /** Los únicos a los que se puede conectar para leer una base. Vacía, no limita. */
+  servidoresPermitidos: string[];
 }
 
 const esSi = (valor: string | undefined) => /^(s[ií]|yes)$/i.test(valor?.trim() ?? '');
@@ -52,10 +55,26 @@ function leerLdap(entorno: NodeJS.ProcessEnv): ConfigLdap | null {
     usuario,
     clave,
     grupoAdmin: leer('LDAP_GRUPO_ADMIN'),
+    grupoConexiones: leer('LDAP_GRUPO_CONEXIONES'),
     filtro,
     ca,
     sinCifrar: esSi(entorno.LDAP_SIN_CIFRAR),
   };
+}
+
+function leerServidores(texto: string | undefined): string[] {
+  const servidores = (texto ?? '').split(/[\s,]+/).filter(Boolean);
+  // Con una entrada mal escrita, la lista permitiría menos de lo que parece.
+  const mala = servidores.find((s) => !leerEntrada(s));
+  if (mala) {
+    throw new Error(
+      tr(
+        'SERVIDORES_PERMITIDOS: «{servidor}» no es un servidor, como db.ejemplo.com o 10.0.0.0/24.',
+        { servidor: mala },
+      ),
+    );
+  }
+  return servidores;
 }
 
 export function leerConfig(entorno: NodeJS.ProcessEnv): Config {
@@ -77,5 +96,6 @@ export function leerConfig(entorno: NodeJS.ProcessEnv): Config {
     smtp: smtpUrl && remitente ? { url: smtpUrl, remitente } : null,
     ldap: leerLdap(entorno),
     confiarProxy: esSi(entorno.CONFIAR_PROXY),
+    servidoresPermitidos: leerServidores(entorno.SERVIDORES_PERMITIDOS),
   };
 }

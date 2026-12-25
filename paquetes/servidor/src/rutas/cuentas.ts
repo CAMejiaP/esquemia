@@ -183,6 +183,7 @@ export function rutasCuentas(
           'usuario.id',
           'usuario.correo_verificado',
           'usuario.es_administrador',
+          'usuario.conecta_bases',
           'usuario.ldap_id',
         ])
         .where('usuario.correo', '=', datos.correo)
@@ -194,6 +195,7 @@ export function rutasCuentas(
         const enUso =
           existente.correo_verificado ||
           existente.es_administrador ||
+          existente.conecta_bases ||
           existente.ldap_id !== null ||
           (await tieneProyectos(tx, existente.id));
         if (!verificar || enUso) {

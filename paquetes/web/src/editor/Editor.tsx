@@ -61,6 +61,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Link } from 'react-router';
 import { EN_DEMO } from '../api.ts';
 import { Marca } from '../componentes/Marca.tsx';
+import { olvidarLectura, verLectura } from '../conexiones/lectura.ts';
 import { BaseReal } from './BaseReal.tsx';
 import { Buscador } from './Buscador.tsx';
 import { Comienzo } from './Comienzo.tsx';
@@ -143,7 +144,11 @@ function Contenido({ diagrama, recargar }: Props) {
   const [conImagen, setConImagen] = useState(false);
   const [conHistorial, setConHistorial] = useState(false);
   const [importando, setImportando] = useState(false);
-  const [leyendo, setLeyendo] = useState(false);
+  const [recien] = useState(() => verLectura(diagrama.id));
+  const [leyendo, setLeyendo] = useState(!!recien);
+  useEffect(() => {
+    olvidarLectura(diagrama.id);
+  }, [diagrama.id]);
   const lectura = useFoto(diagrama.id);
   const [modo, setModo] = useState<ModoScript>('todo');
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
@@ -673,7 +678,8 @@ function Contenido({ diagrama, recargar }: Props) {
       )}
       {leyendo && (
         <BaseReal
-          diagrama={diagrama.id}
+          diagrama={diagrama}
+          recien={contenido.tablas.length ? null : recien}
           lectura={lectura}
           cerrar={() => setLeyendo(false)}
           importar={() => {

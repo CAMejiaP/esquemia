@@ -1,4 +1,4 @@
-import type { Ajustes, AjustesConexiones } from '@esquemia/nucleo';
+import type { Ajustes } from '@esquemia/nucleo';
 import type { Base } from './base.ts';
 
 const INICIALES: Ajustes = { registroAbierto: true, verificarCorreo: true };
@@ -13,37 +13,23 @@ export async function leerAjustes(base: Base): Promise<Ajustes> {
   return { ...INICIALES, ...guardados };
 }
 
-const guardar = (base: Base, valores: Record<string, string>) =>
-  base
+export async function guardarAjustes(base: Base, ajustes: Ajustes) {
+  await base
     .insertInto('ajuste')
-    .values(Object.entries(valores).map(([clave, valor]) => ({ clave, valor })))
+    .values(Object.entries(ajustes).map(([clave, v]) => ({ clave, valor: v ? 'si' : 'no' })))
     .onConflict((c) => c.column('clave').doUpdateSet((e) => ({ valor: e.ref('excluded.valor') })))
     .execute();
-
-export async function guardarAjustes(base: Base, ajustes: Ajustes) {
-  await guardar(
-    base,
-    Object.fromEntries(Object.entries(ajustes).map(([clave, v]) => [clave, v ? 'si' : 'no'])),
-  );
 }
 
-/** Apagadas hasta que quien administra las active y diga a qué servidores. */
-export async function leerAjustesConexiones(base: Base): Promise<AjustesConexiones> {
+/**
+ * Hasta la 1.4.0, los servidores permitidos se escribían en Administración. Devuelve esa lista una
+ * sola vez, para avisar que ya no se usa.
+ */
+export async function sacarListaVieja(base: Base): Promise<string[]> {
   const filas = await base
-    .selectFrom('ajuste')
-    .selectAll()
+    .deleteFrom('ajuste')
     .where('clave', 'in', ['conexiones', 'servidores'])
+    .returningAll()
     .execute();
-  const valor = (clave: string) => filas.find((f) => f.clave === clave)?.valor;
-  return {
-    activas: valor('conexiones') === 'si',
-    servidores: JSON.parse(valor('servidores') ?? '[]'),
-  };
-}
-
-export async function guardarAjustesConexiones(base: Base, a: AjustesConexiones) {
-  await guardar(base, {
-    conexiones: a.activas ? 'si' : 'no',
-    servidores: JSON.stringify(a.servidores),
-  });
+  return JSON.parse(filas.find((f) => f.clave === 'servidores')?.valor ?? '[]');
 }

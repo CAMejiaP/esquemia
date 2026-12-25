@@ -24,6 +24,8 @@ export interface Tablas {
     es_administrador: Generated<number>;
     ldap_id: Generated<string | null>;
     ldap_administra: Generated<number>;
+    conecta_bases: Generated<number>;
+    ldap_conecta: Generated<number>;
     fecha_creacion: string;
   };
   sesion: {
@@ -75,7 +77,10 @@ export interface Tablas {
   };
   conexion: {
     id: Generated<number>;
-    usuario_id: number;
+    /** `null` en las de antes de la 1.4.1, que eran de cada persona. */
+    proyecto_id: number | null;
+    /** Quien la creó. `null` si ya no tiene cuenta. */
+    usuario_id: number | null;
     nombre: string;
     motor: MotorConConexion;
     servidor: string;

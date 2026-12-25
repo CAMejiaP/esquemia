@@ -402,8 +402,6 @@ export const web = {
   'Crea un enlace para que elija otra contraseña':
     'Creates a link for them to choose another password',
   'Enlace de contraseña': 'Password link',
-  'Quitar administración': 'Remove admin',
-  'Dar administración': 'Make admin',
   'Enlace para {nombre}': 'Link for {nombre}',
   'Entrégalo solo a esa persona: permite elegir otra contraseña. Sirve una vez y vence en 24 horas.':
     'Give it only to that person: it lets them choose another password. It works once and expires in 24 hours.',

@@ -1,0 +1,168 @@
+import {
+  crearMiniatura,
+  type Frase,
+  type ListaConexiones,
+  MOTORES,
+  type Motor,
+  PLANTILLAS,
+  type Proyecto,
+  tr,
+} from '@esquemia/nucleo';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { EN_DEMO, pedir } from '../api.ts';
+import { Dialogo } from '../componentes/Dialogo.tsx';
+import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
+import { Miniatura } from '../componentes/Miniatura.tsx';
+import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
+import { pasarLectura } from '../conexiones/lectura.ts';
+import { useDatos } from '../useDatos.ts';
+
+const DESCRIPCION: Record<Motor, Frase> = {
+  mysql: 'Tablas, relaciones y script .sql',
+  mariadb: 'Tablas, UUID, IP y script .sql',
+  postgresql: 'Tablas, listas, jsonb y script .sql',
+  sqlserver: 'Tablas, IDENTITY, índices con filtro y script .sql',
+  oracle: 'NUMBER, VARCHAR2, IDENTITY y script .sql',
+  sqlite: 'Una base en un solo archivo, y script .sql',
+  mongodb: 'Colecciones, validaciones y script para mongosh',
+};
+
+interface Props {
+  proyecto: Proyecto;
+  /** Para empezar desde esta base del proyecto. */
+  conexion: number | undefined;
+  cerrar: () => void;
+}
+
+export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
+  const [motor, setMotor] = useState<Motor>('mysql');
+  const [nombre, setNombre] = useState('');
+  const [desdeBase, setDesdeBase] = useState(conexion !== undefined);
+  const navegar = useNavigate();
+  const crear = async (campos: object) => {
+    const { id } = await pedir<{ id: number }>(
+      'POST',
+      `/proyectos/${proyecto.id}/diagramas`,
+      campos,
+    );
+    return id;
+  };
+
+  const campoNombre = (
+    <Campo
+      name="nombre"
+      etiqueta={tr('Nombre')}
+      placeholder={desdeBase ? tr('El de la conexión') : tr('Ventas')}
+      value={nombre}
+      onChange={(e) => setNombre(e.target.value)}
+      maxLength={100}
+      autoFocus
+    />
+  );
+
+  return (
+    <Dialogo titulo={tr('Nuevo diagrama')} ancho cerrar={cerrar}>
+      {!EN_DEMO && <Origen proyecto={proyecto.id} desdeBase={desdeBase} cambiar={setDesdeBase} />}
+      {desdeBase ? (
+        <>
+          {campoNombre}
+          <ElegirConexion
+            proyecto={proyecto.id}
+            esDueno={proyecto.rol === 'dueno'}
+            inicial={conexion}
+            cerrar={cerrar}
+            alLeer={async (lectura, c) => {
+              const id = await crear({ nombre: nombre.trim() || c.nombre, motor: c.motor });
+              pasarLectura(id, { lectura, origen: c.nombre });
+              navegar(`/diagramas/${id}`);
+            }}
+          />
+        </>
+      ) : (
+        <Formulario
+          boton={tr('Crear diagrama')}
+          cancelar={cerrar}
+          enviar={async (campos) => {
+            navegar(`/diagramas/${await crear(campos)}`);
+          }}
+        >
+          {campoNombre}
+          <fieldset className="motores">
+            <legend>
+              {tr('Motor')} <small>{tr('No se puede cambiar después')}</small>
+            </legend>
+            {MOTORES.map((m) => (
+              <label key={m.id}>
+                <input
+                  type="radio"
+                  name="motor"
+                  value={m.id}
+                  checked={motor === m.id}
+                  onChange={() => setMotor(m.id)}
+                />
+                <IconoMotor motor={m.id} />
+                <strong>{m.nombre}</strong>
+              </label>
+            ))}
+            <small aria-live="polite">{tr(DESCRIPCION[motor])}</small>
+          </fieldset>
+          <Plantillas key={motor} motor={motor} />
+        </Formulario>
+      )}
+    </Dialogo>
+  );
+}
+
+interface PropsOrigen {
+  proyecto: number;
+  desdeBase: boolean;
+  cambiar: (desdeBase: boolean) => void;
+}
+
+/** Solo se pregunta si hay alguna base, o si se puede agregar una. */
+function Origen({ proyecto, desdeBase, cambiar }: PropsOrigen) {
+  const { datos } = useDatos<ListaConexiones>(`/proyectos/${proyecto}/conexiones`);
+  if (!datos || (datos.puede !== 'crear' && !datos.conexiones.length)) return null;
+  return (
+    <fieldset className="origen">
+      <legend className="oculto">{tr('Cómo empezar')}</legend>
+      <label className="opcion">
+        <input type="radio" name="origen" checked={!desdeBase} onChange={() => cambiar(false)} />
+        {tr('En blanco o con un ejemplo')}
+      </label>
+      <label className="opcion">
+        <input type="radio" name="origen" checked={desdeBase} onChange={() => cambiar(true)} />
+        {tr('Desde una base que ya existe')}
+      </label>
+    </fieldset>
+  );
+}
+
+function Plantillas({ motor }: { motor: Motor }) {
+  const opciones = useMemo(
+    () => [
+      { id: '', nombre: tr('En blanco'), descripcion: tr('Un lienzo vacío'), miniatura: null },
+      ...PLANTILLAS.filter((p) => p.motor === motor).map((p) => ({
+        ...p,
+        nombre: tr(p.nombre),
+        descripcion: tr(p.descripcion),
+        miniatura: crearMiniatura(p.crear()),
+      })),
+    ],
+    [motor],
+  );
+  return (
+    <fieldset className="plantillas">
+      <legend>{tr('Empezar con')}</legend>
+      {opciones.map((p) => (
+        <label key={p.id} title={p.descripcion}>
+          <input type="radio" name="plantilla" value={p.id} defaultChecked={!p.id} />
+          <Miniatura datos={p.miniatura} />
+          <span>{p.nombre}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}

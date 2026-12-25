@@ -49,6 +49,8 @@ export interface Contexto {
   directorio: Directorio | null;
   urlPublica: string | null;
   llavero: Llavero;
+  /** Vacía, no limita. */
+  servidoresPermitidos: string[];
 }
 
 export interface OpcionesApp {
@@ -57,6 +59,7 @@ export interface OpcionesApp {
   enviar?: Enviar | null;
   directorio?: Directorio | null;
   urlPublica?: string | null;
+  servidoresPermitidos?: string[];
   fastify?: FastifyServerOptions;
 }
 
@@ -94,6 +97,7 @@ export function crearApp({
   enviar = null,
   directorio = null,
   urlPublica = null,
+  servidoresPermitidos = [],
   fastify = {},
 }: OpcionesApp) {
   const app = Fastify(fastify);
@@ -103,6 +107,7 @@ export function crearApp({
     enviar,
     directorio,
     urlPublica,
+    servidoresPermitidos,
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
   };
 

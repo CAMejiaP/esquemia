@@ -1,4 +1,5 @@
 import {
+  type Diagrama,
   type FotoBase,
   fotoDe,
   type Lectura,
@@ -12,14 +13,17 @@ import { FileUp } from 'lucide-react';
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { EN_DEMO } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
+import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
+import type { RecienLeida } from '../conexiones/lectura.ts';
 import { momento } from '../fecha.ts';
 import { Comparar } from './Comparar.tsx';
 import { useEditor } from './contexto.ts';
-import { ElegirConexion } from './ElegirConexion.tsx';
 import type { Lectura as LecturaGuardada } from './useFoto.ts';
 
 interface Props {
-  diagrama: number;
+  diagrama: Diagrama;
+  /** Lo que se leyó para crear este diagrama, si se acaba de crear así. */
+  recien: RecienLeida | null;
   lectura: LecturaGuardada;
   cerrar: () => void;
   importar: () => void;
@@ -27,10 +31,19 @@ interface Props {
 }
 
 /** Leer una base que ya existe, compararla con el diagrama y elegir qué dibujar. */
-export function BaseReal({ diagrama, lectura, cerrar, importar, terminar }: Props) {
+export function BaseReal({ diagrama, recien, lectura, cerrar, importar, terminar }: Props) {
   const { motor, contenido } = useEditor();
-  const [leida, setLeida] = useState<FotoBase | null>(null);
-  const [fallo, setFallo] = useState('');
+  const [inicial] = useState((): { leida: FotoBase | null; fallo: string } => {
+    try {
+      const { lectura, origen } = recien ?? {};
+      const leida = lectura && origen ? fotoDe(motor, lectura, origen, contenido, null) : null;
+      return { leida, fallo: '' };
+    } catch (e) {
+      return { leida: null, fallo: (e as Error).message };
+    }
+  });
+  const [leida, setLeida] = useState(inicial.leida);
+  const [fallo, setFallo] = useState(inicial.fallo);
   const { foto: anterior, cargar } = lectura;
 
   // Lo que se leyó antes dice qué cambió desde entonces, y de qué lado.
@@ -80,7 +93,13 @@ export function BaseReal({ diagrama, lectura, cerrar, importar, terminar }: Prop
           ) : (
             seConecta(motor) &&
             anterior !== undefined && (
-              <ElegirConexion motor={motor} diagrama={diagrama} alLeer={alLeer} cerrar={cerrar} />
+              <ElegirConexion
+                proyecto={diagrama.proyecto.id}
+                esDueno={diagrama.rol === 'dueno'}
+                motor={motor}
+                alLeer={(cruda, { nombre }) => alLeer(cruda, nombre)}
+                cerrar={cerrar}
+              />
             )
           )}
           {anterior && (
