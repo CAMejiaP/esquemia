@@ -378,7 +378,80 @@ function hallados(motor: MotorSql, a: ContenidoDiagrama): [string, Cambio][] {
         condicion(mas(a, 'ped', 'x'), 'NOT (cantidad < 0 OR cantidad = 7)'),
       ],
     ],
+    ...devueltos(motor, a, mas, condicion),
   ];
+}
+
+type Mas = (
+  c: ContenidoDiagrama,
+  t: string,
+  nombre: string,
+  d?: Partial<Campo>,
+) => ContenidoDiagrama;
+
+/** Lo que cada motor devuelve distinto de como se escribió, junto con otro cambio en su tabla. */
+function devueltos(
+  motor: MotorSql,
+  a: ContenidoDiagrama,
+  mas: Mas,
+  condicion: (c: ContenidoDiagrama, expresion: string) => ContenidoDiagrama,
+): [string, Cambio][] {
+  const yOtro = (c: ContenidoDiagrama): Cambio => [c, mas(c, 'ped', 'otro')];
+  const conEspacio = { tipo: 'CHAR', parametros: '5', porDefecto: "'a '" };
+  const conLetra = (tipo: string) =>
+    yOtro(condicion(mas(a, 'ped', 'letra', { tipo, parametros: '1' }), "letra IN ('a', 'b')"));
+  const deMysql: [string, Cambio][] = [
+    ['CHAR con un espacio al final', yOtro(mas(a, 'ped', 'letra', conEspacio))],
+    [
+      'fecha obligatoria sin valor',
+      yOtro(mas(a, 'ped', 'visto', { tipo: 'TIMESTAMP', nulo: false })),
+    ],
+  ];
+  switch (motor) {
+    case 'mysql':
+      return deMysql;
+    case 'mariadb':
+      return [
+        ...deMysql,
+        [
+          'LONGTEXT que solo admite JSON',
+          yOtro(condicion(mas(a, 'ped', 'datos', { tipo: 'LONGTEXT' }), 'json_valid(datos)')),
+        ],
+      ];
+    case 'postgresql':
+      return [
+        [
+          'jsonb con números y claves en otro orden',
+          yOtro(
+            mas(a, 'ped', 'datos', {
+              tipo: 'jsonb',
+              porDefecto: '{"bb": 1e3, "a": [1, {}, "1e3"]}',
+            }),
+          ),
+        ],
+      ];
+    case 'oracle': {
+      const texto = mas(a, 'ped', 'detalle', { tipo: 'CLOB' });
+      const numero = mas(a, 'ped', 'detalle', { tipo: 'NUMBER' });
+      const siNo = mas(a, 'ped', 'pagado', { tipo: 'NUMBER', parametros: '1' });
+      return [
+        ['letra con sus valores', conLetra('VARCHAR2')],
+        ['número que solo es 0 o 1', yOtro(condicion(siNo, 'pagado IN (0, 1)'))],
+        ['CLOB que deja de ser obligatorio', [condicion(texto, 'detalle IS NOT NULL'), texto]],
+        ['número que deja de ser obligatorio', [condicion(numero, 'detalle IS NOT NULL'), numero]],
+      ];
+    }
+    case 'sqlserver':
+      return [
+        ['letra con sus valores', conLetra('nvarchar')],
+        [
+          'texto que solo admite JSON',
+          yOtro(condicion(mas(a, 'ped', 'datos', { tipo: 'nvarchar' }), 'ISJSON(datos) = 1')),
+        ],
+      ];
+    default:
+      return [];
+  }
 }
 
 /** Entre dos diagramas que no tienen nada que ver: se empareja lo que se llame igual. */

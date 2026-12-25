@@ -50,6 +50,7 @@ export function fotoDe(
     esquema: lectura.esquema,
     ...(lectura.tablasEnMinusculas && { tablasEnMinusculas: true }),
     ...(lectura.sinCondiciones && { sinCondiciones: true }),
+    ...(lectura.fechasSolas && { fechasSolas: true }),
     ...(lectura.sinRutinas && { sinRutinas: true }),
     fecha: new Date().toISOString(),
   };

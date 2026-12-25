@@ -106,6 +106,14 @@ export function defectoCanonico(motor: MotorSql, c: Campo): string {
   if (/^(bytea|varbinary|raw|blob)$/i.test(c.tipo) && /^('\\x|0x|hextoraw)/i.test(sql)) {
     return sql.toLowerCase();
   }
+  if (c.tipo === 'jsonb' && sinCitar !== undefined) {
+    const json = jsonCanonico(sinCitar);
+    if (json !== null) return json;
+  }
+  // Un CHAR no guarda los espacios del final.
+  if (c.tipo === 'CHAR' && sinCitar !== undefined && /^(mysql|mariadb)$/.test(motor)) {
+    return `'${sinCitar.replace(/ +$/, '')}'`;
+  }
   if (c.tipo === 'interval' && sinCitar !== undefined) return intervaloCanonico(sinCitar);
   if (/^bit/i.test(c.tipo) && /^b'[01]+'$/i.test(sql)) {
     return motor === 'postgresql' ? sql.toLowerCase() : sql.replace(/^b'0*(?=[01])|'$/gi, '');
@@ -180,6 +188,26 @@ function bytesCanonicos(motor: MotorSql, tipo: string, sql: string): string | nu
   }
   if (hexa === undefined) return null;
   return `bytes:${/^binary$/i.test(tipo) ? hexa.replace(/(00)+$/, '') : hexa}`;
+}
+
+/** PostgreSQL ordena las claves de un jsonb, quita las repetidas y escribe los números completos. */
+function jsonCanonico(texto: string): string | null {
+  const ordenar = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(ordenar);
+    if (!x || typeof x !== 'object') return x;
+    const pares = Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1));
+    return Object.fromEntries(pares.map(([clave, valor]) => [clave, ordenar(valor)]));
+  };
+  try {
+    JSON.parse(texto);
+    // Los números van como texto: uno grande perdería cifras.
+    const conNumeros = texto.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi, (x) =>
+      x.startsWith('"') ? x : `"\\u0000${numeroCanonico(x)}"`,
+    );
+    return JSON.stringify(ordenar(JSON.parse(conNumeros)));
+  } catch {
+    return null;
+  }
 }
 
 const SEGUNDOS: Record<string, number> = {

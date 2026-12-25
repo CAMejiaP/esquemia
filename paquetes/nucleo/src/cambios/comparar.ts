@@ -1,5 +1,5 @@
 import type { Campo, ContenidoDiagrama, Objeto, Tabla } from '../diagrama.ts';
-import { comoLista } from '../importar/comun.ts';
+import { sinCondicionesDeTipo } from '../importar/sql.ts';
 import { reglasCampo } from '../mongo.ts';
 import type { Motor } from '../motor.ts';
 import { opcionesColeccion } from '../operaciones-mongo.ts';
@@ -11,7 +11,7 @@ import {
   guardaComentarios,
   tipoCanonico,
 } from './campos.ts';
-import type { FotoBase } from './foto.ts';
+import { type FotoBase, nombresReales } from './foto.ts';
 import { mismoObjeto } from './huella.ts';
 import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
 
@@ -74,11 +74,19 @@ export function mismoNombre(motor: Motor, a: string, b: string): boolean {
   return motor === 'oracle' ? guardadoOracle(a) === guardadoOracle(b) : a === b;
 }
 
+/** Un MySQL viejo le puso la fecha actual sin que el diagrama la pidiera, y no se le puede quitar. */
+const fechaSola = (antes: Campo, despues: Campo) =>
+  despues.tipo === 'TIMESTAMP' &&
+  !despues.nulo &&
+  !despues.porDefecto?.trim() &&
+  /^CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP$/i.test(antes.porDefecto ?? '');
+
 function compararCampo(
   motor: Motor,
   antes: Campo,
   despues: Campo,
   [vieja, nueva]: [Tabla, Tabla],
+  fechasSolas: boolean | undefined,
 ): CambioCampo | null {
   const comentario =
     guardaComentarios(motor) &&
@@ -105,14 +113,34 @@ function compararCampo(
           nulo: antes.nulo !== despues.nulo,
           // Al cambiar el tipo, el mismo valor se puede escribir de otra forma.
           defecto:
-            defectoCanonico(motor, antes) !== defectoCanonico(motor, despues) ||
-            (tipoCanonico(motor, antes) !== tipoCanonico(motor, despues) &&
-              defectoDe(motor, antes) !== defectoDe(motor, despues)),
+            !(fechasSolas && fechaSola(antes, despues)) &&
+            (defectoCanonico(motor, antes) !== defectoCanonico(motor, despues) ||
+              (tipoCanonico(motor, antes) !== tipoCanonico(motor, despues) &&
+                defectoDe(motor, antes) !== defectoDe(motor, despues))),
           autoincremento: antes.autoincremento !== despues.autoincremento,
           comentario,
         };
   const { tipo, nulo, defecto, autoincremento } = cambio;
   return cambio.nombre || tipo || nulo || defecto || autoincremento || comentario ? cambio : null;
+}
+
+/** Los índices de la base, según qué son y sus campos. Uno puede tener varios nombres. */
+type IndicesLeidos = Map<string, { llave: string; real: string }[]>;
+
+function indicesLeidos({ contenido, reales }: FotoBase): IndicesLeidos {
+  const camposDe = new Map(
+    contenido.relaciones.map((r) => [r.id, r.pares.map((p) => p.origen).join()]),
+  );
+  const leidos: IndicesLeidos = new Map();
+  for (const [cual, real] of Object.entries(reales.nombres)) {
+    const [llave = '', prefijo, id = ''] = /^(uq|ix):([^#]+)/.exec(cual) ?? [];
+    if (!prefijo) continue;
+    const campos = prefijo === 'uq' ? id : camposDe.get(id);
+    if (campos === undefined) continue;
+    const clave = `${prefijo === 'uq' ? 'unico' : 'indice'} ${campos}`;
+    leidos.set(clave, [...(leidos.get(clave) ?? []), { llave, real }]);
+  }
+  return leidos;
 }
 
 /** Empareja las partes de una tabla: primero por su llave, y luego por lo que hacen. */
@@ -122,20 +150,19 @@ function compararPiezas(
   despues: Pieza[],
   faltan: Pieza[],
   foto: FotoBase,
+  leidos: IndicesLeidos,
 ): Pick<CambioTabla, 'quitar' | 'poner' | 'renombrar' | 'iguales'> {
   const quitar = new Set(antes);
   const poner = new Set(despues);
-  const camposDe = (relacion: string) =>
-    foto.contenido.relaciones.find((r) => r.id === relacion)?.pares.map((p) => p.origen);
   const renombrar: CambioTabla['renombrar'] = [];
   const iguales: CambioTabla['iguales'] = [];
   const nombreReal = (p: Pieza) => foto.reales.nombres[p.llave] ?? p.nombre;
   const igualar = (vieja: Pieza, nueva: Pieza) => {
     const real = nombreReal(vieja);
     // Los índices cambian de nombre sin volver a crearse, salvo en MongoDB. Una condición tampoco.
-    const repetido = Object.entries(foto.reales.nombres).some(
-      ([llave, x]) => llave.startsWith(`${vieja.llave}#`) && mismoNombre(motor, x, nueva.nombre),
-    );
+    const repetido = nombresReales(foto.reales, vieja.llave)
+      .slice(1)
+      .some((x) => mismoNombre(motor, x, nueva.nombre));
     const otro = nueva.nombre && real && !repetido && !mismoNombre(motor, real, nueva.nombre);
     if (otro && (nueva.clase === 'check' || motor === 'mongodb')) return;
     if (otro) renombrar.push({ pieza: vieja, real, nombre: nueva.nombre });
@@ -160,23 +187,14 @@ function compararPiezas(
   buscar((v, n) => !!n.nombre && nombreReal(v) === n.nombre);
   buscar(() => true);
   // Al leer, un índice que repite otro se junta con él: solo queda su nombre, y con eso se sabe que está.
-  const { nombres } = foto.reales;
   const seVan = new Set([...quitar].map((p) => p.llave));
-  for (const nueva of [...poner]) {
-    if (motor === 'mongodb' || !/^(unico|indice)$/.test(nueva.clase)) continue;
-    const esta = Object.entries(nombres).some(([llave, real]) => {
-      if (seVan.has(llave.split('#')[0] ?? '')) return false;
-      const [, prefijo, id] = /^(uq|ix):([^#]+)/.exec(llave) ?? [];
-      const suyos =
-        prefijo === 'uq'
-          ? nueva.clase === 'unico' && [id]
-          : nueva.clase === 'indice' && camposDe(id ?? '');
-      return (
-        suyos &&
-        suyos.join() === nueva.campos.join() &&
-        (!nueva.nombre || mismoNombre(motor, real, nueva.nombre))
+  for (const nueva of motor === 'mongodb' ? [] : [...poner]) {
+    const esta = leidos
+      .get(`${nueva.clase} ${nueva.campos.join()}`)
+      ?.some(
+        ({ llave, real }) =>
+          !seVan.has(llave) && (!nueva.nombre || mismoNombre(motor, real, nueva.nombre)),
       );
-    });
     if (esta) poner.delete(nueva);
   }
   // Una relación que ya estaba sin índice se queda como estaba.
@@ -188,44 +206,29 @@ function compararPiezas(
   return { quitar: [...quitar], poner: [...poner], renombrar, iguales };
 }
 
-/** En SQLite, un TEXT con `CHECK (x IN ('a', 'b'))` y una lista de valores son lo mismo. */
-function conListas(c: ContenidoDiagrama): ContenidoDiagrama {
-  const tablas = c.tablas.map((t) => {
-    let { campos } = t;
-    const restricciones = t.restricciones.filter((r) => {
-      const lista = comoLista(r.expresion.trim(), { ...t, campos }, (x) => x.tipo === 'TEXT');
-      if (!lista) return true;
-      const { valores } = lista;
-      campos = campos.map((x) => (x === lista.campo ? { ...x, tipo: 'ENUM', valores } : x));
-      return false;
-    });
-    return campos === t.campos ? t : { ...t, campos, restricciones };
-  });
-  return { ...c, tablas };
-}
-
-/** Oracle no distingue `CHECK (x IS NOT NULL)` de NOT NULL: los dos dejan el campo obligatorio. */
-function comoSeLee(motor: Motor, c: ContenidoDiagrama): ContenidoDiagrama {
-  if (motor === 'sqlite') return conListas(c);
-  if (motor !== 'oracle') return c;
-  const tablas = c.tablas.map((t) => {
-    if (!t.restricciones.length) return t;
-    const suyas = piezasDe(motor, c, t).filter(
-      (p) =>
-        p.clase === 'check' &&
-        p.campos.length === 1 &&
-        /^\["check","\(not \(is null nombre:.*\)\)"\]$/.test(p.firma),
-    );
-    if (!suyas.length) return t;
-    const ids = new Set(suyas.map((p) => p.elemento.id));
-    const obligatorios = new Set(suyas.flatMap((p) => p.campos));
-    return {
-      ...t,
-      campos: t.campos.map((x) => (obligatorios.has(x.id) ? { ...x, nulo: false } : x)),
-      restricciones: t.restricciones.filter((r) => !ids.has(r.id)),
-    };
-  });
-  return { ...c, tablas };
+/**
+ * Algunas condiciones son lo mismo que un tipo o que NOT NULL, y al leer la base no se distinguen:
+ * `CHECK (x IN ('a', 'b'))` y una lista de valores, por ejemplo.
+ */
+function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
+  if (motor === 'mongodb' || !t.restricciones.length) return t;
+  const leida = sinCondicionesDeTipo(motor, t);
+  if (motor !== 'oracle') return leida;
+  // `NOT (x IS NULL)` también deja el campo obligatorio.
+  const suyas = piezasDe(motor, c, leida).filter(
+    (p) =>
+      p.clase === 'check' &&
+      p.campos.length === 1 &&
+      /^\["check","\(not \(is null nombre:.*\)\)"\]$/.test(p.firma),
+  );
+  if (!suyas.length) return leida;
+  const ids = new Set(suyas.map((p) => p.elemento.id));
+  const obligatorios = new Set(suyas.flatMap((p) => p.campos));
+  return {
+    ...leida,
+    campos: leida.campos.map((x) => (obligatorios.has(x.id) ? { ...x, nulo: false } : x)),
+    restricciones: leida.restricciones.filter((r) => !ids.has(r.id)),
+  };
 }
 
 export function comparar(
@@ -233,8 +236,14 @@ export function comparar(
   fotoLeida: FotoBase,
   diagrama: ContenidoDiagrama,
 ): Comparacion {
-  const foto = { ...fotoLeida, contenido: comoSeLee(motor, fotoLeida.contenido) };
-  const despues = comoSeLee(motor, diagrama);
+  // Una tabla nueva se crea como está escrita.
+  const estan = new Set(fotoLeida.contenido.tablas.map((t) => t.id));
+  const leer = (c: ContenidoDiagrama): ContenidoDiagrama => ({
+    ...c,
+    tablas: c.tablas.map((t) => (estan.has(t.id) ? comoSeLee(motor, c, t) : t)),
+  });
+  const foto = { ...fotoLeida, contenido: leer(fotoLeida.contenido) };
+  const despues = leer(diagrama);
   const { contenido: antes, reales } = foto;
   const viejas = new Map(antes.tablas.map((t) => [t.id, t]));
   const nuevas = new Map(despues.tablas.map((t) => [t.id, t]));
@@ -250,6 +259,7 @@ export function comparar(
   };
   const guardadas = (piezas: Pieza[]) =>
     foto.sinCondiciones ? piezas.filter((p) => p.clase !== 'check') : piezas;
+  const leidos = indicesLeidos(foto);
   const comunes = antes.tablas.flatMap((vieja): CambioTabla[] => {
     const nueva = nuevas.get(vieja.id);
     if (!nueva) return [];
@@ -289,10 +299,17 @@ export function comparar(
       quitados: vieja.campos.filter((c) => !campos.has(c.id)),
       campos: vieja.campos.flatMap((c) => {
         const otro = campos.get(c.id);
-        const suyo = otro && compararCampo(motor, c, otro, [vieja, nueva]);
+        const suyo = otro && compararCampo(motor, c, otro, [vieja, nueva], foto.fechasSolas);
         return suyo ? [suyo] : [];
       }),
-      ...compararPiezas(motor, hay, guardadas(piezasDe(motor, despues, nueva)), faltan, foto),
+      ...compararPiezas(
+        motor,
+        hay,
+        guardadas(piezasDe(motor, despues, nueva)),
+        faltan,
+        foto,
+        leidos,
+      ),
     };
     return [cambio];
   });

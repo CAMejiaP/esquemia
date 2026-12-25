@@ -14,7 +14,7 @@ const reales = z.object({
   /**
    * Cómo se llama cada cosa en la base. La llave junta qué es y su id: `pk:` y una tabla; `uq:`,
    * `tipo:`, `df:` o `tr:` y un campo; `in:` y un índice; `ck:` y una condición; `fk:` o `ix:` (su
-   * índice) y una relación. Si hay varias iguales, las otras terminan en `#2`, `#3`…
+   * índice) y una relación; `nn:`, la condición de Oracle que solo hace obligatorio un campo. Si hay varias iguales, las otras terminan en `#2`, `#3`…
    */
   nombres: textos,
   /** Llaves de los únicos que son una restricción de la tabla y no solo un índice. */
@@ -71,6 +71,8 @@ export const fotoBase = z.object({
   tablasEnMinusculas: z.boolean().optional(),
   /** Es un MySQL viejo, que acepta las condiciones (CHECK) y no las guarda. */
   sinCondiciones: z.boolean().optional(),
+  /** Le pone la fecha actual al primer TIMESTAMP obligatorio de cada tabla, aunque no se pida. */
+  fechasSolas: z.boolean().optional(),
   /** La cuenta no puede ver si hay funciones, procedimientos o triggers. */
   sinRutinas: z.boolean().optional(),
   fecha: z.iso.datetime(),

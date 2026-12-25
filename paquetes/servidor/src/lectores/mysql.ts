@@ -67,6 +67,7 @@ export async function leerMysql(
     const [ajustes] = await consultar(
       'SELECT @@lower_case_table_names AS minusculas, VERSION() AS version',
     );
+    const [fechas] = await consultar(`SHOW VARIABLES LIKE 'explicit_defaults_for_timestamp'`);
     const objetos = await consultar(
       `SELECT TABLE_NAME AS nombre, TABLE_TYPE AS tipo FROM information_schema.TABLES
        WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`,
@@ -124,6 +125,7 @@ export async function leerMysql(
       esquema: '',
       tablasEnMinusculas: Number(ajustes?.minusculas) === 1,
       ...(sinRutinas && { sinRutinas }),
+      fechasSolas: fechas?.Value === 'OFF',
       sinCondiciones: d.motor === 'mysql' && anteriorA(ajustes?.version ?? '', [8, 0, 16]),
     };
   } finally {
