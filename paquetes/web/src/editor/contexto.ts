@@ -1,4 +1,4 @@
-import type { Area, ContenidoDiagrama, Motor } from '@esquemia/nucleo';
+import type { Area, ContenidoDiagrama, Marca, Motor } from '@esquemia/nucleo';
 import { tr } from '@esquemia/nucleo';
 import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
 import type { Cambio } from './documento.ts';
@@ -13,6 +13,9 @@ export interface Seleccion {
 }
 
 export const NADA: Seleccion = { nodos: [], relacion: null };
+
+/** Qué le hace una propuesta a cada cosa, por clase e id. `antes` es el tipo que tenía un campo. */
+export type Marcas = ReadonlyMap<string, { marca: Marca; antes?: string }>;
 
 export interface Editor {
   /** El id del diagrama. */
@@ -52,6 +55,10 @@ export interface Editor {
   /** MongoDB: guarda una colección dentro de otra. */
   embeber: (cual: string, en: string) => void;
   avisar: (texto: string) => void;
+  /** Al revisar una propuesta. */
+  marcas?: Marcas | undefined;
+  /** Los cambios de una propuesta: su script todavía no se ejecuta. */
+  sinAprobar?: boolean;
 }
 
 export const ContextoEditor = createContext<Editor | null>(null);

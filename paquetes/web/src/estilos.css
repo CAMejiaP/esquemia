@@ -1301,7 +1301,7 @@ td select + small {
 
 .miembros > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem 2.1rem;
+  grid-template-columns: minmax(0, 1fr) 11rem 2.1rem;
   gap: 0.5rem;
   align-items: center;
   min-height: 3.6rem;
@@ -1887,4 +1887,151 @@ dialog > .boton-icono {
     /* biome-ignore lint/complexity/noImportantStyles: debe ganar a todas. */
     transition: none !important;
   }
+}
+
+/* --- Dos opciones en una línea --- */
+
+.modos {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--borde-control);
+  border-radius: 7px;
+}
+
+.modos label {
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.modos label:has(:checked) {
+  color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.modos label:has(:focus-visible) {
+  outline: 2px solid var(--acento);
+}
+
+.modos input {
+  position: absolute;
+  opacity: 0;
+}
+
+/* --- Propuestas de cambio --- */
+
+.te-toca {
+  color: var(--sobre-acento);
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--acento);
+}
+
+.pestanas .insignia,
+.propuesta .insignia {
+  flex: none;
+  margin: 0;
+}
+
+/* El enlace del proyecto cubre toda la tarjeta: este va encima. */
+:is(.carpeta-nombre, .renglon) > a.te-toca {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-left: auto;
+  color: var(--sobre-acento);
+  font-size: 0.8rem;
+}
+
+.renglon > a.te-toca + .motores-usados {
+  margin-left: 0;
+}
+
+:is(.carpeta-nombre, .renglon) > a.te-toca::after {
+  border-radius: 1rem;
+}
+
+.estado-propuesta {
+  flex: none;
+  white-space: nowrap;
+}
+
+.estado-propuesta:is([data-estado="borrador"], [data-estado="cerrada"]) {
+  color: var(--tenue);
+  background: var(--realce);
+}
+
+.estado-propuesta:is([data-estado="revision"], [data-estado="cambios"], [data-estado="falta"]) {
+  color: var(--clave);
+  background: color-mix(in srgb, var(--clave) 16%, var(--hoja));
+}
+
+.propuesta {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  height: 3.6rem;
+  padding: 0 0.9rem;
+}
+
+.propuesta > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.propuesta > div > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.propuesta a {
+  color: var(--tinta);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.propuesta a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+
+.propuesta a:focus-visible {
+  outline: none;
+}
+
+.propuesta a:focus-visible::after {
+  outline: 2px solid var(--acento);
+  outline-offset: -2px;
+}
+
+.con-revision {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-left: 0.35rem;
+  color: var(--acento);
+  vertical-align: -0.15em;
+}
+
+.revisores {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 9rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.revisores legend {
+  margin-bottom: 0.4rem;
+}
+
+.texto-libre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

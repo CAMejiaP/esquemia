@@ -1,4 +1,4 @@
-import type { Motor, TipoRelacion } from '@esquemia/nucleo';
+import type { Marca, Motor, TipoRelacion } from '@esquemia/nucleo';
 import { BaseEdge, type Edge, type EdgeProps, type Position } from '@xyflow/react';
 import { burbuja, CORTADA, camino, diseno, etiqueta, flecha, type Punta, salida } from './trazo.ts';
 
@@ -9,6 +9,7 @@ export type AristaTipo = Edge<
     unica: boolean;
     obligatoria: boolean;
     resaltada: boolean;
+    marca: Marca | undefined;
   },
   'relacion'
 >;
@@ -40,6 +41,7 @@ export function AristaRelacion(props: EdgeProps<AristaTipo>) {
       data-tipo={tipo}
       data-color={color}
       data-elegida={props.selected || undefined}
+      data-marca={data?.marca}
       data-resaltada={data?.resaltada || undefined}
     >
       <BaseEdge

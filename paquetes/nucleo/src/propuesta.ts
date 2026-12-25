@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { type Diferencia, diferencias, traer } from './cambios/diferencias.ts';
-import { fotoVacia } from './cambios/foto.ts';
+import { type FotoBase, fotoVacia } from './cambios/foto.ts';
+import { generarCambios } from './cambios/generar.ts';
 import type { ContenidoDiagrama } from './diagrama.ts';
-import { mensaje } from './idioma.ts';
+import { mensaje, tr } from './idioma.ts';
 import type { Motor } from './motor.ts';
 import { iguales } from './operaciones.ts';
 import { diferencia, mezclar, parcheRecibido } from './parche.ts';
@@ -257,3 +258,27 @@ export function conMarcas(
     marcas: new Map(cambios.map((d) => [d.id, marcas[d.estado]])),
   };
 }
+
+/** El script de una propuesta. Mientras no se apruebe, lo dice en su primera línea. */
+export function scriptPropuesta(
+  { motor, nombre }: { motor: Motor; nombre: string },
+  foto: FotoBase | null,
+  antes: ContenidoDiagrama,
+  despues: ContenidoDiagrama,
+  aprobada: boolean,
+) {
+  // Con la base leída, el script usa los nombres que las cosas tienen ahí. Si no estaba igual que el
+  // diagrama, llevaría también cambios que no son de esta propuesta.
+  const sirve = foto && !diferencias(motor, foto, antes).length;
+  const { script, advertencias } = generarCambios(
+    motor,
+    sirve ? foto : { ...fotoVacia(antes), origen: nombre },
+    despues,
+  );
+  return { script: aprobada ? script : conAviso(motor, script), advertencias };
+}
+
+/** Marca un script que todavía no se debe ejecutar. */
+export const conAviso = (motor: Motor, script: string) =>
+  script &&
+  `${motor === 'mongodb' ? '//' : '--'} ${tr('SIN APROBAR: nadie ha aprobado esta propuesta. No ejecutes esto en tu base.')}\n${script}`;

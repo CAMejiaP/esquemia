@@ -5,13 +5,12 @@ import {
   emparejar,
   type FotoBase,
   type Frase,
-  nombreClase,
   tr,
   traer,
   traerTodo,
 } from '@esquemia/nucleo';
 import { useMemo, useState } from 'react';
-import { contarClases, enLienzo } from './clases.ts';
+import { claseDe, contarClases, enLienzo, esCorto } from './clases.ts';
 import { palabras, useEditor } from './contexto.ts';
 import { colocarNuevas } from './ordenar.ts';
 
@@ -34,15 +33,6 @@ const GRUPOS: { estado: EstadoDiferencia; titulo: Frase; ayuda: Frase }[] = [
     ayuda: 'Lo que marques se quita del diagrama.',
   },
 ];
-
-const CLASES: Record<Diferencia['clase'], Frase> = {
-  tabla: 'tabla',
-  campo: 'campo',
-  indice: 'índice',
-  condicion: 'condición',
-  relacion: 'relación',
-  objeto: 'vista',
-};
 
 interface Props {
   leida: FotoBase;
@@ -278,9 +268,6 @@ function Grupo({ titulo, ayuda, suyas, marcada, marcar, parejas, emparejar }: Pr
   );
 }
 
-/** El texto de una vista o de una función no cabe en una línea. */
-const esCorto = (c: Diferencia['cambios'][number]) => !/\n|.{120}/.test(c.base + c.diagrama);
-
 interface PropsFila {
   d: Diferencia;
   marcada: boolean;
@@ -291,20 +278,13 @@ interface PropsFila {
 
 function Fila({ d, marcada, marcar, parejas, emparejar }: PropsFila) {
   const { motor } = useEditor();
-  const clase =
-    d.clase === 'tabla'
-      ? palabras(motor).una
-      : d.clase === 'relacion'
-        ? palabras(motor).union
-        : d.objeto
-          ? nombreClase(d.objeto).toLowerCase()
-          : tr(CLASES[d.clase]);
   return (
     <li className="diferencia">
       <label>
         <input type="checkbox" checked={marcada} onChange={(e) => marcar(e.target.checked)} />
         <span>
-          <small>{clase}</small> <strong>{d.de ? `${d.de}.${d.nombre}` : d.nombre}</strong>{' '}
+          <small>{claseDe(motor, d)}</small>{' '}
+          <strong>{d.de ? `${d.de}.${d.nombre}` : d.nombre}</strong>{' '}
           {d.detalle && <code>{d.detalle}</code>}
           {(d.choca || (d.sugerida && d.estado !== 'base')) && (
             <span className="insignia">

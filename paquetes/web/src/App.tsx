@@ -14,6 +14,7 @@ import { ProveedorSesion, useSesion } from './sesion.tsx';
 const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
 
 const PaginaDiagrama = lazy(() => import('./paginas/Diagrama.tsx'));
+const PaginaPropuesta = lazy(() => import('./paginas/Propuesta.tsx'));
 
 function ConSesion() {
   const { usuario, hayCuentas } = useSesion();
@@ -49,6 +50,16 @@ export function App() {
                 </Suspense>
               }
             />
+            {!EN_DEMO && (
+              <Route
+                path="propuestas/:id"
+                element={
+                  <Suspense>
+                    <PaginaPropuesta />
+                  </Suspense>
+                }
+              />
+            )}
           </Route>
           {!EN_DEMO && (
             <Route element={<MarcoAcceso />}>

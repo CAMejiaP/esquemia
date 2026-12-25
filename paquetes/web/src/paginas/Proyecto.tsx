@@ -3,9 +3,11 @@ import {
   ChevronRight,
   Database,
   FolderOpen,
+  GitPullRequestArrow,
   LogOut,
   Pencil,
   Plus,
+  ShieldCheck,
   Trash2,
   UserPlus,
   Users,
@@ -31,6 +33,7 @@ import { Bases } from './Bases.tsx';
 import { CambiarProyecto } from './CambiarProyecto.tsx';
 import { Compartir } from './Compartir.tsx';
 import { NuevoDiagrama } from './NuevoDiagrama.tsx';
+import { Propuestas } from './Propuestas.tsx';
 
 type Abierto =
   | { tipo: 'editar' | 'borrar' | 'compartir' | 'salir' }
@@ -57,7 +60,7 @@ function Contenido({ id }: { id: number }) {
   const navegar = useNavigate();
   const usuario = useUsuario();
   const [parametros] = useSearchParams();
-  const enBases = !EN_DEMO && parametros.get('ver') === 'bases';
+  const ver = EN_DEMO ? null : parametros.get('ver');
   const [texto, setTexto] = useState('');
   const [pagina, setPagina] = useState(0);
   const cerrar = () => setAbierto(null);
@@ -79,13 +82,34 @@ function Contenido({ id }: { id: number }) {
 
   const pestanas = !EN_DEMO && (
     <nav className="pestanas" aria-label={tr('Partes del proyecto')}>
-      <Link to={`/proyectos/${id}`} replace aria-current={enBases ? undefined : 'page'}>
+      <Link
+        to={`/proyectos/${id}`}
+        replace
+        aria-current={ver === 'bases' || ver === 'propuestas' ? undefined : 'page'}
+      >
         <Workflow aria-hidden="true" />
         {tr('Diagramas')} <small>{proyecto.diagramas.length}</small>
       </Link>
-      <Link to={`/proyectos/${id}?ver=bases`} replace aria-current={enBases ? 'page' : undefined}>
+      <Link
+        to={`/proyectos/${id}?ver=bases`}
+        replace
+        aria-current={ver === 'bases' ? 'page' : undefined}
+      >
         <Database aria-hidden="true" />
         {tr('Bases')} <small>{proyecto.bases.length}</small>
+      </Link>
+      <Link
+        to={`/proyectos/${id}?ver=propuestas`}
+        replace
+        aria-current={ver === 'propuestas' ? 'page' : undefined}
+      >
+        <GitPullRequestArrow aria-hidden="true" />
+        {tr('Propuestas')} <small>{proyecto.propuestas.abiertas}</small>
+        {proyecto.propuestas.teTocan > 0 && (
+          <span className="insignia te-toca">
+            {tr('Te tocan {n}', { n: proyecto.propuestas.teTocan })}
+          </span>
+        )}
       </Link>
     </nav>
   );
@@ -167,7 +191,9 @@ function Contenido({ id }: { id: number }) {
         </div>
       </div>
 
-      {enBases ? (
+      {ver === 'propuestas' ? (
+        <Propuestas proyecto={proyecto} pestanas={pestanas} />
+      ) : ver === 'bases' ? (
         <Bases
           proyecto={proyecto}
           pestanas={pestanas}
@@ -229,6 +255,13 @@ function Contenido({ id }: { id: number }) {
                         title={`${fecha(d.fechaModificacion)} (${haceCuanto(d.fechaModificacion)})`}
                       >
                         {`${marcaMotor(d.motor)} · ${cuantas(d)}`}
+                        {d.protegido && (
+                          <ShieldCheck
+                            className="con-revision"
+                            role="img"
+                            aria-label={tr('Sus cambios necesitan aprobación')}
+                          />
+                        )}
                       </small>
                     </div>
                     <div className="tarjeta-acciones">

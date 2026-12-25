@@ -17,11 +17,13 @@ export function useRevision(
   motor: Motor,
   /** El servidor compara con lo guardado: antes se guarda lo que falte. */
   guardar: () => Promise<boolean>,
+  /** La copia de una propuesta no sale de ninguna base. */
+  deBase: boolean,
 ): EnRevision {
   const ruta = `/diagramas/${diagrama}/revision`;
   const [estado, setEstado] = useState(NADA);
   // El archivo de SQLite se abre en el navegador: el servidor no puede volver a leerlo.
-  const hay = !EN_DEMO && motor !== 'sqlite';
+  const hay = deBase && !EN_DEMO && motor !== 'sqlite';
 
   const cargar = useCallback(async () => {
     if (!hay) return;

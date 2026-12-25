@@ -79,6 +79,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     crearTablaEn,
     editar,
     avisar,
+    marcas,
   } = editor;
   const { screenToFlowPosition } = useReactFlow();
   // Mientras se arrastra, la posición vive aquí; al soltar pasa al diagrama como un solo cambio.
@@ -110,7 +111,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     (tabla): NodoTablaTipo => ({
       ...comun(tabla),
       type: 'tabla',
-      data: { tabla, foraneas },
+      data: { tabla, foraneas, marcas },
       ariaLabel: `${palabras(motor).Una} ${tabla.nombre}`,
     }),
   );
@@ -146,7 +147,11 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       (vista): NodoVistaTipo => ({
         ...comun(vista),
         type: 'vista',
-        data: { nombre: vista.nombre, columnas: columnas.get(vista.id) ?? null },
+        data: {
+          nombre: vista.nombre,
+          columnas: columnas.get(vista.id) ?? null,
+          marca: marcas?.get(`objeto:${vista.id}`)?.marca,
+        },
         ariaLabel: tr('Vista {nombre}', { nombre: vista.nombre }),
       }),
     ),
@@ -172,6 +177,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
         tipo: tipoRelacion(contenido, r, puentes),
         unica: esUnica(contenido, r),
         obligatoria: esObligatoria(contenido, r),
+        marca: marcas?.get(`relacion:${r.id}`)?.marca,
         resaltada: seleccion.nodos.includes(r.origen) || seleccion.nodos.includes(r.destino),
       },
       ariaLabel: tr('{Union} de {nombre} a {nombre2}', {

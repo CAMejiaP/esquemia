@@ -5,6 +5,7 @@ import {
   callar,
   cambiarBase,
   claveDeRegla,
+  conAviso,
   dejarDeCallar,
   estaCallado,
   type Frase,
@@ -38,6 +39,7 @@ import { momento } from '../fecha.ts';
 import { trNodos } from '../idioma.tsx';
 import { palabras, useEditor } from './contexto.ts';
 import { Casilla, Texto } from './controles.tsx';
+import { archivoDe, copiar } from './copiar.ts';
 import { descargar } from './descargar.ts';
 import { resaltar } from './resaltar.tsx';
 import type { Lectura } from './useFoto.ts';
@@ -59,11 +61,6 @@ const DESCRIPCION: Record<Intercalacion, Frase> = {
   utf8mb4_uca1400_ai_ci: 'Igual que la primera, con reglas más nuevas',
   utf8mb4_bin: 'Compara exactamente, byte a byte',
 };
-
-const archivoDe = (motor: Motor) =>
-  motor === 'mongodb'
-    ? { extension: 'js', tipo: 'text/javascript' }
-    : { extension: 'sql', tipo: 'application/sql' };
 
 /** En SQLite la base es un archivo, y en Oracle ya existe: se elige al ejecutar el script. */
 const CREAR: Partial<Record<Motor, Frase>> = {
@@ -118,15 +115,6 @@ const Cerrar = ({ ver }: Pick<Props, 'ver'>) => (
   </button>
 );
 
-/** Copia también sin HTTPS, donde el navegador no ofrece el portapapeles. */
-async function copiar(texto: string, elemento: HTMLElement | null) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(texto);
-  if (!elemento) return;
-  getSelection()?.selectAllChildren(elemento);
-  if (!document.execCommand('copy')) throw new Error('El navegador no dejó copiar.');
-  getSelection()?.removeAllRanges();
-}
-
 function Script({
   nombre,
   problemas,
@@ -135,7 +123,7 @@ function Script({
   modo,
   elegirModo,
 }: Omit<Props, 'vista' | 'consejos'>) {
-  const { motor, contenido, soloVer, aplicar } = useEditor();
+  const { motor, contenido, soloVer, aplicar, sinAprobar } = useEditor();
   const { extension, tipo } = archivoDe(motor);
   const crear = CREAR[motor];
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
@@ -144,10 +132,12 @@ function Script({
     cargar().catch(() => {});
   }, [cargar]);
   const deCambios = modo === 'cambios' && !!foto;
-  const generar = (c: ContenidoDiagrama) =>
-    deCambios
+  const generar = (c: ContenidoDiagrama) => {
+    const r = deCambios
       ? generarCambios(motor, foto, c)
       : { script: generarScript(motor, c), advertencias: [] };
+    return sinAprobar ? { ...r, script: conAviso(motor, r.script) } : r;
+  };
   const { script, advertencias } = useMemo(
     () => generar(diferido),
     [motor, diferido, foto, deCambios],
