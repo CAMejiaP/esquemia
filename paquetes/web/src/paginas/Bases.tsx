@@ -147,10 +147,10 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
           <p className="nota">
             {conectaBases
               ? tr(
-                  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve: para usarlas, pásalas a un proyecto.',
+                  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve: para usarlas, pásalas a un proyecto.',
                 )
               : tr(
-                  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.',
+                  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.',
                 )}
           </p>
           <ul className="bases-sueltas">
