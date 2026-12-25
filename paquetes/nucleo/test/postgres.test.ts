@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import { describe, expect, test } from 'vitest';
 import {
+  agregarCampo,
   type ContenidoDiagrama,
   cajaTabla,
   cambiarBase,
@@ -9,6 +10,8 @@ import {
   cambiarTabla,
   contenidoDiagrama,
   contiene,
+  crearTabla,
+  diagramaVacio,
   generarPostgres,
   nombrePostgres,
   PLANTILLAS,
@@ -151,6 +154,18 @@ test.each(plantillas)('la plantilla %s no tiene problemas ni tablas encimadas', 
 
 // Direcciones separadas por comas, por ejemplo postgres://postgres@localhost:5432/postgres.
 const direcciones = process.env.POSTGRES_URLS?.split(',') ?? [];
+
+test('una precisión mal escrita se avisa, sin tumbar la revisión', () => {
+  const c = agregarCampo(crearTabla(diagramaVacio('postgresql'), 0, 0, 't'), 't', {
+    nombre: 'precio',
+    tipo: 'numeric',
+    parametros: 'diez',
+    porDefecto: '5',
+  });
+  expect(revisarPostgres(c).map((p) => p.mensaje)).toContainEqual(
+    expect.stringContaining('necesita una precisión'),
+  );
+});
 
 describe.each(direcciones)('en PostgreSQL, %s', (direccion: string) => {
   /** Cada prueba usa su propia base, que se borra al terminar. */

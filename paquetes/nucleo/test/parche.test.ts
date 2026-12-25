@@ -1,21 +1,25 @@
 import { expect, test } from 'vitest';
 import {
   agregarCampo,
+  anidarColeccion,
   aplicarParche,
   borrarCampo,
   borrarNodos,
   type ContenidoDiagrama,
   cambiarAdorno,
   cambiarCampo,
+  cambiarCampoDestino,
   cambiarTabla,
   contenidoDiagrama,
   crearArea,
+  crearColeccion,
   crearNota,
   crearTabla,
   diagramaVacio,
   diferencia,
   envioCambio,
   estaVacio,
+  invertirRelacion,
   mezclar,
   moverCampo,
   moverNodos,
@@ -131,4 +135,33 @@ test('un parche no puede tocar el prototipo ni traer otra forma', () => {
     leer({ listas: { tablas: { poner: [{ valor: { nombre: 'sin id' }, tras: null }] } } }),
   ).toBe(false);
   expect(leer({ otra: 1 })).toBe(false);
+});
+
+test('dos cambios que chocan se reparan en vez de rechazarse', () => {
+  const con = (a: ContenidoDiagrama, b: ContenidoDiagrama, c: ContenidoDiagrama) => {
+    const junto = mezclar(mezclar(a, diferencia(a, b)), diferencia(a, c));
+    expect(contenidoDiagrama.safeParse(junto).success).toBe(true);
+    return junto;
+  };
+  // Una invierte la relación mientras otra elige otro campo.
+  const dos = agregarCampo(crearTabla(crearTabla(diagramaVacio(), 0, 0, 'a'), 9, 9, 'z'), 'z', {
+    id: 'z2',
+    tipo: 'INT',
+  });
+  const unidas = relacionar(dos, 'uno-uno', 'z', 'a');
+  const [r] = unidas.relaciones;
+  const par = r?.pares[0];
+  if (!r || !par) throw new Error('No se relacionaron');
+  const invertida = invertirRelacion(unidas, r.id);
+  const conOtro = cambiarCampoDestino(unidas, r.id, par.destino, 'z2');
+  expect(invertida).not.toEqual(unidas);
+  expect(conOtro).not.toEqual(unidas);
+  con(unidas, invertida, conOtro);
+
+  // Las dos guardan la misma colección dentro de otra distinta.
+  let c = diagramaVacio('mongodb');
+  for (const id of ['x', 'y', 'w']) c = crearColeccion(c, 0, 0, id);
+  const junto = con(c, anidarColeccion(c, 'w', 'x'), anidarColeccion(c, 'w', 'y'));
+  const ids = junto.tablas.flatMap((t) => t.campos.map((x) => x.id));
+  expect(new Set(ids).size).toBe(ids.length);
 });

@@ -20,6 +20,8 @@ crear ana 'Clave-Ana-1' --given-name=Ana --surname='Núñez (TI)' --mail-address
 crear beto 'Clave-Beto-1' --given-name=Beto --surname=Paz
 crear carla 'Clave-Carla-1' --mail-address=carla@prueba.test
 samba-tool user disable carla
+crear dora 'Clave-Dora-1' --mail-address=dora@prueba.test
+samba-tool user setexpiry dora --days=0
 # Ana llega al grupo a través de otro.
 samba-tool group add Sistemas
 samba-tool group add 'Admins de Esquemia'

@@ -198,3 +198,32 @@ test('los intentos con el usuario y con el correo se cuentan juntos', async () =
   expect((await entrar('ana')).r.estado).toBe(429);
   expect((await entrar('beto')).r.estado).toBe(200);
 });
+
+test('un registro sin confirmar con el que ya se comparte algo no se reemplaza', async () => {
+  await e.cerrar();
+  e = crearEntorno({ directorio, conCorreo: true });
+  const admin = await e.registrar('Admin', 'admin@x.com');
+  const verificar = (verificarCorreo: boolean) =>
+    admin('PUT', '/api/administracion/ajustes', { registroAbierto: true, verificarCorreo });
+  await verificar(false);
+  const ana = await e.registrar('Ana', 'ana@x.com');
+  const { id } = (await admin('POST', '/api/proyectos', { nombre: 'Tienda' })).datos;
+  const invitacion = { correo: 'ana@x.com', rol: 'editor' };
+  expect((await admin('POST', `/api/proyectos/${id}/miembros`, invitacion)).estado).toBe(201);
+  await verificar(true);
+
+  // Ni el directorio ni un registro nuevo con ese correo le quitan la cuenta o la contraseña.
+  expect((await entrar('ana')).r.estado).toBe(409);
+  await e.registrar('Intruso', 'ana@x.com');
+  expect((await ana('GET', `/api/proyectos/${id}`)).estado).toBe(200);
+});
+
+test('siempre queda una cuenta administradora que no depende del directorio', async () => {
+  const admin = await e.registrar('Admin', 'admin@x.com');
+  personas = [persona('ana', { administra: true })];
+  await entrar('ana');
+  const { id } = (await admin('GET', '/api/sesion')).datos.usuario;
+  const quitar = { esAdministrador: false };
+  expect((await admin('PATCH', `/api/administracion/cuentas/${id}`, quitar)).estado).toBe(409);
+  expect((await admin('POST', '/api/cuenta/borrar', { contrasena: CLAVE })).estado).toBe(409);
+});

@@ -1,3 +1,4 @@
+import { tieneProyectos } from './acceso.ts';
 import type { Base } from './base.ts';
 import type { Directorio, Persona } from './directorio.ts';
 import { ErrorApi } from './errores.ts';
@@ -54,18 +55,12 @@ export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: bo
         );
       }
       if (delCorreo) {
-        const proyecto = await tx
-          .selectFrom('proyecto')
-          .select('id')
-          .where('usuario_id', '=', delCorreo.id)
-          .limit(1)
-          .executeTakeFirst();
         // Igual que al registrarse: un registro sin confirmar ni usar no reserva el correo.
         const enUso =
           delCorreo.correo_verificado ||
           delCorreo.es_administrador ||
           delCorreo.ldap_id !== null ||
-          proyecto !== undefined;
+          (await tieneProyectos(tx, delCorreo.id));
         if (!seVerifica || enUso) {
           // No se une sola: bastaría poner el correo de otra persona para entrar en su cuenta.
           throw new ErrorApi(

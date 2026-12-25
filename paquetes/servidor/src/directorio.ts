@@ -7,10 +7,12 @@ import {
   ExtensibleFilter,
   type Filter,
   FilterParser,
+  GreaterThanEqualsFilter,
   InvalidCredentialsError,
   NoSuchObjectError,
   NotFilter,
   OrFilter,
+  PresenceFilter,
   SizeLimitExceededError,
 } from 'ldapts';
 
@@ -56,6 +58,17 @@ const igual = (attribute: string, value: string | Buffer) =>
   new EqualityFilter({ attribute, value });
 const todos = (...filters: Filter[]) => new AndFilter({ filters });
 const alguno = (...filters: Filter[]) => new OrFilter({ filters });
+
+/** Active Directory cuenta el tiempo en décimas de microsegundo desde 1601. Cero es que no vence. */
+const vigente = () =>
+  alguno(
+    igual('accountExpires', '0'),
+    new GreaterThanEqualsFilter({
+      attribute: 'accountExpires',
+      value: String((BigInt(Date.now()) + 11_644_473_600_000n) * 10_000n),
+    }),
+    new NotFilter({ filter: new PresenceFilter({ attribute: 'accountExpires' }) }),
+  );
 
 const TIPOS = {
   ad: {
@@ -136,7 +149,12 @@ export function crearDirectorio(config: ConfigLdap): Directorio {
       let entradas: Entry[];
       try {
         const resultado = await cliente.search(config.base, {
-          filter: todos(...tipo.personas, condicion, ...extra),
+          filter: todos(
+            ...tipo.personas,
+            ...(config.tipo === 'ad' ? [vigente()] : []),
+            condicion,
+            ...extra,
+          ),
           attributes: [tipo.id, 'displayName', 'cn', ...tipo.correos],
           explicitBufferAttributes: ['objectGUID'],
           sizeLimit: 2,

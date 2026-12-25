@@ -70,9 +70,9 @@ describe.skipIf(!AD_URL)('Active Directory', () => {
     });
   });
 
-  test('no encuentra cuentas desactivadas ni interpreta comodines', async () => {
+  test('no encuentra cuentas desactivadas o vencidas, ni interpreta comodines', async () => {
     const directorio = crearDirectorio(ad);
-    for (const nombre of ['carla', '*', 'an*', 'ana)(cn=*', 'nadie']) {
+    for (const nombre of ['carla', 'dora', '*', 'an*', 'ana)(cn=*', 'nadie']) {
       expect(await directorio.buscar(nombre)).toBeNull();
     }
   });

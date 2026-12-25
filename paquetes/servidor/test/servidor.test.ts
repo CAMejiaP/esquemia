@@ -1,10 +1,10 @@
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { crearApp } from '../src/app.ts';
-import { abrirBase } from '../src/base.ts';
+import { ANTES_DE_ACTUALIZAR, abrirBase } from '../src/base.ts';
 import { migrar } from '../src/migraciones.ts';
 
 let carpeta: string;
@@ -89,4 +89,24 @@ test('no abre una base creada por una versión más nueva', () => {
   migrar(db);
   db.prepare("INSERT INTO migracion VALUES (999, 'futura', '')").run();
   expect(() => migrar(db)).toThrow(/versión 999/);
+});
+
+test('antes de actualizar una base con datos guarda una copia', async () => {
+  const antes = join(carpeta, ANTES_DE_ACTUALIZAR);
+  const nueva = abrirBase(carpeta);
+  await nueva.insertInto('usuario').values(usuario('ana@x.com')).execute();
+  await nueva.destroy();
+  expect(existsSync(antes)).toBe(false);
+
+  const vieja = new Database(join(carpeta, 'esquemia.db'));
+  vieja.exec('DROP TABLE miembro; DELETE FROM migracion WHERE version >= 4');
+  vieja.exec('DROP INDEX ux_usuario_ldap_id; ALTER TABLE usuario DROP COLUMN ldap_id');
+  vieja.exec('ALTER TABLE usuario DROP COLUMN ldap_administra');
+  vieja.close();
+  await abrirBase(carpeta).destroy();
+  expect(statSync(antes).mode & 0o077).toBe(0);
+  const copia = new Database(antes, { readonly: true });
+  expect(copia.prepare('SELECT max(version) FROM migracion').pluck().get()).toBe(3);
+  expect(copia.prepare('SELECT correo FROM usuario').pluck().get()).toBe('ana@x.com');
+  copia.close();
 });

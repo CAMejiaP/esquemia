@@ -14,6 +14,11 @@ export const alAlcance = (base: Base, usuarioId: number) =>
       e.or([e('proyecto.usuario_id', '=', usuarioId), e('miembro.usuario_id', 'is not', null)]),
     );
 
+/** Si una cuenta tiene proyectos, propios o compartidos con ella. */
+export const tieneProyectos = async (base: Base, usuarioId: number) =>
+  (await alAlcance(base, usuarioId).select('proyecto.id').limit(1).executeTakeFirst()) !==
+  undefined;
+
 /** Sin fila de miembro, solo se llega a un proyecto por ser su dueño. */
 export const rolDe = (miembro: RolMiembro | null): RolProyecto => miembro ?? 'dueno';
 

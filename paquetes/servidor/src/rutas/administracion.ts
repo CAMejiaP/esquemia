@@ -67,9 +67,16 @@ export function rutasAdministracion(
         .selectFrom('usuario')
         .select('id')
         .where('es_administrador', '=', 1)
+        // Las que administran por su grupo no cuentan: el directorio puede quitarles el rol.
+        .where('ldap_administra', '=', 0)
         .limit(1)
         .executeTakeFirst();
-      if (!queda) throw new ErrorApi(409, 'Debe quedar al menos una cuenta administradora.');
+      if (!queda) {
+        throw new ErrorApi(
+          409,
+          'Debe quedar al menos una cuenta administradora que no dependa del directorio.',
+        );
+      }
     });
     return respuesta.code(204).send();
   });

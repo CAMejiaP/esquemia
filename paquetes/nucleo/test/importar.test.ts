@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   type Campo,
   type ContenidoDiagrama,
+  contenidoDiagrama,
   diagramaVacio,
   generarMysql,
   importarSql,
@@ -308,3 +309,37 @@ describe.each(direcciones)('lo que muestra MySQL se importa sin perder nada, %s'
     }
   });
 });
+
+test('lo que no cabe en el diagrama se avisa y no impide importar el resto', () => {
+  const largo = Array(900).fill(123).join(',');
+  const { contenido, avisos } = importar(`
+    CREATE TABLE a (
+      id INT PRIMARY KEY,
+      x VARCHAR(3000) DEFAULT '${'x'.repeat(2500)}',
+      e ENUM('corto', '${'y'.repeat(300)}'),
+      ${Array.from({ length: 70 }, (_, i) => `c${i} INT, KEY k${i} (c${i}, id),`).join('\n')}
+      CHECK (id IN (${largo})),
+      ${Array.from({ length: 101 }, (_, i) => `CHECK (id <> ${i})`).join(',\n')}
+    );
+    CREATE TABLE b (id INT PRIMARY KEY);`);
+  expect(contenidoDiagrama.safeParse(contenido).success).toBe(true);
+  expect(contenido.tablas.map((t) => t.nombre)).toEqual(['a', 'b']);
+  expect(campo(contenido, 'a', 'x').porDefecto).toBeNull();
+  expect(campo(contenido, 'a', 'e').valores).toEqual(['corto']);
+  expect(tabla(contenido, 'a').indices).toHaveLength(64);
+  expect(tabla(contenido, 'a').restricciones).toHaveLength(100);
+  expect(avisos).toHaveLength(5);
+});
+
+test('un script enredado no bloquea ni tumba la página', () => {
+  const muchos = 30_000;
+  const anidado = `CREATE TABLE a (id INT, CHECK (${'('.repeat(muchos)}id > 0${')'.repeat(muchos)}));`;
+  const { contenido } = importar(anidado);
+  expect(tabla(contenido, 'a').restricciones[0]?.expresion).toBe('id > 0');
+
+  // Miles de avisos en líneas distintas, y los repetidos se dicen una vez.
+  const cambios = Array.from({ length: 20_000 }, (_, i) => `ALTER TABLE t${i} ADD x INT;`);
+  const { avisos } = importar([...cambios, ...cambios].join('\n'));
+  expect(avisos).toHaveLength(20_000);
+  expect(avisos.at(-1)?.linea).toBe(20_000);
+}, 10_000);

@@ -7,7 +7,7 @@ import {
 } from '@esquemia/nucleo';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { WebSocket } from 'ws';
-import { crearEntorno, type Entorno } from './ayuda.ts';
+import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts';
 
 let e: Entorno;
 beforeEach(() => {
@@ -146,4 +146,46 @@ test('una cuenta no abre conexiones sin límite', async () => {
   const sobra = await abrir(ana, ruta);
   await vi.waitFor(() => expect(sobra.cerrado()).toBe(true));
   await (await abrir(beto, ruta)).recibir('entrada');
+});
+
+test('borrar el diagrama, cambiar la contraseña o borrar la cuenta corta la conexión', async () => {
+  const { ana, beto, ruta } = await preparar();
+  const deBeto = await abrir(beto, ruta);
+  const nueva = { actual: CLAVE, nueva: 'otra clave larga' };
+  const otraPestana = e.navegador() as Pedir;
+  await otraPestana('POST', '/api/sesion', { correo: 'beto@x.com', contrasena: CLAVE });
+  await otraPestana('POST', '/api/cuenta/contrasena', nueva);
+  await vi.waitFor(() => expect(deBeto.cerrado()).toBe(true));
+
+  const otra = await abrir(Object.assign(otraPestana, beto, { cookie: otraPestana.cookie }), ruta);
+  await otra.recibir('entrada');
+  await otraPestana('POST', '/api/cuenta/borrar', { contrasena: nueva.nueva });
+  await vi.waitFor(() => expect(otra.cerrado()).toBe(true));
+
+  const deAna = await abrir(ana, ruta);
+  await deAna.recibir('entrada');
+  await ana('DELETE', ruta);
+  await vi.waitFor(() => expect(deAna.cerrado()).toBe(true));
+});
+
+test('un cambio con otra forma se rechaza, y uno enorme no detiene el servidor', async () => {
+  const { ana, ruta } = await preparar();
+  const enviar = (parche: object) =>
+    ana('POST', `${ruta}/cambios`, { desde: 1, envio: `e${Math.random()}`, parche });
+  const malos = [
+    { poner: { tablas: 'hola' } },
+    { poner: { tablas: [null] } },
+    { quitar: ['tablas'] },
+    { quitar: ['relaciones'] },
+    { poner: { motor: 'postgresql' } },
+    { listas: { tablas: { poner: [{ valor: { id: 'a' }, tras: null }] } } },
+  ];
+  for (const malo of malos) {
+    expect((await enviar(malo)).estado, JSON.stringify(malo)).toBe(422);
+  }
+  const muchas = Array.from({ length: 100_000 }, (_, i) => ({ valor: { id: `t${i}` }, tras: 'x' }));
+  const antes = performance.now();
+  expect((await enviar({ listas: { tablas: { poner: muchas } } })).estado).toBe(422);
+  expect(performance.now() - antes).toBeLessThan(5000);
+  expect((await ana('GET', ruta)).datos).toMatchObject({ revision: 1, contenido: { tablas: [] } });
 });

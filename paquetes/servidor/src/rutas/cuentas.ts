@@ -14,6 +14,7 @@ import {
   union,
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
+import { tieneProyectos } from '../acceso.ts';
 import { leerAjustes } from '../ajustes.ts';
 import type { Contexto } from '../app.ts';
 import type { Base } from '../base.ts';
@@ -173,13 +174,11 @@ export function rutasCuentas(
       }
       const existente = await tx
         .selectFrom('usuario')
-        .leftJoin('proyecto', 'proyecto.usuario_id', 'usuario.id')
         .select([
           'usuario.id',
           'usuario.correo_verificado',
           'usuario.es_administrador',
           'usuario.ldap_id',
-          'proyecto.id as proyecto_id',
         ])
         .where('usuario.correo', '=', datos.correo)
         .executeTakeFirst();
@@ -191,7 +190,7 @@ export function rutasCuentas(
           existente.correo_verificado ||
           existente.es_administrador ||
           existente.ldap_id !== null ||
-          existente.proyecto_id !== null;
+          (await tieneProyectos(tx, existente.id));
         if (!verificar || enUso) {
           return { tipo: 'existente' as const };
         }
@@ -480,13 +479,15 @@ export function rutasCuentas(
     await base.transaction().execute(async (tx) => {
       const otras = await tx
         .selectFrom('usuario')
-        .select('es_administrador')
+        .select(['es_administrador', 'ldap_administra'])
         .where('id', '!=', usuario.id)
         .execute();
-      if (usuario.esAdministrador && otras.length > 0 && !otras.some((o) => o.es_administrador)) {
+      // Las que administran por su grupo no cuentan: el directorio puede quitarles el rol.
+      const queda = otras.some((o) => o.es_administrador && !o.ldap_administra);
+      if (usuario.esAdministrador && otras.length > 0 && !queda) {
         throw new ErrorApi(
           409,
-          'Eres la única cuenta administradora. Nombra a otra antes de borrarla.',
+          'Eres la única cuenta administradora fija. Nombra a otra antes de borrarla.',
         );
       }
       for (const { id, nombre, miembros } of await compartidosDe(tx, usuario.id)) {
