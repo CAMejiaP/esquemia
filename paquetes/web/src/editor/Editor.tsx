@@ -3,6 +3,7 @@ import {
   ALTO_TITULO,
   ANCHO_TABLA,
   type Area,
+  aconsejar,
   anidarColeccion,
   areaDe,
   borrarNodos,
@@ -23,6 +24,7 @@ import {
   crearTabla,
   type Diagrama,
   envolver,
+  estaCallado,
   esVacio,
   type Frase,
   type Objeto,
@@ -48,6 +50,7 @@ import {
   History,
   ImageDown,
   LayoutDashboard,
+  Lightbulb,
   PanelLeft,
   Redo2,
   SquareDashed,
@@ -60,6 +63,7 @@ import {
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EN_DEMO } from '../api.ts';
+import { avisoLargo } from '../componentes/avisoBase.ts';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Marca } from '../componentes/Marca.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
@@ -87,6 +91,7 @@ import { Lienzo } from './Lienzo.tsx';
 import { type ModoScript, Salida, type Vista } from './Salida.tsx';
 import { type EstadoGuardado, useEnVivo } from './useEnVivo.ts';
 import { useFoto } from './useFoto.ts';
+import { useRevision } from './useRevision.ts';
 
 interface Props {
   diagrama: Diagrama;
@@ -169,6 +174,14 @@ function Contenido({ diagrama, recargar }: Props) {
     olvidarLectura(diagrama.id);
   }, [diagrama.id]);
   const lectura = useFoto(diagrama.id);
+  const enRevision = useRevision(diagrama.id, motor, guardar);
+  const [visto, setVisto] = useState(false);
+  const deLaBase = !visto && enRevision.aviso;
+  const consejos = useMemo(
+    () => aconsejar(motor, diferido, lectura.foto),
+    [motor, diferido, lectura.foto],
+  );
+  const pendientes = problemas.length + consejos.filter((x) => !estaCallado(diferido, x)).length;
   const [modo, setModo] = useState<ModoScript>('todo');
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
   const [abierto, setAbierto] = useState<{ id: string; linea?: number } | null>(null);
@@ -479,87 +492,98 @@ function Contenido({ diagrama, recargar }: Props) {
           )}
           <AquiAhora gente={gente} />
           <div className="editor-acciones">
-            {!soloVer && (
-              <>
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Deshacer')}
-                  title={tr('Deshacer (Ctrl+Z)')}
-                  disabled={!documento.puedeDeshacer}
-                  onClick={deshacer}
-                >
-                  <Undo2 />
-                </button>
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Rehacer')}
-                  title={tr('Rehacer (Ctrl+Mayús+Z)')}
-                  disabled={!documento.puedeRehacer}
-                  onClick={rehacer}
-                >
-                  <Redo2 />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="boton-icono"
-              aria-label={tr('Historial')}
-              title={tr('Historial de versiones')}
-              onClick={() => setConHistorial(true)}
-            >
-              <History />
-            </button>
-            <span className="separador" />
-            <button
-              type="button"
-              className="boton boton-suave"
-              aria-label={tr('Problemas ({n})', { n: problemas.length })}
-              aria-pressed={vista === 'problemas'}
-              data-nivel={errores ? 'error' : problemas.length ? 'consejo' : 'bien'}
-              onClick={() => setVista(vista === 'problemas' ? null : 'problemas')}
-            >
-              {errores ? <CircleAlert /> : problemas.length ? <TriangleAlert /> : <CircleCheck />}
-              <span className="solo-ancho">{tr('Problemas')}</span>
-              {problemas.length > 0 && <b>{problemas.length}</b>}
-            </button>
-            {!soloVer && (
+            <div className="editor-deslizable">
+              {!soloVer && (
+                <>
+                  <button
+                    type="button"
+                    className="boton-icono"
+                    aria-label={tr('Deshacer')}
+                    title={tr('Deshacer (Ctrl+Z)')}
+                    disabled={!documento.puedeDeshacer}
+                    onClick={deshacer}
+                  >
+                    <Undo2 />
+                  </button>
+                  <button
+                    type="button"
+                    className="boton-icono"
+                    aria-label={tr('Rehacer')}
+                    title={tr('Rehacer (Ctrl+Mayús+Z)')}
+                    disabled={!documento.puedeRehacer}
+                    onClick={rehacer}
+                  >
+                    <Redo2 />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="boton-icono"
+                aria-label={tr('Historial')}
+                title={tr('Historial de versiones')}
+                onClick={() => setConHistorial(true)}
+              >
+                <History />
+              </button>
+              <span className="separador" />
               <button
                 type="button"
                 className="boton boton-suave"
-                aria-label={tr('Base real')}
-                title={tr('Leer una base que ya existe y compararla')}
-                onClick={() => setLeyendo(true)}
+                aria-label={tr('Problemas ({n})', { n: pendientes })}
+                aria-pressed={vista === 'problemas'}
+                data-nivel={errores ? 'error' : pendientes ? 'consejo' : 'bien'}
+                onClick={() => setVista(vista === 'problemas' ? null : 'problemas')}
               >
-                <IconoMotor motor={motor} />
-                <span className="solo-ancho">{tr('Base real')}</span>
+                {errores ? (
+                  <CircleAlert />
+                ) : problemas.length ? (
+                  <TriangleAlert />
+                ) : pendientes ? (
+                  <Lightbulb />
+                ) : (
+                  <CircleCheck />
+                )}
+                <span className="solo-ancho">{tr('Problemas')}</span>
+                {pendientes > 0 && <b>{pendientes}</b>}
               </button>
-            )}
-            {!soloVer && seImporta(motor) && (
+              {!soloVer && (
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  aria-label={tr('Base real')}
+                  title={tr('Leer una base que ya existe y compararla')}
+                  onClick={() => setLeyendo(true)}
+                >
+                  <IconoMotor motor={motor} />
+                  <span className="solo-ancho">{tr('Base real')}</span>
+                  {enRevision.aviso && <b title={avisoLargo(enRevision.aviso)}>!</b>}
+                </button>
+              )}
+              {!soloVer && seImporta(motor) && (
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  aria-label={tr('Importar')}
+                  title={tr('Dibujar las tablas de un script SQL')}
+                  onClick={() => setImportando(true)}
+                >
+                  <FileInput />
+                  <span className="solo-ancho">{tr('Importar')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="boton boton-suave"
-                aria-label={tr('Importar')}
-                title={tr('Dibujar las tablas de un script SQL')}
-                onClick={() => setImportando(true)}
+                aria-label={tr('Imagen')}
+                title={tr('Descargar el diagrama como imagen')}
+                disabled={vacio}
+                onClick={() => setConImagen(true)}
               >
-                <FileInput />
-                <span className="solo-ancho">{tr('Importar')}</span>
+                <ImageDown />
+                <span className="solo-ancho">{tr('Imagen')}</span>
               </button>
-            )}
-            <button
-              type="button"
-              className="boton boton-suave"
-              aria-label={tr('Imagen')}
-              title={tr('Descargar el diagrama como imagen')}
-              disabled={vacio}
-              onClick={() => setConImagen(true)}
-            >
-              <ImageDown />
-              <span className="solo-ancho">{tr('Imagen')}</span>
-            </button>
+            </div>
             <button
               type="button"
               className="boton boton-principal"
@@ -601,6 +625,25 @@ function Contenido({ diagrama, recargar }: Props) {
                   className="boton-icono"
                   aria-label={tr('Entendido')}
                   onClick={() => setAviso('')}
+                >
+                  <X />
+                </button>
+              </Panel>
+            )}
+            {!aviso && deLaBase && !leyendo && (
+              <Panel position="top-center" className="editor-pista">
+                <p role="status">{avisoLargo(deLaBase)}</p>
+                {!soloVer && (
+                  <button type="button" className="boton" onClick={() => setLeyendo(true)}>
+                    {tr('Ver')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={tr('Ahora no')}
+                  title={tr('Ahora no')}
+                  onClick={() => setVisto(true)}
                 >
                   <X />
                 </button>
@@ -673,6 +716,7 @@ function Contenido({ diagrama, recargar }: Props) {
             nombre={diagrama.nombre}
             vista={vista}
             problemas={problemas}
+            consejos={consejos}
             ver={setVista}
             lectura={lectura}
             modo={modo}
@@ -704,6 +748,7 @@ function Contenido({ diagrama, recargar }: Props) {
           diagrama={diagrama}
           recien={contenido.tablas.length ? null : recien}
           lectura={lectura}
+          enRevision={enRevision}
           cerrar={() => setLeyendo(false)}
           importar={() => {
             setLeyendo(false);
@@ -711,6 +756,8 @@ function Contenido({ diagrama, recargar }: Props) {
           }}
           terminar={(nuevas, trajo) => {
             setLeyendo(false);
+            setVisto(true);
+            enRevision.cargar().catch(() => {});
             setModo('cambios');
             if (trajo) mostrarNuevas(nuevas);
             setAviso(

@@ -131,6 +131,22 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
         expect(bien.estado, JSON.stringify(bien.datos)).toBe(200);
         expect(bien.datos).toHaveProperty(motor === 'mongodb' ? 'colecciones' : 'script');
 
+        // El diagrama la recuerda, y al revisarla otra vez nadie ha cambiado nada.
+        const { id: diagrama } = (
+          await ana('POST', `/api/proyectos/${proyecto}/diagramas`, { nombre: 'D', motor })
+        ).datos;
+        const [{ id: conexion }] = (await ana('GET', `/api/proyectos/${proyecto}/conexiones`)).datos
+          .conexiones;
+        const foto = fotoDe(motor, bien.datos, 'Prueba', diagramaVacio(motor));
+        await ana('PUT', `/api/diagramas/${diagrama}/foto?conexion=${conexion}`, foto);
+        const ruta = `/api/diagramas/${diagrama}/revision`;
+        expect((await ana('PUT', ruta, { diaria: true })).estado).toBe(204);
+        const revisada = await ana('POST', ruta, { contrasena: null });
+        expect(revisada.datos).toMatchObject({
+          revision: { conexion: { id: conexion }, diaria: true, enBase: 0, fallo: null },
+        });
+        expect(revisada.datos.revision.fecha > foto.fecha).toBe(true);
+
         const mala = await leer({
           usuario: suya ? datos.usuario : 'nadie',
           contrasena: 'equivocada-1',

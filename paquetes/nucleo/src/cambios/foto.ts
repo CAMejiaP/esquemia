@@ -71,7 +71,9 @@ export const fotoBase = z.object({
   tablasEnMinusculas: z.boolean().optional(),
   /** Es un MySQL viejo, que acepta las condiciones (CHECK) y no las guarda. */
   sinCondiciones: z.boolean().optional(),
-  fecha: z.string().max(40),
+  /** La cuenta no puede ver si hay funciones, procedimientos o triggers. */
+  sinRutinas: z.boolean().optional(),
+  fecha: z.iso.datetime(),
 });
 export type FotoBase = z.infer<typeof fotoBase>;
 

@@ -144,6 +144,19 @@ SERVIDORES_PERMITIDOS=db.ejemplo.com,10.0.0.0/24,*.interno.local:5432
 
 Si vienes de la 1.4.0, tus conexiones salen en cada proyecto como **sin proyecto**: solo las ves tú, y desde ahí las pasas al que quieras. La lista de servidores de Administración ya no se usa. Si la necesitas, cópiala en `SERVIDORES_PERMITIDOS`: al arrancar, el registro del servidor la muestra una vez.
 
+### Avisos cuando algo cambia
+
+Cada diagrama recuerda de qué conexión salió. En **Base real** ves cuándo se revisó, y **Revisar ahora** la vuelve a leer y la compara.
+
+Con **Revisar cada día**, Esquemia hace lo mismo una vez al día y avisa en el diagrama y en su tarjeta del proyecto. Separa dos casos:
+
+- **La base cambió:** alguien la modificó por su cuenta. Eliges qué traer al diagrama.
+- **Falta ejecutar el script:** el diagrama lleva más de un día con cambios que la base no tiene.
+
+Viene apagado. Lo activa quien puede conectar bases, porque el servidor se conecta solo, y cualquiera que edite el diagrama puede apagarlo. Necesita la contraseña guardada: si se borra, o se borra la conexión, la revisión se detiene y el diagrama lo dice. Si la base no responde, lo intenta otra vez al día siguiente. Los lectores solo ven que hay diferencias. En SQLite no hay revisión diaria, porque el archivo se abre en el navegador.
+
+### Antes de ejecutar los cambios
+
 Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en ella. Lo que borra datos va al final, comentado.
 
 ## Probar en otros motores

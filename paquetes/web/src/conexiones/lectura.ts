@@ -10,6 +10,7 @@ export const leerBase = (conexion: number, contrasena: string | null) =>
 export interface RecienLeida {
   lectura: Lectura;
   origen: string;
+  conexion: number;
 }
 
 /** Lo que se leyó para crear un diagrama, mientras se abre. No cabe en la dirección. */

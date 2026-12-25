@@ -184,6 +184,7 @@ const RUTAS: Record<string, Accion> = {
         fechaModificacion: d.fecha,
         tablas: d.contenido.tablas.length,
         miniatura: crearMiniatura(d.contenido),
+        aviso: null,
       })),
     };
   },

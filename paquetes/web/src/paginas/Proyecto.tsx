@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EN_DEMO, pedir } from '../api.ts';
+import { avisoCorto, avisoLargo } from '../componentes/avisoBase.ts';
 import { Busqueda } from '../componentes/Busqueda.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
@@ -212,6 +213,15 @@ function Contenido({ id }: { id: number }) {
                 {(d) => (
                   <li key={d.id} className="tarjeta tarjeta-diagrama">
                     <Miniatura datos={d.miniatura} />
+                    {d.aviso && (
+                      <span
+                        className="insignia aviso-base"
+                        data-clase={d.aviso.clase}
+                        title={avisoLargo(d.aviso)}
+                      >
+                        {avisoCorto(d.aviso)}
+                      </span>
+                    )}
                     <IconoMotor motor={d.motor} />
                     <div className="tarjeta-texto">
                       <Link to={`/diagramas/${d.id}`}>{d.nombre}</Link>

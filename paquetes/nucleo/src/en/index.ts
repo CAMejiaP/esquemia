@@ -1,12 +1,24 @@
 import { baseReal } from './base-real.ts';
+import { consejos } from './consejos.ts';
 import { demo } from './demo.ts';
 import { nucleo } from './nucleo.ts';
 import { objetos } from './objetos.ts';
 import { pruebas } from './pruebas.ts';
+import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
 import { web } from './web.ts';
 
 /** Cada frase en español, tal como está en el código, con su traducción. Si falta una, no compila. */
-export const en = { ...baseReal, ...demo, ...nucleo, ...objetos, ...pruebas, ...servidor, ...web };
+export const en = {
+  ...baseReal,
+  ...consejos,
+  ...demo,
+  ...nucleo,
+  ...objetos,
+  ...pruebas,
+  ...revision,
+  ...servidor,
+  ...web,
+};
 
 export type Frase = keyof typeof en;

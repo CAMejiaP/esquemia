@@ -16,6 +16,8 @@ import { useDatos } from '../useDatos.ts';
 import { FormularioConexion, GuardarContrasena } from './FormularioConexion.tsx';
 import { donde, leerBase } from './lectura.ts';
 
+type Leida = Pick<Conexion, 'id' | 'nombre' | 'motor'>;
+
 interface Props {
   proyecto: number;
   esDueno: boolean;
@@ -23,7 +25,7 @@ interface Props {
   motor?: MotorConConexion;
   /** La que sale elegida al principio. */
   inicial?: number | undefined;
-  alLeer: (lectura: Lectura, conexion: Pick<Conexion, 'nombre' | 'motor'>) => void | Promise<void>;
+  alLeer: (lectura: Lectura, conexion: Leida) => void | Promise<void>;
   cerrar: () => void;
 }
 
@@ -58,15 +60,11 @@ export function ElegirConexion({ proyecto, esDueno, motor, inicial, alLeer, cerr
     );
   }
 
-  const leer = async (
-    id: number,
-    conexion: Pick<Conexion, 'nombre' | 'motor'>,
-    escrita: string | null,
-  ) => {
+  const leer = async (conexion: Leida, escrita: string | null) => {
     setLeyendo(true);
     setFallo('');
     try {
-      await alLeer(await leerBase(id, escrita), conexion);
+      await alLeer(await leerBase(conexion.id, escrita), conexion);
     } catch (e) {
       setFallo((e as Error).message);
     } finally {
@@ -106,7 +104,7 @@ export function ElegirConexion({ proyecto, esDueno, motor, inicial, alLeer, cerr
           setGuardar(guardada);
           setEditando(null);
           // Al cambiar otra cosa, la contraseña guardada sigue sirviendo.
-          await leer(id, nueva, escrita || !conexion?.guardada ? escrita : null);
+          await leer({ ...nueva, id }, escrita || !conexion?.guardada ? escrita : null);
         }}
       />
     );
@@ -125,7 +123,7 @@ export function ElegirConexion({ proyecto, esDueno, motor, inicial, alLeer, cerr
       }
       await recargar();
     }
-    await leer(actual.id, actual, actual.guardada ? null : contrasena);
+    await leer(actual, actual.guardada ? null : contrasena);
   };
 
   const hacer = async (accion: () => Promise<unknown>) => {

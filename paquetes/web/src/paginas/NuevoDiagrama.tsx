@@ -76,7 +76,7 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
             cerrar={cerrar}
             alLeer={async (lectura, c) => {
               const id = await crear({ nombre: nombre.trim() || c.nombre, motor: c.motor });
-              pasarLectura(id, { lectura, origen: c.nombre });
+              pasarLectura(id, { lectura, origen: c.nombre, conexion: c.id });
               navegar(`/diagramas/${id}`);
             }}
           />

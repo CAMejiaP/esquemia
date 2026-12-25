@@ -1186,6 +1186,18 @@ textarea {
   background: var(--acento-suave);
 }
 
+.aviso-base {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  margin: 0;
+}
+
+.aviso-base[data-clase="detenida"] {
+  color: var(--peligro);
+  background: var(--peligro-suave);
+}
+
 .cuenta {
   display: flex;
   gap: 0.75rem;
@@ -1547,6 +1559,21 @@ a.boton {
 
 .opcion-con-nota small {
   display: block;
+}
+
+.revisada {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+
+.revisada ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.revisada [data-clase="base"] {
+  font-weight: 600;
 }
 
 /* Lo largo se desplaza dentro, sin ensanchar el diálogo. */

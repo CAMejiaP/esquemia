@@ -95,6 +95,22 @@ export interface Tablas {
     fecha_modificacion: string;
   };
   foto_base: { diagrama_id: number; contenido: string };
+  revision_base: {
+    diagrama_id: number;
+    /** `null` si la conexión se borró. */
+    conexion_id: number | null;
+    diaria: Generated<number>;
+    proxima: string | null;
+    foto: string | null;
+    fecha: string | null;
+    fallo: string | null;
+    fecha_fallo: string | null;
+    en_base: Generated<number>;
+    pendientes: Generated<number>;
+    pendientes_desde: string | null;
+    /** `null` si hay que volver a contar. */
+    revision_diagrama: number | null;
+  };
 }
 
 export type Base = Kysely<Tablas>;

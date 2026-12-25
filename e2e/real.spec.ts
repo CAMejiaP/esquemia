@@ -278,3 +278,101 @@ test('un script importado también sirve para sacar los cambios', async ({ page 
   await expect(script(page)).toContainText('ADD COLUMN `nuevo`');
   await expect(script(page)).not.toContainText('CREATE TABLE');
 });
+
+test('los consejos se arreglan con un botón, y se pueden callar', async ({ page }) => {
+  await entrarComoAdministrador(page);
+  await nuevoDiagrama(page, 'PostgreSQL');
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Script SQL' }).fill(
+    `CREATE TABLE cliente (id integer PRIMARY KEY, activo boolean);
+     CREATE INDEX ix_activo ON cliente (activo);
+     CREATE TABLE pedido (id integer PRIMARY KEY, cliente_id integer REFERENCES cliente (id));`,
+  );
+  await page.getByRole('checkbox', { name: /Es la base que ya tengo/ }).check();
+  await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
+  await page.getByRole('button', { name: 'Problemas (2)' }).click();
+  const panelProblemas = page.locator('.salida');
+  await expect(panelProblemas).toContainText('Relaciones sin índice en la base');
+  await page.getByRole('button', { name: 'Agregar el índice' }).click();
+  await expect(panelProblemas).not.toContainText('Relaciones sin índice en la base');
+  await panelProblemas
+    .getByRole('button', { name: /^No avisar más/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+  await expect(page.locator('.editor-estado')).toContainText('Guardado');
+  await page.reload();
+  await page.getByRole('button', { name: 'Problemas (0)' }).click();
+  await panelProblemas.getByRole('button', { name: 'Volver a mostrar' }).click();
+  await expect(page.getByRole('button', { name: 'Problemas (1)' })).toBeVisible();
+  // El consejo no estorba al script.
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await expect(script(page)).toContainText('CREATE INDEX');
+});
+
+test('avisa cuando la base y el diagrama dejan de coincidir', async ({ page }) => {
+  await entrarComoAdministrador(page);
+  await nuevoDiagrama(page, 'PostgreSQL');
+  const diagrama = page.url().split('/').at(-1);
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Script SQL' })
+    .fill('CREATE TABLE cliente (id integer PRIMARY KEY, nombre text);');
+  await page.getByRole('checkbox', { name: /Es la base que ya tengo/ }).check();
+  await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(nodo(page, 'cliente')).toBeVisible();
+  await expect(page.locator('.editor-estado')).toContainText('Guardado');
+
+  // Aquí no hay una base que contestar: se guarda lo que habría leído de una.
+  const { proyecto } = await (await page.request.get(`/api/diagramas/${diagrama}`)).json();
+  const { id } = await (
+    await page.request.post(`/api/proyectos/${proyecto.id}/conexiones`, {
+      data: {
+        nombre: 'tienda',
+        motor: 'postgresql',
+        servidor: '127.0.0.1',
+        puerto: 1,
+        base: 'tienda',
+        esquema: '',
+        usuario: 'esquemia',
+        cifrado: 'no',
+        ca: '',
+        contrasena: SECRETO,
+      },
+    })
+  ).json();
+  const ruta = `/api/diagramas/${diagrama}/foto`;
+  const { foto } = await (await page.request.get(ruta)).json();
+  await page.request.put(`${ruta}?conexion=${id}`, { data: foto });
+
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await expect(dialogo(page)).toContainText('La base y el diagrama son iguales.');
+  await cabe(page);
+  await page.getByRole('checkbox', { name: /Revisar cada día/ }).click();
+  await expect(page.getByRole('checkbox', { name: /Revisar cada día/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Revisar ahora' }).click();
+  await expect(page.getByRole('alert')).toContainText('no responde');
+  await page.keyboard.press('Escape');
+
+  // Un cambio recién hecho no molesta: se ve al preguntar.
+  await nodo(page, 'cliente').click({ position: { x: 60, y: 12 } });
+  await panel(page).getByLabel('Nombre del campo').nth(1).fill('nombre_completo');
+  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await expect(dialogo(page)).toContainText('Un cambio del diagrama no está en la base, desde hoy');
+  await page.getByRole('button', { name: 'Ver las diferencias' }).click();
+  await expect(dialogo(page)).toContainText('nombre_completo');
+  await page.keyboard.press('Escape');
+
+  // Sin conexión deja de revisarse, y se dice en los dos lados.
+  await page.request.delete(`/api/conexiones/${id}`);
+  await page.getByRole('link', { name: 'Con PostgreSQL' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Ventas' })).toContainText(
+    'Sin revisar',
+  );
+  await page.getByRole('link', { name: 'Ventas' }).click();
+  await expect(page.locator('.editor-pista')).toContainText('se borró la conexión');
+  await page.getByRole('button', { name: 'Ver', exact: true }).click();
+  await page.getByRole('checkbox', { name: /Revisar cada día/ }).click();
+  await expect(page.getByRole('checkbox', { name: /Revisar cada día/ })).toHaveCount(0);
+});

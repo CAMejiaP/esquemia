@@ -144,6 +144,19 @@ SERVIDORES_PERMITIDOS=db.example.com,10.0.0.0/24,*.internal.local:5432
 
 If you come from 1.4.0, your connections appear in each project as **without a project**: only you see them, and from there you move them to the one you want. The server list in Administration is no longer used. If you need it, copy it to `SERVIDORES_PERMITIDOS`: the server log shows it once at startup.
 
+### Notices when something changes
+
+Each diagram remembers which connection it came from. In **Real database** you see when it was last checked, and **Check now** reads it again and compares it.
+
+With **Check every day**, Esquemia does the same once a day and tells you in the diagram and on its card in the project. It separates two cases:
+
+- **Database changed:** someone modified it on their own. You choose what to bring into the diagram.
+- **Script not run yet:** the diagram has had changes for more than a day that the database does not have.
+
+It is off by default. People who can connect databases turn it on, because the server connects by itself, and anyone who edits the diagram can turn it off. It needs the saved password: if the password or the connection is deleted, checking stops and the diagram says so. If the database does not respond, it tries again the next day. Viewers only see that there are differences. There is no daily check in SQLite, because the file is opened in the browser.
+
+### Before you run the changes
+
 Before you run a change script, make a copy of the database and try it there. Anything that deletes data is at the end, commented out.
 
 ## Testing on other engines

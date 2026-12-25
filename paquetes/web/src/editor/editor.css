@@ -78,6 +78,10 @@
   margin-left: auto;
 }
 
+.editor-deslizable {
+  display: contents;
+}
+
 .editor-acciones .boton-principal {
   margin-left: 0.5rem;
   padding: 0.4rem 0.9rem;
@@ -976,6 +980,33 @@ kbd {
   border-bottom: 1px solid var(--borde);
 }
 
+.consejos {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 0;
+}
+
+.consejos h3,
+.consejos p {
+  margin: 0;
+}
+
+.consejos summary .lucide {
+  color: var(--clave);
+}
+
+.consejos-porque {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.consejos .problemas li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .nivel {
   display: flex;
   gap: 0.4rem;
@@ -1647,10 +1678,25 @@ kbd {
   }
 
   .editor-acciones {
+    flex: 0 1 auto;
     gap: 0;
+    min-width: 0;
   }
 
-  /* Todo cabe en 360 píxeles de ancho. */
+  /* Si no cabe todo, se desplaza. El script queda fuera, siempre a la vista. */
+  .editor-deslizable {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :is(.editor-acciones, .editor-deslizable) > :is(.boton, .boton-icono) {
+    flex: none;
+  }
+
+  /* Todo cabe en 360 píxeles de ancho, si no hay más gente. */
   .editor-acciones :is(.boton, .boton-icono) {
     gap: 0.2rem;
     padding: 0.4rem 0.3rem;
@@ -1691,7 +1737,8 @@ kbd {
     height: 50dvh;
   }
 
-  .problemas li {
+  .problemas li,
+  .consejos .problemas li {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1722,6 +1769,11 @@ kbd {
     top: 0;
     bottom: auto;
     margin-block: 0.5rem;
+  }
+
+  .editor .editor-pista {
+    top: 4rem;
+    width: max-content;
   }
 
   .herramientas .boton {
