@@ -184,8 +184,22 @@ test('se puede decir que dos cosas son la misma con otro nombre', () => {
   const [uno, otro] = diferencias('mysql', foto, d);
   expect([uno?.estado, otro?.estado].sort()).toEqual(['base', 'diagrama']);
   const enBase = [uno, otro].find((x) => x?.estado === 'base')?.id.split(':')[1] ?? '';
-  const junta = emparejar(foto, [{ enBase, enDiagrama: nombre.id }]);
+  const junta = emparejar('mysql', foto, d, { enBase, enDiagrama: nombre.id });
   expect(diferencias('mysql', junta, d)).toMatchObject([
     { estado: 'distinta', cambios: [{ que: 'nombre', base: 'nombre' }] },
+  ]);
+});
+
+test('una tabla con otro nombre se empareja con todo lo que tiene', () => {
+  const c = tienda();
+  const id = tablaDe(c, 'cliente').id;
+  // Alguien la llamó de otra forma en la base, y en el diagrama también, y nadie la leyó antes.
+  const d = cambiarTabla(c, id, { nombre: 'persona' });
+  const foto = leer('mysql', c, d);
+  const enBase = foto.contenido.tablas.find((t) => t.nombre === 'cliente')?.id ?? '';
+  expect(enBase).not.toBe(id);
+  const junta = emparejar('mysql', foto, d, { enBase, enDiagrama: id });
+  expect(diferencias('mysql', junta, d)).toMatchObject([
+    { clase: 'tabla', estado: 'distinta', cambios: [{ que: 'nombre' }] },
   ]);
 });

@@ -210,8 +210,60 @@ export function alinear(
   return cambiarIds(foto, ids);
 }
 
-/** Dice que algo de la base y algo del diagrama son lo mismo con otro nombre. */
-export const emparejar = (
+/**
+ * Dice que una tabla o un campo de la base es el mismo que otro del diagrama, con otro nombre. Lo que
+ * una tabla tiene dentro se empareja con lo que la otra tenga igual.
+ */
+export function emparejar(
+  motor: Motor,
   foto: FotoBase,
-  pares: { enBase: string; enDiagrama: string }[],
-): FotoBase => cambiarIds(foto, new Map(pares.map((p) => [p.enBase, p.enDiagrama])));
+  diagrama: ContenidoDiagrama,
+  { enBase, enDiagrama }: { enBase: string; enDiagrama: string },
+): FotoBase {
+  const ids = new Map([[enBase, enDiagrama]]);
+  const buscarTabla = (c: ContenidoDiagrama, id: string) => c.tablas.find((t) => t.id === id);
+  const [suya, propia] = [buscarTabla(foto.contenido, enBase), buscarTabla(diagrama, enDiagrama)];
+  if (!suya || !propia) {
+    // Con un objeto de MongoDB va lo que tiene dentro.
+    const dentro = (c: ContenidoDiagrama, padre: string) =>
+      c.tablas.flatMap((t) => t.campos).filter((x) => x.mongo?.padre === padre);
+    for (const [uno, otro] of ids) {
+      const suyos = dentro(diagrama, otro);
+      for (const x of dentro(foto.contenido, uno)) {
+        const igual = suyos.find((y) => y.nombre === x.nombre);
+        if (igual) ids.set(x.id, igual.id);
+      }
+    }
+    return cambiarIds(foto, ids);
+  }
+  const nombrada = { ...propia, nombre: suya.nombre };
+  const { contenido } = alinear(
+    { ...foto, contenido: { tablas: [suya], relaciones: [] } },
+    { tablas: [nombrada], relaciones: [] },
+    null,
+    motor,
+  );
+  // `alinear` no cambia el orden: lo que quedó en cada lugar dice qué era.
+  const [nueva] = contenido.tablas;
+  for (const parte of ['campos', 'indices', 'restricciones'] as const) {
+    suya[parte].forEach((x, i) => {
+      const id = nueva?.[parte][i]?.id;
+      if (id) ids.set(x.id, id);
+    });
+  }
+  const junta = cambiarIds(foto, ids);
+  const paresDe = (r: ContenidoDiagrama['relaciones'][number]) =>
+    r.pares
+      .map((p) => `${p.origen}>${p.destino}`)
+      .sort()
+      .join();
+  const hay = new Set(junta.contenido.relaciones.map((r) => r.id));
+  const relaciones = new Map<string, string>();
+  for (const r of junta.contenido.relaciones) {
+    const otra = diagrama.relaciones.find((x) => !hay.has(x.id) && paresDe(x) === paresDe(r));
+    if (!otra) continue;
+    relaciones.set(r.id, otra.id);
+    hay.add(otra.id);
+  }
+  return cambiarIds(junta, relaciones);
+}

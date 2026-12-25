@@ -1,3 +1,4 @@
+export * from './archivo-sqlite.ts';
 export * from './cambios/alinear.ts';
 export * from './cambios/campos.ts';
 export * from './cambios/comparar.ts';
@@ -10,6 +11,7 @@ export type { Advertencia, ScriptCambios } from './cambios/plan.ts';
 export * from './cascadas.ts';
 export * from './conexion.ts';
 export * from './cuenta.ts';
+export * from './cuenta-lectura.ts';
 export * from './diagrama.ts';
 export * from './en-vivo.ts';
 export * from './geometria.ts';

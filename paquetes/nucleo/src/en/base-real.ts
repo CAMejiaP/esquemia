@@ -161,4 +161,9 @@ export const baseReal = {
     '{coleccion} changes its rules. Stored documents are not checked, but the ones that break them can no longer be modified. This counts them:',
   'Si tu base es anterior a MySQL 8.0.16, quita del script los DROP CHECK: esas versiones no guardan las condiciones.':
     'If your database is older than MySQL 8.0.16, remove the DROP CHECK lines from the script: those versions do not store the conditions.',
+  'Ese archivo está dañado, o no es una base de SQLite.':
+    'That file is damaged, or it is not a SQLite database.',
+  'Ese archivo no es una base de SQLite, o está cifrado.':
+    'That file is not a SQLite database, or it is encrypted.',
+  'una-contraseña-larga': 'a-long-password',
 } as const;
