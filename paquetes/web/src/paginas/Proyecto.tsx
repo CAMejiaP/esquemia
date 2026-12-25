@@ -1,10 +1,12 @@
 import {
   crearMiniatura,
+  type Frase,
   MOTORES,
   type Motor,
   PLANTILLAS,
   type Proyecto,
   type ResumenDiagrama,
+  tr,
 } from '@esquemia/nucleo';
 import {
   ChevronRight,
@@ -24,6 +26,7 @@ import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { EtiquetaMotor } from '../componentes/EtiquetaMotor.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
+import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
 import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
@@ -33,14 +36,14 @@ type Abierto =
   | { tipo: 'editar' | 'borrar' | 'crear' | 'compartir' | 'salir' }
   | { tipo: 'renombrar' | 'quitar'; diagrama: ResumenDiagrama };
 
-const DESCRIPCION: Record<Motor, string> = {
+const DESCRIPCION: Record<Motor, Frase> = {
   mysql: 'Tablas, relaciones y script .sql',
   postgresql: 'Tablas, listas, jsonb y script .sql',
   mongodb: 'Colecciones, validaciones y script para mongosh',
 };
 
 const cuantas = ({ motor, tablas: n }: ResumenDiagrama) => {
-  const [una, varias] = motor === 'mongodb' ? ['colección', 'colecciones'] : ['tabla', 'tablas'];
+  const { una, varias } = palabras(motor);
   return `${n} ${n === 1 ? una : varias}`;
 };
 
@@ -74,7 +77,7 @@ export function PaginaProyecto() {
       }}
     >
       <Plus />
-      Nuevo diagrama
+      {tr('Nuevo diagrama')}
     </button>
   );
 
@@ -83,7 +86,7 @@ export function PaginaProyecto() {
       <div className="encabezado">
         <div>
           <p className="migas">
-            <Link to="/">Proyectos</Link>
+            <Link to="/">{tr('Proyectos')}</Link>
             <ChevronRight aria-hidden="true" />
           </p>
           <h1 className="titulo-proyecto">
@@ -94,8 +97,10 @@ export function PaginaProyecto() {
           {!esDueno && (
             <p className="tenue compartido">
               <Users aria-hidden="true" />
-              Proyecto de {proyecto.dueno}.{' '}
-              {puedeEditar ? 'Puedes editarlo.' : 'Solo puedes verlo.'}
+              {tr('Proyecto de {dueno}. {resto}', {
+                dueno: proyecto.dueno,
+                resto: puedeEditar ? tr('Puedes editarlo.') : tr('Solo puedes verlo.'),
+              })}
             </p>
           )}
         </div>
@@ -108,14 +113,14 @@ export function PaginaProyecto() {
                 onClick={() => setAbierto({ tipo: 'compartir' })}
               >
                 <UserPlus />
-                Compartir
+                {tr('Compartir')}
                 {proyecto.miembros > 0 && <small>{proyecto.miembros}</small>}
               </button>
               <button
                 type="button"
                 className="boton-icono"
-                aria-label="Editar proyecto"
-                title="Editar proyecto"
+                aria-label={tr('Editar proyecto')}
+                title={tr('Editar proyecto')}
                 onClick={() => setAbierto({ tipo: 'editar' })}
               >
                 <Pencil />
@@ -123,8 +128,8 @@ export function PaginaProyecto() {
               <button
                 type="button"
                 className="boton-icono"
-                aria-label="Borrar proyecto"
-                title="Borrar proyecto"
+                aria-label={tr('Borrar proyecto')}
+                title={tr('Borrar proyecto')}
                 onClick={() => setAbierto({ tipo: 'borrar' })}
               >
                 <Trash2 />
@@ -133,7 +138,7 @@ export function PaginaProyecto() {
           ) : (
             <button type="button" className="boton" onClick={() => setAbierto({ tipo: 'salir' })}>
               <LogOut />
-              Salir del proyecto
+              {tr('Salir del proyecto')}
             </button>
           )}
         </div>
@@ -142,7 +147,7 @@ export function PaginaProyecto() {
       {proyecto.diagramas.length > 0 && (
         <div className="encabezado subencabezado">
           <h2>
-            Diagramas <small>{proyecto.diagramas.length}</small>
+            {tr('Diagramas')} <small>{proyecto.diagramas.length}</small>
           </h2>
           {crear}
         </div>
@@ -151,8 +156,8 @@ export function PaginaProyecto() {
       {proyecto.diagramas.length === 0 && (
         <div className="vacio">
           <Miniatura datos={null} />
-          <h2>Este proyecto no tiene diagramas</h2>
-          {puedeEditar && <p>Empieza en blanco o con un ejemplo que puedas cambiar.</p>}
+          <h2>{tr('Este proyecto no tiene diagramas')}</h2>
+          {puedeEditar && <p>{tr('Empieza en blanco o con un ejemplo que puedas cambiar.')}</p>}
           {crear}
         </div>
       )}
@@ -172,8 +177,8 @@ export function PaginaProyecto() {
                 <button
                   type="button"
                   className="boton-icono"
-                  aria-label={`Renombrar ${d.nombre}`}
-                  title="Renombrar"
+                  aria-label={tr('Renombrar {nombre}', { nombre: d.nombre })}
+                  title={tr('Renombrar')}
                   onClick={() => setAbierto({ tipo: 'renombrar', diagrama: d })}
                 >
                   <Pencil />
@@ -183,8 +188,8 @@ export function PaginaProyecto() {
                 <button
                   type="button"
                   className="boton-icono"
-                  aria-label={`Borrar ${d.nombre}`}
-                  title="Borrar"
+                  aria-label={tr('Borrar {nombre}', { nombre: d.nombre })}
+                  title={tr('Borrar')}
                   onClick={() => setAbierto({ tipo: 'quitar', diagrama: d })}
                 >
                   <Trash2 />
@@ -196,19 +201,19 @@ export function PaginaProyecto() {
       </ul>
 
       {abierto?.tipo === 'crear' && (
-        <Dialogo titulo="Nuevo diagrama" ancho cerrar={cerrar}>
+        <Dialogo titulo={tr('Nuevo diagrama')} ancho cerrar={cerrar}>
           <Formulario
-            boton="Crear diagrama"
+            boton={tr('Crear diagrama')}
             cancelar={cerrar}
             enviar={async (campos) => {
               const { id } = await pedir<{ id: number }>('POST', `${ruta}/diagramas`, campos);
               navegar(`/diagramas/${id}`);
             }}
           >
-            <Campo name="nombre" etiqueta="Nombre" placeholder="Ventas" autoFocus />
+            <Campo name="nombre" etiqueta={tr('Nombre')} placeholder={tr('Ventas')} autoFocus />
             <fieldset className="motores">
               <legend>
-                Motor <small>No se puede cambiar después</small>
+                {tr('Motor')} <small>{tr('No se puede cambiar después')}</small>
               </legend>
               {MOTORES.map((m, i) => (
                 <label key={m.id}>
@@ -221,7 +226,7 @@ export function PaginaProyecto() {
                   />
                   <span>
                     <strong>{m.nombre}</strong>
-                    <small>{DESCRIPCION[m.id]}</small>
+                    <small>{tr(DESCRIPCION[m.id])}</small>
                   </span>
                 </label>
               ))}
@@ -232,12 +237,14 @@ export function PaginaProyecto() {
       )}
       {abierto?.tipo === 'compartir' && <Compartir proyecto={proyecto} cerrar={terminar} />}
       {abierto?.tipo === 'salir' && (
-        <Dialogo titulo={`¿Salir de ${proyecto.nombre}?`} cerrar={cerrar}>
+        <Dialogo titulo={tr('¿Salir de {nombre}?', { nombre: proyecto.nombre })} cerrar={cerrar}>
           <p>
-            Dejas de ver sus diagramas. Para volver, {proyecto.dueno} tiene que invitarte otra vez.
+            {tr('Dejas de ver sus diagramas. Para volver, {dueno} tiene que invitarte otra vez.', {
+              dueno: proyecto.dueno,
+            })}
           </p>
           <Formulario
-            boton="Salir del proyecto"
+            boton={tr('Salir del proyecto')}
             peligro
             cancelar={cerrar}
             enviar={async () => {
@@ -248,33 +255,35 @@ export function PaginaProyecto() {
         </Dialogo>
       )}
       {abierto?.tipo === 'editar' && (
-        <Dialogo titulo="Editar proyecto" cerrar={cerrar}>
+        <Dialogo titulo={tr('Editar proyecto')} cerrar={cerrar}>
           <Formulario
-            boton="Guardar"
+            boton={tr('Guardar')}
             cancelar={cerrar}
             enviar={async (campos) => {
               await pedir('PUT', ruta, campos);
               await terminar();
             }}
           >
-            <Campo name="nombre" etiqueta="Nombre" defaultValue={proyecto.nombre} autoFocus />
+            <Campo name="nombre" etiqueta={tr('Nombre')} defaultValue={proyecto.nombre} autoFocus />
             <Campo
               name="descripcion"
-              etiqueta="Descripción (opcional)"
+              etiqueta={tr('Descripción (opcional)')}
               defaultValue={proyecto.descripcion}
             />
           </Formulario>
         </Dialogo>
       )}
       {abierto?.tipo === 'borrar' && (
-        <Dialogo titulo={`¿Borrar ${proyecto.nombre}?`} cerrar={cerrar}>
+        <Dialogo titulo={tr('¿Borrar {nombre}?', { nombre: proyecto.nombre })} cerrar={cerrar}>
           <p>
-            Se borran también sus diagramas
-            {proyecto.miembros > 0 && ', y lo pierden las personas con quienes lo compartes'}. No se
-            puede deshacer.
+            {proyecto.miembros > 0
+              ? tr(
+                  'Se borran también sus diagramas, y lo pierden las personas con quienes lo compartes. No se puede deshacer.',
+                )
+              : tr('Se borran también sus diagramas. No se puede deshacer.')}
           </p>
           <Formulario
-            boton="Borrar proyecto"
+            boton={tr('Borrar proyecto')}
             peligro
             cancelar={cerrar}
             enviar={async () => {
@@ -285,9 +294,9 @@ export function PaginaProyecto() {
         </Dialogo>
       )}
       {abierto?.tipo === 'renombrar' && (
-        <Dialogo titulo="Renombrar diagrama" cerrar={cerrar}>
+        <Dialogo titulo={tr('Renombrar diagrama')} cerrar={cerrar}>
           <Formulario
-            boton="Guardar"
+            boton={tr('Guardar')}
             cancelar={cerrar}
             enviar={async (campos) => {
               await pedir('PUT', `/diagramas/${abierto.diagrama.id}`, campos);
@@ -296,7 +305,7 @@ export function PaginaProyecto() {
           >
             <Campo
               name="nombre"
-              etiqueta="Nombre"
+              etiqueta={tr('Nombre')}
               defaultValue={abierto.diagrama.nombre}
               autoFocus
             />
@@ -304,10 +313,13 @@ export function PaginaProyecto() {
         </Dialogo>
       )}
       {abierto?.tipo === 'quitar' && (
-        <Dialogo titulo={`¿Borrar ${abierto.diagrama.nombre}?`} cerrar={cerrar}>
-          <p>No se puede deshacer.</p>
+        <Dialogo
+          titulo={tr('¿Borrar {nombre}?', { nombre: abierto.diagrama.nombre })}
+          cerrar={cerrar}
+        >
+          <p>{tr('No se puede deshacer.')}</p>
           <Formulario
-            boton="Borrar diagrama"
+            boton={tr('Borrar diagrama')}
             peligro
             cancelar={cerrar}
             enviar={async () => {
@@ -324,9 +336,11 @@ export function PaginaProyecto() {
 function Plantillas({ motor }: { motor: Motor }) {
   const opciones = useMemo(
     () => [
-      { id: '', nombre: 'En blanco', descripcion: 'Un lienzo vacío', miniatura: null },
+      { id: '', nombre: tr('En blanco'), descripcion: tr('Un lienzo vacío'), miniatura: null },
       ...PLANTILLAS.filter((p) => p.motor === motor).map((p) => ({
         ...p,
+        nombre: tr(p.nombre),
+        descripcion: tr(p.descripcion),
         miniatura: crearMiniatura(p.crear()),
       })),
     ],
@@ -334,7 +348,7 @@ function Plantillas({ motor }: { motor: Motor }) {
   );
   return (
     <fieldset className="plantillas">
-      <legend>Empezar con</legend>
+      <legend>{tr('Empezar con')}</legend>
       {opciones.map((p) => (
         <label key={p.id} title={p.descripcion}>
           <input type="radio" name="plantilla" value={p.id} defaultChecked={!p.id} />

@@ -1,4 +1,5 @@
 import type { Area, ContenidoDiagrama, Motor } from '@esquemia/nucleo';
+import { tr } from '@esquemia/nucleo';
 import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
 import type { Cambio } from './documento.ts';
 import type { Gente } from './gente.ts';
@@ -67,8 +68,7 @@ const EN_SQL = {
   Uniones: 'Relaciones',
 } as const;
 
-/** Cómo llama cada motor a lo que se dibuja. */
-export const PALABRAS = {
+const PALABRAS = {
   mysql: EN_SQL,
   postgresql: EN_SQL,
   // MongoDB no tiene relaciones: un documento guarda el _id de otro, y nadie comprueba que exista.
@@ -82,3 +82,17 @@ export const PALABRAS = {
     Uniones: 'Referencias',
   },
 } as const satisfies Record<Motor, object>;
+
+/** Cómo llama cada motor a lo que se dibuja. */
+export function palabras(motor: Motor) {
+  const p = PALABRAS[motor];
+  return {
+    una: tr(p.una),
+    Una: tr(p.Una),
+    varias: tr(p.varias),
+    Varias: tr(p.Varias),
+    union: tr(p.union),
+    Union: tr(p.Union),
+    Uniones: tr(p.Uniones),
+  };
+}

@@ -1,4 +1,5 @@
 import type { Usuario } from '@esquemia/nucleo';
+import { tr } from '@esquemia/nucleo';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Base } from './base.ts';
 import { ErrorApi } from './errores.ts';
@@ -38,14 +39,14 @@ export class Sesiones {
 
   async exigir(peticion: FastifyRequest): Promise<Usuario> {
     const usuario = await this.usuario(peticion);
-    if (!usuario) throw new ErrorApi(401, 'Entra a tu cuenta para continuar.');
+    if (!usuario) throw new ErrorApi(401, tr('Entra a tu cuenta para continuar.'));
     return usuario;
   }
 
   async exigirAdministrador(peticion: FastifyRequest): Promise<Usuario> {
     const usuario = await this.exigir(peticion);
     if (!usuario.esAdministrador) {
-      throw new ErrorApi(403, 'Solo una cuenta administradora puede hacer esto.');
+      throw new ErrorApi(403, tr('Solo una cuenta administradora puede hacer esto.'));
     }
     return usuario;
   }

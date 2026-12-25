@@ -5,6 +5,7 @@ import {
   opcionesBase,
   type Tabla,
 } from './diagrama.ts';
+import { tr, trNombre } from './idioma.ts';
 import { nombreLibre } from './operaciones.ts';
 import { opcionesColeccion, opcionesIndice } from './operaciones-mongo.ts';
 import { antepasados, rutaCampo, tipoMongo } from './tipos-mongo.ts';
@@ -184,7 +185,7 @@ export function indicesMongo(contenido: ContenidoDiagrama, t: Tabla): IndiceMong
 }
 
 function indicePropio(i: Indice, ruta: (id: string) => string, disperso: boolean): IndiceMongo {
-  const { texto, caduca, descendentes } = opcionesIndice(i);
+  const { texto, idioma = 'spanish', caduca, descendentes } = opcionesIndice(i);
   const sentido = (id: string) => (texto ? 'text' : descendentes.includes(id) ? -1 : 1);
   const segundos = cantidad(caduca) ?? (/^\d{10}$/.test(caduca) ? Number(caduca) : null);
   return {
@@ -196,7 +197,7 @@ function indicePropio(i: Indice, ruta: (id: string) => string, disperso: boolean
       ...(disperso && { sparse: true }),
       ...(segundos !== null && { expireAfterSeconds: segundos }),
       // Así «canción» y «canciones» cuentan como la misma palabra.
-      ...(texto && { default_language: 'spanish' }),
+      ...(texto && { default_language: idioma }),
     },
   };
 }
@@ -210,7 +211,7 @@ function porDefecto(t: Tabla): string[] {
       : [],
   );
   return lineas.length
-    ? ['// Valores por defecto que debe poner tu aplicación al guardar:', ...lineas]
+    ? [tr('// Valores por defecto que debe poner tu aplicación al guardar:'), ...lineas]
     : [];
 }
 
@@ -252,7 +253,7 @@ export function generarMongo(contenido: ContenidoDiagrama): string {
 const LARGO_EJEMPLO = 1000;
 
 function repetir(texto: string, minimo: number, maximo: number): string {
-  const letras = [...(texto || 'texto')];
+  const letras = [...(texto || trNombre('texto'))];
   const largo = Math.min(Math.max(minimo, Math.min(letras.length, maximo)), LARGO_EJEMPLO);
   return Array.from({ length: largo }, (_, i) => letras[i % letras.length]).join('');
 }
@@ -290,7 +291,7 @@ function ejemploCampo(t: Tabla, c: Campo): Valor {
       case 'object':
         return ejemploObjeto(t, c.id);
       case 'mixed':
-        return 'lo que sea';
+        return tr('lo que sea');
       default:
         return ejemploNumero(c);
     }

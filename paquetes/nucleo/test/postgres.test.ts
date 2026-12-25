@@ -14,7 +14,6 @@ import {
   diagramaVacio,
   generarPostgres,
   nombrePostgres,
-  PLANTILLAS,
   relacionarTablas,
   revisar,
   revisarPostgres,
@@ -32,6 +31,7 @@ import {
   tabla,
   VALIDOS,
 } from './casos-postgres.ts';
+import { plantillasDe } from './plantillas-prueba.ts';
 
 const errores = (c: ContenidoDiagrama) => revisarPostgres(c).filter((p) => p.nivel === 'error');
 
@@ -138,9 +138,7 @@ test('un índice único parcial no hace la relación de uno a uno', () => {
   expect(tabla(gin, 't1').indices[0]?.unico).toBe(false);
 });
 
-const plantillas = PLANTILLAS.filter((p) => p.motor === 'postgresql').map(
-  (p) => [p.nombre, p.crear()] as const,
-);
+const plantillas = plantillasDe('postgresql');
 
 test.each(plantillas)('la plantilla %s no tiene problemas ni tablas encimadas', (_, c) => {
   expect(revisarPostgres(c)).toEqual([]);

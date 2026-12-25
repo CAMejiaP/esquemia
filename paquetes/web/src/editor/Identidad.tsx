@@ -1,12 +1,12 @@
-import { borrarNodos, cambiarTabla, type Tabla } from '@esquemia/nucleo';
+import { borrarNodos, cambiarTabla, type Tabla, tr } from '@esquemia/nucleo';
 import { Trash2 } from 'lucide-react';
-import { PALABRAS, useEditor } from './contexto.ts';
+import { palabras, useEditor } from './contexto.ts';
 import { Colores, Texto } from './controles.tsx';
 
 /** Nombre, color y borrado de una tabla o colección. */
 export function Identidad({ tabla: t, alEntrar }: { tabla: Tabla; alEntrar: () => void }) {
   const { motor, nueva, aplicar } = useEditor();
-  const { una, Una } = PALABRAS[motor];
+  const { una, Una } = palabras(motor);
   return (
     <>
       <div className="identidad">
@@ -22,8 +22,8 @@ export function Identidad({ tabla: t, alEntrar }: { tabla: Tabla; alEntrar: () =
         <button
           type="button"
           className="boton-icono boton-borrar"
-          aria-label={`Borrar ${una}`}
-          title={`Borrar ${una} (Supr)`}
+          aria-label={tr('Borrar {una}', { una })}
+          title={tr('Borrar {una} (Supr)', { una })}
           onClick={() => aplicar((c) => borrarNodos(c, [t.id]))}
         >
           <Trash2 />

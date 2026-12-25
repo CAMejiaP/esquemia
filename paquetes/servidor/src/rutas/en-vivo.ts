@@ -9,6 +9,7 @@ import {
   normalizar,
   type PuestaAlDia,
   presencia,
+  tr,
   type Usuario,
   VERSION_FORMATO,
 } from '@esquemia/nucleo';
@@ -72,12 +73,12 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
         if (!mezclado.success) {
           throw new ErrorApi(
             422,
-            mezclado.error.issues[0]?.message ?? 'Ese cambio no se puede aplicar.',
+            mezclado.error.issues[0]?.message ?? tr('Ese cambio no se puede aplicar.'),
           );
         }
         const contenido = mezclado.data;
         if (contenido.motor !== actual.motor) {
-          throw new ErrorApi(422, 'El motor de un diagrama no se puede cambiar.');
+          throw new ErrorApi(422, tr('El motor de un diagrama no se puede cambiar.'));
         }
         const cambio = {
           revision: revision + 1,
@@ -130,7 +131,7 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
         const entrando = salas.enTurno(idDe(peticion), async () => {
           const d = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
           if (salas.abiertas(usuario.id) >= MAXIMO_CONEXIONES) {
-            throw new ErrorApi(429, 'Tienes demasiados diagramas abiertos.');
+            throw new ErrorApi(429, tr('Tienes demasiados diagramas abiertos.'));
           }
           return socket.readyState === socket.OPEN
             ? salas.entrar(d.id, d.revision, {
@@ -186,7 +187,9 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
   });
   const latido = setInterval(() => {
     salas.latir();
-    salas.revisar().catch((error) => app.log.error(error, 'No se pudo revisar quién está dentro'));
+    salas
+      .revisar()
+      .catch((error) => app.log.error(error, tr('No se pudo revisar quién está dentro')));
   }, MINUTO / 2);
   app.addHook('onClose', async () => clearInterval(latido));
 }

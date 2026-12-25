@@ -7,6 +7,7 @@ import {
   type Relacion,
   type Tabla,
   type TipoRelacion,
+  tr,
 } from '@esquemia/nucleo';
 import { getSmoothStepPath, Position } from '@xyflow/react';
 
@@ -19,7 +20,7 @@ const EN_SQL = {
 } as const;
 
 /** Cada tipo tiene su color y su texto, para distinguirlos de un vistazo. */
-export const DISENO = {
+const DISENO = {
   mysql: EN_SQL,
   postgresql: EN_SQL,
   // Una referencia es una flecha hacia el documento cuyo _id se guarda.
@@ -29,6 +30,11 @@ export const DISENO = {
     'muchos-muchos': { color: 'naranja', texto: '[_id]' },
   },
 } as const satisfies Record<Motor, Record<TipoRelacion, { color: Color; texto: string }>>;
+
+export function diseno(motor: Motor, tipo: TipoRelacion): { color: Color; texto: string } {
+  const { color, texto } = DISENO[motor][tipo];
+  return { color, texto: texto === 'única' ? tr(texto) : texto };
+}
 
 /** Una relación opcional va en línea cortada. */
 export const CORTADA = '6 5';

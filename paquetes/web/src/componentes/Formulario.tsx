@@ -1,3 +1,4 @@
+import { tr } from '@esquemia/nucleo';
 import { Eye, EyeOff } from 'lucide-react';
 import {
   createContext,
@@ -66,7 +67,7 @@ export function Formulario(props: PropsFormulario) {
         </button>
         {props.cancelar && (
           <button type="button" className="boton" onClick={props.cancelar}>
-            Cancelar
+            {tr('Cancelar')}
           </button>
         )}
       </div>
@@ -102,8 +103,8 @@ export function Campo({ etiqueta, ayuda, name, ...input }: PropsCampo) {
           <button
             type="button"
             className="boton-icono"
-            aria-label={visible ? 'Ocultar lo escrito' : 'Mostrar lo escrito'}
-            title={visible ? 'Ocultar' : 'Mostrar'}
+            aria-label={visible ? tr('Ocultar lo escrito') : tr('Mostrar lo escrito')}
+            title={visible ? tr('Ocultar') : tr('Mostrar')}
             onClick={() => setVisible(!visible)}
           >
             {visible ? <EyeOff /> : <Eye />}

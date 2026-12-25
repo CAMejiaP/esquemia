@@ -1,8 +1,8 @@
-import { crearMiniatura, PLANTILLAS } from '@esquemia/nucleo';
+import { crearMiniatura, PLANTILLAS, tr } from '@esquemia/nucleo';
 import { FileInput, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Miniatura } from '../componentes/Miniatura.tsx';
-import { PALABRAS, useEditor } from './contexto.ts';
+import { palabras, useEditor } from './contexto.ts';
 
 interface Props {
   crear: () => void;
@@ -14,7 +14,7 @@ interface Props {
 /** Lo que se ve en un diagrama vacío: cómo empezar, sin tener que adivinarlo. */
 export function Comienzo({ crear, importar, alUsar }: Props) {
   const { motor, aplicar } = useEditor();
-  const palabra = PALABRAS[motor];
+  const palabra = palabras(motor);
   const ejemplos = useMemo(
     () =>
       PLANTILLAS.filter((p) => p.motor === motor).map((p) => ({
@@ -24,35 +24,39 @@ export function Comienzo({ crear, importar, alUsar }: Props) {
     [motor],
   );
   return (
-    <section className="comienzo" aria-label="Empezar">
-      <h2>Empieza tu esquema</h2>
-      <p>Haz doble clic en cualquier parte del lienzo para crear una {palabra.una} ahí.</p>
+    <section className="comienzo" aria-label={tr('Empezar')}>
+      <h2>{tr('Empieza tu esquema')}</h2>
+      <p>
+        {tr('Haz doble clic en cualquier parte del lienzo para crear una {una} ahí.', {
+          una: palabra.una,
+        })}
+      </p>
       <div className="comienzo-botones">
         <button type="button" className="boton boton-principal" onClick={crear}>
           <Plus />
-          Crear la primera {palabra.una}
+          {tr('Crear la primera {una}', { una: palabra.una })}
         </button>
         {importar && (
           <button type="button" className="boton" onClick={importar}>
             <FileInput />
-            Importar un script SQL
+            {tr('Importar un script SQL')}
           </button>
         )}
       </div>
-      <h3>O parte de un ejemplo y cámbialo</h3>
+      <h3>{tr('O parte de un ejemplo y cámbialo')}</h3>
       <div className="comienzo-ejemplos">
         {ejemplos.map((p) => (
           <button
             key={p.id}
             type="button"
-            title={p.descripcion}
+            title={tr(p.descripcion)}
             onClick={() => {
               aplicar(() => p.crear());
               alUsar();
             }}
           >
             <Miniatura datos={p.miniatura} />
-            <span>{p.nombre}</span>
+            <span>{tr(p.nombre)}</span>
           </button>
         ))}
       </div>

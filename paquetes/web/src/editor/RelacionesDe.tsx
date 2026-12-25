@@ -1,11 +1,11 @@
-import { buscarTabla, puedeAnidarse, type Tabla } from '@esquemia/nucleo';
+import { buscarTabla, puedeAnidarse, type Tabla, tr } from '@esquemia/nucleo';
 import { ArrowRight } from 'lucide-react';
-import { PALABRAS, useEditor } from './contexto.ts';
+import { palabras, useEditor } from './contexto.ts';
 
 /** Relaciones de una tabla, o referencias de una colección, y cómo agregar otra sin arrastrar. */
 export function RelacionesDe({ tabla: t }: { tabla: Tabla }) {
   const { motor, contenido, ir, relacionar, embeber } = useEditor();
-  const { una, Uniones } = PALABRAS[motor];
+  const { una, Uniones } = palabras(motor);
   const esMongo = motor === 'mongodb';
   const relaciones = contenido.relaciones.filter((r) => r.origen === t.id || r.destino === t.id);
   const elegir = (
@@ -20,7 +20,7 @@ export function RelacionesDe({ tabla: t }: { tabla: Tabla }) {
       </option>
       {tablas.map((x) => (
         <option key={x.id} value={x.id}>
-          {x.id === t.id ? `${x.nombre} (ella misma)` : x.nombre}
+          {x.id === t.id ? tr('{nombre} (ella misma)', { nombre: x.nombre }) : x.nombre}
         </option>
       ))}
     </select>
@@ -39,7 +39,7 @@ export function RelacionesDe({ tabla: t }: { tabla: Tabla }) {
             <li key={r.id}>
               <button type="button" onClick={() => ir({ nodos: [], relacion: r.id })}>
                 <code>{buscarTabla(contenido, r.origen)?.nombre}</code>
-                <ArrowRight aria-label="a" />
+                <ArrowRight aria-label={tr('a')} />
                 <code>{buscarTabla(contenido, r.destino)?.nombre}</code>
               </button>
             </li>
@@ -48,16 +48,21 @@ export function RelacionesDe({ tabla: t }: { tabla: Tabla }) {
       )}
       {esMongo
         ? elegir(
-            'Guardar el _id de',
-            'Guardar aquí el _id de otra colección…',
+            tr('Guardar el _id de'),
+            tr('Guardar aquí el _id de otra colección…'),
             contenido.tablas,
             (id) => relacionar(t.id, id),
           )
-        : elegir('Relacionar con', `Relacionar con otra ${una}…`, contenido.tablas, (id) =>
-            relacionar(t.id, id),
+        : elegir(
+            tr('Relacionar con'),
+            tr('Relacionar con otra {una}…', { una }),
+            contenido.tablas,
+            (id) => relacionar(t.id, id),
           )}
       {embebibles.length > 0 &&
-        elegir('Embeber', 'Embeber aquí otra colección…', embebibles, (id) => embeber(id, t.id))}
+        elegir(tr('Embeber'), tr('Embeber aquí otra colección…'), embebibles, (id) =>
+          embeber(id, t.id),
+        )}
     </details>
   );
 }

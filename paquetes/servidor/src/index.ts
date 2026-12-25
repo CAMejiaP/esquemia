@@ -1,13 +1,16 @@
+import { tr } from '@esquemia/nucleo';
 import { crearApp } from './app.ts';
 import { abrirBase, borrarVencidos } from './base.ts';
 import { leerConfig } from './config.ts';
 import { crearEnvio } from './correo.ts';
 import { repasarCuentas } from './cuentas-directorio.ts';
 import { crearDirectorio } from './directorio.ts';
+import { idiomaDelProceso } from './idioma.ts';
 import { DIA, HORA, MINUTO } from './seguridad.ts';
 
 // La base lleva correos y sesiones: solo la lee quien ejecuta el servidor.
 process.umask(0o077);
+idiomaDelProceso(process.env.IDIOMA);
 const config = leerConfig(process.env);
 const base = abrirBase(config.carpetaDatos);
 const directorio = config.ldap ? crearDirectorio(config.ldap) : null;
@@ -27,13 +30,13 @@ const app = crearApp({
 
 await borrarVencidos(base);
 const limpieza = setInterval(() => {
-  borrarVencidos(base).catch((error) => app.log.error(error, 'No se pudo limpiar la base'));
+  borrarVencidos(base).catch((error) => app.log.error(error, tr('No se pudo limpiar la base')));
 }, DIA);
 const repaso =
   directorio &&
   setInterval(() => {
     repasarCuentas(base, directorio).catch((error) =>
-      app.log.error(error, 'No se pudo consultar el directorio'),
+      app.log.error(error, tr('No se pudo consultar el directorio')),
     );
   }, HORA);
 

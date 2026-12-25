@@ -5,6 +5,7 @@ import {
   type Relacion,
   type Tabla,
 } from './diagrama.ts';
+import { tr } from './idioma.ts';
 import { type Defecto, fechaValida, HORA } from './mysql.ts';
 import { nombreLibre } from './operaciones.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
@@ -118,23 +119,26 @@ function cabe(numero: string, parametros: string): boolean {
 function literal(campo: Campo, texto: string): Defecto {
   const { tipo, parametros } = campo;
   const escrito = texto.trim();
-  const noCabe: Defecto = { error: `no cabe en ${conParametros(campo)}` };
+  const noCabe: Defecto = {
+    error: tr('no cabe en {conParametros}', { conParametros: conParametros(campo) }),
+  };
   const comoTexto: Defecto = { sql: textoSql(texto) };
   const bits = BITS[tipo];
   if (bits) {
-    if (!/^[+-]?\d{1,30}$/.test(escrito)) return { error: 'debe ser un número entero' };
+    if (!/^[+-]?\d{1,30}$/.test(escrito)) return { error: tr('debe ser un número entero') };
     const valor = BigInt(escrito.replace('+', ''));
     const tope = 2n ** bits;
     return valor >= tope || valor < -tope ? noCabe : { sql: String(valor) };
   }
   switch (tipo) {
     case 'numeric':
-      if (!/^[+-]?\d{1,1000}(\.\d{1,1000})?$/.test(escrito)) return { error: 'debe ser un número' };
+      if (!/^[+-]?\d{1,1000}(\.\d{1,1000})?$/.test(escrito))
+        return { error: tr('debe ser un número') };
       return cabe(escrito, parametros) ? { sql: escrito } : noCabe;
     case 'real':
     case 'double precision': {
       if (!/^[+-]?\d+(\.\d+)?(e[+-]?\d{1,3})?$/i.test(escrito)) {
-        return { error: 'debe ser un número' };
+        return { error: tr('debe ser un número') };
       }
       const valor = tipo === 'real' ? Math.fround(Number(escrito)) : Number(escrito);
       const desaparece = valor === 0 && /[1-9]/.test(escrito.replace(/e.*/i, ''));
@@ -143,7 +147,7 @@ function literal(campo: Campo, texto: string): Defecto {
     case 'boolean':
       return /^(true|false)$/i.test(escrito)
         ? { sql: escrito.toUpperCase() }
-        : { error: 'debe ser TRUE o FALSE' };
+        : { error: tr('debe ser TRUE o FALSE') };
     case 'text':
       return comoTexto;
     case 'varchar':
@@ -154,53 +158,55 @@ function literal(campo: Campo, texto: string): Defecto {
     case 'enum':
       return campo.valores.includes(texto)
         ? comoTexto
-        : { error: 'debe ser uno de los valores permitidos' };
+        : { error: tr('debe ser uno de los valores permitidos') };
     case 'date':
       return fechaValida(escrito)
         ? { sql: textoSql(escrito) }
-        : { error: 'debe ser una fecha como 2026-01-31, o CURRENT_DATE' };
+        : { error: tr('debe ser una fecha como 2026-01-31, o CURRENT_DATE') };
     case 'time':
       return HORA.test(escrito)
         ? { sql: textoSql(escrito) }
-        : { error: 'debe ser una hora como 08:30:00, o LOCALTIME' };
+        : { error: tr('debe ser una hora como 08:30:00, o LOCALTIME') };
     case 'timestamptz':
     case 'timestamp': {
       const [fecha = '', hora] = escrito.split(/[ T](.*)/s);
       const sinZona = tipo === 'timestamptz' ? hora?.replace(ZONA, '') : hora;
       return fechaValida(fecha) && (sinZona === undefined || HORA.test(sinZona))
         ? { sql: textoSql(escrito) }
-        : { error: 'debe ser now() o una fecha como 2026-01-31 08:30:00' };
+        : { error: tr('debe ser now() o una fecha como 2026-01-31 08:30:00') };
     }
     case 'interval':
       return INTERVALO.test(escrito)
         ? { sql: textoSql(escrito) }
-        : { error: 'debe ser una duración en inglés, como 30 minutes o 1 day' };
+        : { error: tr('debe ser una duración en inglés, como 30 minutes o 1 day') };
     case 'uuid':
       return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(escrito)
         ? { sql: textoSql(escrito) }
-        : { error: 'debe ser un UUID, o gen_random_uuid()' };
+        : { error: tr('debe ser un UUID, o gen_random_uuid()') };
     case 'json':
     case 'jsonb':
       try {
         JSON.parse(texto);
         return comoTexto;
       } catch {
-        return { error: 'no es un JSON válido' };
+        return { error: tr('no es un JSON válido') };
       }
     case 'bytea':
       return !texto.includes('\\') || /^\\x([0-9a-f]{2})*$/i.test(texto)
         ? comoTexto
-        : { error: String.raw`debe ser un texto sin \, o bytes como \x1f2e` };
+        : { error: tr('debe ser un texto sin \\, o bytes como \\x1f2e') };
     case 'bit':
     case 'varbit': {
       const [, digitos] = /^(?:b')?([01]+)'?$/i.exec(escrito) ?? [];
-      if (!digitos) return { error: 'debe tener solo ceros y unos' };
+      if (!digitos) return { error: tr('debe tener solo ceros y unos') };
       const largo = Number(parametros || (tipo === 'bit' ? 1 : Number.POSITIVE_INFINITY));
       const bien = tipo === 'bit' ? digitos.length === largo : digitos.length <= largo;
-      return bien ? { sql: `B'${digitos}'` } : { error: `no tiene los bits de ${tipo}(${largo})` };
+      return bien
+        ? { sql: `B'${digitos}'` }
+        : { error: tr('no tiene los bits de {tipo}({largo})', { tipo, largo }) };
     }
   }
-  return { error: 'este tipo solo admite una expresión entre paréntesis' };
+  return { error: tr('este tipo solo admite una expresión entre paréntesis') };
 }
 
 /** Convierte lo que la persona escribió como valor por defecto en su cláusula SQL. */
@@ -209,12 +215,12 @@ export function defectoPostgres(campo: Campo): Defecto {
   if (campo.porDefecto === null || campo.autoincremento) return { sql: '' };
   const conValor = (d: Defecto): Defecto => ('sql' in d ? { sql: `DEFAULT ${d.sql}` } : d);
   if (/^null$/i.test(escrito)) {
-    return campo.nulo ? conValor({ sql: 'NULL' }) : { error: 'el campo no acepta NULL' };
+    return campo.nulo ? conValor({ sql: 'NULL' }) : { error: tr('el campo no acepta NULL') };
   }
   if (escrito.startsWith('(') && escrito.endsWith(')')) {
     return expresionCerradaPostgres(escrito.slice(1, -1))
       ? conValor({ sql: escrito })
-      : { error: 'la expresión no está bien cerrada' };
+      : { error: tr('la expresión no está bien cerrada') };
   }
   // Quien ya conoce SQL suele escribir las comillas.
   const entreComillas = /^'(.*)'$/s.exec(escrito);
@@ -223,15 +229,17 @@ export function defectoPostgres(campo: Campo): Defecto {
   if (campoPostgres(campo).lista) {
     const [, dentro] = /^\{([^{}"\\]*)\}$/.exec(texto.trim()) ?? [];
     if (dentro === undefined) {
-      return { error: 'debe ser una lista como {}, {uno,dos} o una expresión entre paréntesis' };
+      return {
+        error: tr('debe ser una lista como {}, {uno,dos} o una expresión entre paréntesis'),
+      };
     }
     for (const valor of dentro.trim() ? dentro.split(',').map((x) => x.trim()) : []) {
-      if (!valor) return { error: 'tiene un elemento vacío' };
+      if (!valor) return { error: tr('tiene un elemento vacío') };
       if (/^null$/i.test(valor)) continue;
       const suyo = literal(campo, valor);
       if ('error' in suyo) return { error: `${valor} ${suyo.error}` };
       if (/^b'/i.test(valor) && campo.tipo.endsWith('bit')) {
-        return { error: 'debe tener solo ceros y unos' };
+        return { error: tr('debe tener solo ceros y unos') };
       }
     }
     return conValor({ sql: textoSql(texto.trim()) });
@@ -366,7 +374,7 @@ function disparadoresSql(tablas: Tabla[]): string[] {
     for (const c of t.campos.filter((c) => campoPostgres(c).actualizar)) {
       let funcion = funciones.get(c.nombre);
       if (!funcion) {
-        funcion = nombreGenerado(`poner_${c.nombre}`, [...funciones.values()]);
+        funcion = nombreGenerado(`set_${c.nombre}`, [...funciones.values()]);
         funciones.set(c.nombre, funcion);
         const cuerpo = `\nBEGIN\n  NEW.${nombrePostgres(c.nombre)} := now();\n  RETURN NEW;\nEND\n`;
         partes.push(

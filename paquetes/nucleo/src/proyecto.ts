@@ -1,35 +1,43 @@
 import { z } from 'zod';
 import { correo } from './cuenta.ts';
 import type { ContenidoDiagrama } from './diagrama.ts';
+import { type Frase, mensaje } from './idioma.ts';
 import type { Miniatura } from './miniatura.ts';
 import { MOTORES, type Motor } from './motor.ts';
 import { PLANTILLAS } from './plantillas.ts';
 
-const nombre = (de: string) =>
+const nombre = (falta: Frase) =>
   z
-    .string(`Escribe un nombre para el ${de}.`)
+    .string(mensaje(falta))
     .trim()
-    .min(1, `Escribe un nombre para el ${de}.`)
-    .max(120, 'Usa como máximo 120 caracteres.');
+    .min(1, mensaje(falta))
+    .max(120, mensaje('Usa como máximo {maximo} caracteres.', { maximo: 120 }));
 
 export const datosProyecto = z.object({
-  nombre: nombre('proyecto'),
-  descripcion: z.string().trim().max(500, 'Usa como máximo 500 caracteres.').default(''),
+  nombre: nombre('Escribe un nombre para el proyecto.'),
+  descripcion: z
+    .string()
+    .trim()
+    .max(500, mensaje('Usa como máximo {maximo} caracteres.', { maximo: 500 }))
+    .default(''),
 });
 
 export const datosDiagrama = z.object({
-  nombre: nombre('diagrama'),
-  motor: z.enum(MOTORES.map((m) => m.id) as [Motor, ...Motor[]], 'Elige un motor.'),
+  nombre: nombre('Escribe un nombre para el diagrama.'),
+  motor: z.enum(MOTORES.map((m) => m.id) as [Motor, ...Motor[]], mensaje('Elige un motor.')),
   /** Vacía para empezar en blanco. Si es de otro motor, no se usa. */
   plantilla: z.enum(['', ...PLANTILLAS.map((p) => p.id)]).default(''),
 });
 
 /** El motor no está aquí a propósito: no se puede cambiar. */
-export const cambioDiagrama = z.object({ nombre: nombre('diagrama') });
+export const cambioDiagrama = z.object({ nombre: nombre('Escribe un nombre para el diagrama.') });
 
 /** Vacío para quitarle el nombre. */
 export const cambioVersion = z.object({
-  nombre: z.string().trim().max(120, 'Usa como máximo 120 caracteres.'),
+  nombre: z
+    .string()
+    .trim()
+    .max(120, mensaje('Usa como máximo {maximo} caracteres.', { maximo: 120 })),
 });
 
 export interface ResumenVersion {
@@ -45,7 +53,7 @@ export const ROLES_MIEMBRO = ['editor', 'lector'] as const;
 export type RolMiembro = (typeof ROLES_MIEMBRO)[number];
 export type RolProyecto = RolMiembro | 'dueno';
 
-const rolMiembro = z.enum(ROLES_MIEMBRO, 'Elige si puede editar o solo ver.');
+const rolMiembro = z.enum(ROLES_MIEMBRO, mensaje('Elige si puede editar o solo ver.'));
 export const invitacion = z.object({ correo, rol: rolMiembro });
 export const cambioMiembro = z.object({ rol: rolMiembro });
 

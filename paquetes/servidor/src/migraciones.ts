@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { tr } from '@esquemia/nucleo';
 import type { Database } from 'better-sqlite3';
 
 const CARPETA = join(import.meta.dirname, '..', 'migraciones');
@@ -38,7 +39,10 @@ export function migrar(db: Database, carpeta = CARPETA): number {
 
   if (actual > ultima) {
     throw new Error(
-      `La base está en la versión ${actual} y esta versión de Esquemia solo conoce hasta la ${ultima}. Actualiza Esquemia o restaura una copia anterior.`,
+      tr(
+        'La base está en la versión {actual} y esta versión de Esquemia solo conoce hasta la {ultima}. Actualiza Esquemia o restaura una copia anterior.',
+        { actual, ultima },
+      ),
     );
   }
 

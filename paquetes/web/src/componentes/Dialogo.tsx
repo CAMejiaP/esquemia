@@ -1,3 +1,4 @@
+import { tr } from '@esquemia/nucleo';
 import { X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 
@@ -30,7 +31,7 @@ export function Dialogo({ titulo, cerrar, ancho, children }: Props) {
       <h2 id={id}>{titulo}</h2>
       {children}
       {/* Va al final para que el foco empiece en el contenido, aunque se vea arriba. */}
-      <button type="button" className="boton-icono" aria-label="Cerrar" onClick={cerrar}>
+      <button type="button" className="boton-icono" aria-label={tr('Cerrar')} onClick={cerrar}>
         <X />
       </button>
     </dialog>

@@ -20,11 +20,13 @@ import {
   crearTabla,
   type Diagrama,
   envolver,
+  type Frase,
   relacionar,
   revisar,
   seImporta,
   seTocan,
   sitioEnArea,
+  tr,
 } from '@esquemia/nucleo';
 import { Panel, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import {
@@ -57,7 +59,7 @@ import { AquiAhora, Cursores } from './Cursores.tsx';
 import {
   ContextoEditor,
   NADA,
-  PALABRAS,
+  palabras,
   type Seleccion,
   type Editor as TipoEditor,
 } from './contexto.ts';
@@ -82,7 +84,7 @@ export const Editor = (props: Props) => (
   </ReactFlowProvider>
 );
 
-const TEXTO_ESTADO: Record<EstadoGuardado['tipo'], string> = {
+const TEXTO_ESTADO: Record<EstadoGuardado['tipo'], Frase> = {
   guardado: 'Guardado',
   guardando: 'Guardando…',
   error: 'Sin guardar',
@@ -114,12 +116,13 @@ function cajaDe(c: ContenidoDiagrama, id: string): Caja | undefined {
 
 function Contenido({ diagrama, recargar }: Props) {
   const { motor } = diagrama;
-  const palabra = PALABRAS[motor];
+  const palabra = palabras(motor);
   const soloVer = diagrama.rol === 'lector';
   const [aviso, setAviso] = useState('');
   const { doc, documento, gente, estado, guardar, separar } = useEnVivo(diagrama, {
     alCambiarAcceso: recargar,
-    alDescartar: (motivo) => setAviso(`Tus últimos cambios se deshicieron. ${motivo}`),
+    alDescartar: (motivo) =>
+      setAviso(tr('Tus últimos cambios se deshicieron. {motivo}', { motivo })),
   });
   const { contenido } = documento;
   const { terminarFusion, deshacer, rehacer } = doc;
@@ -261,7 +264,7 @@ function Contenido({ diagrama, recargar }: Props) {
     aplicar(() => version);
     seleccionar(NADA);
     setConHistorial(false);
-    setAviso(`Volviste a la versión «${cual}». Lo que tenías sigue en el historial.`);
+    setAviso(tr('Volviste a la versión «{cual}». Lo que tenías sigue en el historial.', { cual }));
     trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }));
   };
 
@@ -368,14 +371,14 @@ function Contenido({ diagrama, recargar }: Props) {
       <title>{`${diagrama.nombre} · Esquemia`}</title>
       <div className="editor">
         <header className="editor-barra">
-          <Link to="/" className="editor-marca" aria-label="Esquemia: todos los proyectos">
+          <Link to="/" className="editor-marca" aria-label={tr('Esquemia: todos los proyectos')}>
             <Marca />
           </Link>
           <button
             type="button"
             className="boton-icono"
-            aria-label="Panel de estructura"
-            title="Mostrar u ocultar la estructura"
+            aria-label={tr('Panel de estructura')}
+            title={tr('Mostrar u ocultar la estructura')}
             aria-pressed={conPanel}
             onClick={() => {
               setConPanel(!conPanel);
@@ -385,21 +388,21 @@ function Contenido({ diagrama, recargar }: Props) {
             <PanelLeft />
           </button>
           <div className="editor-lugar">
-            <Link to={`/proyectos/${diagrama.proyecto.id}`} title="Volver al proyecto">
+            <Link to={`/proyectos/${diagrama.proyecto.id}`} title={tr('Volver al proyecto')}>
               {diagrama.proyecto.nombre}
             </Link>
             <span aria-hidden="true">/</span>
             <h1>{diagrama.nombre}</h1>
           </div>
           {soloVer ? (
-            <span className="editor-estado" title="Quien es dueño del proyecto te dejó verlo">
+            <span className="editor-estado" title={tr('Quien es dueño del proyecto te dejó verlo')}>
               <Eye />
-              <span>Solo lectura</span>
+              <span>{tr('Solo lectura')}</span>
             </span>
           ) : (
             <span className="editor-estado" role="status" data-estado={estado.tipo}>
               <IconoEstado />
-              <span>{TEXTO_ESTADO[estado.tipo]}</span>
+              <span>{tr(TEXTO_ESTADO[estado.tipo])}</span>
             </span>
           )}
           <AquiAhora gente={gente} />
@@ -409,8 +412,8 @@ function Contenido({ diagrama, recargar }: Props) {
                 <button
                   type="button"
                   className="boton-icono"
-                  aria-label="Deshacer"
-                  title="Deshacer (Ctrl+Z)"
+                  aria-label={tr('Deshacer')}
+                  title={tr('Deshacer (Ctrl+Z)')}
                   disabled={!documento.puedeDeshacer}
                   onClick={deshacer}
                 >
@@ -419,8 +422,8 @@ function Contenido({ diagrama, recargar }: Props) {
                 <button
                   type="button"
                   className="boton-icono"
-                  aria-label="Rehacer"
-                  title="Rehacer (Ctrl+Mayús+Z)"
+                  aria-label={tr('Rehacer')}
+                  title={tr('Rehacer (Ctrl+Mayús+Z)')}
                   disabled={!documento.puedeRehacer}
                   onClick={rehacer}
                 >
@@ -431,8 +434,8 @@ function Contenido({ diagrama, recargar }: Props) {
             <button
               type="button"
               className="boton-icono"
-              aria-label="Historial"
-              title="Historial de versiones"
+              aria-label={tr('Historial')}
+              title={tr('Historial de versiones')}
               onClick={() => setConHistorial(true)}
             >
               <History />
@@ -441,56 +444,56 @@ function Contenido({ diagrama, recargar }: Props) {
             <button
               type="button"
               className="boton boton-suave"
-              aria-label={`Problemas (${problemas.length})`}
+              aria-label={tr('Problemas ({n})', { n: problemas.length })}
               aria-pressed={vista === 'problemas'}
               data-nivel={errores ? 'error' : problemas.length ? 'consejo' : 'bien'}
               onClick={() => setVista(vista === 'problemas' ? null : 'problemas')}
             >
               {errores ? <CircleAlert /> : problemas.length ? <TriangleAlert /> : <CircleCheck />}
-              <span className="solo-ancho">Problemas</span>
+              <span className="solo-ancho">{tr('Problemas')}</span>
               {problemas.length > 0 && <b>{problemas.length}</b>}
             </button>
             {!soloVer && seImporta(motor) && (
               <button
                 type="button"
                 className="boton boton-suave"
-                aria-label="Importar"
-                title="Dibujar las tablas de un script SQL"
+                aria-label={tr('Importar')}
+                title={tr('Dibujar las tablas de un script SQL')}
                 onClick={() => setImportando(true)}
               >
                 <FileInput />
-                <span className="solo-ancho">Importar</span>
+                <span className="solo-ancho">{tr('Importar')}</span>
               </button>
             )}
             <button
               type="button"
               className="boton boton-suave"
-              aria-label="Imagen"
-              title="Descargar el diagrama como imagen"
+              aria-label={tr('Imagen')}
+              title={tr('Descargar el diagrama como imagen')}
               disabled={vacio}
               onClick={() => setConImagen(true)}
             >
               <ImageDown />
-              <span className="solo-ancho">Imagen</span>
+              <span className="solo-ancho">{tr('Imagen')}</span>
             </button>
             <button
               type="button"
               className="boton boton-principal"
-              title="Ver y descargar el script de la base"
+              title={tr('Ver y descargar el script de la base')}
               aria-pressed={vista === 'script'}
               onClick={() => setVista(vista === 'script' ? null : 'script')}
             >
               <CodeXml />
-              Script
+              {tr('Script')}
             </button>
           </div>
         </header>
 
         {estado.tipo === 'error' && (
           <div className="editor-aviso" role="alert">
-            <p>No se pudo guardar. {estado.mensaje}</p>
+            <p>{tr('No se pudo guardar. {mensaje}', { mensaje: estado.mensaje })}</p>
             <button type="button" className="boton" onClick={guardar}>
-              Reintentar
+              {tr('Reintentar')}
             </button>
           </div>
         )}
@@ -512,7 +515,7 @@ function Contenido({ diagrama, recargar }: Props) {
                 <button
                   type="button"
                   className="boton-icono"
-                  aria-label="Entendido"
+                  aria-label={tr('Entendido')}
                   onClick={() => setAviso('')}
                 >
                   <X />
@@ -523,38 +526,40 @@ function Contenido({ diagrama, recargar }: Props) {
               <Panel position="bottom-center" className="herramientas">
                 <button type="button" className="boton boton-suave" onClick={crearTablaAlCentro}>
                   <Table2 />
-                  Nueva {palabra.una}
+                  {tr('Nueva {una}', { una: palabra.una })}
                 </button>
                 <button
                   type="button"
                   className="boton boton-suave"
-                  title={`Agrupa a la vista las ${palabra.varias} que elijas`}
+                  title={tr('Agrupa a la vista las {varias} que elijas', {
+                    varias: palabra.varias,
+                  })}
                   onClick={crearAreaNueva}
                 >
                   <SquareDashed />
-                  Nueva área
+                  {tr('Nueva área')}
                 </button>
                 <button type="button" className="boton boton-suave" onClick={crearNotaNueva}>
                   <StickyNote />
-                  Nueva nota
+                  {tr('Nueva nota')}
                 </button>
                 <button
                   type="button"
                   className="boton boton-suave"
-                  title="Acomoda todo sin encimar nada"
+                  title={tr('Acomoda todo sin encimar nada')}
                   disabled={vacio}
                   onClick={ordenarTodo}
                 >
                   <LayoutDashboard />
-                  Ordenar
+                  {tr('Ordenar')}
                 </button>
               </Panel>
             )}
           </Lienzo>
           {vacio && soloVer && (
-            <section className="comienzo" aria-label="Diagrama vacío">
-              <h2>Este diagrama está vacío</h2>
-              <p>Todavía no tiene {palabra.varias}.</p>
+            <section className="comienzo" aria-label={tr('Diagrama vacío')}>
+              <h2>{tr('Este diagrama está vacío')}</h2>
+              <p>{tr('Todavía no tiene {varias}.', { varias: palabra.varias })}</p>
             </section>
           )}
           {vacio && !soloVer && (

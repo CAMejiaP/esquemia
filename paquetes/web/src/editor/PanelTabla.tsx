@@ -10,6 +10,7 @@ import {
   campoPostgres,
   clavesForaneas,
   crearId,
+  type Frase,
   type Indice,
   indicePostgres,
   type MetodoIndice,
@@ -17,8 +18,10 @@ import {
   type Tabla,
   TIPOS_MYSQL,
   TIPOS_POSTGRES,
+  tieneFechas,
   tipoMysql,
   tipoPostgres,
+  tr,
 } from '@esquemia/nucleo';
 import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -46,7 +49,6 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
   const abierto = seleccion.campo;
   const claves = t.campos.filter((c) => c.pk).length;
   const foraneas = clavesForaneas(contenido);
-  const nombres = t.campos.map((c) => c.nombre);
   /** El campo recién agregado, que recibe el foco. */
   const [agregado, setAgregado] = useState('');
   const agregar = () => {
@@ -60,12 +62,12 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
       <Identidad tabla={t} alEntrar={agregar} />
 
       <section>
-        <h2 className="oculto">Campos</h2>
+        <h2 className="oculto">{tr('Campos')}</h2>
         <div className="campos-columnas" aria-hidden="true">
-          <span>Campo</span>
-          <span>Tipo</span>
-          <span title="Clave primaria: identifica cada fila">PK</span>
-          <span title="Acepta NULL: puede quedar vacío">NULL</span>
+          <span>{tr('Campo')}</span>
+          <span>{tr('Tipo')}</span>
+          <span title={tr('Clave primaria: identifica cada fila')}>PK</span>
+          <span title={tr('Acepta NULL: puede quedar vacío')}>NULL</span>
         </div>
         <ul className="campos">
           {t.campos.map((campo, i) => (
@@ -90,21 +92,21 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
           <button
             type="button"
             className="boton"
-            title="O pulsa Enter en el nombre de un campo"
+            title={tr('O pulsa Enter en el nombre de un campo')}
             onClick={agregar}
           >
             <Plus />
-            Agregar campo
+            {tr('Agregar campo')}
           </button>
-          {!(nombres.includes('fecha_creacion') && nombres.includes('fecha_modificacion')) && (
+          {!tieneFechas(t) && (
             <button
               type="button"
               className="boton"
-              title="Agrega fecha_creacion y fecha_modificacion, que se llenan solas"
+              title={tr('Agrega fecha_creacion y fecha_modificacion, que se llenan solas')}
               onClick={() => aplicar((c) => agregarFechas(c, t.id))}
             >
               <CalendarClock />
-              Agregar fechas
+              {tr('Agregar fechas')}
             </button>
           )}
         </div>
@@ -113,17 +115,17 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
       <RelacionesDe tabla={t} />
 
       <details>
-        <summary>Índices ({t.indices.length})</summary>
+        <summary>{tr('Índices ({n})', { n: t.indices.length })}</summary>
         <Indices tabla={t} />
       </details>
       <details>
-        <summary>Restricciones CHECK ({t.restricciones.length})</summary>
+        <summary>{tr('Restricciones CHECK ({n})', { n: t.restricciones.length })}</summary>
         <Restricciones tabla={t} />
       </details>
       <details>
-        <summary>Comentario{t.comentario && ' (1)'}</summary>
+        <summary>{tr('Comentario{resto}', { resto: t.comentario && ' (1)' })}</summary>
         <Texto
-          etiqueta="Comentario de la tabla"
+          etiqueta={tr('Comentario de la tabla')}
           compacto
           valor={t.comentario}
           clave={`${t.id}:comentario`}
@@ -160,7 +162,7 @@ function EditorCampo(props: PropsCampo) {
   const postgres = enPostgres ? tipoPostgres(campo.tipo) : undefined;
   const tipo = postgres ?? mysql;
   const propias = campoPostgres(campo);
-  const nombre = campo.nombre || 'campo sin nombre';
+  const nombre = campo.nombre || tr('campo sin nombre');
   const cambiar = (datos: Partial<Campo>) => (c: Parameters<typeof cambiarCampo>[0]) =>
     cambiarCampo(c, tablaId, campo.id, datos);
   const calculados = !propias.lista && CALCULADOS[campo.tipo];
@@ -169,7 +171,7 @@ function EditorCampo(props: PropsCampo) {
     <li>
       <div className="campo-fila">
         <Texto
-          etiqueta="Nombre del campo"
+          etiqueta={tr('Nombre del campo')}
           compacto
           valor={campo.nombre}
           clave={`${campo.id}:nombre`}
@@ -178,14 +180,14 @@ function EditorCampo(props: PropsCampo) {
           cambio={(v) => cambiar({ nombre: v })}
         />
         <select
-          aria-label={`Tipo de ${nombre}`}
+          aria-label={tr('Tipo de {nombre}', { nombre })}
           value={campo.tipo}
           disabled={soloVer || sigueA !== undefined}
-          title={sigueA && `Sigue a ${sigueA}`}
+          title={sigueA && tr('Sigue a {sigueA}', { sigueA })}
           onChange={(e) => aplicar(cambiar({ tipo: e.target.value }))}
         >
           {[...new Set(tipos.map((x) => x.grupo))].map((grupo) => (
-            <optgroup key={grupo} label={grupo}>
+            <optgroup key={grupo} label={tr(grupo)}>
               {tipos
                 .filter((x) => x.grupo === grupo)
                 .map((x) => (
@@ -196,16 +198,16 @@ function EditorCampo(props: PropsCampo) {
         </select>
         <input
           type="checkbox"
-          aria-label={`${nombre}: clave primaria`}
-          title="Clave primaria"
+          aria-label={tr('{nombre}: clave primaria', { nombre })}
+          title={tr('Clave primaria')}
           checked={campo.pk}
           disabled={soloVer}
           onChange={(e) => aplicar(cambiar({ pk: e.target.checked }))}
         />
         <input
           type="checkbox"
-          aria-label={`${nombre}: acepta NULL`}
-          title="Acepta NULL"
+          aria-label={tr('{nombre}: acepta NULL', { nombre })}
+          title={tr('Acepta NULL')}
           checked={campo.nulo}
           disabled={soloVer || campo.pk || campo.autoincremento}
           onChange={(e) => aplicar(cambiar({ nulo: e.target.checked }))}
@@ -214,8 +216,8 @@ function EditorCampo(props: PropsCampo) {
           type="button"
           className="boton-icono"
           aria-expanded={abierto}
-          aria-label={`Atributos de ${nombre}`}
-          title="Más atributos"
+          aria-label={tr('Atributos de {nombre}', { nombre })}
+          title={tr('Más atributos')}
           onClick={props.alternar}
         >
           <ChevronDown />
@@ -223,15 +225,17 @@ function EditorCampo(props: PropsCampo) {
       </div>
       {abierto && (
         <div className="campo-detalle">
-          {sigueA && <p className="nota">Clave foránea: su tipo sigue a {sigueA}.</p>}
+          {sigueA && (
+            <p className="nota">{tr('Clave foránea: su tipo sigue a {sigueA}.', { sigueA })}</p>
+          )}
           {!sigueA && (tipo?.parametros === 'longitud' || tipo?.parametros === 'precision') && (
             <Texto
               etiqueta={
                 tipo.parametros === 'precision'
-                  ? 'Precisión y decimales'
+                  ? tr('Precisión y decimales')
                   : tipo.grupo === 'Fecha y hora'
-                    ? 'Decimales de segundo (0 a 6)'
-                    : 'Longitud'
+                    ? tr('Decimales de segundo (0 a 6)')
+                    : tr('Longitud')
               }
               valor={campo.parametros}
               clave={`${campo.id}:parametros`}
@@ -245,7 +249,7 @@ function EditorCampo(props: PropsCampo) {
           )}
           {!sigueA && tipo?.parametros === 'valores' && (
             <Texto
-              etiqueta="Valores permitidos, uno por línea"
+              etiqueta={tr('Valores permitidos, uno por línea')}
               valor={campo.valores.join('\n')}
               clave={`${campo.id}:valores`}
               varias
@@ -261,7 +265,7 @@ function EditorCampo(props: PropsCampo) {
           )}
           <div className="casillas">
             <Casilla
-              etiqueta="Único"
+              etiqueta={tr('Único')}
               valor={campo.unico || props.unicaClave}
               desactivada={props.unicaClave}
               cambio={(unico) => cambiar({ unico })}
@@ -276,7 +280,7 @@ function EditorCampo(props: PropsCampo) {
             )}
             {tipo?.entero && !propias.lista && (
               <Casilla
-                etiqueta="Autoincremento"
+                etiqueta={tr('Autoincremento')}
                 valor={campo.autoincremento}
                 desactivada={sigueA !== undefined}
                 cambio={(autoincremento) => cambiar({ autoincremento })}
@@ -284,7 +288,7 @@ function EditorCampo(props: PropsCampo) {
             )}
             {postgres && !campo.autoincremento && (
               <Casilla
-                etiqueta={`Lista (${campo.tipo}[])`}
+                etiqueta={tr('Lista ({tipo}[])', { tipo: campo.tipo })}
                 valor={propias.lista}
                 desactivada={sigueA !== undefined}
                 cambio={(lista) => cambiar({ postgres: { ...propias, lista } })}
@@ -292,7 +296,7 @@ function EditorCampo(props: PropsCampo) {
             )}
             {postgres?.fecha && !propias.lista && (
               <Casilla
-                etiqueta="Se actualiza sola"
+                etiqueta={tr('Se actualiza sola')}
                 valor={propias.actualizar}
                 cambio={(actualizar) => cambiar({ postgres: { ...propias, actualizar } })}
               />
@@ -300,17 +304,19 @@ function EditorCampo(props: PropsCampo) {
           </div>
           {!campo.autoincremento && (
             <Texto
-              etiqueta="Valor por defecto"
+              etiqueta={tr('Valor por defecto')}
               valor={campo.porDefecto ?? ''}
               clave={`${campo.id}:defecto`}
-              marcador={propias.lista ? 'Sin valor. Por ejemplo {} o {uno,dos}' : 'Sin valor'}
+              marcador={
+                propias.lista ? tr('Sin valor. Por ejemplo {} o {uno,dos}') : tr('Sin valor')
+              }
               maximo={2000}
               {...(calculados && { lista: calculados })}
               cambio={(v) => cambiar({ porDefecto: v || null })}
             />
           )}
           <Texto
-            etiqueta="Comentario"
+            etiqueta={tr('Comentario')}
             valor={campo.comentario}
             clave={`${campo.id}:comentario`}
             maximo={2000}
@@ -324,7 +330,7 @@ function EditorCampo(props: PropsCampo) {
               onClick={() => aplicar((c) => moverCampo(c, tablaId, campo.id, -1))}
             >
               <ArrowUp />
-              Subir
+              {tr('Subir')}
             </button>
             <button
               type="button"
@@ -333,7 +339,7 @@ function EditorCampo(props: PropsCampo) {
               onClick={() => aplicar((c) => moverCampo(c, tablaId, campo.id, 1))}
             >
               <ArrowDown />
-              Bajar
+              {tr('Bajar')}
             </button>
             <button
               type="button"
@@ -341,7 +347,7 @@ function EditorCampo(props: PropsCampo) {
               onClick={() => aplicar((c) => borrarCampo(c, tablaId, campo.id))}
             >
               <Trash2 />
-              Borrar campo
+              {tr('Borrar campo')}
             </button>
           </div>
         </div>
@@ -355,13 +361,13 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
   return (
     <>
       <p className="nota">
-        Aceleran las búsquedas por esos campos. El orden en que los marcas cuenta.
+        {tr('Aceleran las búsquedas por esos campos. El orden en que los marcas cuenta.')}
       </p>
       {t.indices.map((indice) => (
         <fieldset key={indice.id} className="ficha">
-          <legend className="oculto">Índice {indice.nombre}</legend>
+          <legend className="oculto">{tr('Índice {nombre}', { nombre: indice.nombre })}</legend>
           <Texto
-            etiqueta="Nombre del índice"
+            etiqueta={tr('Nombre del índice')}
             valor={indice.nombre}
             clave={`${indice.id}:nombre`}
             cambio={(nombre) => (c) => cambiarIndice(c, t.id, indice.id, { nombre })}
@@ -372,7 +378,11 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
               return (
                 <Casilla
                   key={campo.id}
-                  etiqueta={orden ? `${campo.nombre} (${orden}.º)` : campo.nombre}
+                  etiqueta={
+                    orden
+                      ? tr('{nombre} ({orden}.º)', { nombre: campo.nombre, orden })
+                      : campo.nombre
+                  }
                   valor={orden > 0}
                   cambio={(v) => (c) =>
                     cambiarIndice(c, t.id, indice.id, {
@@ -387,7 +397,7 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
           </div>
           {indicePostgres(indice).metodo === 'btree' && (
             <Casilla
-              etiqueta="Único: no se repite la combinación"
+              etiqueta={tr('Único: no se repite la combinación')}
               valor={indice.unico}
               cambio={(unico) => (c) => cambiarIndice(c, t.id, indice.id, { unico })}
             />
@@ -402,7 +412,7 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
               )
             }
           >
-            Borrar índice
+            {tr('Borrar índice')}
           </button>
         </fieldset>
       ))}
@@ -412,13 +422,13 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
         onClick={() => aplicar((c) => agregarIndice(c, t.id))}
       >
         <Plus />
-        Agregar índice
+        {tr('Agregar índice')}
       </button>
     </>
   );
 }
 
-const METODOS: Record<MetodoIndice, string> = {
+const METODOS: Record<MetodoIndice, Frase> = {
   btree: 'B-tree: iguales y en orden',
   gin: 'GIN: dentro de listas y jsonb',
   gist: 'GiST: rangos y puntos',
@@ -432,24 +442,24 @@ function IndicePostgres({ tablaId, indice }: { tablaId: string; indice: Indice }
   return (
     <>
       <label className="campo">
-        <strong>Clase</strong>
+        <strong>{tr('Clase')}</strong>
         <select
           value={opciones.metodo}
           disabled={soloVer}
           onChange={(e) => aplicar(cambiar({ metodo: e.target.value as MetodoIndice }))}
         >
-          {Object.entries(METODOS).map(([metodo, texto]) => (
+          {(Object.entries(METODOS) as [MetodoIndice, Frase][]).map(([metodo, texto]) => (
             <option key={metodo} value={metodo}>
-              {texto}
+              {tr(texto)}
             </option>
           ))}
         </select>
       </label>
       <Texto
-        etiqueta="Solo las filas que cumplan (opcional)"
+        etiqueta={tr('Solo las filas que cumplan (opcional)')}
         valor={opciones.donde}
         clave={`${indice.id}:donde`}
-        marcador="estado = 'pendiente'"
+        marcador={tr("estado = 'pendiente'")}
         maximo={2000}
         cambio={(donde) => cambiar({ donde })}
       />
@@ -461,14 +471,16 @@ function Restricciones({ tabla: t }: { tabla: Tabla }) {
   const { aplicar } = useEditor();
   return (
     <>
-      <p className="nota">Condiciones que cada fila debe cumplir, por ejemplo precio &gt; 0.</p>
+      <p className="nota">
+        {tr('Condiciones que cada fila debe cumplir, por ejemplo precio > 0.')}
+      </p>
       {t.restricciones.map((r) => (
         <fieldset key={r.id} className="ficha">
-          <legend className="oculto">Restricción {r.nombre}</legend>
+          <legend className="oculto">{tr('Restricción {nombre}', { nombre: r.nombre })}</legend>
           {(['nombre', 'expresion'] as const).map((dato) => (
             <Texto
               key={dato}
-              etiqueta={dato === 'nombre' ? 'Nombre (opcional)' : 'Condición'}
+              etiqueta={dato === 'nombre' ? tr('Nombre (opcional)') : tr('Condición')}
               valor={r[dato]}
               clave={`${r.id}:${dato}`}
               maximo={dato === 'nombre' ? 200 : 2000}
@@ -492,7 +504,7 @@ function Restricciones({ tabla: t }: { tabla: Tabla }) {
               )
             }
           >
-            Borrar restricción
+            {tr('Borrar restricción')}
           </button>
         </fieldset>
       ))}
@@ -508,7 +520,7 @@ function Restricciones({ tabla: t }: { tabla: Tabla }) {
         }
       >
         <Plus />
-        Agregar restricción
+        {tr('Agregar restricción')}
       </button>
     </>
   );
