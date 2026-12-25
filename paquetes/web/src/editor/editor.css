@@ -613,22 +613,9 @@ kbd {
   font-weight: 600;
 }
 
-.documentar-formatos {
-  grid-template-columns: 1fr 1fr;
-}
-
-.opciones-imagen button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
 @media (width < 34rem) {
-  .documentar-formatos,
   .documentar-faltan li {
     grid-template-columns: 1fr;
-  }
-
-  .documentar-faltan li {
     gap: 0.25rem;
   }
 }

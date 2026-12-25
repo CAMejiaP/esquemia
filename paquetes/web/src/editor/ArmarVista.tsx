@@ -1,5 +1,6 @@
 import {
   type Armado,
+  admiteResumen,
   aliasLibre,
   armadoInicial,
   buscarTabla,
@@ -207,7 +208,7 @@ export function ArmarVista({ vista, armado }: { vista: Objeto; armado: Armado })
                   >
                     <option value="">{tr('Tal cual')}</option>
                     {RESUMENES.map((r) => (
-                      <option key={r} value={r}>
+                      <option key={r} value={r} disabled={!admiteResumen(motor, x, r)}>
                         {textoResumen(r)}
                       </option>
                     ))}

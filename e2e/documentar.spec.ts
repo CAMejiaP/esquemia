@@ -21,9 +21,9 @@ const dialogo = (page: Page) => page.getByRole('dialog', { name: 'Documentar la 
 const abrir = (page: Page) => page.getByRole('button', { name: 'Documentar' }).click();
 const guardado = (page: Page) => expect(page.getByRole('status').first()).toHaveText('Guardado');
 
-async function descargar(page: Page, formato: 'PDF' | 'Markdown') {
+async function descargar(page: Page) {
   const descarga = page.waitForEvent('download');
-  await dialogo(page).getByRole('button', { name: formato }).click();
+  await dialogo(page).getByRole('button', { name: 'Descargar Markdown' }).click();
   const archivo = await descarga;
   return { nombre: archivo.suggestedFilename(), datos: readFileSync(await archivo.path()) };
 }
@@ -65,7 +65,7 @@ test('documentar una base, describirla y descargarla', async ({ page: cesar, bro
   await expect(resumen).toContainText(`Faltan ${antes - 1} de`);
   await expect(estado).toHaveValue('Con impuestos | sin envío');
 
-  const md = await descargar(cesar, 'Markdown');
+  const md = await descargar(cesar);
   expect(md.nombre).toBe('Inventario.md');
   const texto = md.datos.toString();
   expect(texto).toContain('# Inventario\n\nGuarda lo que se vende.');
@@ -75,18 +75,12 @@ test('documentar una base, describirla y descargarla', async ({ page: cesar, bro
   await expect(dialogo(cesar)).toHaveCount(0);
   await guardado(cesar);
 
-  await abrir(cesar);
-  const pdf = await descargar(cesar, 'PDF');
-  expect(pdf.nombre).toBe('Inventario.pdf');
-  expect(pdf.datos.subarray(0, 5).toString()).toBe('%PDF-');
-  expect(pdf.datos.length).toBeGreaterThan(20_000);
-
   // Quien solo mira también lo descarga, pero no describe nada.
   await ana.goto(cesar.url());
   await abrir(ana);
   await expect(dialogo(ana).getByLabel('Para qué es esta base')).not.toBeEditable();
   await expect(dialogo(ana).getByLabel(/^Descripción de/)).toHaveCount(0);
-  expect((await descargar(ana, 'Markdown')).datos.toString()).toContain('Guarda lo que se vende.');
+  expect((await descargar(ana)).datos.toString()).toContain('Guarda lo que se vende.');
 
   // Con aprobación, se explica la base; las tablas van en una propuesta, y ahí sale sin aprobar.
   await cesar.getByRole('button', { name: 'Aprobación de cambios' }).click();
@@ -108,6 +102,6 @@ test('documentar una base, describirla y descargarla', async ({ page: cesar, bro
   await cesar.getByRole('button', { name: 'Proponer' }).click();
   await expect(cesar.getByText('Trabajas en una copia')).toBeVisible();
   await abrir(cesar);
-  expect((await descargar(cesar, 'Markdown')).datos.toString()).toContain('Propuesta sin aprobar');
+  expect((await descargar(cesar)).datos.toString()).toContain('Propuesta sin aprobar');
   expect(fallos).toEqual([]);
 });

@@ -797,14 +797,21 @@ export function cambiarAcciones(
 export const borrarRelacion = (c: ContenidoDiagrama, relacionId: string): ContenidoDiagrama =>
   normalizar({ ...c, relaciones: c.relaciones.filter((r) => r.id !== relacionId) });
 
+/** Al revisar se piden una vez por tabla, y un diagrama no cambia: siempre se hace otro. */
+const foraneasDe = new WeakMap<ContenidoDiagrama, Map<string, string>>();
+
 /** Campos que forman parte de alguna clave foránea, con el campo al que apuntan. */
 export function clavesForaneas(c: ContenidoDiagrama): Map<string, string> {
+  const listas = foraneasDe.get(c);
+  if (listas) return listas;
   const nombres = new Map(
     c.tablas.flatMap((t) => t.campos.map((x) => [x.id, `${t.nombre}.${x.nombre}`] as const)),
   );
-  return new Map(
+  const foraneas = new Map(
     c.relaciones.flatMap((r) =>
       r.pares.map((p) => [p.origen, nombres.get(p.destino) ?? ''] as const),
     ),
   );
+  foraneasDe.set(c, foraneas);
+  return foraneas;
 }

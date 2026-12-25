@@ -74,7 +74,7 @@ The automated tests use MySQL 5.7, 8.0, 8.4 and 9.7, MariaDB 10.6, 10.11, 11.4 a
 
 1. Change the version in the four `package.json` files and run `npm install`.
 2. Wait for the tests on `main` to pass.
-3. Create the tag: `git tag v1.2.3 && git push origin v1.2.3`. That publishes the image at `ghcr.io/camejiap/esquemia`.
+3. Create the tag: `git tag v1.2.3 && git push origin v1.2.3`. That publishes the image at `ghcr.io/camejiap/esquemia`. If the repository has the `DOCKERHUB_USUARIO` variable and the `DOCKERHUB_CLAVE` secret, it also copies it to Docker Hub. The description of its page is in `.github/docker-hub.md` and is pasted by hand.
 
 ## License
 

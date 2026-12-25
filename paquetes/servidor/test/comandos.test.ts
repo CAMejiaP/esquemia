@@ -86,6 +86,16 @@ test('restaura en una instalación vacía y sobre una base dañada', async () =>
   expect(await correos()).toEqual(['ana@x.com']);
 });
 
+test('sacar una copia donde no hay datos lo dice en una línea y no crea nada', async () => {
+  await base.destroy();
+  rmSync(join(carpeta, 'esquemia.db'));
+  const r = ejecutar(['copiar']);
+  expect(r).toMatchObject({ codigo: 1, salida: '' });
+  expect(r.error.trim()).toBe(`No hay datos de Esquemia en ${carpeta}.`);
+  expect(existsSync(join(carpeta, 'esquemia.db'))).toBe(false);
+  base = abrirBase(carpeta);
+});
+
 test('sacar una copia limpia las que se cortaron hace días', async () => {
   const vieja = join(carpeta, 'esquemia-copia-vieja');
   mkdirSync(vieja);

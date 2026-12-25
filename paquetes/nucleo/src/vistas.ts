@@ -1,4 +1,12 @@
-import type { Armado, ContenidoDiagrama, Objeto, Relacion, Resumen, Tabla } from './diagrama.ts';
+import type {
+  Armado,
+  Campo,
+  ContenidoDiagrama,
+  Objeto,
+  Relacion,
+  Resumen,
+  Tabla,
+} from './diagrama.ts';
 import { trNombre } from './idioma.ts';
 import { Codigo, escribirValor, type Valor } from './mongo.ts';
 import type { Motor } from './motor.ts';
@@ -6,10 +14,11 @@ import { crearId, nombreLibre } from './operaciones.ts';
 import { NOMBRAR } from './renombrar.ts';
 import type { MotorSql } from './tipos.ts';
 import { rutaCampo } from './tipos-mongo.ts';
+import { campoPostgres } from './tipos-postgres.ts';
 
 /** Vistas hechas con el ratón: qué tablas se pueden sumar, y la consulta que resulta. */
 
-const EN_SQL: Record<Resumen, string> = {
+export const EN_SQL: Record<Resumen, string> = {
   contar: 'COUNT',
   sumar: 'SUM',
   promedio: 'AVG',
@@ -25,6 +34,41 @@ const PREFIJOS: Record<Resumen, string> = {
   minimo: 'minimo',
   maximo: 'maximo',
 };
+
+const ESPACIAL = '^(GEOMETRY|POINT|LINESTRING|POLYGON)$';
+/** Los tipos con los que cada motor rechaza un resumen o agrupar, comprobado en bases reales. */
+const SIN_RESUMEN: Partial<
+  Record<Motor, Partial<Record<'sumar' | 'comparar' | 'contar' | 'agrupar', RegExp>>>
+> = {
+  mysql: { sumar: new RegExp(ESPACIAL), comparar: new RegExp(ESPACIAL) },
+  mariadb: { sumar: new RegExp(`${ESPACIAL}|^(UUID|INET6)$`) },
+  postgresql: {
+    sumar:
+      /^(text|varchar|char|enum|timestamp|timestamptz|date|boolean|uuid|jsonb?|\w+range|inet|cidr|macaddr|bytea|bit|varbit|tsvector|point)$/,
+    comparar: /^(boolean|uuid|jsonb?|\w+range|macaddr|bit|varbit|tsvector|point)$/,
+    agrupar: /^(json|point)$/,
+  },
+  sqlserver: {
+    sumar:
+      /^(n?varchar|n?char|enum|date|time|datetime2?|datetimeoffset|bit|uniqueidentifier|json|varbinary|binary|xml|geography|geometry)$/,
+    comparar: /^(bit|xml|geography|geometry)$/,
+    agrupar: /^(xml|geography|geometry)$/,
+  },
+  oracle: {
+    sumar: /^(N?CLOB|DATE|TIMESTAMP.*|JSON|RAW|BLOB|XMLTYPE)$/,
+    comparar: /^(N?CLOB|JSON|BLOB|XMLTYPE)$/,
+    contar: /^(N?CLOB|JSON|BLOB)$/,
+    agrupar: /^(N?CLOB|JSON|BLOB|XMLTYPE)$/,
+  },
+};
+
+/** Si el motor puede resumir ese campo así, o agrupar por él. */
+export function admiteResumen(motor: Motor, c: Campo, que: Resumen | 'agrupar'): boolean {
+  const clase =
+    que === 'promedio' ? 'sumar' : que === 'minimo' || que === 'maximo' ? 'comparar' : que;
+  if (clase === 'sumar' && campoPostgres(c).lista) return false;
+  return !SIN_RESUMEN[motor]?.[clase]?.test(c.tipo);
+}
 
 const buscar = (c: ContenidoDiagrama, id: string) => c.tablas.find((t) => t.id === id);
 

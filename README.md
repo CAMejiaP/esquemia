@@ -4,7 +4,7 @@
 
 A self-hosted, open source web tool to design databases in a diagram and export the script that creates them, for MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite or MongoDB.
 
-[Website](https://camejiap.github.io/esquemia/en/) · [Try it online](https://camejiap.github.io/esquemia/demo/) · [Install](#install) · [Donate](https://ko-fi.com/esquemia)
+[Website](https://camejiap.github.io/esquemia/en/) · [Try it online](https://camejiap.github.io/esquemia/demo/) · [Install](#install) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donate](https://ko-fi.com/esquemia)
 
 ![Esquemia editor with the diagram of a store](docs/editor-en.png)
 
@@ -16,7 +16,7 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 - **Tested scripts:** with every change to Esquemia, the ones that create the database and the ones that modify it run on real databases, from MySQL 5.7 to 9.7, MariaDB 10.6 to 12.3, PostgreSQL 14 to 19, SQL Server 2017 to 2025, Oracle 18c to 26ai, SQLite, and MongoDB 7.0 to 9.0. You do not choose a version: the script uses what all of them understand, and tells you if something needs a newer one.
 - **Warns you before it fails:** the problem list takes you to whatever would make the script fail, and suggests how to improve the design: indexes that are missing or not needed, money in approximate numbers, tables with no relationships.
 - **Tells you if the database changed:** if you turn it on, it compares the real database with the diagram every day, and tells you if someone modified it or if your script has not been run.
-- **Documents itself:** download a PDF or Markdown document that explains the database, with the diagram, what each table and field holds, their relationships, and the code of views and routines. It tells you what still needs a description, and you write it right there.
+- **Documents itself:** download a Markdown document that explains the database, with the diagram, what each table and field holds, their relationships, and the code of views and routines. It tells you what still needs a description, and you write it right there.
 - **With history:** go back to any earlier version of the diagram, and name the ones you want to keep.
 - **For teams:** share a project with other accounts in your installation, to edit or just to view. People can work on the same diagram at the same time and see each other's changes and cursors.
 - **With approval, if you want it:** changes are proposed on a copy; someone else sees them marked on the diagram, comments and approves. You can require it on the diagrams that matter.

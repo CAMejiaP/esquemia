@@ -4,7 +4,7 @@
 
 Herramienta web autoalojada y de código abierto para diseñar bases de datos en un diagrama y exportar el script que las crea, para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite o MongoDB.
 
-[Página de Esquemia](https://camejiap.github.io/esquemia/) · [Probar en línea](https://camejiap.github.io/esquemia/demo/) · [Instalar](#instalar) · [Donar](https://ko-fi.com/esquemia)
+[Página de Esquemia](https://camejiap.github.io/esquemia/) · [Probar en línea](https://camejiap.github.io/esquemia/demo/) · [Instalar](#instalar) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donar](https://ko-fi.com/esquemia)
 
 ![Editor de Esquemia con el diagrama de una tienda](docs/editor.png)
 
@@ -16,7 +16,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Scripts probados:** con cada cambio de Esquemia, los que crean la base y los que la modifican se ejecutan en bases reales, de MySQL 5.7 a 9.7, MariaDB 10.6 a 12.3, PostgreSQL 14 a 19, SQL Server 2017 a 2025, Oracle 18c a 26ai, SQLite y MongoDB 7.0 a 9.0. No eliges la versión: el script usa lo que todas entienden, y te avisa si algo necesita una más nueva.
 - **Avisa antes de fallar:** la lista de problemas te lleva a lo que haría fallar el script, y aconseja cómo mejorar el diseño: índices que sobran o faltan, dinero en números aproximados, tablas sueltas.
 - **Avisa si la base cambió:** si lo activas, compara cada día la base real con el diagrama, y te dice si alguien la modificó o si falta ejecutar tu script.
-- **Se documenta sola:** descarga en PDF o Markdown un documento que explica la base, con el diagrama, qué guarda cada tabla y cada campo, sus relaciones y el código de las vistas y rutinas. Te dice qué falta por describir y lo escribes ahí mismo.
+- **Se documenta sola:** descarga en Markdown un documento que explica la base, con el diagrama, qué guarda cada tabla y cada campo, sus relaciones y el código de las vistas y rutinas. Te dice qué falta por describir y lo escribes ahí mismo.
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean. Pueden trabajar a la vez en el mismo diagrama, con los cambios y los cursores de cada quien a la vista.
 - **Con aprobación, si la quieres:** los cambios se proponen en una copia, otra persona los ve marcados en el diagrama, los comenta y los aprueba. Puedes exigirlo en los diagramas que importan.

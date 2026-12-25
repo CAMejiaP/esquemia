@@ -94,6 +94,16 @@ const DIALECTOS: Partial<Record<Motor, () => Dialecto>> = {
 
 export const seImporta = (motor: Motor): boolean => !!DIALECTOS[motor];
 
+/** La tabla como quedaría al importarla: sin las condiciones que solo dicen el tipo de un campo. */
+export function sinCondicionesDeTipo(motor: Motor, t: Tabla): Tabla {
+  const dialecto = DIALECTOS[motor]?.();
+  const leida = { ...t, campos: t.campos.map((c) => ({ ...c })) };
+  const restricciones = t.restricciones.filter(
+    (r) => !dialecto?.condicion?.(r.expresion.trim(), leida),
+  );
+  return restricciones.length === t.restricciones.length ? t : { ...leida, restricciones };
+}
+
 export interface Importacion {
   /** El diagrama con lo nuevo. Las tablas nuevas están todas en el origen, sin acomodar. */
   contenido: ContenidoDiagrama;
@@ -1035,6 +1045,7 @@ class Importador implements Mesa {
     if (this.dialecto.condicion?.(expresion, t)) {
       const cual = t.campos.find((c, i) => c.tipo !== tipos[i]);
       if (cual) this.nombrar(`tipo:${cual.id}`, nombre);
+      else this.nombrarObligatorio(expresion, t, nombre);
       return;
     }
     // MySQL y MariaDB numeran las que no tienen nombre: se deja que lo vuelvan a hacer.
@@ -1046,6 +1057,13 @@ class Importador implements Mesa {
     const id = crearId();
     t.restricciones.push({ id, nombre: automatico ? '' : nombre, expresion });
     this.nombrar(`ck:${id}`, nombre);
+  }
+
+  /** Para que el campo deje de ser obligatorio hay que quitar la condición por su nombre. */
+  private nombrarObligatorio(expresion: string, t: Tabla, nombre: string) {
+    const campo = /^"?(.+?)"?\s+IS\s+NOT\s+NULL$/is.exec(expresion.trim())?.[1];
+    const suyo = t.campos.find((c) => this.clave(c.nombre) === this.clave(campo ?? ''));
+    if (suyo) this.nombrar(`nn:${suyo.id}`, nombre);
   }
 
   private foranea(l: Lector, t: Tabla, campos: string[], nombre: string) {

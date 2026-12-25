@@ -38,7 +38,6 @@ export interface GrupoTablas {
   tablas: TablaDocumentada[];
 }
 export interface TablaDocumentada {
-  id: string;
   nombre: string;
   comentario: string;
   campos: CampoDocumentado[];
@@ -114,7 +113,7 @@ function resumir(motor: Motor, c: ContenidoDiagrama): string {
 }
 
 /** Las tablas en los mismos grupos que se ven en el lienzo. */
-export function gruposDe(c: ContenidoDiagrama): { nombre: string; tablas: Tabla[] }[] {
+function gruposDe(c: ContenidoDiagrama): { nombre: string; tablas: Tabla[] }[] {
   const areas = c.areas ?? [];
   const porArea = Map.groupBy(c.tablas, (t) => areaDe(areas, cajaTabla(t)));
   const grupos = areas.flatMap((a) => {
@@ -283,7 +282,6 @@ export function documentar(
     grupos: gruposDe(c).map(({ nombre, tablas }) => ({
       nombre,
       tablas: tablas.map((t) => ({
-        id: t.id,
         nombre: llamar(t.nombre),
         comentario: t.comentario.trim(),
         campos: t.campos.map((x) => ({

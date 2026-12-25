@@ -11,7 +11,7 @@ import { type Problema, repetidos } from './problema.ts';
 import type { MotorSql } from './tipos.ts';
 import { leerTuberia } from './tuberia.ts';
 import { analizar } from './uso.ts';
-import { columnasDe, tablasDeVista, unionesDe } from './vistas.ts';
+import { admiteResumen, columnasDe, EN_SQL, tablasDeVista, unionesDe } from './vistas.ts';
 
 const CERRADA: Record<MotorSql, (expresion: string) => boolean> = {
   mysql: expresionCerrada,
@@ -190,6 +190,30 @@ function revisarArmado(motor: Motor, c: ContenidoDiagrama, o: Objeto): Problema[
     problemas.push(
       problema(
         tr('dos columnas se llaman {nombre}: ponle otro nombre a una', { nombre: x.nombre }),
+      ),
+    );
+  }
+  const conResumen = columnas.some((x) => x.resumen);
+  for (const { campo, tabla, resumen } of columnas) {
+    if (!conResumen || admiteResumen(motor, campo, resumen ?? 'agrupar')) continue;
+    const datos = {
+      campo: `${tabla.nombre}.${campo.nombre}`,
+      tipo: campo.tipo,
+      motor: nombreMotor(motor),
+    };
+    problemas.push(
+      problema(
+        resumen
+          ? tr('{motor} no admite {funcion} con {campo}, que es {tipo}', {
+              ...datos,
+              funcion: EN_SQL[resumen],
+            })
+          : tr(
+              '{motor} no puede agrupar por {campo}, que es {tipo}: quítalo o quita los resúmenes',
+              {
+                ...datos,
+              },
+            ),
       ),
     );
   }

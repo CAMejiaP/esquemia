@@ -128,7 +128,7 @@ const REGLAS: ReglasRevision = {
   defecto: defectoOracle,
   maximoCampos: 32,
   variable:
-    /\b(?:select|sysdate|systimestamp|current_date|current_timestamp|localtimestamp|user|uid|rownum|level|rowid)\b/i,
+    /\b(?:select|sysdate|systimestamp|current_date|current_timestamp|localtimestamp|user|uid|rownum|level|rowid)\b|%/i,
   indicesEnTodaLaBase: true,
   repetirIndiceFalla: true,
   restriccionesEnTodaLaBase: true,
