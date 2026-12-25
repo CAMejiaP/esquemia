@@ -1060,7 +1060,7 @@ kbd {
 .campos-columnas,
 .campo-fila {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem 1.4rem 2.1rem 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 7.7rem 1.4rem 2.1rem 1.5rem;
   gap: 0.35rem;
   align-items: center;
 }
@@ -1080,8 +1080,8 @@ kbd {
   font-size: 0.89rem;
 }
 
-.campo-fila select {
-  padding-inline: 0.45rem 1.35rem;
+.campos .campo-fila select {
+  padding-inline: 0.4rem 1.2rem;
 }
 
 .campo-fila :is(input[type="text"], select):not(:hover, :focus-visible) {
