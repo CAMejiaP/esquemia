@@ -9,6 +9,7 @@ import {
   type Motor,
   opcionesBase,
   type Problema,
+  sinAcentos,
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
@@ -28,8 +29,23 @@ const DESCRIPCION: Record<Intercalacion, string> = {
 
 const ARCHIVO = {
   mysql: { extension: 'sql', tipo: 'application/sql' },
+  postgresql: { extension: 'sql', tipo: 'application/sql' },
   mongodb: { extension: 'js', tipo: 'text/javascript' },
 } as const satisfies Record<Motor, object>;
+
+const CREAR: Record<Motor, string> = {
+  mysql: 'Crear también la base de datos',
+  postgresql: 'Crear las tablas en su propio esquema',
+  mongodb: 'Elegir la base en el script',
+};
+
+/** En PostgreSQL, un nombre con mayúsculas o espacios obliga a escribirlo siempre con comillas. */
+const nombreInicial = (motor: Motor, nombre: string) =>
+  motor === 'postgresql'
+    ? sinAcentos(nombre.trim())
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+    : nombre.trim();
 
 const titulo = (motor: Motor) => `Script ${MOTORES.find((m) => m.id === motor)?.nombre}`;
 
@@ -139,18 +155,16 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
         <summary>Opciones de la base</summary>
         <div className="salida-opciones">
           <Casilla
-            etiqueta={
-              motor === 'mongodb' ? 'Elegir la base en el script' : 'Crear también la base de datos'
-            }
+            etiqueta={CREAR[motor]}
             valor={base.crear}
             cambio={(crear) => (c) => {
               const actual = opcionesBase(c).nombre;
-              return cambiarBase(c, { crear, nombre: actual || nombre.trim() });
+              return cambiarBase(c, { crear, nombre: actual || nombreInicial(motor, nombre) });
             }}
           />
           {base.crear && (
             <Texto
-              etiqueta="Nombre de la base"
+              etiqueta={motor === 'postgresql' ? 'Nombre del esquema' : 'Nombre de la base'}
               valor={base.nombre}
               clave="base:nombre"
               cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
@@ -175,6 +189,9 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
               </select>
             </label>
           )}
+          {motor === 'postgresql' && !base.crear && (
+            <p className="nota">Sin un esquema propio, las tablas quedan en public.</p>
+          )}
           {motor === 'mongodb' && (
             <p className="nota">
               {base.crear
@@ -187,6 +204,12 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
       {motor === 'mongodb' && script && (
         <p className="nota">
           Ejecútalo con <code>mongosh "mongodb://servidor/base" archivo.js</code>
+        </p>
+      )}
+      {motor === 'postgresql' && script && (
+        <p className="nota">
+          Ejecútalo con <code>psql -d base -f archivo.sql</code>. Se crea todo o nada: si algo
+          falla, la base queda como estaba.
         </p>
       )}
       {script ? (

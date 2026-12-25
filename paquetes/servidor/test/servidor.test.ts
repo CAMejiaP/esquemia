@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -26,7 +26,7 @@ test('la salud informa la versión de la base', async () => {
   const respuesta = await app.inject('/api/salud');
   expect(respuesta.statusCode).toBe(200);
   expect(respuesta.headers['cache-control']).toBe('no-store');
-  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: expect.any(Number) });
+  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 6 });
   expect((await app.inject('/api/no-existe')).statusCode).toBe(404);
   await app.close();
   await base.destroy();
@@ -60,6 +60,28 @@ test('una migración que falla no deja cambios a medias', () => {
   expect(() => migrar(db, carpeta)).toThrow();
   expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'a'").get()).toBeUndefined();
   expect(db.prepare('SELECT count(*) FROM migracion').pluck().get()).toBe(0);
+});
+
+test('admitir PostgreSQL conserva los diagramas y lo que depende de ellos', () => {
+  const originales = join(import.meta.dirname, '..', 'migraciones');
+  for (const archivo of ['001_inicial.sql', '002_cuentas.sql']) {
+    copyFileSync(join(originales, archivo), join(carpeta, archivo));
+  }
+  const db = new Database(':memory:');
+  db.pragma('foreign_keys = ON');
+  migrar(db, carpeta);
+  db.exec(`INSERT INTO usuario VALUES (1, 'Ana', 'ana@x.com', 'x', 0, 0, '');
+    INSERT INTO proyecto VALUES (1, 1, 'Tienda', NULL, '', '');
+    INSERT INTO diagrama VALUES (7, 1, 'Eventos', 'mongodb', '{}', 1, 3, '');
+    CREATE TABLE hija (diagrama_id INTEGER REFERENCES diagrama (id) ON DELETE CASCADE);
+    INSERT INTO hija VALUES (7)`);
+  copyFileSync(join(originales, '006_postgresql.sql'), join(carpeta, '006_postgresql.sql'));
+  migrar(db, carpeta);
+  expect(db.prepare('SELECT id, nombre, motor, revision FROM diagrama').all()).toEqual([
+    { id: 7, nombre: 'Eventos', motor: 'mongodb', revision: 3 },
+  ]);
+  expect(db.prepare('SELECT * FROM hija').all()).toEqual([{ diagrama_id: 7 }]);
+  db.exec("UPDATE diagrama SET motor = 'postgresql'");
 });
 
 test('no abre una base creada por una versión más nueva', () => {

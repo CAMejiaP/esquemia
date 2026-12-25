@@ -37,7 +37,7 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
   const leido = useMemo(
     () =>
       diferido.trim()
-        ? importarSql(motor, diferido, reemplazar ? diagramaVacio() : contenido)
+        ? importarSql(motor, diferido, reemplazar ? diagramaVacio(motor) : contenido)
         : null,
     [diferido, motor, contenido, reemplazar],
   );

@@ -1,6 +1,6 @@
 # Esquemia
 
-Herramienta web autoalojada y de código abierto para diseñar bases de datos en un diagrama y exportar el script que las crea, para MySQL o MongoDB.
+Herramienta web autoalojada y de código abierto para diseñar bases de datos en un diagrama y exportar el script que las crea, para MySQL, PostgreSQL o MongoDB.
 
 [Página de Esquemia](https://camejiap.github.io/esquemia/) · [Instalar](#instalar) · [Donar](https://ko-fi.com/esquemia)
 
@@ -8,8 +8,8 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 
 - **Todo se dibuja:** creas tablas o colecciones y arrastras de un campo a otro para relacionarlos. La clave foránea, su tipo y su índice se crean solos. En MongoDB eliges entre guardar una referencia o embeber un documento en otro.
 - **Empieza con lo que ya tienes:** pegas o abres un script de MySQL y Esquemia dibuja sus tablas y relaciones. Lee las copias de mysqldump, phpMyAdmin y MySQL Workbench, y te dice qué no se importa.
-- **Completo por motor:** claves, UNSIGNED, autoincremento, valores por defecto, CHECK e índices en MySQL; campos anidados, listas, validaciones e índices en MongoDB.
-- **Scripts probados:** se ejecutan en MySQL 8.4 y 9.7 y en MongoDB 8.0 y 9.0 reales con cada cambio de Esquemia.
+- **Completo por motor:** claves, UNSIGNED, autoincremento, valores por defecto, CHECK e índices en MySQL; listas, `jsonb`, enums, esquemas e índices GIN, GiST y parciales en PostgreSQL; campos anidados, listas, validaciones e índices en MongoDB.
+- **Scripts probados:** se ejecutan en MySQL 8.4 y 9.7, PostgreSQL 15 y 19 y MongoDB 8.0 y 9.0 reales con cada cambio de Esquemia.
 - **Avisa antes de fallar:** la lista de problemas te lleva a lo que haría fallar el script.
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean.

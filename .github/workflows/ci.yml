@@ -18,6 +18,17 @@ jobs:
         env: *mysql
         ports: ["3397:3306"]
         options: *listo
+      postgres15:
+        image: postgres:15
+        env: &postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5415:5432"]
+        options: &listo_postgres --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 30
+      postgres19:
+        image: postgres:19
+        env: *postgres
+        ports: ["5419:5432"]
+        options: *listo_postgres
       mongo80:
         image: mongo:8.0
         ports: ["27080:27017"]
@@ -45,6 +56,7 @@ jobs:
           AD_URL_STARTTLS: ldap://localhost:3389
           OPENLDAP_URL: ldap://localhost:3390
           MYSQL_URLS: mysql://root@127.0.0.1:3384,mysql://root@127.0.0.1:3397
+          POSTGRES_URLS: postgres://postgres@127.0.0.1:5415/postgres,postgres://postgres@127.0.0.1:5419/postgres
           MONGO_URLS: mongodb://127.0.0.1:27080,mongodb://127.0.0.1:27090
           MONGOSH: docker exec ${{ job.services.mongo80.id }} mongosh --quiet,docker exec ${{ job.services.mongo90.id }} mongosh --quiet
       - run: npx playwright install --with-deps chromium

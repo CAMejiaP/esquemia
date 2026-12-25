@@ -35,6 +35,7 @@ type Abierto =
 
 const DESCRIPCION: Record<Motor, string> = {
   mysql: 'Tablas, relaciones y script .sql',
+  postgresql: 'Tablas, listas, jsonb y script .sql',
   mongodb: 'Colecciones, validaciones y script para mongosh',
 };
 

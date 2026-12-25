@@ -36,7 +36,7 @@ export interface Editor {
   crearArea: () => void;
   crearTablaEnArea: (area: Area) => void;
   /**
-   * Une dos tablas. En MySQL, `hasta` recibe la clave foránea y es de uno a muchos. En MongoDB,
+   * Une dos tablas. En los motores SQL, `hasta` recibe la clave foránea y es de uno a muchos. En MongoDB,
    * `desde` guarda el `_id` de `hasta`, que es hacia donde apunta la flecha.
    */
   relacionar: (desde: string, hasta: string) => void;
@@ -53,17 +53,20 @@ export function useEditor(): Editor {
   return editor;
 }
 
+const EN_SQL = {
+  una: 'tabla',
+  Una: 'Tabla',
+  varias: 'tablas',
+  Varias: 'Tablas',
+  union: 'relación',
+  Union: 'Relación',
+  Uniones: 'Relaciones',
+} as const;
+
 /** Cómo llama cada motor a lo que se dibuja. */
 export const PALABRAS = {
-  mysql: {
-    una: 'tabla',
-    Una: 'Tabla',
-    varias: 'tablas',
-    Varias: 'Tablas',
-    union: 'relación',
-    Union: 'Relación',
-    Uniones: 'Relaciones',
-  },
+  mysql: EN_SQL,
+  postgresql: EN_SQL,
   // MongoDB no tiene relaciones: un documento guarda el _id de otro, y nadie comprueba que exista.
   mongodb: {
     una: 'colección',
