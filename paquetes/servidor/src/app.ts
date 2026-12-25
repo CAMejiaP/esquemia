@@ -10,8 +10,10 @@ import type { Enviar } from './correo.ts';
 import type { Directorio } from './directorio.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { enIdiomaDe, idiomaPorPeticion } from './idioma.ts';
+import { Lecturas } from './lecturas.ts';
 import type { Llavero } from './llavero.ts';
 import { Laboratorio } from './pruebas/laboratorio.ts';
+import { Revisor } from './revisor.ts';
 import { rutasAdministracion } from './rutas/administracion.ts';
 import { rutasConexiones } from './rutas/conexiones.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
@@ -53,8 +55,8 @@ export interface Contexto {
   directorio: Directorio | null;
   urlPublica: string | null;
   llavero: Llavero;
-  /** Vacía, no limita. */
-  servidoresPermitidos: string[];
+  lecturas: Lecturas;
+  revisor: Revisor;
   /** Sin motores cuando la instalación no encendió ninguno para probar. */
   laboratorio: Laboratorio;
 }
@@ -65,6 +67,7 @@ export interface OpcionesApp {
   enviar?: Enviar | null;
   directorio?: Directorio | null;
   urlPublica?: string | null;
+  /** Vacía, no limita. */
   servidoresPermitidos?: string[];
   laboratorio?: Laboratorio;
   fastify?: FastifyServerOptions;
@@ -109,13 +112,15 @@ export function crearApp({
   fastify = {},
 }: OpcionesApp) {
   const app = Fastify(fastify);
+  const lecturas = new Lecturas(llavero, servidoresPermitidos);
   const contexto: Contexto = {
     base,
     llavero,
     enviar,
     directorio,
     urlPublica,
-    servidoresPermitidos,
+    lecturas,
+    revisor: new Revisor(base, lecturas),
     laboratorio,
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
   };

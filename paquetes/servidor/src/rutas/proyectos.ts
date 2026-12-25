@@ -1,4 +1,6 @@
 import {
+  avisoDe,
+  avisoParaLector,
   type ContenidoDiagrama,
   cambioDiagrama,
   cambioVersion,
@@ -20,7 +22,7 @@ import { type Contexto, idDe } from '../app.ts';
 import { leer, noEncontrado } from '../errores.ts';
 import { anotarVersion } from '../versiones.ts';
 
-export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Contexto) {
+export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }: Contexto) {
   const tocarProyecto = (id: number, fecha: string) => marcarModificado(base, id, fecha);
 
   app.get('/api/proyectos', async (peticion): Promise<ResumenProyecto[]> => {
@@ -104,6 +106,12 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
       .select((e) => e.fn.countAll<number>().as('miembros'))
       .where('proyecto_id', '=', proyecto.id)
       .executeTakeFirstOrThrow();
+    const revisiones = await revisor.ver(diagramas.map((d) => d.id));
+    const avisar = (id: number) => {
+      const revision = revisiones.get(id);
+      const aviso = revision ? avisoDe(revision) : null;
+      return proyecto.rol === 'lector' ? avisoParaLector(aviso) : aviso;
+    };
     return {
       id: proyecto.id,
       nombre: proyecto.nombre,
@@ -115,7 +123,12 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
       bases,
       diagramas: diagramas.map(({ contenido: texto, ...d }) => {
         const contenido: ContenidoDiagrama = JSON.parse(texto);
-        return { ...d, tablas: contenido.tablas.length, miniatura: crearMiniatura(contenido) };
+        return {
+          ...d,
+          tablas: contenido.tablas.length,
+          miniatura: crearMiniatura(contenido),
+          aviso: avisar(d.id),
+        };
       }),
     };
   });

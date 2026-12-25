@@ -4,6 +4,7 @@ import { demo } from './demo.ts';
 import { nucleo } from './nucleo.ts';
 import { objetos } from './objetos.ts';
 import { pruebas } from './pruebas.ts';
+import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
 import { web } from './web.ts';
 
@@ -15,6 +16,7 @@ export const en = {
   ...nucleo,
   ...objetos,
   ...pruebas,
+  ...revision,
   ...servidor,
   ...web,
 };

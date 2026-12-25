@@ -42,6 +42,7 @@ export * from './pruebas/llamada.ts';
 export * from './pruebas/plan.ts';
 export * from './pruebas/plan-mongo.ts';
 export { NOMBRAR } from './renombrar.ts';
+export * from './revision.ts';
 export * from './revision-mongo.ts';
 export * from './revision-mysql.ts';
 export * from './revision-objetos.ts';

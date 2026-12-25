@@ -63,6 +63,7 @@ import {
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EN_DEMO } from '../api.ts';
+import { avisoLargo } from '../componentes/avisoBase.ts';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Marca } from '../componentes/Marca.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
@@ -90,6 +91,7 @@ import { Lienzo } from './Lienzo.tsx';
 import { type ModoScript, Salida, type Vista } from './Salida.tsx';
 import { type EstadoGuardado, useEnVivo } from './useEnVivo.ts';
 import { useFoto } from './useFoto.ts';
+import { useRevision } from './useRevision.ts';
 
 interface Props {
   diagrama: Diagrama;
@@ -172,6 +174,9 @@ function Contenido({ diagrama, recargar }: Props) {
     olvidarLectura(diagrama.id);
   }, [diagrama.id]);
   const lectura = useFoto(diagrama.id);
+  const enRevision = useRevision(diagrama.id, motor, guardar);
+  const [visto, setVisto] = useState(false);
+  const deLaBase = !visto && enRevision.aviso;
   const consejos = useMemo(
     () => aconsejar(motor, diferido, lectura.foto),
     [motor, diferido, lectura.foto],
@@ -551,6 +556,7 @@ function Contenido({ diagrama, recargar }: Props) {
               >
                 <IconoMotor motor={motor} />
                 <span className="solo-ancho">{tr('Base real')}</span>
+                {enRevision.aviso && <b title={avisoLargo(enRevision.aviso)}>!</b>}
               </button>
             )}
             {!soloVer && seImporta(motor) && (
@@ -617,6 +623,25 @@ function Contenido({ diagrama, recargar }: Props) {
                   className="boton-icono"
                   aria-label={tr('Entendido')}
                   onClick={() => setAviso('')}
+                >
+                  <X />
+                </button>
+              </Panel>
+            )}
+            {!aviso && deLaBase && !leyendo && (
+              <Panel position="top-center" className="editor-pista">
+                <p role="status">{avisoLargo(deLaBase)}</p>
+                {!soloVer && (
+                  <button type="button" className="boton" onClick={() => setLeyendo(true)}>
+                    {tr('Ver')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={tr('Ahora no')}
+                  title={tr('Ahora no')}
+                  onClick={() => setVisto(true)}
                 >
                   <X />
                 </button>
@@ -721,6 +746,7 @@ function Contenido({ diagrama, recargar }: Props) {
           diagrama={diagrama}
           recien={contenido.tablas.length ? null : recien}
           lectura={lectura}
+          enRevision={enRevision}
           cerrar={() => setLeyendo(false)}
           importar={() => {
             setLeyendo(false);
@@ -728,6 +754,8 @@ function Contenido({ diagrama, recargar }: Props) {
           }}
           terminar={(nuevas, trajo) => {
             setLeyendo(false);
+            setVisto(true);
+            enRevision.cargar().catch(() => {});
             setModo('cambios');
             if (trajo) mostrarNuevas(nuevas);
             setAviso(

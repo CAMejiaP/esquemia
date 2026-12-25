@@ -12,6 +12,13 @@ export const fecha = (iso: string) => FORMATOS[idiomaActual()].fecha.format(new 
 /** Con la hora: «24 dic 2026, 19:05». */
 export const momento = (iso: string) => FORMATOS[idiomaActual()].momento.format(new Date(iso));
 
+/** Siempre cuánto hace, aunque sea mucho: «hoy», «ayer», «hace 40 días». */
+export const haceDias = (iso: string, ahora = Date.now()) =>
+  FORMATOS[idiomaActual()].relativo.format(
+    Math.min(0, Math.ceil((Date.parse(iso) - ahora) / (24 * 60 * 60_000))),
+    'day',
+  );
+
 /** «hace 5 minutos», «ayer»… y la fecha cuando ya pasó una semana. */
 export function haceCuanto(iso: string, ahora = Date.now()): string {
   const { relativo } = FORMATOS[idiomaActual()];

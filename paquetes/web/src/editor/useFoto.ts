@@ -8,7 +8,8 @@ export interface Lectura {
   error: string;
   /** La vuelve a pedir: otra persona del proyecto pudo leer la base. */
   cargar: () => Promise<FotoBase | null>;
-  guardar: (foto: FotoBase) => Promise<void>;
+  /** Con la conexión de donde salió, el diagrama la recuerda. */
+  guardar: (foto: FotoBase, conexion?: number | null) => Promise<void>;
   olvidar: () => Promise<void>;
 }
 
@@ -30,8 +31,8 @@ export function useFoto(diagrama: number): Lectura {
   }, [ruta]);
 
   const guardar = useCallback(
-    async (nueva: FotoBase) => {
-      await pedir('PUT', ruta, nueva);
+    async (nueva: FotoBase, conexion?: number | null) => {
+      await pedir('PUT', conexion ? `${ruta}?conexion=${conexion}` : ruta, nueva);
       setFoto(nueva);
     },
     [ruta],

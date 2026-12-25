@@ -5,6 +5,7 @@ import { type Frase, mensaje } from './idioma.ts';
 import type { Miniatura } from './miniatura.ts';
 import { MOTORES, type Motor } from './motor.ts';
 import { PLANTILLAS } from './plantillas.ts';
+import type { AvisoBase } from './revision.ts';
 
 const nombre = (falta: Frase) =>
   z
@@ -72,6 +73,8 @@ export interface ResumenDiagrama {
   tablas: number;
   /** Nula si todavía no tiene tablas. */
   miniatura: Miniatura | null;
+  /** Nulo si coincide con su base real, o si no salió de ninguna. */
+  aviso: AvisoBase | null;
 }
 
 export interface ResumenProyecto {

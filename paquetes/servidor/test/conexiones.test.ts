@@ -287,7 +287,7 @@ test('al actualizar, las conexiones de la 1.4.0 siguen, y se avisa de la lista d
     await otra.registrar('Ana', 'ana@x.com');
     await otra.base.destroy();
     const db = new Database(join(otra.carpeta, 'esquemia.db'));
-    db.exec(`DROP TRIGGER tr_usuario_conexiones; DROP TABLE conexion;
+    db.exec(`DROP TABLE revision_base; DROP TRIGGER tr_usuario_conexiones; DROP TABLE conexion;
       ALTER TABLE usuario DROP COLUMN conecta_bases; ALTER TABLE usuario DROP COLUMN ldap_conecta;
       DELETE FROM migracion WHERE version >= 8;`);
     const sql = readFileSync(

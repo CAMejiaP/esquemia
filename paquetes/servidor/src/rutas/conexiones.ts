@@ -1,12 +1,17 @@
 import {
+  avisoDe,
+  avisoParaLector,
   type Conexion,
   conexionNueva,
+  type EstadoRevision,
   type FotoBase,
   fotoBase,
   type Lectura,
   type ListaConexiones,
+  type MotorConConexion,
   mudanzaConexion,
   pedidoLectura,
+  pedidoRevision,
   tr,
   type Usuario,
 } from '@esquemia/nucleo';
@@ -16,47 +21,18 @@ import { exigirDiagrama, exigirProyecto } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
 import type { Tablas } from '../base.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
-import type { Destino } from '../lectores/comun.ts';
-import { LECTORES } from '../lectores/index.ts';
-import { motivo } from '../lectores/motivos.ts';
-import { direccionPermitida } from '../permitidos.ts';
-import { Limitador, MINUTO } from '../seguridad.ts';
+import { atadura } from '../lecturas.ts';
+import { MINUTO } from '../seguridad.ts';
 
 type Fila = Selectable<Tablas['conexion']>;
-type Datos = Pick<Fila, 'motor' | 'servidor' | 'puerto' | 'usuario' | 'cifrado' | 'ca'>;
 
 const MAXIMO_CONEXIONES = 200;
-/** Lo que puede tardar una lectura entera. */
-const ESPERA_LECTURA = MINUTO;
-/** Una base grande ocupa bastante memoria mientras se lee. */
-const LECTURAS_A_LA_VEZ = 4;
 const MAXIMO_FOTO = 25 * 1024 * 1024;
 
 export function rutasConexiones(
   app: FastifyInstance,
-  { base, sesiones, llavero, servidoresPermitidos }: Contexto,
+  { base, sesiones, llavero, lecturas, revisor }: Contexto,
 ) {
-  const limitador = new Limitador();
-  const leyendo = new Set<number>();
-
-  /**
-   * La contraseña queda atada a su proyecto y a su servidor. Si alguien cambia la conexión para
-   * enviarla a otro lado, ya no se puede descifrar.
-   */
-  const uso = (c: Datos & Pick<Fila, 'proyecto_id' | 'usuario_id'>) =>
-    JSON.stringify([
-      // Las que no tienen proyecto están atadas a su cuenta, igual que en la 1.4.0.
-      c.proyecto_id === null ? c.usuario_id : `proyecto ${c.proyecto_id}`,
-      c.motor,
-      c.servidor.toLowerCase(),
-      c.puerto,
-      c.usuario,
-      c.cifrado,
-      c.ca,
-    ]);
-
-  const abrir = (c: Fila) => c.contrasena && llavero.descifrar(c.contrasena, uso(c));
-
   const contar = (c: Fila): Conexion => {
     const {
       proyecto_id: _,
@@ -65,7 +41,7 @@ export function rutasConexiones(
       fecha_modificacion: ____,
       ...datos
     } = c;
-    return { ...datos, guardada: abrir(c) !== null };
+    return { ...datos, guardada: lecturas.abrir(c) !== null };
   };
 
   const exigirConecta = (usuario: Usuario) => {
@@ -136,7 +112,7 @@ export function rutasConexiones(
       .insertInto('conexion')
       .values({
         ...datos,
-        contrasena: contrasena === null ? null : llavero.cifrar(contrasena, uso(datos)),
+        contrasena: contrasena === null ? null : llavero.cifrar(contrasena, atadura(datos)),
         fecha_modificacion: new Date().toISOString(),
       })
       .returning('id')
@@ -167,7 +143,7 @@ export function rutasConexiones(
       throw new ErrorApi(409, tr('Esa conexión ya está en un proyecto.'));
     }
     await exigirSitio(id);
-    const contrasena = conContrasena ? abrir(fila) : null;
+    const contrasena = conContrasena ? lecturas.abrir(fila) : null;
     await base
       .updateTable('conexion')
       .set({
@@ -175,7 +151,7 @@ export function rutasConexiones(
         contrasena:
           contrasena === null
             ? null
-            : llavero.cifrar(contrasena, uso({ ...fila, proyecto_id: id })),
+            : llavero.cifrar(contrasena, atadura({ ...fila, proyecto_id: id })),
         fecha_modificacion: new Date().toISOString(),
       })
       .where('id', '=', fila.id)
@@ -189,7 +165,7 @@ export function rutasConexiones(
     const antes = await exigirConexion(idDe(peticion), usuario);
     exigirConecta(usuario);
     const { contrasena, ...datos } = leer(conexionNueva, peticion.body);
-    const nuevo = uso({ ...antes, ...datos });
+    const nuevo = atadura({ ...antes, ...datos });
     await base
       .updateTable('conexion')
       .set({
@@ -197,7 +173,7 @@ export function rutasConexiones(
         contrasena:
           contrasena !== null
             ? llavero.cifrar(contrasena, nuevo)
-            : nuevo === uso(antes)
+            : nuevo === atadura(antes)
               ? antes.contrasena
               : null,
         fecha_modificacion: new Date().toISOString(),
@@ -235,27 +211,9 @@ export function rutasConexiones(
     if (c.proyecto_id === null) {
       throw new ErrorApi(409, tr('Pasa primero esa conexión a un proyecto.'));
     }
-    const contrasena = pedido.contrasena ?? abrir(c);
-    if (contrasena === null) {
-      throw new ErrorApi(400, tr('Escribe la contraseña de la base.'), 'contrasena');
-    }
-    if (!limitador.intentar(`leer|${usuario.id}`, 30, 10 * MINUTO)) {
-      throw new ErrorApi(429, tr('Demasiados intentos. Espera unos minutos y vuelve a probar.'));
-    }
-    if (leyendo.has(usuario.id)) {
-      throw new ErrorApi(409, tr('Ya se está leyendo una base. Espera a que termine.'));
-    }
-    if (leyendo.size >= LECTURAS_A_LA_VEZ) {
-      throw new ErrorApi(503, tr('Hay varias bases leyéndose. Vuelve a intentarlo en un momento.'));
-    }
-    leyendo.add(usuario.id);
-    try {
-      const ip = await direccionPermitida(c.servidor, c.puerto, servidoresPermitidos);
-      const destino: Destino = { ...c, ip, contrasena, ca: c.ca || null };
-      return await conLimite(destino, (alCortar) => respuesta.raw.once('close', alCortar));
-    } finally {
-      leyendo.delete(usuario.id);
-    }
+    return lecturas.pedir(usuario.id, c, pedido.contrasena, (alIrse) =>
+      respuesta.raw.once('close', alIrse),
+    );
   });
 
   app.get('/api/diagramas/:id/foto', async (peticion): Promise<{ foto: FotoBase | null }> => {
@@ -269,59 +227,95 @@ export function rutasConexiones(
     return { foto: fila ? JSON.parse(fila.contenido) : null };
   });
 
+  /** Con `conexion`, el diagrama recuerda de cuál salió, para volver a compararlo. */
   app.put('/api/diagramas/:id/foto', { bodyLimit: MAXIMO_FOTO }, async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
-    const contenido = JSON.stringify(leer(fotoBase, peticion.body));
-    await base
-      .insertInto('foto_base')
-      .values({ diagrama_id: id, contenido })
-      .onConflict((o) => o.column('diagrama_id').doUpdateSet({ contenido }))
-      .execute();
+    const d = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const foto = leer(fotoBase, peticion.body);
+    const pedida = Number((peticion.query as { conexion?: string }).conexion);
+    const conexion = Number.isSafeInteger(pedida)
+      ? await base
+          .selectFrom('conexion')
+          .select('id')
+          .where('id', '=', pedida)
+          .where('proyecto_id', '=', d.proyecto_id)
+          .where('motor', '=', d.motor as MotorConConexion)
+          .executeTakeFirst()
+      : undefined;
+    await revisor.anotarVista(d.id, foto, conexion?.id ?? null);
     return respuesta.code(204).send();
   });
 
   app.delete('/api/diagramas/:id/foto', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
-    await base.deleteFrom('foto_base').where('diagrama_id', '=', id).execute();
+    await revisor.olvidar(id);
     return respuesta.code(204).send();
   });
-}
 
-/** Lee la base, y corta la conexión si tarda demasiado o si quien la pidió se fue. */
-async function conLimite(d: Destino, alIrse: (cortar: () => void) => void): Promise<Lectura> {
-  let cerrar: () => unknown = () => {};
-  let cortada = false;
-  const cortes = Promise.withResolvers<never>();
-  const cortar = () => {
-    cortada = true;
-    cortes.reject(
-      new ErrorApi(504, tr('La base tardó demasiado en contestar. Vuelve a intentarlo.')),
+  app.get('/api/diagramas/:id/revision', async (peticion): Promise<EstadoRevision> => {
+    const usuario = await sesiones.exigir(peticion);
+    const { id, rol } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
+    const revision = (await revisor.ver([id])).get(id) ?? null;
+    const aviso = revision && avisoDe(revision);
+    return rol === 'lector'
+      ? { revision: null, aviso: avisoParaLector(aviso) }
+      : { revision, aviso };
+  });
+
+  /** Lo último que se leyó de la base, aunque todavía nadie lo haya comparado. */
+  app.get('/api/diagramas/:id/revision/foto', async (peticion): Promise<{ foto: FotoBase }> => {
+    const usuario = await sesiones.exigir(peticion);
+    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const foto = await revisor.foto(id);
+    if (!foto) throw noEncontrado();
+    return { foto };
+  });
+
+  /** Revisar ahora: lee la base otra vez y la compara con el diagrama guardado. */
+  app.post('/api/diagramas/:id/revision', async (peticion, respuesta): Promise<EstadoRevision> => {
+    const usuario = await sesiones.exigir(peticion);
+    const { contrasena } = leer(pedidoLectura, peticion.body);
+    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const c = await revisor.conexionDe(id);
+    if (!c) throw new ErrorApi(409, tr('Este diagrama no tiene conexión. Elige una para leerla.'));
+    const lectura = await lecturas.pedir(usuario.id, c, contrasena, (alIrse) =>
+      respuesta.raw.once('close', alIrse),
     );
-    Promise.resolve()
-      .then(() => cerrar())
-      .catch(() => {});
-  };
-  const reloj = setTimeout(cortar, ESPERA_LECTURA);
-  alIrse(cortar);
-  cortes.promise.catch(() => {});
-  try {
-    const leer = await LECTORES[d.motor]();
-    const lectura = leer(d, (c) => {
-      cerrar = c;
-      // Algunos drivers solo se pueden cerrar cuando terminan de conectarse.
-      if (cortada) c();
-    });
-    return await Promise.race([lectura, cortes.promise]);
-  } catch (error) {
-    // Un intento que falló a medias podría dejar la conexión abierta.
-    Promise.resolve()
-      .then(() => cerrar())
-      .catch(() => {});
-    if (error instanceof ErrorApi) throw error;
-    throw new ErrorApi(422, motivo(error, d));
-  } finally {
-    clearTimeout(reloj);
-  }
+    await revisor.anotarLectura(id, c, lectura);
+    const revision = (await revisor.ver([id])).get(id) ?? null;
+    return { revision, aviso: revision && avisoDe(revision) };
+  });
+
+  app.put('/api/diagramas/:id/revision', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    const { diaria } = leer(pedidoRevision, peticion.body);
+    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    if (diaria) {
+      // Desde ahí el servidor se conecta solo: lo decide quien puede conectar bases.
+      exigirConecta(usuario);
+      const c = await revisor.conexionDe(id);
+      if (!c) {
+        throw new ErrorApi(409, tr('Este diagrama no tiene conexión. Elige una para leerla.'));
+      }
+      if (lecturas.abrir(c) === null) {
+        throw new ErrorApi(
+          409,
+          tr('Para revisarla cada día, guarda la contraseña de la conexión.'),
+        );
+      }
+    }
+    await revisor.cadaDia(id, diaria);
+    return respuesta.code(204).send();
+  });
+
+  const reloj = setInterval(() => {
+    revisor
+      .revisarPendientes()
+      .catch((error) => app.log.error(error, tr('No se pudieron revisar las bases')));
+  }, MINUTO);
+  app.addHook('onClose', async () => {
+    clearInterval(reloj);
+    await revisor.detener();
+  });
 }
