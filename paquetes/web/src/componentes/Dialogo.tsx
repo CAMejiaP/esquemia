@@ -29,7 +29,7 @@ export function Dialogo({ titulo, cerrar, ancho, children }: Props) {
       }}
     >
       <h2 id={id}>{titulo}</h2>
-      {children}
+      <div className="dialogo-cuerpo">{children}</div>
       {/* Va al final para que el foco empiece en el contenido, aunque se vea arriba. */}
       <button type="button" className="boton-icono" aria-label={tr('Cerrar')} onClick={cerrar}>
         <X />

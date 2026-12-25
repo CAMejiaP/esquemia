@@ -12,12 +12,15 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { crearApp } from '../src/app.ts';
 import { abrirBase, type Base } from '../src/base.ts';
 import { CLAVE } from './ayuda.ts';
 
 const COMANDOS = join(import.meta.dirname, '..', 'src', 'comandos.ts');
+
+// Cada comando arranca su propio Node: varios seguidos no caben en 5 segundos si la máquina va cargada.
+vi.setConfig({ testTimeout: 30_000 });
 
 let carpeta: string;
 let base: Base;

@@ -151,3 +151,37 @@ test('compartir un proyecto para verlo o para editarlo', async ({ page, browser 
   await expect(beto.getByRole('link', { name: 'Notas' })).toBeVisible();
   await otro.close();
 });
+
+test('el menú de un diagrama nuevo cabe en una pantalla baja', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': '10.0.2.1' });
+  await registrar(page, 'Eva', 'eva@x.com');
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Tienda');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+
+  await page.setViewportSize({ width: 1280, height: 605 });
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  const dialogo = page.getByRole('dialog');
+  const cuerpo = dialogo.locator('.dialogo-cuerpo');
+  await expect(page.getByLabel('Nombre')).toBeFocused();
+  expect(await cuerpo.evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
+  const alturas = await dialogo
+    .getByRole('group', { name: 'Motor' })
+    .locator('label')
+    .evaluateAll((motores) => motores.map((m) => m.getBoundingClientRect().height));
+  expect(alturas).toHaveLength(7);
+  expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThan(1);
+
+  // En una todavía más baja se desplaza el contenido, y crear sigue a la vista.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  expect(await cuerpo.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeGreaterThan(0);
+  await expect(dialogo.getByRole('button', { name: 'Crear diagrama' })).toBeInViewport({
+    ratio: 1,
+  });
+
+  // Con el teclado también se elige, y se ve qué trae cada uno.
+  await dialogo.getByRole('radio', { name: 'MySQL' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(dialogo.getByRole('radio', { name: 'MongoDB' })).toBeChecked();
+  await expect(dialogo.getByText('Colecciones, validaciones y script para mongosh')).toBeVisible();
+});
