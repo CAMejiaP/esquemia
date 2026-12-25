@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { type Diferencia, diferencias, traer } from './cambios/diferencias.ts';
 import { type FotoBase, fotoVacia } from './cambios/foto.ts';
 import { generarCambios } from './cambios/generar.ts';
-import type { ContenidoDiagrama } from './diagrama.ts';
+import { type ContenidoDiagrama, opcionesBase } from './diagrama.ts';
 import { mensaje, tr } from './idioma.ts';
 import type { Motor } from './motor.ts';
 import { iguales } from './operaciones.ts';
@@ -234,6 +234,30 @@ export function resolverChoques(
     return traer(motor, fotoVacia(lado), c, todas).contenido;
   };
   return quedarse(quedarse(contenido, 'diagrama', actual), 'propuesta', copia);
+}
+
+/**
+ * Las tablas y vistas donde cambia algo que `cambiosEntre` no cuenta, como el orden de los campos o un
+ * comentario que ese motor no guarda. Quien revisa tiene que saber que también se aprueba.
+ */
+export function cambiosMenores(
+  motor: Motor,
+  antes: ContenidoDiagrama,
+  despues: ContenidoDiagrama,
+): { en: string[]; opciones: boolean } {
+  if (mismaEstructura(antes, despues)) return { en: [], opciones: false };
+  const ids = cambiosEntre(motor, antes, despues).map((d) => d.id);
+  const { contenido } = traer(motor, fotoVacia(despues), antes, ids);
+  const contado = sinPresentacion(contenido);
+  const final = sinPresentacion(despues);
+  const distintos = <T extends { id: string; nombre: string }>(a: T[], b: T[]) => {
+    const suyos = new Map(a.map((x) => [x.id, x]));
+    return b.flatMap((x) => (iguales(suyos.get(x.id), x) ? [] : [x.nombre]));
+  };
+  return {
+    en: [...distintos(contado.tablas, final.tablas), ...distintos(contado.objetos, final.objetos)],
+    opciones: !iguales(opcionesBase(antes), opcionesBase(despues)),
+  };
 }
 
 export type Marca = 'nueva' | 'cambia' | 'quita';

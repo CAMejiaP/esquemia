@@ -1,11 +1,11 @@
-import { cambiosEntre, type Propuesta, tr } from '@esquemia/nucleo';
+import { cambiosEntre, cambiosMenores, type Propuesta, tr } from '@esquemia/nucleo';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { useDatos } from '../useDatos.ts';
-import { resumirCambios } from './estado.tsx';
+import { resumirCambios, tambienCambia } from './estado.tsx';
 
 /** Le pone título a la propuesta y dice quién la revisa. Se abre con todo ya guardado. */
 export function PedirRevision({ id, cerrar }: { id: number; cerrar: () => void }) {
@@ -25,6 +25,10 @@ export function PedirRevision({ id, cerrar }: { id: number; cerrar: () => void }
 function Pedido({ propuesta: p, cerrar }: { propuesta: Propuesta; cerrar: () => void }) {
   const navegar = useNavigate();
   const cambios = useMemo(() => cambiosEntre(p.diagrama.motor, p.antes, p.despues), [p]);
+  const menores = useMemo(
+    () => tambienCambia(cambiosMenores(p.diagrama.motor, p.antes, p.despues)),
+    [p],
+  );
   const [elegidos, setElegidos] = useState(
     () =>
       new Set(
@@ -52,12 +56,12 @@ function Pedido({ propuesta: p, cerrar }: { propuesta: Propuesta; cerrar: () => 
       </>
     );
   }
-  if (!cambios.length) {
+  if (!cambios.length && !menores) {
     return <p>{tr('Todavía no cambias nada en esta propuesta.')}</p>;
   }
   return (
     <>
-      <p>{resumirCambios(cambios)}</p>
+      <p>{[cambios.length > 0 && resumirCambios(cambios), menores].filter(Boolean).join(' ')}</p>
       <Formulario
         boton={tr('Enviar')}
         cancelar={cerrar}

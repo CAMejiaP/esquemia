@@ -360,6 +360,9 @@ test('se nota cuando lo aprobado ya está en la base', async () => {
   expect(await enBase()).toBe(false);
   await leer(previo, '2999-01-01T00:00:00.000Z');
   expect(await enBase()).toBe(false);
+  // De una base sin esa tabla tampoco se puede decir que ya tiene el campo.
+  await leer(diagramaVacio('mysql'), '2999-01-01T00:00:00.000Z');
+  expect(await enBase()).toBe(false);
   await leer(actual, '2999-01-01T00:00:00.000Z');
   expect(await enBase()).toBe(true);
   // Lo que cambie después ya no es de esta propuesta.

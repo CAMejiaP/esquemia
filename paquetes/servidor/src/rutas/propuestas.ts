@@ -36,7 +36,7 @@ import {
 import { type Contexto, idDe } from '../app.ts';
 import type { Tablas } from '../base.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
-import { leToca, llegoALaBase } from '../propuestas.ts';
+import { leToca, llegoALaBase, type Vistos } from '../propuestas.ts';
 import { HORA, Limitador } from '../seguridad.ts';
 import { anotarVersion } from '../versiones.ts';
 
@@ -105,6 +105,7 @@ export function rutasPropuestas(
   const resumir = async (
     p: Omit<Fila, 'id' | 'destino' | 'rol' | 'esMia' | 'edita' | 'puede' | 'cierra'>,
     usuarioId: number,
+    vistos?: Vistos,
   ): Promise<ResumenPropuesta> => {
     const rol = rolDe(p.rol_miembro);
     return {
@@ -120,7 +121,7 @@ export function rutasPropuestas(
         p.revisor !== null && puedeAprobar(rol, p.aprueba),
         rol !== 'lector',
       ),
-      enBase: await llegoALaBase(base, p),
+      enBase: await llegoALaBase(base, p, vistos),
     };
   };
 
@@ -229,7 +230,8 @@ export function rutasPropuestas(
       .orderBy('propuesta.fecha_modificacion', 'desc')
       .execute();
     const lista: ResumenPropuesta[] = [];
-    for (const f of filas) lista.push(await resumir(f, usuario.id));
+    const vistos: Vistos = new Map();
+    for (const f of filas) lista.push(await resumir(f, usuario.id, vistos));
     return lista;
   });
 

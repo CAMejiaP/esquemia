@@ -1,4 +1,10 @@
-import { type Diferencia, type Frase, type ResumenPropuesta, tr } from '@esquemia/nucleo';
+import {
+  type cambiosMenores,
+  type Diferencia,
+  type Frase,
+  type ResumenPropuesta,
+  tr,
+} from '@esquemia/nucleo';
 
 const TEXTOS: Record<ResumenPropuesta['estado'], Frase> = {
   borrador: 'Borrador',
@@ -25,6 +31,17 @@ export function Estado({
           : tr(TEXTOS[estado])}
     </span>
   );
+}
+
+/** Lo que también cambia y no sale en la lista, o nada. */
+export function tambienCambia({ en, opciones }: ReturnType<typeof cambiosMenores>) {
+  const partes = [
+    ...(en.length
+      ? [tr('También cambia el orden o los comentarios en {tablas}.', { tablas: en.join(', ') })]
+      : []),
+    ...(opciones ? [tr('También cambian las opciones de la base.')] : []),
+  ];
+  return partes.join(' ');
 }
 
 /** «6 cambios: 4 nuevos, 1 distinto y 1 que se quita». */

@@ -4,9 +4,11 @@ import {
   borrarCampo,
   borrarNodos,
   type ContenidoDiagrama,
+  cambiarBase,
   cambiarCampo,
   cambiarTabla,
   cambiosEntre,
+  cambiosMenores,
   conMarcas,
   contenidoDiagrama,
   crearArea,
@@ -17,9 +19,11 @@ import {
   juntar,
   type Lado,
   mismaEstructura,
+  moverCampo,
   moverNodos,
   relacionarTablas,
   resolverChoques,
+  scriptPropuesta,
 } from '../src/index.ts';
 
 const M = 'mysql';
@@ -166,6 +170,33 @@ test('una relación nueva con una tabla que el otro lado quitó también choca',
       expect(final.relaciones).toHaveLength(queda ? 2 : 1);
     }
   }
+});
+
+test('lo que no se cuenta como cambio también se dice', () => {
+  const nada = { en: [], opciones: false };
+  expect(cambiosMenores(M, base, moverNodos(base, { cli: { x: 9, y: 9 } }))).toEqual(nada);
+  const contados = borrarNodos(
+    con(cambia(base, 'cliente', 'nombre', { nulo: true }), 'cliente', 'nit'),
+    ['ped'],
+  );
+  expect(cambiosMenores(M, base, contados)).toEqual(nada);
+  const orden = moverCampo(contados, 'cli', campo(contados, 'cliente', 'correo').id, -1);
+  expect(cambiosMenores(M, base, orden)).toEqual({ en: ['cliente'], opciones: false });
+  const opciones = cambiarBase(base, { crear: true, nombre: 'tienda' });
+  expect(cambiosMenores(M, base, opciones)).toEqual({ en: [], opciones: true });
+});
+
+test('el script de una propuesta sin aprobar lo dice primero, en cualquier motor', () => {
+  const diagrama = { motor: 'mysql' as const, nombre: 'ventas\nDROP TABLE x;' };
+  const despues = con(base, 'cliente', 'nit');
+  const { script } = scriptPropuesta(diagrama, null, base, despues, false);
+  const lineas = script.split('\n');
+  expect(lineas[0]).toMatch(/^-- SIN APROBAR/);
+  // El nombre del diagrama no se sale del comentario.
+  expect(lineas.filter((l) => l.includes('DROP')).every((l) => l.startsWith('--'))).toBe(true);
+  expect(script).toContain('ADD COLUMN `nit`');
+  expect(scriptPropuesta(diagrama, null, base, despues, true).script).not.toContain('SIN APROBAR');
+  expect(scriptPropuesta(diagrama, null, base, base, false).script).toBe('');
 });
 
 test('las marcas enseñan lo nuevo, lo que cambia y lo que se quita', () => {

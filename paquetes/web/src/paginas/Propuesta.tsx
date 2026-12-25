@@ -1,6 +1,7 @@
 import {
   buscarTabla,
   type ComentarioPropuesta,
+  cambiosMenores,
   conMarcas,
   type Diferencia,
   estaAbierta,
@@ -32,7 +33,7 @@ import { textoTipo } from '../editor/NodoTabla.tsx';
 import { esperarGuardado } from '../editor/useEnVivo.ts';
 import { haceCuanto, momento } from '../fecha.ts';
 import { Choques } from '../propuestas/Choques.tsx';
-import { Estado, resumirCambios, tituloPropuesta } from '../propuestas/estado.tsx';
+import { Estado, resumirCambios, tambienCambia, tituloPropuesta } from '../propuestas/estado.tsx';
 import { ScriptPropuesta } from '../propuestas/ScriptPropuesta.tsx';
 import { useDatos } from '../useDatos.ts';
 
@@ -124,6 +125,10 @@ function Revision({
     const r = conMarcas(motor, antes, despues);
     return { ...r, marcas: conDetalle(r.marcas, r.cambios, antes, despues) };
   }, [motor, antes, despues]);
+  const menores = useMemo(
+    () => tambienCambia(cambiosMenores(motor, antes, despues)),
+    [motor, antes, despues],
+  );
   const errores = useMemo(
     () => (abierta ? revisar(motor, despues).filter((x) => x.nivel === 'error').length : 0),
     [abierta, motor, despues],
@@ -321,9 +326,13 @@ function Revision({
           aria-labelledby={`tab-${pestana}`}
         >
           {pestana === 'cambios' &&
-            (cambios.length ? (
+            (cambios.length || menores ? (
               <>
-                <p className="nota">{resumirCambios(cambios)}</p>
+                <p className="nota">
+                  {[cambios.length > 0 && resumirCambios(cambios), menores]
+                    .filter(Boolean)
+                    .join(' ')}
+                </p>
                 <ul className="revision-cambios">
                   {cambios.map((d) => (
                     <Cambio
@@ -398,7 +407,7 @@ function Revision({
                 <button
                   type="button"
                   className="boton boton-principal"
-                  disabled={ocupado || p.choques.length > 0 || !cambios.length}
+                  disabled={ocupado || p.choques.length > 0 || !(cambios.length || menores)}
                   onClick={aprobar}
                 >
                   {tr('Aprobar')}

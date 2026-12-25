@@ -1,4 +1,7 @@
 export const propuestas = {
+  'También cambia el orden o los comentarios en {tablas}.':
+    'The order or the comments also change in {tablas}.',
+  'También cambian las opciones de la base.': 'The database options also change.',
   'Escribe un comentario.': 'Write a comment.',
   'Escribe un título.': 'Write a title.',
   'Una propuesta solo la cambia quien la hizo, y mientras esté abierta.':
