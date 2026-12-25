@@ -18,6 +18,7 @@ import {
   sinCambios,
   type Tabla,
   tipoCanonico,
+  versionesMinimas,
 } from '@esquemia/nucleo';
 import { describe, expect, test } from 'vitest';
 import { type Cambio, filaDe } from '../../nucleo/test/casos-cambios.ts';
@@ -69,9 +70,14 @@ export function probarLectura(
   casos: Record<string, ContenidoDiagrama>,
 ) {
   describe.each(direcciones)(`leer una base de ${motor}: %s`, (direccion) => {
-    test.each(Object.entries(casos))('queda igual al diagrama: %s', async (_, c) => {
+    test.for(Object.entries(casos))('queda igual al diagrama: %s', async ([, c], { skip }) => {
       await enBaseDePaso(motor, direccion, async (base) => {
-        await crearDiagrama(motor, base, c);
+        await crearDiagrama(motor, base, c).catch((e: Error) => {
+          // Solo se omite lo que Esquemia ya avisa que pide una versión más nueva.
+          const pide = versionesMinimas(motor, c).filter((v) => !v.enSilencio);
+          if (!pide.length) throw e;
+          skip(`pide ${pide.map((v) => v.version).join(', ')}: ${e.message}`);
+        });
         const diagrama = sinCrearBase(c);
         const foto = await leerFoto(motor, base, diagrama);
         expect(contenidoDiagrama.safeParse(foto.contenido).error).toBeUndefined();
