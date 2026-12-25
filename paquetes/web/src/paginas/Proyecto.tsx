@@ -25,6 +25,7 @@ import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { EtiquetaMotor } from '../componentes/EtiquetaMotor.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
 import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
@@ -230,12 +231,11 @@ export function PaginaProyecto() {
                     defaultChecked={i === 0}
                     onChange={() => setMotor(m.id)}
                   />
-                  <span>
-                    <strong>{m.nombre}</strong>
-                    <small>{tr(DESCRIPCION[m.id])}</small>
-                  </span>
+                  <IconoMotor motor={m.id} />
+                  <strong>{m.nombre}</strong>
                 </label>
               ))}
+              <small aria-live="polite">{tr(DESCRIPCION[motor])}</small>
             </fieldset>
             <Plantillas key={motor} motor={motor} />
           </Formulario>
