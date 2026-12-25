@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 const PUERTO = '3100';
 export const PUERTO_DEMO = '3101';
@@ -17,6 +17,17 @@ export default defineConfig({
     trace: 'retain-on-failure',
     launchOptions: process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
   },
+  projects: [
+    { name: 'chromium' },
+    // La demo es pública: la abre quien sea, con el navegador que sea.
+    ...(process.env.CI
+      ? (['Desktop Firefox', 'Desktop Safari'] as const).map((nombre) => ({
+          name: nombre,
+          testMatch: 'demo.spec.ts',
+          use: { ...devices[nombre], launchOptions: {} },
+        }))
+      : []),
+  ],
   webServer: [
     {
       command: 'npm run build && npm start',

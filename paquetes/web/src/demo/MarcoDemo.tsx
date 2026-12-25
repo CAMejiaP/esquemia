@@ -22,7 +22,7 @@ export function MarcoDemo() {
         <p className="demo-aviso">
           <strong>{tr('Versión de prueba.')}</strong>{' '}
           {tr(
-            'Tus diagramas se guardan solo en este navegador, y se pierden si borras sus datos. Descarga el script de lo que quieras conservar. Para compartir proyectos y diseñar en equipo, instala Esquemia en tu servidor.',
+            'Tus diagramas se guardan solo en este navegador, que puede borrarlos si pasas días sin entrar. Descarga el script de lo que quieras conservar. Para compartir proyectos y diseñar en equipo, instala Esquemia en tu servidor.',
           )}
         </p>
         <Outlet />

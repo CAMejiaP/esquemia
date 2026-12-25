@@ -1,7 +1,7 @@
 export const demo = {
   'Versión de prueba.': 'Trial version.',
-  'Tus diagramas se guardan solo en este navegador, y se pierden si borras sus datos. Descarga el script de lo que quieras conservar. Para compartir proyectos y diseñar en equipo, instala Esquemia en tu servidor.':
-    'Your diagrams are saved only in this browser, and you lose them if you clear its data. Download the script of anything you want to keep. To share projects and design as a team, install Esquemia on your server.',
+  'Tus diagramas se guardan solo en este navegador, que puede borrarlos si pasas días sin entrar. Descarga el script de lo que quieras conservar. Para compartir proyectos y diseñar en equipo, instala Esquemia en tu servidor.':
+    'Your diagrams are saved only in this browser, which may delete them if you stay away for days. Download the script of anything you want to keep. To share projects and design as a team, install Esquemia on your server.',
   Instalar: 'Install',
   'Guardado en este navegador': 'Saved in this browser',
   'Proyecto de ejemplo': 'Sample project',

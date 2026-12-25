@@ -95,6 +95,11 @@ function abrir(alCrear: (op: Operaciones) => void): Promise<IDBDatabase> {
     base.onclose = () => {
       abierta = undefined;
     };
+    // Otra pestaña trae una versión más nueva de la demo: sin cerrar esta, se quedaría esperando.
+    base.onversionchange = () => {
+      base.close();
+      abierta = undefined;
+    };
     return base;
   })();
   abierta.catch(() => {
@@ -124,7 +129,8 @@ export async function enTransaccion<T>(
       try {
         tx.abort();
       } catch {
-        // Ya se había cancelado sola.
+        // Ya se había cancelado sola: el motivo lo tiene ella.
+        throw tx.error ?? e;
       }
       throw e;
     }

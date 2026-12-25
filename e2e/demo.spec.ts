@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { PUERTO_DEMO } from '../playwright.config.ts';
+import { enIngles } from './ingles.ts';
 
 const DEMO = `http://localhost:${PUERTO_DEMO}/demo/`;
 const guardado = (page: Page) =>
@@ -24,6 +25,9 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
   ]);
   await expect(page.getByRole('button', { name: 'Compartir' })).toHaveCount(0);
   await page.goto(`${DEMO}#/perfil`);
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
+
+  await page.goto(`${DEMO}#/restablecer`);
   await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
@@ -100,10 +104,54 @@ test('la demo se usa en inglés', async ({ browser }) => {
   const page = await contexto.newPage();
   await page.goto(DEMO);
   await expect(page.getByText('Trial version.')).toBeVisible();
+  await enIngles(page);
+  await page.getByRole('link', { name: 'Sample project' }).click();
+  await expect(page.getByRole('button', { name: 'New diagram' })).toBeVisible();
+  await enIngles(page);
+  await page.goto(DEMO);
   await page.getByRole('link', { name: 'Store in MySQL' }).click();
   await expect(page.getByRole('status')).toHaveText('Saved in this browser');
+  await enIngles(page);
   await page.goto(DEMO);
   await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
   await expect(page.getByText('Versión de prueba.')).toBeVisible();
   await contexto.close();
+});
+
+test('la demo dice qué pasa cuando el navegador no la deja guardar', async ({ page, context }) => {
+  await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
+  await guardado(page);
+  // Lo que hace un navegador lleno: cancela la transacción a la mitad.
+  await page.evaluate(() => {
+    const guardar = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...datos) {
+      const { transaction } = this;
+      const peticion = guardar.apply(this, datos);
+      Object.defineProperty(transaction, 'error', {
+        value: new DOMException('', 'QuotaExceededError'),
+      });
+      transaction.abort();
+      return peticion;
+    };
+    Object.assign(window, {
+      hacerEspacio: () => {
+        IDBObjectStore.prototype.put = guardar;
+      },
+    });
+  });
+  await page.getByRole('button', { name: 'Nueva tabla' }).click();
+  await expect(page.getByText(/No queda espacio en este navegador/)).toBeVisible();
+  await page.evaluate(() => (window as unknown as { hacerEspacio(): void }).hacerEspacio());
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await guardado(page);
+  await page.reload();
+  await expect(page.locator('.nodo')).toHaveCount(7);
+
+  const bloqueada = await context.newPage();
+  await bloqueada.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
+  });
+  await bloqueada.goto(DEMO);
+  await expect(bloqueada.getByText(/no deja guardar datos/)).toBeVisible();
 });

@@ -50,15 +50,17 @@ export function App() {
               }
             />
           </Route>
-          <Route element={<MarcoAcceso />}>
-            <Route element={<SinSesion />}>
-              <Route path="entrar" element={<Entrar />} />
-              <Route path="registro" element={<Registro />} />
+          {!EN_DEMO && (
+            <Route element={<MarcoAcceso />}>
+              <Route element={<SinSesion />}>
+                <Route path="entrar" element={<Entrar />} />
+                <Route path="registro" element={<Registro />} />
+              </Route>
+              <Route path="recuperar" element={<Recuperar />} />
+              <Route path="restablecer" element={<Restablecer />} />
+              <Route path="confirmar" element={<Confirmar />} />
             </Route>
-            <Route path="recuperar" element={<Recuperar />} />
-            <Route path="restablecer" element={<Restablecer />} />
-            <Route path="confirmar" element={<Confirmar />} />
-          </Route>
+          )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ProveedorSesion>

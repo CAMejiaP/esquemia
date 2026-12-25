@@ -1,34 +1,7 @@
-import { expect, type Page, test } from '@playwright/test';
-import { en } from '../paquetes/nucleo/src/en/index.ts';
+import { expect, test } from '@playwright/test';
+import { enIngles } from './ingles.ts';
 
 test.use({ actionTimeout: 6000, locale: 'en-US', viewport: { width: 1440, height: 900 } });
-
-const ESPANOL =
-  /[áéíóúñ¿¡]|\b(el|la|los|las|un|una|de|que|con|sin|para|por|en|se|su|es|tabla|campo|nombre|cliente|pedido|producto|usuario|correo|guardar|borrar)\b/i;
-
-const SIN_TRADUCIR = new Set(
-  Object.entries(en).flatMap(([frase, traduccion]) => (frase === traduccion ? [] : [frase])),
-);
-
-/** Nada de lo que se ve, ni de lo que lee un lector de pantalla, quedó en español. */
-async function enIngles(page: Page) {
-  const textos = await page.evaluate(() => {
-    const visibles = [...document.querySelectorAll<HTMLElement>('body *')].filter(
-      (x) => x.checkVisibility() && !x.closest('.selector-idioma'),
-    );
-    return visibles.flatMap((x) => [
-      ...[...x.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent),
-      ...['aria-label', 'title', 'placeholder', 'alt', 'aria-description'].map((a) =>
-        x.getAttribute(a),
-      ),
-      ...(x instanceof HTMLInputElement ? [x.value] : []),
-    ]);
-  });
-  const enEspanol = [await page.title(), ...textos].filter(
-    (x) => x && (ESPANOL.test(x) || SIN_TRADUCIR.has(x.trim())),
-  );
-  expect([...new Set(enEspanol)]).toEqual([]);
-}
 
 test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ page }) => {
   test.setTimeout(120_000);
