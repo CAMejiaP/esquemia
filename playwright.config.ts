@@ -32,7 +32,12 @@ export default defineConfig({
     {
       command: 'npm run build && npm start',
       url: `http://localhost:${PUERTO}/api/salud`,
-      env: { PUERTO, CARPETA_DATOS: mkdtempSync(join(tmpdir(), 'esquemia-e2e-')) },
+      // Con el proxy, cada prueba puede decir su dirección: desde una sola no se crean tantas cuentas.
+      env: {
+        PUERTO,
+        CONFIAR_PROXY: 'si',
+        CARPETA_DATOS: mkdtempSync(join(tmpdir(), 'esquemia-e2e-')),
+      },
     },
     {
       // Sin servidor y dentro de una carpeta, como en la página de Esquemia.

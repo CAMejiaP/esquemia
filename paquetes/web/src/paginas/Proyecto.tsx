@@ -41,6 +41,7 @@ const DESCRIPCION: Record<Motor, Frase> = {
   mariadb: 'Tablas, UUID, IP y script .sql',
   postgresql: 'Tablas, listas, jsonb y script .sql',
   sqlserver: 'Tablas, IDENTITY, índices con filtro y script .sql',
+  oracle: 'NUMBER, VARCHAR2, IDENTITY y script .sql',
   sqlite: 'Una base en un solo archivo, y script .sql',
   mongodb: 'Colecciones, validaciones y script para mongosh',
 };

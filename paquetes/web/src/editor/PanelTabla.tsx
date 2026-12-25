@@ -52,6 +52,13 @@ const CALCULADOS: Partial<Record<Motor, Record<string, string[]>>> = {
     time: ['GETDATE()'],
     uniqueidentifier: ['NEWID()'],
   },
+  oracle: {
+    DATE: ['SYSDATE'],
+    TIMESTAMP: ['SYSTIMESTAMP'],
+    'TIMESTAMP WITH TIME ZONE': ['SYSTIMESTAMP'],
+    'TIMESTAMP WITH LOCAL TIME ZONE': ['SYSTIMESTAMP'],
+    RAW: ['SYS_GUID()'],
+  },
   sqlite: { DATETIME: [AHORA], DATE: ['CURRENT_DATE'], TIME: ['CURRENT_TIME'] },
 };
 

@@ -1,4 +1,4 @@
-import type { ContenidoDiagrama, Relacion, Tabla } from './diagrama.ts';
+import type { ContenidoDiagrama, Indice, Relacion, Tabla } from './diagrama.ts';
 import { paresOrdenados } from './mysql.ts';
 import { nombreLibre } from './operaciones.ts';
 import { indicePostgres } from './tipos-postgres.ts';
@@ -33,13 +33,24 @@ export interface OpcionesIndices {
   nombrar: Nombrar;
   /** Largo máximo de un nombre, si el motor tiene uno. */
   maximo?: number;
+  medir?(nombre: string): number;
+  /** Índices que ya van de otra forma en la tabla. */
+  omitir?: Indice[];
   /** Condición con la que un índice único deja repetir las filas sin valor. */
   sinNulos?(campos: string[]): string;
 }
 
 /** Recorta un nombre generado, y le deja sitio al número que evita repetirlo. */
-export const nombreGenerado = (base: string, usados: string[], maximo = Number.MAX_SAFE_INTEGER) =>
-  nombreLibre([...base].slice(0, maximo - 5).join(''), usados);
+export function nombreGenerado(
+  base: string,
+  usados: string[],
+  maximo = Number.MAX_SAFE_INTEGER,
+  medir = (nombre: string) => nombre.length,
+): string {
+  const letras = [...base];
+  while (medir(letras.join('')) > maximo - 5) letras.pop();
+  return nombreLibre(letras.join(''), usados);
+}
 
 /**
  * Los índices de una tabla, y uno por cada clave foránea que no esté cubierta: estos motores no las
@@ -49,7 +60,7 @@ export function indicesSql(
   contenido: ContenidoDiagrama,
   t: Tabla,
   usados: string[],
-  { nombrar, maximo, sinNulos }: OpcionesIndices,
+  { nombrar, maximo, medir, omitir, sinNulos }: OpcionesIndices,
 ): string[] {
   const crear = (nombre: string, campos: string[], unico: boolean, donde: string) =>
     `CREATE ${unico ? 'UNIQUE ' : ''}INDEX ${nombrar(nombre)} ON ${nombrar(t.nombre)} ${listaDe(nombrar, nombresDe(t, campos))}${donde && ` WHERE ${donde}`};`;
@@ -58,6 +69,7 @@ export function indicesSql(
       [prefijo, t.nombre, ...nombresDe(t, campos)].join('_'),
       usados,
       maximo,
+      medir,
     );
     usados.push(nombre);
     return nombre;
@@ -72,6 +84,7 @@ export function indicesSql(
   for (const i of t.indices) {
     const donde = indicePostgres(i).donde.trim();
     if (!donde) cubiertos.push(i.campos);
+    if (omitir?.includes(i)) continue;
     lineas.push(
       crear(i.nombre, i.campos, i.unico, donde || ((i.unico && sinNulos?.(i.campos)) ?? '') || ''),
     );

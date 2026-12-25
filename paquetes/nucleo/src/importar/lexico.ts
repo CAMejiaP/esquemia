@@ -64,6 +64,9 @@ const SEPARADORES = {
 /** Con qué empieza una sentencia de T-SQL. `ALTER COLUMN` y `DROP CONSTRAINT` son parte de otra. */
 const EMPIEZA =
   /(?:CREATE|ALTER\s+(?!COLUMN)|DROP\s+(?!COLUMN|CONSTRAINT|PRIMARY)|EXEC(?:UTE)?|INSERT|SET(?!\s+(?:NULL|DEFAULT))|USE|IF|DECLARE|PRINT|BEGIN|END|SELECT|UPDATE|DELETE\s+(?!CASCADE|SET|NO)|GRANT|COMMIT)\b/iy;
+/** Órdenes de SQL*Plus, que ocupan su línea y no llevan punto y coma. */
+const DE_SQLPLUS =
+  /(?:SET\s+(?!TRANSACTION|ROLE|CONSTRAINT)|REM(?:ARK)?\b|PRO(?:MPT)?\b|SPOOL\b|WHENEVER\s|(?:UN)?DEF(?:INE)?\s|CONN(?:ECT)?\s|EXIT\b|QUIT\b|SHOW\s|COLUMN\s|@)[^\n]*/iy;
 const CIERRES: Record<string, string> = { '[': ']', '{': '}', '(': ')', '<': '>' };
 const DELIMITADOR = /[ \t]+(\S+)[^\n]*/y;
 
@@ -219,12 +222,17 @@ export function* sentencias(
       i = fin;
       continue;
     }
+    const orden = lexico.oracle && empiezaLinea(script, i) && coincidir(DE_SQLPLUS, script, i);
+    if (orden) {
+      i += orden.length;
+      continue;
+    }
     if (primera === 'DELIMITER' && lexico.comentariosMysql) {
       // Es una orden del cliente de MySQL: ocupa su línea y no termina en punto y coma.
       DELIMITADOR.lastIndex = i + primera.length;
-      const orden = DELIMITADOR.exec(script);
-      delimitador = orden?.[1] ?? delimitador;
-      i = orden ? DELIMITADOR.lastIndex : i + primera.length;
+      const cambio = DELIMITADOR.exec(script);
+      delimitador = cambio?.[1] ?? delimitador;
+      i = cambio ? DELIMITADOR.lastIndex : i + primera.length;
       continue;
     }
     // Con otro delimitador viene el cuerpo de una rutina, que tiene sus propios puntos y comas.

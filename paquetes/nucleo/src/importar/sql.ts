@@ -13,6 +13,7 @@ import { type Frase, tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import {
   crearId,
+  iniciales,
   mismoTipo,
   nombreLibre,
   nombresDeIndices,
@@ -22,9 +23,11 @@ import {
 import { tablasPuente } from '../operaciones-relacion.ts';
 import { recibeRelacion } from '../sqlserver.ts';
 import { admiteIndice, campoPostgres } from '../tipos-postgres.ts';
+import { ATRIBUTOS } from './comun.ts';
 import { Lector } from './lector.ts';
 import { ErrorLectura, type Lexico, sentencias } from './lexico.ts';
 import { dialectoMysql } from './mysql.ts';
+import { dialectoOracle } from './oracle.ts';
 import { dialectoPostgres } from './postgres.ts';
 import { dialectoSqlite } from './sqlite.ts';
 import { dialectoSqlserver } from './sqlserver.ts';
@@ -78,6 +81,7 @@ const DIALECTOS: Partial<Record<Motor, () => Dialecto>> = {
   mariadb: () => dialectoMysql('mariadb'),
   sqlite: dialectoSqlite,
   sqlserver: dialectoSqlserver,
+  oracle: dialectoOracle,
   postgresql: dialectoPostgres,
 };
 
@@ -129,6 +133,7 @@ const RUTINAS: Record<string, [Frase, Frase]> = {
   FUNCTION: ['función', 'funciones'],
   PARTITION: ['partición', 'particiones'],
   EVENT: ['evento', 'eventos'],
+  PACKAGE: ['paquete', 'paquetes'],
   VIRTUAL: ['tabla virtual', 'tablas virtuales'],
   SEQUENCE: ['secuencia', 'secuencias'],
   POLICY: ['política de acceso', 'políticas de acceso'],
@@ -265,6 +270,7 @@ class Importador implements Mesa {
       return;
     }
     l.una('ONLINE', 'OFFLINE');
+    if (l.palabra(1) === 'INDEX') l.tomar('BITMAP');
     if (l.palabra(1) === 'XML') l.tomar('PRIMARY');
     const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL', 'XML');
     l.una('CLUSTERED', 'NONCLUSTERED');
@@ -272,7 +278,8 @@ class Importador implements Mesa {
     if (l.tomar('INDEX')) {
       l.tomar('CONCURRENTLY');
       l.tomar('IF', 'NOT', 'EXISTS');
-      const nombre = l.palabra() === 'ON' ? '' : l.nombre();
+      let nombre = l.palabra() === 'ON' ? '' : l.nombre();
+      while (l.signo('.')) nombre = l.nombre();
       if (l.tomar('USING')) l.avanzar();
       if (!l.tomar('ON')) throw new ErrorLectura(tr('Falta la tabla del índice'), l.posicion);
       l.tomar('ONLY');
@@ -475,13 +482,24 @@ class Importador implements Mesa {
     if (l.tomar('PARTITION')) return;
     l.tomar('COLUMN');
     l.tomar('IF', 'NOT', 'EXISTS');
-    if (l.esSigno('(')) for (const parte of l.grupo().partes()) this.agregarCampo(parte, t);
+    if (l.esSigno('(')) for (const parte of l.grupo().partes()) this.agregar(parte, t);
     else this.agregarCampo(l, t);
   }
 
   private cambio(l: Lector, t: Tabla) {
     const { posicion } = l;
-    if (l.tomar('ADD')) this.agregar(l, t);
+    if (this.c.motor === 'oracle' && ['ADD', 'MODIFY'].includes(l.palabra())) {
+      // Varios cambios pueden ir seguidos, sin comas.
+      while (!l.fin) {
+        const agrega = l.una('ADD', 'MODIFY') === 'ADD';
+        const este = l.hasta(['ADD', 'MODIFY']);
+        if (agrega) this.agregar(este, t);
+        else {
+          const partes = este.esSigno('(') ? este.grupo().partes() : [este];
+          for (const parte of partes) this.retocar(parte, t);
+        }
+      }
+    } else if (l.tomar('ADD')) this.agregar(l, t);
     else if (l.tomar('ATTACH', 'PARTITION')) {
       // pg_dump crea cada partición como una tabla más, y luego la une a la suya.
       const nombre = l.nombreTabla();
@@ -517,7 +535,7 @@ class Importador implements Mesa {
       else if (this.c.motor === 'sqlserver') {
         // Dice otra vez el tipo y si acepta NULL. Lo demás se queda como estaba.
         const { porDefecto, autoincremento, comentario } = campo;
-        this.agregarCampo(entero, t, campo);
+        this.agregarCampo(entero.copia(), t, campo);
         Object.assign(campo, { porDefecto, autoincremento, comentario });
       }
     } else if (l.tomar('RENAME')) {
@@ -541,6 +559,27 @@ class Importador implements Mesa {
         if (indice) indice.nombre = nuevo;
       }
     } else this.opciones(l, t);
+  }
+
+  /** En Oracle, MODIFY solo dice lo que cambia: `MODIFY (precio NOT NULL)`. */
+  private retocar(l: Lector, t: Tabla) {
+    const entero = l.copia();
+    const campo = this.buscarCampo(t, l.nombre());
+    if (!campo) return;
+    const antes = { ...campo };
+    const conTipo = !l.fin && !ATRIBUTOS.includes(l.palabra());
+    if (conTipo) this.agregarCampo(entero.copia(), t, campo);
+    else this.atributos(l, t, campo);
+    const dice = (palabra: string) => {
+      const resto = entero.copia();
+      while (!resto.fin) if (resto.avanzar().valor.toUpperCase() === palabra) return true;
+      return false;
+    };
+    if (!conTipo) return;
+    campo.comentario = antes.comentario;
+    campo.autoincremento ||= antes.autoincremento;
+    if (!dice('NULL')) campo.nulo = antes.nulo;
+    if (!dice('DEFAULT')) campo.porDefecto = antes.porDefecto;
   }
 
   private quitar(l: Lector, t: Tabla) {
@@ -617,6 +656,14 @@ class Importador implements Mesa {
       this.agregarIndice(t, automatico, [actual.id], true);
     }
 
+    this.atributos(l, t, actual, automatico);
+  }
+
+  /** Lo que sigue al tipo de un campo. */
+  private atributos(l: Lector, t: Tabla, actual: Campo, automatico = actual.nombre) {
+    const { posicion } = l;
+    const avisar = (mensaje: string) =>
+      this.avisar(`${t.nombre}.${actual.nombre}: ${mensaje}.`, posicion);
     let restriccion = '';
     while (!l.fin) {
       if (this.dialecto.atributo(l, actual, t, this)) continue;
@@ -836,7 +883,7 @@ class Importador implements Mesa {
   private condicion(l: Lector, t: Tabla, nombre: string) {
     const { posicion } = l;
     const expresion = this.expresion(l.grupo().expresion());
-    if (l.tomar('NOT', 'ENFORCED')) {
+    if (l.tomar('NOT', 'ENFORCED') || l.tomar('DISABLE')) {
       this.avisar(
         tr('{nombre}: la condición {expresion} está desactivada, y no se importa.', {
           nombre: t.nombre,
@@ -939,6 +986,13 @@ class Importador implements Mesa {
         );
         continue;
       }
+      for (const par of pares) {
+        const campo = f.tabla.campos.find((c) => c.id === par.origen);
+        const clave = destino.campos.find((c) => c.id === par.destino);
+        if (campo?.tipo === '') {
+          Object.assign(campo, { tipo: clave?.tipo, parametros: clave?.parametros });
+        }
+      }
       const repetida = this.c.relaciones.some(
         (r) => r.origen === f.tabla.id && JSON.stringify(r.pares) === JSON.stringify(pares),
       );
@@ -952,6 +1006,9 @@ class Importador implements Mesa {
         alActualizar: f.alActualizar,
       });
     }
+    for (const t of this.c.tablas) {
+      for (const c of t.campos) if (!c.tipo) Object.assign(c, iniciales(this.c).campo);
+    }
   }
 
   /** Deja los índices como los guarda el editor. */
@@ -961,6 +1018,9 @@ class Importador implements Mesa {
       t.indices = t.indices.filter((i) => {
         if (!this.indicesNuevos.has(i.id)) return true;
         if (this.c.motor === 'sqlserver' && i.unico) this.sinValor(t, i);
+        // Oracle deja crear antes el índice que usará la clave, y no admite otro igual.
+        const deClave = t.campos.filter((c) => c.pk).map((c) => c.id);
+        if (this.c.motor === 'oracle' && i.campos.join() === deClave.join()) return false;
         const [unico, ...mas] = i.campos;
         const completo = !i.postgres;
         const campo = completo && !mas.length && i.unico && t.campos.find((c) => c.id === unico);

@@ -13,6 +13,7 @@ import {
   diagramaVacio,
   type Indice,
   type MotorSql,
+  normalizar,
   relacionarCampos,
   relacionarTablas,
   type Tabla,
@@ -155,6 +156,35 @@ export function casosValidos(motor: MotorSql, d: Datos): Record<string, Contenid
           t.id === m.id ? { ...t, campos: [...t.campos].reverse() } : t,
         ),
       };
+    })(),
+    'relación a un índice único de varios campos': (() => {
+      let c = conCampo({ ...d.entero, nulo: false }, conTablas('a', 'b'));
+      c = conIndice(c, ['id', 'x'], { nombre: 'uq_a', unico: true });
+      const clave = campo(c, 't0', 'id');
+      c = agregarCampo(c, 't1', {
+        ...clave,
+        id: 'b1',
+        nombre: 'a_id',
+        pk: false,
+        autoincremento: false,
+      });
+      c = agregarCampo(c, 't1', { parametros: '', ...d.entero, id: 'b2', nombre: 'a_x' });
+      return normalizar({
+        ...c,
+        relaciones: [
+          {
+            id: 'r',
+            origen: 't1',
+            destino: 't0',
+            pares: [
+              { origen: 'b2', destino: campo(c, 't0', 'x').id },
+              { origen: 'b1', destino: clave.id },
+            ],
+            alBorrar: 'CASCADE',
+            alActualizar: 'NO ACTION',
+          },
+        ],
+      });
     })(),
     'condición con funciones': conCheck(conCampo(d.texto), d.condicion, 'mi regla'),
     'nombres que solo difieren en un acento': relacionarTablas(

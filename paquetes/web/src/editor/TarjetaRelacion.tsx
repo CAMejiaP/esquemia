@@ -43,7 +43,7 @@ const EXPLICACION: Record<AccionFk, Frase> = {
 
 function explicarAccion(motor: Motor, accion: AccionFk) {
   if (accion === 'NO ACTION') {
-    if (motor === 'sqlserver') return tr('Impedirlo');
+    if (motor === 'sqlserver' || motor === 'oracle') return tr('Impedirlo');
     if (motor === 'postgresql' || motor === 'sqlite') {
       return tr('Impedirlo, pero se comprueba al final de la orden');
     }
@@ -313,10 +313,11 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
               {trNodos('Al borrar o cambiar {codigo}', { codigo: <code>{destino.nombre}</code> })}
             </summary>
             {accion('alBorrar', tr('Al borrar en {nombre}', { nombre: destino.nombre }))}
-            {accion(
-              'alActualizar',
-              tr('Al cambiar la clave en {nombre}', { nombre: destino.nombre }),
-            )}
+            {accionesDe(motor).alActualizar.length > 1 &&
+              accion(
+                'alActualizar',
+                tr('Al cambiar la clave en {nombre}', { nombre: destino.nombre }),
+              )}
           </details>
         )}
         {esMongo && (

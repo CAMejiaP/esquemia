@@ -140,6 +140,40 @@ jobs:
       - run: npx vitest run sqlserver
         env:
           SQLSERVER_URLS: mssql://sa:Esquemia_2026@127.0.0.1:1417,mssql://sa:Esquemia_2026@127.0.0.1:1419,mssql://sa:Esquemia_2026@127.0.0.1:1422,mssql://sa:Esquemia_2026@127.0.0.1:1425
+  oracle:
+    # Uno por máquina, porque cada servidor ocupa casi cuatro gigas de memoria.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - imagen: oracle-xe:18-slim-faststart
+            base: XEPDB1
+          - imagen: oracle-xe:21-slim-faststart
+            base: XEPDB1
+          - imagen: oracle-free:slim-faststart
+            base: FREEPDB1
+    runs-on: ubuntu-latest
+    services:
+      oracle:
+        image: gvenzl/${{ matrix.imagen }}
+        env:
+          ORACLE_PASSWORD: Esquemia_2026
+          APP_USER: esquemia
+          APP_USER_PASSWORD: Esquemia_2026
+        ports: ["1521:1521"]
+        options: --health-cmd healthcheck.sh --health-interval 5s --health-retries 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run oracle
+        env:
+          ORACLE_URLS: oracle://esquemia:Esquemia_2026@127.0.0.1:1521/${{ matrix.base }}
   instalar:
     # La imagen se publica para los dos procesadores.
     strategy:

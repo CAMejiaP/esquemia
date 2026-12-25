@@ -1,6 +1,7 @@
 import type { Motor } from './motor.ts';
 import type { TipoComun } from './tipos-comun.ts';
 import { TIPOS_MARIADB, TIPOS_MYSQL, type TipoMysql } from './tipos-mysql.ts';
+import { TIPOS_ORACLE } from './tipos-oracle.ts';
 import { TIPOS_POSTGRES, type TipoPostgres } from './tipos-postgres.ts';
 import { TIPOS_SQLITE } from './tipos-sqlite.ts';
 import { TIPOS_SQLSERVER } from './tipos-sqlserver.ts';
@@ -14,6 +15,7 @@ const TIPOS: Record<MotorSql, readonly TipoSql[]> = {
   postgresql: TIPOS_POSTGRES,
   sqlite: TIPOS_SQLITE,
   sqlserver: TIPOS_SQLSERVER,
+  oracle: TIPOS_ORACLE,
 };
 
 const porNombre = new Map(

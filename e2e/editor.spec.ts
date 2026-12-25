@@ -7,7 +7,10 @@ const nodo = (page: Page, nombre: string) =>
   page.getByRole('group', { name: `Tabla ${nombre}`, exact: true });
 const guardado = (page: Page) => expect(page.getByRole('status')).toHaveText('Guardado');
 
+let visitas = 0;
+
 async function abrirDiagrama(page: Page, correo: string, plantilla = 'En blanco', motor = 'MySQL') {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.0.0.${++visitas}` });
   await page.goto('/registro');
   await page.getByLabel('Nombre').fill('Luis');
   await page.getByLabel('Correo').fill(correo);
@@ -726,6 +729,7 @@ test('importa un script de PostgreSQL con su enum y su referencia', async ({ pag
 const TIENDAS = [
   ['MariaDB', 'UUID', 'COLLATE utf8mb4_unicode_ci'],
   ['SQLite', 'JSON', 'json_valid(extra)'],
+  ['Oracle', 'JSON', 'CHECK (extra IS JSON)'],
   ['SQL Server', 'uniqueidentifier', 'uniqueidentifier NULL'],
 ] as const;
 

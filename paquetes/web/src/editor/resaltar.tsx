@@ -21,6 +21,7 @@ const PIEZAS: Record<Motor, RegExp> = {
   postgresql: PIEZAS_SQL,
   sqlite: PIEZAS_SQL,
   sqlserver: PIEZAS_SQL,
+  oracle: PIEZAS_SQL,
   mongodb: PIEZAS_JS,
 };
 

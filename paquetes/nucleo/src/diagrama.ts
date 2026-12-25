@@ -20,13 +20,13 @@ export type Color = (typeof COLORES)[number];
 export const ACCIONES_FK = ['RESTRICT', 'CASCADE', 'SET NULL', 'NO ACTION'] as const;
 export type AccionFk = (typeof ACCIONES_FK)[number];
 
-const ACCIONES_SQLSERVER: readonly AccionFk[] = ['NO ACTION', 'CASCADE', 'SET NULL'];
+const SIN_RESTRICT: readonly AccionFk[] = ['NO ACTION', 'CASCADE', 'SET NULL'];
 
 /** Lo que cada motor deja hacer al borrar o cambiar la clave a la que se apunta. */
 export function accionesDe(motor: Motor = 'mysql'): Record<Lado, readonly AccionFk[]> {
-  return motor === 'sqlserver'
-    ? { alBorrar: ACCIONES_SQLSERVER, alActualizar: ACCIONES_SQLSERVER }
-    : { alBorrar: ACCIONES_FK, alActualizar: ACCIONES_FK };
+  if (motor === 'sqlserver') return { alBorrar: SIN_RESTRICT, alActualizar: SIN_RESTRICT };
+  if (motor === 'oracle') return { alBorrar: SIN_RESTRICT, alActualizar: ['NO ACTION'] };
+  return { alBorrar: ACCIONES_FK, alActualizar: ACCIONES_FK };
 }
 type Lado = 'alBorrar' | 'alActualizar';
 

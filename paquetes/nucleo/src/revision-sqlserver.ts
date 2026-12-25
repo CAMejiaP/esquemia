@@ -4,7 +4,12 @@ import { tr } from './idioma.ts';
 import { agregarClave, cambiarAcciones, cambiarCampo, cambiarTabla } from './operaciones.ts';
 import type { Problema } from './problema.ts';
 import { type ReglasRevision, revisarComun } from './revision-comun.ts';
-import { defectoSqlserver, LARGO_NOMBRE_SQLSERVER, recibeRelacion } from './sqlserver.ts';
+import {
+  defectoSqlserver,
+  LARGO_NOMBRE_SQLSERVER,
+  nombreSqlserver,
+  recibeRelacion,
+} from './sqlserver.ts';
 import { campoPostgres } from './tipos-postgres.ts';
 import { bytesSqlserver, TIPOS_SQLSERVER } from './tipos-sqlserver.ts';
 
@@ -123,6 +128,7 @@ const REGLAS: ReglasRevision = {
   motor: 'sqlserver',
   tipos: TIPOS_SQLSERVER,
   comillas: 'corchetes',
+  nombrar: nombreSqlserver,
   nombre: (nombre) => {
     if (nombre.length > LARGO_NOMBRE_SQLSERVER) {
       return tr('tiene un nombre de más de {maximo} letras', { maximo: LARGO_NOMBRE_SQLSERVER });

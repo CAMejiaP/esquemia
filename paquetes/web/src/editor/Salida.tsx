@@ -40,7 +40,7 @@ const archivoDe = (motor: Motor) =>
     ? { extension: 'js', tipo: 'text/javascript' }
     : { extension: 'sql', tipo: 'application/sql' };
 
-/** En SQLite la base es un archivo, y se elige al ejecutar el script. */
+/** En SQLite la base es un archivo, y en Oracle ya existe: se elige al ejecutar el script. */
 const CREAR: Partial<Record<Motor, Frase>> = {
   mysql: 'Crear también la base de datos',
   mariadb: 'Crear también la base de datos',
@@ -241,6 +241,14 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
               codigo: <code>{tr('sqlite3 base.db ".read archivo.sql"')}</code>,
               pragma: <code>PRAGMA foreign_keys = ON;</code>,
             },
+          )}
+        </p>
+      )}
+      {motor === 'oracle' && script && (
+        <p className="nota">
+          {trNodos(
+            'Ejecútalo con {codigo}, conectado con el usuario que tendrá las tablas. Si algo falla, Oracle no deshace las que ya creó.',
+            { codigo: <code>{tr('sqlplus usuario@servidor/base @archivo.sql')}</code> },
           )}
         </p>
       )}

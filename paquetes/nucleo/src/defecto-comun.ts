@@ -12,7 +12,7 @@ export interface ReglasDefecto {
   hora?(valor: string): string;
   momento(valor: string, campo: Campo): string;
   /** Cuántas letras cuenta el motor en un texto. */
-  largo?(valor: string): number;
+  largo?(valor: string, campo: Campo): number;
   binario(hexadecimal: string): string;
   /** Lo que se puede escribir sin paréntesis, como `CURRENT_TIMESTAMP`, y en qué se convierte. */
   funciones: Partial<Record<Clase, { admite: RegExp; sql: string; nombre: string }>>;
@@ -58,7 +58,8 @@ function literal(campo: Campo, tipo: TipoComun, texto: string, r: ReglasDefecto)
         ? { sql: r.booleano.no }
         : { error: tr('debe ser TRUE o FALSE') };
     case 'texto':
-      return campo.parametros && (r.largo?.(texto) ?? [...texto].length) > Number(campo.parametros)
+      return campo.parametros &&
+        (r.largo?.(texto, campo) ?? [...texto].length) > Number(campo.parametros)
         ? noCabe
         : { sql: r.texto(texto) };
     case 'valores':

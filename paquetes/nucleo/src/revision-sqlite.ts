@@ -2,13 +2,14 @@ import type { ContenidoDiagrama } from './diagrama.ts';
 import { tr } from './idioma.ts';
 import type { Problema } from './problema.ts';
 import { type ReglasRevision, revisarComun } from './revision-comun.ts';
-import { defectoSqlite } from './sqlite.ts';
+import { defectoSqlite, nombreSqlite } from './sqlite.ts';
 import { TIPOS_SQLITE } from './tipos-sqlite.ts';
 
 const REGLAS: ReglasRevision = {
   motor: 'sqlite',
   tipos: TIPOS_SQLITE,
   comillas: 'todas',
+  nombrar: nombreSqlite,
   nombre: (nombre) => {
     if (/^sqlite_/i.test(nombre)) return tr('no puede empezar con sqlite_, que es de SQLite');
     return nombre.includes('\0')

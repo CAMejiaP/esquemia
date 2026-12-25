@@ -2,10 +2,12 @@ import type { ContenidoDiagrama } from './diagrama.ts';
 import { generarMongo } from './mongo.ts';
 import type { Motor } from './motor.ts';
 import { generarMysql } from './mysql.ts';
+import { generarOracle } from './oracle.ts';
 import { generarPostgres } from './postgres.ts';
 import type { Problema } from './problema.ts';
 import { revisarMongo } from './revision-mongo.ts';
 import { revisarMysql } from './revision-mysql.ts';
+import { revisarOracle } from './revision-oracle.ts';
 import { revisarPostgres } from './revision-postgres.ts';
 import { revisarSqlite } from './revision-sqlite.ts';
 import { revisarSqlserver } from './revision-sqlserver.ts';
@@ -18,6 +20,7 @@ const GENERAR = {
   postgresql: generarPostgres,
   sqlite: generarSqlite,
   sqlserver: generarSqlserver,
+  oracle: generarOracle,
   mongodb: generarMongo,
 } as const satisfies Record<Motor, unknown>;
 
@@ -27,6 +30,7 @@ const REVISAR = {
   postgresql: revisarPostgres,
   sqlite: revisarSqlite,
   sqlserver: revisarSqlserver,
+  oracle: revisarOracle,
   mongodb: revisarMongo,
 } as const satisfies Record<Motor, unknown>;
 

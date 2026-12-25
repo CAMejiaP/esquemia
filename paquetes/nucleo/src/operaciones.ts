@@ -85,13 +85,18 @@ const INICIALES: Record<MotorSql, Iniciales> = {
     campo: { tipo: 'nvarchar', parametros: '255' },
     momento: { tipo: 'datetime2', parametros: '', porDefecto: 'CURRENT_TIMESTAMP' },
   },
+  oracle: {
+    id: { tipo: 'NUMBER', parametros: '19' },
+    campo: { tipo: 'VARCHAR2', parametros: '255' },
+    momento: { tipo: 'TIMESTAMP', parametros: '', porDefecto: 'SYSTIMESTAMP' },
+  },
   sqlite: {
     id: { tipo: 'INTEGER' },
     campo: { tipo: 'TEXT' },
     momento: { tipo: 'DATETIME', porDefecto: 'CURRENT_TIMESTAMP' },
   },
 };
-const iniciales = (c: ContenidoDiagrama) => INICIALES[c.motor ?? 'mysql'];
+export const iniciales = (c: ContenidoDiagrama) => INICIALES[c.motor ?? 'mysql'];
 
 const campoId = (c: ContenidoDiagrama) =>
   nuevoCampo({
@@ -458,7 +463,11 @@ export function agregarFechas(c: ContenidoDiagrama, tablaId: string) {
 /** En MySQL y SQL Server cada tabla tiene los suyos. En los demás chocan con otro índice o con una tabla. */
 export const nombresDeIndices = (c: ContenidoDiagrama, t: Tabla): string[] =>
   c.motor && !['mariadb', 'sqlserver'].includes(c.motor)
-    ? c.tablas.flatMap((x) => [x.nombre, ...x.indices.map((i) => i.nombre)])
+    ? c.tablas.flatMap((x) => [
+        // En Oracle un índice sí puede llamarse como una tabla.
+        ...(c.motor === 'oracle' ? [] : [x.nombre]),
+        ...x.indices.map((i) => i.nombre),
+      ])
     : t.indices.map((i) => i.nombre);
 
 /** Un índice único parcial solo mira algunas filas, así que en las demás se puede repetir. */

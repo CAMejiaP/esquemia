@@ -38,6 +38,18 @@ export const nucleo = {
   'sus campos quedan sin {nombre}': 'its fields lose {nombre}',
   'sus campos únicos pasan a aceptar varias filas sin valor':
     'its unique fields now accept several rows without a value',
+  'usa {usado}, que ahí se escribe {escrito}':
+    'uses {usado}, which must be written {escrito} there',
+  '{tabla}: {nombre} puede llegar a {bytes} bytes, y Oracle admite hasta {maximo}.':
+    '{tabla}: {nombre} can reach {bytes} bytes, and Oracle allows up to {maximo}.',
+  '{tabla}.{campo}: para Oracle un texto vacío es lo mismo que NULL, y el campo es obligatorio.':
+    '{tabla}.{campo}: for Oracle an empty text is the same as NULL, and the field is required.',
+  '{tabla}.{campo}: para Oracle un texto vacío es lo mismo que NULL, y no puede ser uno de sus valores.':
+    '{tabla}.{campo}: for Oracle an empty text is the same as NULL, and it cannot be one of its values.',
+  'Quitarlo de la lista': 'Remove it from the list',
+  'su numeración empieza en 1, y no en {inicio}': 'its numbering starts at 1, not at {inicio}',
+  paquete: 'package',
+  paquetes: 'packages',
   'Falta algo al final': 'Something is missing at the end',
   'Falta un nombre': 'A name is missing',
   'Falta un paréntesis': 'A parenthesis is missing',

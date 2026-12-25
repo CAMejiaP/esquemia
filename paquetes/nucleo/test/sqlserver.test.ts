@@ -6,7 +6,6 @@ import {
   cajaTabla,
   cambiarAcciones,
   cambiarBase,
-  cambiarCampo,
   cambiarTabla,
   cascadasQueChocan,
   contenidoDiagrama,

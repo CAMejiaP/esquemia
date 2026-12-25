@@ -666,6 +666,11 @@ textarea {
   background: light-dark(#fdeaec, #45191f);
 }
 
+.motor[data-motor="oracle"] {
+  color: light-dark(#8a3b12, #ffb68f);
+  background: light-dark(#fdece2, #43200f);
+}
+
 .motor[data-motor="mongodb"] {
   color: light-dark(#2a611b, #a5da92);
   background: light-dark(#e7f3e3, #223a1c);

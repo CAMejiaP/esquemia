@@ -29,6 +29,10 @@ export interface ReglasRevision {
   motor: Motor;
   tipos: readonly TipoComun[];
   comillas: Comillas;
+  /** Escribe un nombre como en el script, con comillas si las necesita. */
+  nombrar(nombre: string): string;
+  /** Entre comillas hay que escribirlo así, si no da igual cómo. */
+  guardado?(nombre: string): string;
   /** Qué tiene mal un nombre, además de estar vacío. */
   nombre(nombre: string): string | null;
   defecto(campo: Campo): Defecto;
@@ -71,8 +75,15 @@ const PALABRAS = new Set(
   ),
 );
 
+interface Usado {
+  usado: string;
+  citado: boolean;
+  /** También es una palabra de SQL: solo cuenta si hay un campo que se llama así. */
+  palabra?: boolean;
+}
+
 /** Nombres que una condición usa como campos. */
-function camposUsados(expresion: string, comillas: Comillas): string[] {
+function camposUsados(expresion: string, comillas: Comillas): Usado[] {
   const citados: string[] = [];
   const limpia = sinTextosComun(expresion, comillas, (n) => ` "${citados.push(n) - 1}" `).replace(
     /\bcollate\s+(?:"\d+"|\w+)/gi,
@@ -82,9 +93,15 @@ function camposUsados(expresion: string, comillas: Comillas): string[] {
     ...limpia.matchAll(
       /"(\d+)"|(?<![\p{L}\p{N}_$#@"])([\p{L}_][\p{L}\p{N}_$#]*)(?![\p{L}\p{N}_$#']|\s*[(])/gu,
     ),
-  ].flatMap((m) => {
-    if (m[1]) return [citados[Number(m[1])] ?? ''];
-    return m[2] && !PALABRAS.has(minusculas(m[2])) ? [m[2]] : [];
+  ].flatMap((m): Usado[] => {
+    if (m[1]) return [{ usado: citados[Number(m[1])] ?? '', citado: true }];
+    const usado = m[2] ?? '';
+    if (!PALABRAS.has(minusculas(usado))) return [{ usado, citado: false }];
+    const sigue = limpia.slice(m.index + usado.length);
+    // `date > 0` compara un campo; `date '2026-01-31'` es una fecha.
+    return /^\s*(?:[<>=!]|(?:in|is|like|between)\b)/i.test(sigue)
+      ? [{ usado, citado: false, palabra: true }]
+      : [];
   });
 }
 
@@ -368,7 +385,7 @@ function revisarTabla(
 function revisarCondicion(
   t: Tabla,
   expresion: string,
-  { comillas, motor }: ReglasRevision,
+  { comillas, motor, nombrar, guardado }: ReglasRevision,
   prohibido: RegExp | undefined,
 ): string[] {
   if (!expresionCerradaComun(expresion, comillas)) {
@@ -384,11 +401,17 @@ function revisarCondicion(
       }),
     ];
   }
-  return [...new Set(camposUsados(expresion, comillas))].flatMap((usado) =>
-    t.campos.some((c) => minusculas(c.nombre) === minusculas(usado))
-      ? []
-      : [tr('usa {usado}, que no es un campo de la tabla', { usado })],
-  );
+  const malos = camposUsados(expresion, comillas).flatMap(({ usado, citado, palabra }) => {
+    const campo = t.campos.find((c) => minusculas(c.nombre) === minusculas(usado));
+    if (!campo && palabra) return [];
+    if (!campo) return [tr('usa {usado}, que no es un campo de la tabla', { usado })];
+    const escrito = nombrar(campo.nombre);
+    const bien = citado
+      ? !guardado || guardado(campo.nombre) === usado
+      : minusculas(escrito) === minusculas(usado);
+    return bien ? [] : [tr('usa {usado}, que ahí se escribe {escrito}', { usado, escrito })];
+  });
+  return [...new Set(malos)];
 }
 
 function revisarIndices(
@@ -428,8 +451,16 @@ function revisarIndices(
     return no === 'sin largo' ? !c.parametros : no;
   };
   const avisados = new Set<string>();
-  for (const { nombre, campos } of [...claves, ...indices, ...foraneas]) {
-    const malo = t.campos.find((c) => campos.includes(c.id) && sinIndice(c) && !avisados.has(c.id));
+  for (const { nombre, campos, clave } of [
+    ...claves.map((x) => ({ ...x, clave: true })),
+    ...[...indices, ...foraneas].map((x) => ({ ...x, clave: false })),
+  ]) {
+    const malo = t.campos.find(
+      (c) =>
+        campos.includes(c.id) &&
+        (sinIndice(c) || (clave && tipoDe(c)?.sinClave)) &&
+        !avisados.has(c.id),
+    );
     if (malo) {
       avisados.add(malo.id);
       error(

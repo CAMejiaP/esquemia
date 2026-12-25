@@ -2,6 +2,7 @@ import type { Campo } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { defectoPostgres } from '../postgres.ts';
 import { campoPostgres, tipoPostgres } from '../tipos-postgres.ts';
+import { comentar } from './comun.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
@@ -219,20 +220,6 @@ export function dialectoPostgres(): Dialecto {
     return true;
   };
 
-  const comentar = (l: Lector, mesa: Mesa) => {
-    const cual = l.una('TABLE', 'COLUMN');
-    if (!cual) return;
-    const ruta = [l.nombre()];
-    while (l.signo('.')) ruta.push(l.nombre());
-    const campo = cual === 'COLUMN' ? ruta.pop() : undefined;
-    const t = mesa.buscar(ruta.at(-1) ?? '');
-    if (!t || !l.tomar('IS')) return;
-    const pieza = l.avanzar();
-    const comentario = pieza.clase === 'texto' ? pieza.valor.slice(0, 2000) : '';
-    if (cual === 'TABLE') t.comentario = comentario;
-    else for (const c of t.campos) if (c.nombre === campo) c.comentario = comentario;
-  };
-
   return {
     lexico: { comillaNombre: '"', escapes: false, comentariosMysql: false, psql: true },
     restricciones: ['CONSTRAINT', 'PRIMARY', 'UNIQUE', 'FOREIGN', 'CHECK', 'EXCLUDE', 'LIKE'],
@@ -280,7 +267,7 @@ export function dialectoPostgres(): Dialecto {
 
     sentencia(l, mesa) {
       if (l.tomar('COMMENT', 'ON')) {
-        comentar(l, mesa);
+        comentar(l, mesa, (nombre) => nombre);
         return true;
       }
       if (l.palabra() === 'ALTER' && l.palabra(1) === 'TYPE') {

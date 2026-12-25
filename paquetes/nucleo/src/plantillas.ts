@@ -121,22 +121,37 @@ const EN_SQLSERVER: Record<string, Partial<Campo>> = {
   DATETIME: { tipo: 'datetime2' },
 };
 
+const EN_ORACLE: Record<string, Partial<Campo>> = {
+  VARCHAR: { tipo: 'VARCHAR2' },
+  TEXT: { tipo: 'CLOB' },
+  MEDIUMTEXT: { tipo: 'CLOB' },
+  INT: { tipo: 'NUMBER', parametros: '10' },
+  SMALLINT: { tipo: 'NUMBER', parametros: '5' },
+  TINYINT: { tipo: 'NUMBER', parametros: '3' },
+  YEAR: { tipo: 'NUMBER', parametros: '4' },
+  DECIMAL: { tipo: 'NUMBER' },
+  // No tiene un tipo para la hora sola: es el tiempo que pasó desde medianoche.
+  TIME: { tipo: 'INTERVAL DAY TO SECOND' },
+  DATETIME: { tipo: 'TIMESTAMP' },
+};
+
 const EQUIVALENTES: Partial<Record<Motor, Record<string, Partial<Campo>>>> = {
   postgresql: EN_POSTGRES,
   sqlite: EN_SQLITE,
   sqlserver: EN_SQLSERVER,
+  oracle: EN_ORACLE,
 };
 
 /** Los bocetos están escritos para MySQL. */
 function enMotor(datos: DatosCampo, motor: Motor): DatosCampo {
   const equivalentes = EQUIVALENTES[motor];
   if (!equivalentes) return datos;
-  const ahora = motor === 'postgresql' ? 'now()' : 'CURRENT_TIMESTAMP';
+  const ahora = { postgresql: 'now()', oracle: 'SYSTIMESTAMP' }[motor as string];
   return {
     ...datos,
     ...equivalentes[datos.tipo ?? ''],
     sinSigno: false,
-    ...(datos.porDefecto === 'CURRENT_TIMESTAMP' && { porDefecto: ahora }),
+    ...(ahora && datos.porDefecto === 'CURRENT_TIMESTAMP' && { porDefecto: ahora }),
   };
 }
 
@@ -557,5 +572,6 @@ export const PLANTILLAS: readonly Plantilla[] = [
   ...deMotor('postgresql', 'postgres-'),
   ...deMotor('sqlite', 'sqlite-'),
   ...deMotor('sqlserver', 'sqlserver-'),
+  ...deMotor('oracle', 'oracle-'),
   ...PLANTILLAS_MONGO,
 ];

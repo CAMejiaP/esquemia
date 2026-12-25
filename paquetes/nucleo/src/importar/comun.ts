@@ -2,6 +2,7 @@ import type { Campo, Tabla } from '../diagrama.ts';
 import type { Defecto } from '../mysql.ts';
 import type { Clase, TipoComun } from '../tipos-comun.ts';
 import type { Lector } from './lector.ts';
+import type { Mesa } from './sql.ts';
 
 /** Lo que comparten al importar SQLite, SQL Server y Oracle. */
 
@@ -103,3 +104,18 @@ export function comoLista(
 /** Deja un campo de texto como una lista de valores. */
 export const pasarALista = (campo: Campo, tipo: string, valores: string[]) =>
   Object.assign(campo, { tipo, valores, parametros: '' });
+
+/** Lo que sigue a COMMENT ON, si es de una tabla o de un campo. */
+export function comentar(l: Lector, mesa: Mesa, clave: (nombre: string) => string) {
+  const cual = l.una('TABLE', 'COLUMN');
+  if (!cual) return;
+  const ruta = [l.nombre()];
+  while (l.signo('.')) ruta.push(l.nombre());
+  const campo = cual === 'COLUMN' ? clave(ruta.pop() ?? '') : undefined;
+  const t = mesa.buscar(ruta.at(-1) ?? '');
+  if (!t || !l.tomar('IS')) return;
+  const pieza = l.avanzar();
+  const comentario = pieza.clase === 'texto' ? pieza.valor.slice(0, 2000) : '';
+  if (cual === 'TABLE') t.comentario = comentario;
+  else for (const c of t.campos) if (clave(c.nombre) === campo) c.comentario = comentario;
+}
