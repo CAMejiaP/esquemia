@@ -206,12 +206,17 @@ export class Revisor {
       .where('r.diagrama_id', '=', diagrama)
       .executeTakeFirst();
     if (!f?.foto) return { enBase: 0, pendientes: 0, pendientesDesde: null };
-    const { enBase, pendientes } = contar(
-      f.motor,
-      JSON.parse(f.foto),
-      JSON.parse(f.contenido),
-      f.anterior ? JSON.parse(f.anterior) : null,
-    );
+    let { enBase, pendientes } = { enBase: 0, pendientes: 0 };
+    try {
+      ({ enBase, pendientes } = contar(
+        f.motor,
+        JSON.parse(f.foto),
+        JSON.parse(f.contenido),
+        f.anterior ? JSON.parse(f.anterior) : null,
+      ));
+    } catch {
+      // La foto la envía el navegador: una sin sentido no puede dejar sin abrir el proyecto entero.
+    }
     const pendientesDesde = pendientes ? (f.pendientes_desde ?? f.fecha_modificacion) : null;
     await this.#base
       .updateTable('revision_base')
@@ -268,6 +273,8 @@ export class Revisor {
     try {
       const lectura = await this.#lecturas.leer(c, contrasena, (cortar) => {
         this.#cortar = cortar;
+        // Pudo apagarse mientras se buscaba el servidor.
+        if (this.#detenido) cortar();
       });
       await this.anotarLectura(diagrama, c, lectura);
     } catch (error) {
