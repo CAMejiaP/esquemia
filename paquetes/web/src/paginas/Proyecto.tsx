@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { pedir } from '../api.ts';
+import { EN_DEMO, pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { EtiquetaMotor } from '../componentes/EtiquetaMotor.tsx';
@@ -102,15 +102,17 @@ export function PaginaProyecto() {
         <div className="acciones">
           {esDueno ? (
             <>
-              <button
-                type="button"
-                className="boton"
-                onClick={() => setAbierto({ tipo: 'compartir' })}
-              >
-                <UserPlus />
-                Compartir
-                {proyecto.miembros > 0 && <small>{proyecto.miembros}</small>}
-              </button>
+              {!EN_DEMO && (
+                <button
+                  type="button"
+                  className="boton"
+                  onClick={() => setAbierto({ tipo: 'compartir' })}
+                >
+                  <UserPlus />
+                  Compartir
+                  {proyecto.miembros > 0 && <small>{proyecto.miembros}</small>}
+                </button>
+              )}
               <button
                 type="button"
                 className="boton-icono"

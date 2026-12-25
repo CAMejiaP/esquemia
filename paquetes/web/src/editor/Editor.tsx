@@ -50,6 +50,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { EN_DEMO } from '../api.ts';
 import { Marca } from '../componentes/Marca.tsx';
 import { Buscador } from './Buscador.tsx';
 import { Comienzo } from './Comienzo.tsx';
@@ -83,7 +84,7 @@ export const Editor = (props: Props) => (
 );
 
 const TEXTO_ESTADO: Record<EstadoGuardado['tipo'], string> = {
-  guardado: 'Guardado',
+  guardado: EN_DEMO ? 'Guardado en este navegador' : 'Guardado',
   guardando: 'Guardando…',
   error: 'Sin guardar',
 };

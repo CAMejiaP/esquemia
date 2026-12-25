@@ -11,7 +11,7 @@ import { Marca } from './Marca.tsx';
 /** La licencia pide ofrecer el código a quien usa Esquemia. Si la modificas, enlaza el tuyo. */
 const CODIGO = 'https://github.com/CAMejiaP/esquemia';
 
-function PieDePagina() {
+export function PieDePagina() {
   return (
     <footer className="pie-pagina">
       <span>Esquemia {paquete.version}</span>

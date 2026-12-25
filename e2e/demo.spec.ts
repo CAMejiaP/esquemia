@@ -1,0 +1,96 @@
+import { expect, type Page, test } from '@playwright/test';
+import { PUERTO_DEMO } from '../playwright.config.ts';
+
+const DEMO = `http://localhost:${PUERTO_DEMO}/demo/`;
+const guardado = (page: Page) =>
+  expect(page.getByRole('status')).toHaveText('Guardado en este navegador');
+const tabla = (page: Page, nombre: string) =>
+  page.getByRole('group', { name: `Tabla ${nombre}`, exact: true });
+
+test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) => {
+  const peticiones: string[] = [];
+  const errores: string[] = [];
+  page.on('request', (r) => peticiones.push(r.url()));
+  page.on('pageerror', (e) => errores.push(e.message));
+  await page.goto(DEMO);
+  await expect(page.getByText('Versión de prueba.')).toBeVisible();
+
+  // Trae la misma tienda en los tres motores, y nada de lo que pide un servidor.
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
+  await expect(page.getByRole('link', { name: /^Tienda en/ })).toHaveText([
+    'Tienda en MySQL',
+    'Tienda en PostgreSQL',
+    'Tienda en MongoDB',
+  ]);
+  await expect(page.getByRole('button', { name: 'Compartir' })).toHaveCount(0);
+  await page.goto(`${DEMO}#/perfil`);
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await expect(page.getByLabel('Nombre')).toHaveAccessibleDescription(/Escribe un nombre/);
+  await page.getByLabel('Nombre').fill('Escuela');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByLabel('Nombre').fill('Cursos');
+  await page.getByRole('button', { name: 'Crear diagrama' }).click();
+
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Script SQL' })
+    .fill(
+      'CREATE TABLE curso (id INT PRIMARY KEY); CREATE TABLE nota (id INT PRIMARY KEY, curso_id INT, FOREIGN KEY (curso_id) REFERENCES curso (id));',
+    );
+  await page.getByRole('dialog').getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(tabla(page, 'nota')).toBeVisible();
+  await guardado(page);
+
+  await page.reload();
+  await expect(tabla(page, 'curso')).toBeVisible();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await page.getByRole('button', { name: /Descargar/ }).click();
+  expect((await descarga).suggestedFilename()).toMatch(/\.sql$/);
+
+  // Nada salió hacia un servidor de Esquemia ni de nadie más.
+  expect(peticiones.filter((u) => !u.startsWith(DEMO) && !/^(blob|data):/.test(u))).toEqual([]);
+  expect(peticiones.filter((u) => u.includes('/api/'))).toEqual([]);
+  expect(errores).toEqual([]);
+});
+
+test('la demo tiene historial y se pone al día entre pestañas', async ({ page, context }) => {
+  await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
+  await expect(tabla(page, 'producto')).toBeVisible();
+  const otra = await context.newPage();
+  await otra.goto(page.url());
+  await expect(tabla(otra, 'producto')).toBeVisible();
+
+  // Quitar casi todo deja a salvo lo que había.
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  const importar = page.getByRole('dialog');
+  await importar.getByRole('textbox', { name: 'Script SQL' }).fill('CREATE TABLE sola (id INT);');
+  await importar.getByRole('radio', { name: 'Reemplazar todo el diagrama' }).check();
+  await importar.getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(tabla(page, 'producto')).toHaveCount(0);
+  await guardado(page);
+  await otra.bringToFront();
+  await otra.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(tabla(otra, 'producto')).toHaveCount(0);
+
+  await page.bringToFront();
+  await page.getByRole('button', { name: 'Historial' }).click();
+  await expect(page.getByRole('list', { name: 'Versiones' }).getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('list', { name: 'Versiones' }).getByRole('button').last().click();
+  await page.getByRole('button', { name: 'Volver a esta versión' }).click();
+  await expect(tabla(page, 'producto')).toBeVisible();
+  await guardado(page);
+
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
+  await page.getByRole('button', { name: 'Borrar proyecto' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Borrar proyecto' }).click();
+  await expect(page.getByText('Todavía no tienes proyectos')).toBeVisible();
+  // El ejemplo no vuelve a aparecer.
+  await page.reload();
+  await expect(page.getByText('Todavía no tienes proyectos')).toBeVisible();
+});

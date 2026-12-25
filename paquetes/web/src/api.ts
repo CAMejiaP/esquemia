@@ -1,3 +1,6 @@
+/** Versión de prueba: funciona entera en el navegador, sin servidor ni cuentas. */
+export const EN_DEMO = import.meta.env.MODE === 'demo';
+
 export class ErrorPeticion extends Error {
   readonly estado: number;
   readonly campo: string | undefined;
@@ -9,9 +12,13 @@ export class ErrorPeticion extends Error {
   }
 }
 
-type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export async function pedir<T = void>(metodo: Metodo, ruta: string, datos?: unknown): Promise<T> {
+  if (EN_DEMO) {
+    const { responder } = await import('./demo/api.ts');
+    return (await responder(metodo, ruta, datos)) as T;
+  }
   let respuesta: Response;
   try {
     respuesta = await fetch(`/api${ruta}`, {

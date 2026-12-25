@@ -15,6 +15,7 @@
     "dev:servidor": "npm run dev -w @esquemia/servidor",
     "dev:web": "npm run dev -w @esquemia/web",
     "build": "npm run build -w @esquemia/web",
+    "build:demo": "npm run build:demo -w @esquemia/web",
     "start": "npm start -w @esquemia/servidor",
     "tipos": "tsc -p paquetes/nucleo && tsc -p paquetes/nucleo/test && tsc -p paquetes/servidor && tsc -p paquetes/web && tsc -p paquetes/web/test && tsc -p e2e",
     "estilo": "biome check .",
