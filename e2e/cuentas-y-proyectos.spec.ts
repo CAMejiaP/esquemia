@@ -243,8 +243,23 @@ test('con muchos proyectos, la lista va por páginas que caben en la ventana', a
   // Al volver de un proyecto sigue la búsqueda, y de uno se salta a otro.
   await lista.getByRole('link', { name: 'Proyecto 02' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Nómina 2' })).toContainText('Oracle');
+
+  // La barra del editor va en una fila, y su marco no se queda en la lista al volver.
+  await page.getByRole('link', { name: 'Nómina 2' }).click();
+  const barra = page.locator('.react-flow .herramientas');
+  await expect(barra).toBeVisible();
+  expect((await barra.boundingBox())?.height).toBeLessThan(60);
+  // En un teléfono de 360 píxeles se llega a todos los botones.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByRole('button', { name: 'Script', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(barra.getByRole('button', { name: 'Ordenar' })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 605 });
+  await page.goBack();
   await page.goBack();
   await expect(buscar).toHaveValue('nomina');
+  await expect(page.locator('.barra-lista')).toHaveCSS('border-top-width', '0px');
   await buscar.fill('no existe');
   await expect(page.getByText('No hay proyectos con esos filtros.')).toBeVisible();
   await page.getByRole('button', { name: 'Quitarlos' }).click();
