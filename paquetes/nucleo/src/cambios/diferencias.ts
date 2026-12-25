@@ -103,6 +103,9 @@ function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] 
   return [...lista.values()];
 }
 
+/** Lo que MySQL esconde a una cuenta sin permiso: no verlo no quiere decir que falte. */
+const esRutina = (clase: ClaseObjeto | undefined) => !!clase && clase !== 'vista';
+
 export function diferencias(
   motor: Motor,
   foto: FotoBase,
@@ -127,6 +130,7 @@ export function diferencias(
         choca: enBase.has(id) && enDiagrama.has(id),
       };
     })
+    .filter((d) => !(foto.sinRutinas && d.estado === 'diagrama' && esRutina(d.objeto)))
     .sort((a, b) => (orden.get(a.tabla) ?? orden.size) - (orden.get(b.tabla) ?? orden.size));
 }
 

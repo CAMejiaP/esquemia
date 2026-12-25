@@ -3,6 +3,7 @@ import {
   aplicarCambio,
   type ContenidoDiagrama,
   cambiarCampo,
+  contar,
   crearTabla,
   diagramaVacio,
   diferencia,
@@ -340,4 +341,26 @@ test('olvidar la lectura no olvida la conexión, y borrar el diagrama se lleva t
 test('un diagrama con otra tabla se dibuja sin perder la cuenta', async () => {
   await dibujar(crearTabla(await contenido(), 0, 0, 'nueva'));
   expect((await estado()).revision.pendientes).toBe(1);
+});
+
+test('lo que la cuenta no puede ver no se cuenta como algo que falta', () => {
+  const tabla = 'CREATE TABLE a (id INT PRIMARY KEY, x INT);';
+  const conTrigger = `${tabla}
+    DELIMITER //
+    CREATE TRIGGER tr BEFORE INSERT ON a FOR EACH ROW SET NEW.x = 1//
+    DELIMITER ;`;
+  const leida = (script: string, sinRutinas: boolean): Lectura => ({
+    base: 'b',
+    esquema: '',
+    script,
+    ...(sinRutinas && { sinRutinas }),
+  });
+  const completa = fotoDe('mysql', leida(conTrigger, false), 'x', diagramaVacio('mysql'));
+  const { contenido: c } = completa;
+  expect(c.objetos).toHaveLength(1);
+  const contarla = (sinRutinas: boolean) =>
+    contar('mysql', fotoDe('mysql', leida(tabla, sinRutinas), 'x', c, completa), c, completa);
+  expect(contarla(true)).toEqual({ enBase: 0, pendientes: 0 });
+  // Si la cuenta sí puede verlo, es que alguien lo quitó.
+  expect(contarla(false)).toEqual({ enBase: 1, pendientes: 0 });
 });
