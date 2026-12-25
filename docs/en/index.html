@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Esquemia</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Design MySQL, PostgreSQL and MongoDB databases in a diagram and download the script that creates them. Open source and self-hosted.">
+<meta name="description" content="Design MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB databases in a diagram and download the script that creates them. Open source and self-hosted.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en">
-<meta property="og:title" content="Esquemia: MySQL, PostgreSQL and MongoDB databases in a diagram">
+<meta property="og:title" content="Esquemia: SQL and MongoDB databases in a diagram">
 <meta property="og:description" content="Draw your database and download the script that creates it. Open source and self-hosted.">
 <meta property="og:url" content="https://camejiap.github.io/esquemia/en/">
 <meta property="og:image" content="https://camejiap.github.io/esquemia/pagina/en/compartir.png">
@@ -31,9 +31,9 @@
   </header>
   <main>
     <div class="lema">
-      <h1>Draw your database, in MySQL, PostgreSQL or MongoDB</h1>
+      <h1>Draw your database, in the engine you already use</h1>
       <div>
-        <p>Create tables or collections, drag to connect them and download the script that creates them. Try it right here, no account needed, or install it on your own server. It is open source.</p>
+        <p>For MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB. Create tables or collections, drag to connect them and download the script that creates them. Try it right here, no account needed, or install it on your own server. It is open source.</p>
         <div class="botones">
           <a class="boton lleno" href="../demo/">Try it online</a>
           <a class="boton" href="#instalar">Install</a>
@@ -51,7 +51,7 @@
           <label for="ver-postgresql">PostgreSQL</label>
           <label for="ver-mongodb">MongoDB</label>
         </div>
-        <span>The same store in each engine</span>
+        <span>Also in MariaDB, SQL Server, Oracle and SQLite</span>
       </div>
       <figure class="mysql">
         <picture>
@@ -86,7 +86,7 @@
 
 <section class="franja">
   <h2>Each engine is designed its own way</h2>
-  <p class="entrada"><span>You choose the engine when you create the diagram, and Esquemia offers what that engine has. This is how the products of a purchase look in MySQL and in MongoDB. In PostgreSQL they also go in a join table, with its own types.</span></p>
+  <p class="entrada"><span>You choose the engine when you create the diagram, and Esquemia offers what that engine has. This is how the products of a purchase look in MySQL and in MongoDB. In the other SQL engines they also go in a join table, with the types of each one.</span></p>
   <div class="lados">
     <article>
       <h3>MySQL: a join table</h3>
@@ -123,11 +123,11 @@
   <h2>From the first sketch to the script</h2>
   <dl>
     <div><dt>Start from a template</dt><dd>Online store, blog or appointments. You can also start from a blank canvas.</dd></div>
-    <div><dt>Bring what you already have</dt><dd>Paste or open a MySQL or PostgreSQL script and its tables and relationships are drawn.</dd></div>
+    <div><dt>Bring what you already have</dt><dd>Paste or open the SQL script of any of the engines and its tables and relationships are drawn.</dd></div>
     <div><dt>Design together</dt><dd>Share a project to view or edit. Everyone’s changes and cursors show up instantly.</dd></div>
     <div><dt>Organize by area</dt><dd>Group tables by topic and move them together. One button arranges the whole diagram.</dd></div>
     <div><dt>Fix it before you run it</dt><dd>The problem list takes you to whatever would make the script fail.</dd></div>
-    <div><dt>Tested scripts</dt><dd>Every change to Esquemia is tested on real MySQL 5.7, 8.0, 8.4 and 9.7, PostgreSQL 14, 16 and 19, and MongoDB 7.0, 8.0 and 9.0.</dd></div>
+    <div><dt>Tested scripts</dt><dd>Every change to Esquemia is tested on real databases: MySQL 5.7 to 9.7, MariaDB 10.6 to 12.3, PostgreSQL 14 to 19, SQL Server 2017 to 2025, Oracle 18c to 26ai, SQLite, and MongoDB 7.0 to 9.0.</dd></div>
     <div><dt>Go back</dt><dd>The history keeps versions of the diagram, and you can name them.</dd></div>
     <div><dt>Download it as an image</dt><dd>As PNG or SVG, for your documentation.</dd></div>
     <div><dt>Your data, on your server</dt><dd>With its own accounts or those in Active Directory and OpenLDAP. Everything stays in your installation.</dd></div>
@@ -138,7 +138,7 @@
   <div class="instalar">
     <div>
       <h2>Install it with Docker</h2>
-      <p class="entrada"><span>You need Git and Docker with Docker Compose. You do not need MySQL, PostgreSQL or MongoDB.</span></p>
+      <p class="entrada"><span>You need Git and Docker with Docker Compose. You do not need any engine installed.</span></p>
       <p>When it finishes, open <code>http://localhost:3000</code> on that same machine and create your account. The first one is the admin.</p>
       <p><a href="https://github.com/CAMejiaP/esquemia/blob/main/docs/installation.md">Installation guide</a>: HTTPS, access from other machines and backups.</p>
     </div>

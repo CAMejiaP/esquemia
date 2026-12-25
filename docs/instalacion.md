@@ -17,7 +17,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 
 ## Instalar
 
-Necesitas Git y Docker con Docker Compose. Esquemia no necesita MySQL, PostgreSQL ni MongoDB: solo genera los scripts.
+Necesitas Git y Docker con Docker Compose. No hace falta tener instalado el motor que vas a diseñar: Esquemia solo genera los scripts.
 
 ```bash
 git clone https://github.com/CAMejiaP/esquemia

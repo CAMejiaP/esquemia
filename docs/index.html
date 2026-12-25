@@ -20,10 +20,10 @@
 }
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Diseña bases de datos MySQL, PostgreSQL y MongoDB en un diagrama y descarga el script que las crea. De código abierto y en tu propio servidor.">
+<meta name="description" content="Diseña bases de datos MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB en un diagrama y descarga el script que las crea. De código abierto y en tu propio servidor.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es">
-<meta property="og:title" content="Esquemia: bases de datos MySQL, PostgreSQL y MongoDB en un diagrama">
+<meta property="og:title" content="Esquemia: bases de datos SQL y MongoDB en un diagrama">
 <meta property="og:description" content="Dibuja tu base de datos y descarga el script que la crea. De código abierto y en tu propio servidor.">
 <meta property="og:url" content="https://camejiap.github.io/esquemia/">
 <meta property="og:image" content="https://camejiap.github.io/esquemia/pagina/compartir.png">
@@ -47,9 +47,9 @@
   </header>
   <main>
     <div class="lema">
-      <h1>Dibuja tu base de datos, en MySQL, PostgreSQL o MongoDB</h1>
+      <h1>Dibuja tu base de datos, en el motor que ya usas</h1>
       <div>
-        <p>Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Pruébala aquí mismo, sin cuenta, o instálala en tu propio servidor. Es de código abierto.</p>
+        <p>Para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB. Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Pruébala aquí mismo, sin cuenta, o instálala en tu propio servidor. Es de código abierto.</p>
         <div class="botones">
           <a class="boton lleno" href="demo/">Probar en línea</a>
           <a class="boton" href="#instalar">Instalar</a>
@@ -67,7 +67,7 @@
           <label for="ver-postgresql">PostgreSQL</label>
           <label for="ver-mongodb">MongoDB</label>
         </div>
-        <span>La misma tienda en cada motor</span>
+        <span>También en MariaDB, SQL Server, Oracle y SQLite</span>
       </div>
       <figure class="mysql">
         <picture>
@@ -102,7 +102,7 @@
 
 <section class="franja">
   <h2>Cada motor se diseña a su manera</h2>
-  <p class="entrada"><span>Eliges el motor al crear el diagrama y Esquemia te ofrece lo que ese motor tiene. Así quedan los productos de un pedido en MySQL y en MongoDB; en PostgreSQL también van en una tabla intermedia, con sus propios tipos.</span></p>
+  <p class="entrada"><span>Eliges el motor al crear el diagrama y Esquemia te ofrece lo que ese motor tiene. Así quedan los productos de un pedido en MySQL y en MongoDB; en los demás motores SQL también van en una tabla intermedia, con los tipos de cada uno.</span></p>
   <div class="lados">
     <article>
       <h3>MySQL: una tabla intermedia</h3>
@@ -139,11 +139,11 @@
   <h2>Del primer boceto al script</h2>
   <dl>
     <div><dt>Empieza con una plantilla</dt><dd>Tienda en línea, blog o agenda de citas. También puedes partir de un lienzo en blanco.</dd></div>
-    <div><dt>Trae lo que ya tienes</dt><dd>Pega o abre un script de MySQL o PostgreSQL y se dibujan sus tablas y relaciones.</dd></div>
+    <div><dt>Trae lo que ya tienes</dt><dd>Pega o abre el script SQL de cualquiera de los motores y se dibujan sus tablas y relaciones.</dd></div>
     <div><dt>Diseñen a la vez</dt><dd>Comparte un proyecto para verlo o editarlo. Los cambios y los cursores de cada quien se ven al momento.</dd></div>
     <div><dt>Ordena por áreas</dt><dd>Agrupa las tablas por tema y muévelas juntas. Un botón acomoda todo el diagrama.</dd></div>
     <div><dt>Corrige antes de ejecutar</dt><dd>La lista de problemas te lleva a lo que haría fallar el script.</dd></div>
-    <div><dt>Scripts probados</dt><dd>Cada cambio de Esquemia se prueba en MySQL 5.7, 8.0, 8.4 y 9.7, PostgreSQL 14, 16 y 19 y MongoDB 7.0, 8.0 y 9.0 reales.</dd></div>
+    <div><dt>Scripts probados</dt><dd>Cada cambio de Esquemia se prueba en bases reales: MySQL 5.7 a 9.7, MariaDB 10.6 a 12.3, PostgreSQL 14 a 19, SQL Server 2017 a 2025, Oracle 18c a 26ai, SQLite y MongoDB 7.0 a 9.0.</dd></div>
     <div><dt>Vuelve atrás</dt><dd>El historial guarda versiones del diagrama, y puedes ponerles nombre.</dd></div>
     <div><dt>Descárgalo como imagen</dt><dd>En PNG o SVG, para tu documentación.</dd></div>
     <div><dt>Tus datos, en tu servidor</dt><dd>Con cuentas propias o de Active Directory y OpenLDAP. Todo se guarda en tu instalación.</dd></div>
@@ -154,7 +154,7 @@
   <div class="instalar">
     <div>
       <h2>Instálala con Docker</h2>
-      <p class="entrada"><span>Necesitas Git y Docker con Docker Compose. No hace falta tener MySQL, PostgreSQL ni MongoDB.</span></p>
+      <p class="entrada"><span>Necesitas Git y Docker con Docker Compose. No hace falta tener instalado ningún motor.</span></p>
       <p>Al terminar, abre <code>http://localhost:3000</code> en ese mismo equipo y crea tu cuenta. La primera es la administradora.</p>
       <p><a href="https://github.com/CAMejiaP/esquemia/blob/main/docs/instalacion.md">Guía de instalación</a>: HTTPS, acceso desde otros equipos y copias de seguridad.</p>
     </div>

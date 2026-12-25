@@ -2,16 +2,16 @@
 
 **English** · [Español](README.es.md)
 
-A self-hosted, open source web tool to design databases in a diagram and export the script that creates them, for MySQL, PostgreSQL or MongoDB.
+A self-hosted, open source web tool to design databases in a diagram and export the script that creates them, for MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite or MongoDB.
 
 [Website](https://camejiap.github.io/esquemia/en/) · [Try it online](https://camejiap.github.io/esquemia/demo/) · [Install](#install) · [Donate](https://ko-fi.com/esquemia)
 
 ![Esquemia editor with the diagram of a store](docs/editor-en.png)
 
 - **Everything is drawn:** create tables or collections and drag from one field to another to connect them. The foreign key, its type and its index are created for you. In MongoDB you choose between storing a reference and embedding one document in another.
-- **Start from what you already have:** paste or open a MySQL or PostgreSQL script and Esquemia draws its tables and relationships. It reads dumps from mysqldump, phpMyAdmin, MySQL Workbench and pg_dump, and tells you what is not imported.
-- **Complete for each engine:** keys, UNSIGNED, auto-increment, default values, CHECK and indexes in MySQL; arrays, `jsonb`, enums, schemas, and GIN, GiST and partial indexes in PostgreSQL; nested fields, arrays, validation and indexes in MongoDB.
-- **Tested scripts:** they run on real MySQL 5.7, 8.0, 8.4 and 9.7, PostgreSQL 14, 16 and 19, and MongoDB 7.0, 8.0 and 9.0 with every change to Esquemia.
+- **Start from what you already have:** paste or open the SQL script of any of the engines and Esquemia draws its tables and relationships. It reads what mysqldump, phpMyAdmin, MySQL Workbench, pg_dump, SQL Server Management Studio, SQL Developer and SQLite's `.dump` write, and tells you what is not imported.
+- **Complete for each engine:** keys, UNSIGNED, auto-increment, default values, CHECK and indexes in MySQL; arrays, `jsonb`, enums, schemas, and GIN, GiST and partial indexes in PostgreSQL; the types and rules of MariaDB, SQL Server, Oracle and SQLite; nested fields, arrays, validation and indexes in MongoDB.
+- **Tested scripts:** with every change to Esquemia they run on real databases, from MySQL 5.7 to 9.7, MariaDB 10.6 to 12.3, PostgreSQL 14 to 19, SQL Server 2017 to 2025, Oracle 18c to 26ai, SQLite, and MongoDB 7.0 to 9.0. You do not choose a version: the script uses what all of them understand, and tells you if something needs a newer one.
 - **Warns you before it fails:** the problem list takes you to whatever would make the script fail.
 - **With history:** go back to any earlier version of the diagram, and name the ones you want to keep.
 - **For teams:** share a project with other accounts in your installation, to edit or just to view. People can work on the same diagram at the same time and see each other's changes and cursors.
