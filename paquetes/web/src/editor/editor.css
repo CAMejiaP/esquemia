@@ -1676,9 +1676,19 @@ kbd {
     padding: 0 0.35rem;
   }
 
+  /* En una copia, el aviso de abajo ya dice cómo va: sin el estado caben los botones. */
   .editor-lugar :is(a, span),
+  .editor-barra > .estado-propuesta,
   .separador {
     display: none;
+  }
+
+  .solo-sin-telefono {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .editor-acciones {
@@ -1689,6 +1699,8 @@ kbd {
 
   /* Si no cabe todo, se desplaza. El script queda fuera, siempre a la vista. */
   .editor-deslizable {
+    /* Los textos escondidos se quedan dentro, y la página no se ensancha. */
+    position: relative;
     display: flex;
     align-items: center;
     min-width: 0;
