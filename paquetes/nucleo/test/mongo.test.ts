@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { Binary, type Db, Decimal128, Long, MongoClient, ObjectId } from 'mongodb';
+import { Binary, type Db, Decimal128, Double, Long, MongoClient, ObjectId } from 'mongodb';
 import { afterAll, describe, expect, test } from 'vitest';
 import {
   agregarIndiceMongo,
@@ -241,7 +241,16 @@ test.each(plantillas)('la plantilla %s no tiene problemas ni colecciones encimad
 });
 
 const documento = (codigo: string) =>
-  new Function('ObjectId', 'ISODate', 'NumberDecimal', 'NumberLong', 'BinData', `return ${codigo}`)(
+  new Function(
+    'Double',
+    'ObjectId',
+    'ISODate',
+    'NumberDecimal',
+    'NumberLong',
+    'BinData',
+    `return ${codigo}`,
+  )(
+    (x: number) => new Double(x),
     (x: string) => new ObjectId(x),
     (x: string) => new Date(x),
     (x: string) => Decimal128.fromString(x),

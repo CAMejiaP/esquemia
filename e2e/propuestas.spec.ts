@@ -23,6 +23,17 @@ const foto = (page: Page, nombre: string) =>
     ? page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png` })
     : undefined;
 
+// En un teléfono nada sale por la derecha: la página no se mueve de lado.
+async function cabeEnTelefono(page: Page, ultimo: string) {
+  const antes = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(page.getByRole('button', { name: ultimo, exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  if (antes) await page.setViewportSize(antes);
+}
+
 const guardado = (page: Page) => expect(page.getByRole('status').first()).toHaveText('Guardado');
 
 test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar, browser }) => {
@@ -44,6 +55,10 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await cesar.getByLabel('Qué puede hacer Ana').selectOption('Editor, y aprueba');
   await cesar.getByLabel('Qué puede hacer Ana').selectOption('Editor');
   await foto(cesar, 'compartir');
+  await cesar.setViewportSize({ width: 390, height: 800 });
+  const correo = cesar.getByRole('dialog').getByText('ana-propone@x.com');
+  expect((await correo.boundingBox())?.height).toBeLessThan(30);
+  await cesar.setViewportSize({ width: 1280, height: 605 });
   await cesar.keyboard.press('Escape');
   await cesar.getByRole('button', { name: 'Nuevo diagrama' }).click();
   await cesar.getByLabel('Nombre').fill('ventas');
@@ -52,6 +67,7 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await cesar.getByRole('button', { name: 'Crear diagrama' }).click();
   await expect(cesar.getByRole('heading', { name: 'ventas', exact: true })).toBeVisible();
   const direccion = cesar.url();
+  await cabeEnTelefono(cesar, 'Script');
 
   // César pide aprobación: ni él lo cambia directamente.
   await cesar.getByRole('button', { name: 'Aprobación de cambios' }).click();
@@ -174,6 +190,7 @@ test('dos cambios sobre lo mismo: quien propone elige', async ({ page }) => {
   await renombrar('personas');
 
   await page.goto(copia);
+  await cabeEnTelefono(page, 'Pedir revisión');
   await page.getByRole('button', { name: 'Pedir revisión' }).click();
   await page.getByRole('link', { name: 'Ver lo que choca' }).click();
   await expect(page.getByRole('heading', { name: 'Choca con el diagrama' })).toBeVisible();

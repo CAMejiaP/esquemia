@@ -14,6 +14,8 @@ export * from './consejos.ts';
 export * from './cuenta.ts';
 export * from './cuenta-lectura.ts';
 export * from './diagrama.ts';
+export * from './documentar.ts';
+export * from './documentar-markdown.ts';
 export * from './en-vivo.ts';
 export * from './esqueletos.ts';
 export * from './geometria.ts';

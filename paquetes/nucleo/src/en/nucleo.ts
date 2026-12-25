@@ -369,6 +369,9 @@ export const nucleo = {
     '{nombre} uses {usado}, which is not a field of the table.',
   '{nombre} no puede usar {usado}, que es autoincremento.':
     '{nombre} cannot use {usado}, which is auto-increment.',
+  '{nombre}.{campo} es obligatorio y apunta a {destino}.{clave}, que puede quedar vacío: MariaDB no admite CASCADE al cambiar la clave.':
+    '{nombre}.{campo} is required and points to {destino}.{clave}, which can be empty: MariaDB does not allow CASCADE on key change.',
+  'Poner RESTRICT al cambiar la clave': 'Set RESTRICT on key change',
   '{nombre} no puede usar {usado}: su relación lo cambia sola. Pon RESTRICT al borrar y al cambiar la clave.':
     '{nombre} cannot use {usado}: its relationship changes it automatically. Set RESTRICT on delete and on key change.',
   '{tabla} tiene más de un índice llamado {nombre}.':

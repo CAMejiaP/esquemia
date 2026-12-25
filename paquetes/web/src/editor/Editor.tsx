@@ -50,6 +50,7 @@ import {
   CodeXml,
   Eye,
   FileInput,
+  FileText,
   GitPullRequestArrow,
   History,
   ImageDown,
@@ -86,6 +87,7 @@ import {
   type Seleccion,
   type Editor as TipoEditor,
 } from './contexto.ts';
+import { DialogoDocumentar } from './DialogoDocumentar.tsx';
 import { DialogoImagen } from './DialogoImagen.tsx';
 import { DialogoImportar } from './DialogoImportar.tsx';
 import { DialogoObjeto } from './DialogoObjeto.tsx';
@@ -208,6 +210,7 @@ function Contenido({ diagrama, recargar }: Props) {
   const errores = problemas.filter((p) => p.nivel === 'error').length;
   const [buscando, setBuscando] = useState(false);
   const [conImagen, setConImagen] = useState(false);
+  const [documentando, setDocumentando] = useState(false);
   const [conHistorial, setConHistorial] = useState(false);
   const [importando, setImportando] = useState(false);
   const [recien] = useState(() => verLectura(diagrama.id));
@@ -471,6 +474,7 @@ function Contenido({ diagrama, recargar }: Props) {
     motor,
     contenido,
     soloVer,
+    protegido,
     pendiente: documento.pendiente,
     gente,
     aplicar,
@@ -616,7 +620,7 @@ function Contenido({ diagrama, recargar }: Props) {
                   onClick={() => setImportando(true)}
                 >
                   <FileInput />
-                  <span className="solo-ancho">{tr('Importar')}</span>
+                  <span className="solo-muy-ancho">{tr('Importar')}</span>
                 </button>
               )}
               <button
@@ -628,7 +632,18 @@ function Contenido({ diagrama, recargar }: Props) {
                 onClick={() => setConImagen(true)}
               >
                 <ImageDown />
-                <span className="solo-ancho">{tr('Imagen')}</span>
+                <span className="solo-muy-ancho">{tr('Imagen')}</span>
+              </button>
+              <button
+                type="button"
+                className="boton boton-suave"
+                aria-label={tr('Documentar')}
+                title={tr('Descargar un documento que explica la base')}
+                disabled={!contenido.tablas.length && !contenido.objetos?.length}
+                onClick={() => setDocumentando(true)}
+              >
+                <FileText />
+                <span className="solo-ancho">{tr('Documentar')}</span>
               </button>
               {!EN_DEMO && !soloVer && !propuesta && (
                 <button
@@ -652,7 +667,7 @@ function Contenido({ diagrama, recargar }: Props) {
               onClick={() => setVista(vista === 'script' ? null : 'script')}
             >
               <CodeXml />
-              {tr('Script')}
+              <span className={propuesta ? 'solo-sin-telefono' : undefined}>{tr('Script')}</span>
             </button>
             {propuesta && (
               <button
@@ -920,6 +935,9 @@ function Contenido({ diagrama, recargar }: Props) {
           problemas={problemas.filter((p) => p.objeto === objeto.id)}
           cerrar={() => setAbierto(null)}
         />
+      )}
+      {documentando && (
+        <DialogoDocumentar nombre={diagrama.nombre} cerrar={() => setDocumentando(false)} />
       )}
       {conImagen && <DialogoImagen nombre={diagrama.nombre} cerrar={() => setConImagen(false)} />}
     </ContextoEditor>

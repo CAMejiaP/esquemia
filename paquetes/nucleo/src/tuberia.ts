@@ -13,6 +13,7 @@ const LITERALES: Record<string, RegExp> = {
   ISODate: /^"\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?"$/,
   NumberLong: /^(?:"[+-]?\d{1,19}"|[+-]?\d{1,15})$/,
   NumberInt: /^"?[+-]?\d{1,10}"?$/,
+  Double: /^"?[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?"?$/i,
   NumberDecimal: /^"[+-]?(?:\d+(?:\.\d+)?(?:E[+-]?\d+)?|Infinity|NaN)"$/i,
 };
 
@@ -168,7 +169,10 @@ const CON_TIPO: Record<string, string> = {
   $numberDecimal: 'NumberDecimal',
 };
 
-const TIPO_DE = Object.fromEntries(Object.entries(CON_TIPO).map(([k, v]) => [v, k]));
+const TIPO_DE: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(CON_TIPO).map(([k, v]) => [v, k])),
+  Double: '$numberDouble',
+};
 
 /** Lo contrario de `desdeJson`: un valor como JSON, para el driver. */
 export function aJson(x: Valor): unknown {

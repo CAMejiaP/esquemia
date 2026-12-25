@@ -75,6 +75,9 @@ const IGUALES: Record<string, string> = {
   pow: 'power',
 };
 
+/** En MySQL y MariaDB, `LENGTH` cuenta bytes. En los demás cuenta letras. */
+const DE_MYSQL: Record<string, string> = { octet_length: 'length' };
+
 const COMPARAR: Record<string, string> = {
   '=': '=',
   '<>': '<>',
@@ -106,10 +109,12 @@ const SIN_EFECTO = /^(text|character|varchar|bpchar|char|numeric|double)$/;
 class Analizador {
   private i = 0;
   private readonly piezas: Pieza[];
+  private readonly barras: boolean;
   private readonly renombrar: (nombre: string) => string;
 
-  constructor(piezas: Pieza[], renombrar: (nombre: string) => string) {
+  constructor(piezas: Pieza[], renombrar: (nombre: string) => string, barras = false) {
     this.piezas = piezas;
+    this.barras = barras;
     this.renombrar = renombrar;
   }
 
@@ -231,7 +236,8 @@ class Analizador {
   private producto(): Nodo {
     let izquierda = this.unario();
     for (;;) {
-      const op = this.signo('*', '/', '%');
+      // MariaDB guarda `a % 2` como `a MOD 2`.
+      const op = this.signo('*', '/', '%') || (this.palabra('mod') && '%') || this.palabra('div');
       if (!op) return izquierda;
       izquierda = { op, hijos: [izquierda, this.unario()] };
     }
@@ -356,7 +362,8 @@ class Analizador {
         if (!this.signo(',') && !this.es('signo', ')')) throw new NoSeLee();
       }
       const bajo = nombre.toLowerCase();
-      const igual = IGUALES[bajo] ?? bajo;
+      if (bajo === 'mod' && hijos.length === 2) return { op: '%', hijos };
+      const igual = IGUALES[bajo] ?? (this.barras ? DE_MYSQL[bajo] : undefined) ?? bajo;
       return hijos.length || !/^current_/.test(igual)
         ? { op: `f:${igual}`, hijos }
         : { op: 'palabra', valor: igual };
@@ -402,8 +409,18 @@ function convertir(nodo: Nodo, tipo: string): Nodo {
   return { op: `como ${tipo}`, hijos: [nodo] };
 }
 
-const negar = (nodo: Nodo): Nodo =>
-  nodo.op === 'not' && 'hijos' in nodo ? (nodo.hijos[0] as Nodo) : { op: 'not', hijos: [nodo] };
+const CONTRARIOS: Record<string, string> = { '<': '>=', '>=': '<', '>': '<=', '<=': '>' };
+
+/** MySQL y MariaDB guardan `NOT (a > 3 OR b = 1)` como `a <= 3 AND b <> 1`. */
+function negar(nodo: Nodo): Nodo {
+  if (!('hijos' in nodo)) return { op: 'not', hijos: [nodo] };
+  if (nodo.op === 'not') return nodo.hijos[0] as Nodo;
+  if (nodo.op === 'or' || nodo.op === 'and') {
+    return unir(nodo.op === 'or' ? 'and' : 'or', nodo.hijos.map(negar));
+  }
+  const contrario = CONTRARIOS[nodo.op];
+  return contrario ? { op: contrario, hijos: nodo.hijos } : { op: 'not', hijos: [nodo] };
+}
 
 function enLista(izquierda: Nodo, valores: Nodo[]): Nodo {
   const unicos = new Map(valores.map((x) => [escribir(x), x]));
@@ -413,21 +430,34 @@ function enLista(izquierda: Nodo, valores: Nodo[]): Nodo {
     : { op: 'in', hijos: [izquierda, ...orden] };
 }
 
-/** Junta `(a AND b) AND c`, y convierte `x = 1 OR x = 2` en `x IN (1, 2)`. */
+/**
+ * Junta `(a AND b) AND c`, y convierte `x = 1 OR x = 2` en `x IN (1, 2)` y `x <> 1 AND x <> 2` en
+ * `x NOT IN (1, 2)`.
+ */
 function unir(op: 'and' | 'or', hijos: Nodo[]): Nodo {
   const planos = hijos.flatMap((h) => (h.op === op && 'hijos' in h ? h.hijos : [h]));
   if (op === 'or') {
-    const lados = planos.map((h) => ('hijos' in h && /^(=|in)$/.test(h.op) ? h.hijos : null));
-    const [primero] = lados;
-    const mismo = primero && escribir(primero[0] as Nodo);
-    if (mismo && lados.every((l) => l && escribir(l[0] as Nodo) === mismo)) {
-      return enLista(
-        primero[0] as Nodo,
-        lados.flatMap((l) => l?.slice(1) ?? []),
-      );
-    }
+    const lista = unaLista(planos);
+    if (lista) return lista;
+  } else if (planos.length > 1 && planos.every((h) => h.op === 'not')) {
+    const lista = unaLista(planos.map(negar));
+    if (lista) return negar(lista);
   }
   return { op, hijos: planos };
+}
+
+/** `x = 1` y `x IN (2, 3)`, juntos en `x IN (1, 2, 3)`. Nulo si no son todos del mismo campo. */
+function unaLista(planos: Nodo[]): Nodo | null {
+  const lados = planos.map((h) => ('hijos' in h && /^(=|in)$/.test(h.op) ? h.hijos : null));
+  const [primero] = lados;
+  const mismo = primero && escribir(primero[0] as Nodo);
+  if (mismo && lados.every((l) => l && escribir(l[0] as Nodo) === mismo)) {
+    return enLista(
+      primero[0] as Nodo,
+      lados.flatMap((l) => l?.slice(1) ?? []),
+    );
+  }
+  return null;
 }
 
 const escribir = (nodo: Nodo): string =>
@@ -456,7 +486,7 @@ export function expresionCanonica(texto: string, opciones: OpcionesExpresion = {
     return exacto ? nuevo : nuevo.toLowerCase();
   };
   try {
-    return escribir(new Analizador(partir(texto, opciones), suyo).entera());
+    return escribir(new Analizador(partir(texto, opciones), suyo, opciones.barras).entera());
   } catch (e) {
     if (!(e instanceof NoSeLee)) throw e;
     return texto.trim().replace(/\s+/g, ' ');

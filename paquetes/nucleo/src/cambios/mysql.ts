@@ -10,10 +10,14 @@ import {
   tipoSql,
 } from '../mysql.ts';
 import { sinAcentos } from '../operaciones.ts';
-import type { Comparacion } from './comparar.ts';
+import type { CambioCampo, Comparacion } from './comparar.ts';
+import { piezasDe } from './piezas.ts';
 import { Plan, type PlanTabla, type ScriptCambios } from './plan.ts';
 
 const TEXTO = /char|text|enum|set/i;
+/** Con una condición sobre uno de estos, MySQL copia la tabla para cambiar cualquier nombre. */
+const COPIA_AL_RENOMBRAR =
+  /^(date|time|datetime|timestamp|enum|set|(tiny|medium|long)(text|blob))$/i;
 /** MySQL no llena un campo nuevo con algo que daría un valor distinto en cada réplica. */
 const CAMBIANTE =
   /\b(uuid|uuid_short|uuid_to_bin|rand|random_bytes|sysdate|user|current_user|session_user|system_user|connection_id)\b/i;
@@ -26,6 +30,35 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
   const { foto } = cmp;
   const { reales } = foto;
   const esMaria = cmp.motor === 'mariadb';
+  /**
+   * Con una condición sobre una fecha, un ENUM o un MEDIUMTEXT, MySQL copia la tabla solo para cambiar un
+   * nombre, y no lo hace si el campo es de una clave foránea: hay que quitarla antes.
+   */
+  const copiaAlRenombrar = (relacion: string, tocados: Map<string, CambioCampo>) => {
+    const r = cmp.foto.contenido.relaciones.find((x) => x.id === relacion);
+    const con = (id: string | undefined, campos: string[] = []) => {
+      const t = cmp.foto.contenido.tablas.find((x) => x.id === id);
+      return (
+        !!t &&
+        campos.some((c) => tocados.get(c)?.nombre) &&
+        piezasDe(cmp.motor, cmp.foto.contenido, t).some(
+          (p) =>
+            p.clase === 'check' &&
+            t.campos.some((c) => p.campos.includes(c.id) && COPIA_AL_RENOMBRAR.test(c.tipo)),
+        )
+      );
+    };
+    return (
+      con(
+        r?.origen,
+        r?.pares.map((x) => x.origen),
+      ) ||
+      con(
+        r?.destino,
+        r?.pares.map((x) => x.destino),
+      )
+    );
+  };
   const plan = new Plan(cmp, {
     nombrar: nombreMysql,
     maximo: LARGO_NOMBRE,
@@ -35,8 +68,9 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     largo: (campo) => `CHAR_LENGTH(${campo})`,
     // Un campo no puede cambiar de nombre mientras una condición lo use.
     estorba: (p, tocados) =>
-      p.clase === 'check' &&
-      p.campos.some((id) => tocados.get(id)?.nombre || tocados.get(id)?.tipo),
+      p.clase === 'check'
+        ? p.campos.some((id) => tocados.get(id)?.nombre || tocados.get(id)?.tipo)
+        : p.clase === 'fk' && !esMaria && copiaAlRenombrar(p.elemento.id, tocados),
     adivinar: (p, t) =>
       p.clase === 'pk'
         ? 'PRIMARY'
@@ -61,6 +95,13 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     return [campoMysql(c, `${tipo} ${colacion}`.trim()), extra].filter(Boolean).join(' ');
   };
 
+  const quitadas = new Set(plan.foraneasQuitar.map((x) => x.pieza.elemento.id));
+  const enForanea = new Set(
+    plan.antes.relaciones
+      .filter((r) => !quitadas.has(r.id))
+      .flatMap((r) => r.pares.flatMap((p) => [p.origen, p.destino])),
+  );
+
   const alterar = ({ cambio, quitar, poner }: PlanTabla): string => {
     const { despues, agregados, quitados, campos, renombrar } = cambio;
     const principales: string[] = [];
@@ -69,6 +110,14 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     const cambiantes = agregados.filter(
       (c) => c.porDefecto?.trim().startsWith('(') && CAMBIANTE.test(c.porDefecto),
     );
+    // MySQL no cambia el nombre de un campo de una clave foránea en un ALTER que además tenga que
+    // copiar la tabla: los nombres van antes, en el suyo.
+    const nombresAparte: string[] = [];
+    const otrosNombres = campos.filter((c) => c.nombre && !reales.calculados.includes(c.antes.id));
+    const aparte =
+      otrosNombres.some((c) => enForanea.has(c.antes.id)) &&
+      (campos.some((c) => c.tipo || c.nulo || c.defecto || c.autoincremento) ||
+        [quitar, poner, agregados].some((x) => x.length));
     for (const { pieza, nombre } of quitar) {
       if (pieza.clase === 'pk') lineas.push('DROP PRIMARY KEY');
       else if (pieza.clase !== 'check') lineas.push(`DROP INDEX ${nombreMysql(nombre)}`);
@@ -77,13 +126,28 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
       const [viejo, nuevo] = [nombreMysql(c.antes.nombre), nombreMysql(c.despues.nombre)];
       if (reales.calculados.includes(c.antes.id)) {
         // El MySQL que no guarda las condiciones tampoco puede cambiarle el nombre así.
-        if (c.nombre && !foto.sinCondiciones) lineas.push(`RENAME COLUMN ${viejo} TO ${nuevo}`);
+        if (c.nombre && !foto.sinCondiciones) {
+          (aparte ? nombresAparte : lineas).push(`RENAME COLUMN ${viejo} TO ${nuevo}`);
+        }
+      } else if (aparte && c.nombre) {
+        const igual = { ...c.antes, nombre: c.despues.nombre };
+        nombresAparte.push(`CHANGE COLUMN ${viejo} ${definicion(igual, c.antes)}`);
+        if (c.tipo || c.nulo || c.defecto || c.autoincremento || c.comentario) {
+          lineas.push(`CHANGE COLUMN ${nuevo} ${definicion(c.despues, c.antes)}`);
+        }
       } else lineas.push(`CHANGE COLUMN ${viejo} ${definicion(c.despues, c.antes)}`);
     }
     for (const c of quitados) {
       const nombre = plan.nombreDe(c);
-      if (nombre === c.nombre) continue;
-      lineas.push(`CHANGE COLUMN ${nombreMysql(c.nombre)} ${definicion({ ...c, nombre }, c)}`);
+      // Sin su clave no puede seguir numerándose, y solo se numera un campo por tabla.
+      const sinNumerar =
+        c.autoincremento &&
+        (quitar.some((x) => x.pieza.campos.includes(c.id)) ||
+          [...agregados, ...campos.map((x) => x.despues)].some((x) => x.autoincremento));
+      if (nombre === c.nombre && !sinNumerar) continue;
+      const queda = { ...c, nombre, autoincremento: c.autoincremento && !sinNumerar };
+      const linea = `CHANGE COLUMN ${nombreMysql(c.nombre)} ${definicion(queda, c)}`;
+      (aparte && !sinNumerar ? nombresAparte : lineas).push(linea);
     }
     for (const c of agregados) {
       const anterior = despues.campos[despues.campos.indexOf(c) - 1];
@@ -118,7 +182,10 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
       }
     }
     if (cambio.comentario) lineas.push(`COMMENT = ${textoMysql(despues.comentario)}`);
-    const partes = [lineas.length ? enUna(despues, lineas) : ''];
+    const partes = [
+      nombresAparte.length ? enUna(despues, nombresAparte) : '',
+      lineas.length ? enUna(despues, lineas) : '',
+    ];
     if (despuesDeLlenar.length) {
       const valores = cambiantes.map((c) => `${nombreMysql(c.nombre)} = ${c.porDefecto}`);
       partes.push(

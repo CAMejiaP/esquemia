@@ -157,8 +157,8 @@ export const dialectoOracle = (): Dialecto => ({
 
   condicion(expresion, tabla) {
     const nombre = String.raw`(?:"([^"]+)"|([\p{L}][\p{L}\p{N}_$#]*))`;
-    const buscar = (patron: string) => {
-      const m = new RegExp(`^${nombre}\\s+${patron}$`, 'iu').exec(expresion);
+    const buscar = (patron: string, en = expresion) => {
+      const m = new RegExp(`^${nombre}\\s+${patron}$`, 'iu').exec(en);
       const cual = (m?.[1] ?? m?.[2] ?? '').toLowerCase();
       return m && tabla.campos.find((c) => c.nombre.toLowerCase() === cual);
     };
@@ -173,7 +173,10 @@ export const dialectoOracle = (): Dialecto => ({
       json.tipo = 'JSON';
       return true;
     }
-    const booleano = buscar(String.raw`IN\s*\(\s*(?:0\s*,\s*1|1\s*,\s*0)\s*\)`);
+    // Al cambiarle el nombre al campo, Oracle la guarda como `X=0 OR X=1`.
+    const [, uno, otro] = /^(.+?)\s*=\s*0\s+OR\s+(.+?)\s*=\s*1$/is.exec(expresion.trim()) ?? [];
+    const escrita = uno && uno === otro ? `${uno} IN (0, 1)` : expresion;
+    const booleano = buscar(String.raw`IN\s*\(\s*(?:0\s*,\s*1|1\s*,\s*0)\s*\)`, escrita);
     if (booleano && booleano.tipo === 'NUMBER' && booleano.parametros === '1') {
       Object.assign(booleano, { tipo: 'BOOLEAN', parametros: '' });
       return true;

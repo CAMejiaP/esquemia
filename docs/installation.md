@@ -170,7 +170,7 @@ In the editor, **Propose** opens a copy of the diagram. Change whatever you want
 They are all in **Proposals**, on the project page, where you also see which ones are waiting for you. With `SMTP_URL`, whoever has to review or fix one also gets an email.
 
 - **Who approves:** the project owner, and the editors given **Editor, can approve** in **Share**. One is enough. Viewers can look and comment. Only the owner can approve their own proposals, and it is recorded that nobody else reviewed them.
-- **Require it on a diagram:** the owner turns it on with the shield next to its name. From then on nobody changes its tables directly, not even by importing, bringing something from the real database or going back to an earlier version. Moving, coloring, grouping and adding notes stays free. It is off by default.
+- **Require it on a diagram:** the owner turns it on with the shield next to its name. From then on nobody changes its tables directly, not even by importing, bringing something from the real database or going back to an earlier version. Moving, coloring, grouping, adding notes and describing the database or its views and routines stays free. It is off by default.
 - **If two people change the same thing**, the proposal says so, and the person who made it chooses what to keep before it is approved.
 - **When it reaches the database:** when the real database is read after the approval, the proposal becomes "Already in the database", or says that the script still has to be run.
 

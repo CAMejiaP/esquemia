@@ -272,6 +272,12 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       .set({ nombre, fecha_modificacion: ahora })
       .where('id', '=', diagrama.id)
       .execute();
+    // Sus propuestas se abren con el nombre del diagrama.
+    await base
+      .updateTable('diagrama')
+      .set({ nombre })
+      .where('propuesta_de', '=', diagrama.id)
+      .execute();
     await tocarProyecto(diagrama.proyecto_id, ahora);
     return respuesta.code(204).send();
   });

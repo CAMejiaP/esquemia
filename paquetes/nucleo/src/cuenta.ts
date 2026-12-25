@@ -110,6 +110,8 @@ export interface CuentaAdministrada extends Usuario {
   /** El rol viene del directorio, así que no se cambia en Esquemia. */
   administraPorGrupo: boolean;
   conectaPorGrupo: boolean;
+  /** Sin ella no quedaría quien administre, así que no puede bajar de nivel. */
+  unicaAdministradora: boolean;
   /** Las conexiones que creó. */
   conexiones: number;
 }

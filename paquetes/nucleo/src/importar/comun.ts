@@ -92,10 +92,15 @@ export function comoLista(
     /^("(?:[^"]|"")+"|\[(?:[^\]]|\]\])+\]|[\p{L}_][\p{L}\p{N}_$#]*)\s+IN\s*\((.*)\)$/isu.exec(
       expresion,
     ) ?? [];
-  // SQL Server guarda la misma lista como `[x]='b' OR [x]='a'`, al revés de como se escribió.
+  // SQL Server guarda la misma lista como `[x]='b' OR [x]='a'`, al revés de como se escribió. Oracle,
+  // como `X='a' OR X='b'` cuando el campo cambia de nombre.
   const partes = nombre
     ? []
-    : [...expresion.matchAll(/(?:^|\s+OR\s+)(\[(?:[^\]]|\]\])+\])\s*=\s*N?('(?:[^']|'')*')/gis)];
+    : [
+        ...expresion.matchAll(
+          /(?:^|\s+OR\s+)(\[(?:[^\]]|\]\])+\]|"[^"]+"|[\p{L}_][\p{L}\p{N}_$#]*)\s*=\s*N?('(?:[^']|'')*')/gisu,
+        ),
+      ];
   const entera = partes.map((m) => m[0]).join('') === expresion;
   const cual = nombre || (entera && partes.every((m) => m[1] === partes[0]?.[1]) && partes[0]?.[1]);
   const campo =
@@ -105,7 +110,7 @@ export function comoLista(
     ? /^\s*N?'(?:[^']|'')*'(?:\s*,\s*N?'(?:[^']|'')*')*\s*$/s.test(dentro)
       ? [...dentro.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1] ?? '')
       : []
-    : partes.reverse().map((m) => (m[2] ?? '').slice(1, -1));
+    : (cual.startsWith('[') ? partes.reverse() : partes).map((m) => (m[2] ?? '').slice(1, -1));
   const valores = textos.map((x) => x.replaceAll("''", "'"));
   return valores.length ? { campo, valores } : null;
 }

@@ -277,7 +277,6 @@ textarea {
 
 .barra nav a.active {
   color: var(--tinta);
-  font-weight: 550;
   background: var(--realce);
 }
 
@@ -299,14 +298,20 @@ textarea {
 }
 
 .contenido {
-  /* Deja el pie abajo aunque la página sea corta. */
-  min-height: calc(100vh - 7rem);
+  /* Deja el pie abajo aunque la página sea corta, sin que haya que bajar. */
+  min-height: calc(100vh - 7.2rem);
   align-content: start;
   display: grid;
-  gap: 1.5rem;
-  max-width: 70rem;
+  gap: 0.85rem;
+  /* El mismo ancho en todas, para que nada salte al pasar de una a otra. */
+  max-width: 85rem;
   margin: 0 auto;
-  padding: 2.5rem 1.5rem 4rem;
+  padding: 0.9rem 1.5rem 0;
+}
+
+/* Guarda siempre el sitio de la barra de desplazamiento: si no, al aparecer corre la página. */
+html:has(.contenido) {
+  scrollbar-gutter: stable;
 }
 
 .encabezado {
@@ -575,6 +580,8 @@ textarea {
   flex-wrap: wrap;
   gap: 0.65rem;
   align-items: center;
+  /* Lo que mide el buscador, para que las pestañas no se muevan donde no lo hay. */
+  min-height: 2.6rem;
 }
 
 .barra-lista > select {
@@ -938,6 +945,7 @@ textarea {
 
 .pestanas {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
 }
 
@@ -1011,14 +1019,6 @@ textarea {
 .otros-proyectos .motores-usados {
   flex: none;
   margin-left: auto;
-}
-
-/* Lo que va por páginas aprovecha mejor la ventana. */
-.contenido:has(.paginas) {
-  gap: 0.85rem;
-  max-width: 85rem;
-  min-height: calc(100vh - 7.2rem);
-  padding-block: 0.9rem 0;
 }
 
 .vacio {
@@ -1209,12 +1209,14 @@ textarea {
 }
 
 .desplazable {
+  position: relative;
   overflow-x: auto;
 }
 
 /* En un teléfono la tabla se desliza: el nivel no se encoge hasta no leerse. */
 td select {
   min-width: 10rem;
+  max-width: 16rem;
 }
 
 table {
@@ -1248,6 +1250,9 @@ td .acciones {
 
 td select + small {
   display: block;
+  max-width: 16rem;
+  margin-top: 0.25rem;
+  white-space: normal;
 }
 
 .niveles dl {
@@ -1319,6 +1324,18 @@ td select + small {
 
 .miembros > li > small {
   padding-left: 0.7rem;
+}
+
+/* En un teléfono el correo necesita toda la fila: el permiso va debajo. */
+@media (width < 34rem) {
+  .miembros > li {
+    grid-template-columns: minmax(0, 1fr) 2.1rem;
+    padding-block: 0.6rem;
+  }
+
+  .miembros .cuenta {
+    grid-column: 1 / -1;
+  }
 }
 
 .heredar {
@@ -1862,7 +1879,7 @@ dialog > .boton-icono {
   }
 
   .contenido {
-    padding: 1.5rem 1rem 3rem;
+    padding-inline: 1rem;
   }
 
   .acceso {
