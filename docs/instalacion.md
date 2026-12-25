@@ -7,6 +7,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 - [Instalar](#instalar)
 - [Configurar](#configurar)
 - [Entrar con Active Directory u OpenLDAP](#entrar-con-active-directory-u-openldap)
+- [Conectarse a bases que ya existen](#conectarse-a-bases-que-ya-existen)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
 - [Actualizar](#actualizar)
 - [Copias de seguridad](#copias-de-seguridad)
@@ -17,7 +18,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 
 ## Instalar
 
-Necesitas Git y Docker con Docker Compose. No hace falta tener instalado el motor que vas a diseñar: Esquemia solo genera los scripts.
+Necesitas Git y Docker con Docker Compose. No hace falta tener instalado el motor que vas a diseñar: Esquemia genera los scripts sin él.
 
 ```bash
 git clone https://github.com/CAMejiaP/esquemia
@@ -109,6 +110,29 @@ Cómo funciona:
 
 Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él necesitan un enlace de contraseña, que se crea en **Administración**.
 
+## Conectarse a bases que ya existen
+
+Esquemia puede leer una base, dibujar su diagrama y, cuando lo cambies, escribir el script que lleva la base a como quedó. Solo mira la estructura: no lee los datos ni cambia la base. El script lo revisas y lo ejecutas tú.
+
+Las conexiones están apagadas. Para usarlas, actívalas en **Administración**, dentro de **Bases reales**, y escribe a qué servidores se puede conectar, uno por línea:
+
+```
+db.ejemplo.com
+10.0.0.0/24
+*.interno.local:5432
+```
+
+Después, cada persona agrega su conexión con el botón **Base real** de un diagrama. Nadie más la ve, tampoco en un proyecto compartido.
+
+- **Desde Docker**, `localhost` es el contenedor de Esquemia y no tu servidor. Si la base está en el mismo equipo, escribe su nombre o su dirección en la red, y revisa que acepte conexiones desde ahí.
+- **La cuenta de la base** no necesita permiso para leer datos. Al crear la conexión, Esquemia te muestra los comandos para hacer una que solo vea la estructura.
+- **El cifrado** está activado y comprueba el certificado. Si lo firmó tu organización, puedes pegar el suyo en la conexión.
+- **La contraseña** se escribe en cada lectura, o cada quien elige guardarla. Guardada, queda cifrada con una clave que Esquemia crea en `/datos/esquemia.clave`, fuera de la base de datos. Quien se lleve el servidor entero, con ese archivo, podría leerla.
+- **En MongoDB**, escribe el nombre de uno de los servidores. Las direcciones `mongodb+srv://`, como las de Atlas, no se admiten.
+- **En SQLite** no hace falta nada de esto: se abre el archivo y se lee en el navegador, sin subirlo.
+
+Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en ella. Lo que borra datos va al final, comentado.
+
 ## Abrirla a otros equipos con HTTPS
 
 Las contraseñas viajan por la red, así que publica Esquemia en internet solo detrás de un proxy con HTTPS. Con [Caddy](https://caddyserver.com) instalado en el mismo servidor, este `Caddyfile` basta:
@@ -169,6 +193,8 @@ docker compose up -d
 ```
 
 La copia contiene los correos, los hashes de las contraseñas y todos los proyectos. Guárdala fuera del servidor y en un lugar privado, junto con tu `.env`.
+
+No incluye la clave con la que se cifran las contraseñas de las [conexiones](#conectarse-a-bases-que-ya-existen): al restaurarla en otro servidor, las conexiones siguen ahí y cada quien vuelve a escribir su contraseña. En cambio, la carpeta entera sí trae esa clave.
 
 Para sacar una cada noche a las 3 y conservar las de los últimos 30 días, crea la carpeta `copias` y agrega esto con `crontab -e`, cambiando la ruta por la tuya:
 

@@ -51,6 +51,22 @@ const tienda = () => {
   return c;
 };
 
+test('un diagrama vacío toma la intercalación de la base', () => {
+  const base = (intercalacion: 'utf8mb4_es_0900_ai_ci' | 'utf8mb4_bin') => ({
+    crear: false,
+    nombre: '',
+    intercalacion,
+  });
+  const vacio = diagramaVacio('mysql');
+  const script = generarScript('mysql', { ...tienda(), base: base('utf8mb4_es_0900_ai_ci') });
+  const foto = fotoDe('mysql', { script, base: 'b', esquema: '' }, 'prueba', vacio);
+  const nuevo = traerTodo('mysql', foto, vacio).contenido;
+  expect(nuevo.base).toEqual(base('utf8mb4_es_0900_ai_ci'));
+  // El que ya tiene tablas conserva la suya.
+  const propio = { ...tienda(), base: base('utf8mb4_bin') };
+  expect(traerTodo('mysql', foto, propio).contenido.base).toEqual(base('utf8mb4_bin'));
+});
+
 describe.each(MOTORES)('traer todo lo de una base de %s', (motor) => {
   const casos = plantillasDe(motor);
   test.each(casos)('a un diagrama vacío: %s', (_, c) => {

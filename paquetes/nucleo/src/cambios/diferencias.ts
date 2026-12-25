@@ -1,4 +1,11 @@
-import type { Campo, ContenidoDiagrama, Indice, Relacion, Tabla } from '../diagrama.ts';
+import {
+  type Campo,
+  type ContenidoDiagrama,
+  type Indice,
+  opcionesBase,
+  type Relacion,
+  type Tabla,
+} from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { normalizar } from '../operaciones.ts';
@@ -404,8 +411,14 @@ export function traer(
         hay.has(r.destino),
     ),
   ];
+  // Un diagrama vacío toma la intercalación de la base, para que lo nuevo quede como lo demás.
+  const suya =
+    (motor === 'mysql' || motor === 'mariadb') && !diagrama.tablas.length && nuevas.length
+      ? { base: { ...opcionesBase(diagrama), intercalacion: opcionesBase(base).intercalacion } }
+      : {};
   const contenido = normalizar({
     ...diagrama,
+    ...suya,
     tablas: [...tablas, ...nuevas],
     relaciones,
   });
