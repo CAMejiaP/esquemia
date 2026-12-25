@@ -52,6 +52,8 @@ Con `SMTP_URL`, Esquemia confirma los correos y envía los enlaces para recupera
 
 Las personas de tu organización pueden entrar con su usuario de siempre. Es opcional, y las cuentas con contraseña de Esquemia siguen funcionando aunque el directorio no responda.
 
+Cada cambio de Esquemia se prueba con Samba como Active Directory y con OpenLDAP. Todavía no se ha probado con un Windows Server: si lo usas, [cuéntanos cómo te fue](https://github.com/CAMejiaP/esquemia/issues).
+
 1. Crea la cuenta administradora en Esquemia, si aún no existe. Esa siempre tiene contraseña propia.
 2. En el directorio, crea una cuenta normal, sin permisos especiales, para que Esquemia busque a las personas.
 3. Agrega esto a `.env`. Las comillas simples evitan problemas con los símbolos de la contraseña:
