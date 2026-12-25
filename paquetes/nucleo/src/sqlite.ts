@@ -2,6 +2,7 @@ import { defectoComun, expresionCerradaComun, type ReglasDefecto } from './defec
 import type { Campo, ContenidoDiagrama, Tabla } from './diagrama.ts';
 import { foraneaSql, indicesSql, listaDe } from './generar-comun.ts';
 import type { Defecto } from './mysql.ts';
+import { objetosSql } from './objetos.ts';
 import { nombreLibre } from './operaciones.ts';
 import { campoPostgres } from './tipos-postgres.ts';
 import { TIPOS_SQLITE } from './tipos-sqlite.ts';
@@ -149,13 +150,18 @@ export function disparadoresSqlite(t: Tabla, usados: string[]): string[] {
 /** Script completo. Solo es ejecutable si `revisarSqlite` no encuentra errores. */
 export function generarSqlite(contenido: ContenidoDiagrama): string {
   const { tablas } = contenido;
-  if (!tablas.length) return '';
+  const objetos = objetosSql('sqlite', contenido);
+  if (!tablas.length && !objetos.length) return '';
   // Tablas, índices y disparadores comparten los nombres.
-  const usados = tablas.flatMap((t) => [t.nombre, ...t.indices.map((i) => i.nombre)]);
+  const usados = [
+    ...tablas.flatMap((t) => [t.nombre, ...t.indices.map((i) => i.nombre)]),
+    ...(contenido.objetos ?? []).map((o) => o.nombre),
+  ];
   const partes = [
     ...tablas.map((t) => tablaSqlite(contenido, t)),
     tablas.flatMap((t) => indicesSql(contenido, t, usados, { nombrar: nombreSqlite })).join('\n'),
     ...tablas.flatMap((t) => disparadoresSqlite(t, usados)),
+    ...objetos,
   ].filter(Boolean);
   // También se deshace la creación de tablas: o se crea todo, o nada.
   return `PRAGMA foreign_keys = ON;\n\nBEGIN;\n\n${partes.join('\n\n')}\n\nCOMMIT;\n`;

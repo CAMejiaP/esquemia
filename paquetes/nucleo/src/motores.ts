@@ -7,6 +7,7 @@ import { generarPostgres } from './postgres.ts';
 import type { Problema } from './problema.ts';
 import { revisarMongo } from './revision-mongo.ts';
 import { revisarMysql } from './revision-mysql.ts';
+import { revisarObjetos } from './revision-objetos.ts';
 import { revisarOracle } from './revision-oracle.ts';
 import { revisarPostgres } from './revision-postgres.ts';
 import { revisarSqlite } from './revision-sqlite.ts';
@@ -36,4 +37,7 @@ const REVISAR = {
 
 export const generarScript = (motor: Motor, c: ContenidoDiagrama): string => GENERAR[motor](c);
 
-export const revisar = (motor: Motor, c: ContenidoDiagrama): Problema[] => REVISAR[motor](c);
+export const revisar = (motor: Motor, c: ContenidoDiagrama): Problema[] => [
+  ...REVISAR[motor](c),
+  ...revisarObjetos(motor, c),
+];

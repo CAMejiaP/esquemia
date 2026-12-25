@@ -3,6 +3,7 @@ import { tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { tipoMysql } from '../tipos-mysql.ts';
 import type { Lector } from './lector.ts';
+import { LEXICOS } from './lexicos.ts';
 import type { Dialecto } from './sql.ts';
 
 /** Otros nombres con los que MySQL y MariaDB conocen un tipo. */
@@ -144,13 +145,7 @@ function leerDefecto(l: Lector, campo: Campo): string | null {
 const NO_DIBUJADOS = ['ENGINE_ATTRIBUTE', 'SECONDARY_ENGINE_ATTRIBUTE', 'SRID'];
 
 export const dialectoMysql = (motor: Motor = 'mysql'): Dialecto => ({
-  lexico: {
-    comillaNombre: '`',
-    comillaTexto: '"',
-    escapes: true,
-    comentariosMysql: true,
-    psql: false,
-  },
+  lexico: LEXICOS.mysql,
   restricciones: [
     'CONSTRAINT',
     'PRIMARY',

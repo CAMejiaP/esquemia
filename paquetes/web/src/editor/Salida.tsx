@@ -344,14 +344,16 @@ function Versiones() {
 }
 
 function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
-  const { contenido, soloVer, aplicar, ir } = useEditor();
+  const { contenido, soloVer, aplicar, ir, abrirObjeto } = useEditor();
 
-  const llevar = (p: Problema) =>
+  const llevar = (p: Problema) => {
+    if (p.objeto) return abrirObjeto(p.objeto);
     ir({
       nodos: p.tabla ? [p.tabla] : [],
       relacion: p.relacion ?? null,
       campo: p.campo ?? null,
     });
+  };
 
   return (
     <>
@@ -369,14 +371,14 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
       ) : (
         <ul className="problemas">
           {problemas.map((p) => (
-            <li key={`${p.tabla ?? p.relacion}:${p.mensaje}`}>
+            <li key={`${p.tabla ?? p.relacion ?? p.objeto}:${p.mensaje}`}>
               <span className="nivel" data-nivel={p.nivel}>
                 {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
                 {p.nivel === 'error' ? tr('Error') : tr('Consejo')}
               </span>
               <span>{p.mensaje}</span>
               <span className="acciones">
-                {(p.relacion || (p.tabla && buscarTabla(contenido, p.tabla))) && (
+                {(p.relacion || p.objeto || (p.tabla && buscarTabla(contenido, p.tabla))) && (
                   <button type="button" className="boton" onClick={() => llevar(p)}>
                     {tr('Ir')}
                   </button>

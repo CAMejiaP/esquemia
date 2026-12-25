@@ -7,6 +7,7 @@ import {
 } from './diagrama.ts';
 import { tr } from './idioma.ts';
 import { type Defecto, fechaValida, HORA } from './mysql.ts';
+import { objetosSql } from './objetos.ts';
 import { nombreLibre } from './operaciones.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
 
@@ -447,7 +448,11 @@ export function generarPostgres(contenido: ContenidoDiagrama): string {
     );
   }
   partes.push(
-    ...disparadoresPostgres(marcasDe(tablas)),
+    ...disparadoresPostgres(
+      marcasDe(tablas),
+      (contenido.objetos ?? []).map((o) => o.nombre),
+    ),
+    ...objetosSql('postgresql', contenido),
     tablas.flatMap(comentariosPostgres).join('\n'),
   );
 

@@ -11,6 +11,7 @@ import {
   sinCitar,
 } from './comun.ts';
 import type { Lector } from './lector.ts';
+import { LEXICOS } from './lexicos.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
 /**
@@ -65,14 +66,7 @@ function leerDisparador(l: Lector, mesa: Mesa): boolean {
 }
 
 export const dialectoSqlite = (): Dialecto => ({
-  lexico: {
-    comillaNombre: '"`',
-    corchetes: true,
-    escapes: false,
-    comentariosMysql: false,
-    psql: false,
-    rutina: /CREATE\s+(?:TEMP\s+|TEMPORARY\s+)?TRIGGER\b/iy,
-  },
+  lexico: LEXICOS.sqlite,
   parciales: true,
   restricciones: ['CONSTRAINT', 'PRIMARY', 'UNIQUE', 'CHECK', 'FOREIGN'],
   sinAccion: 'NO ACTION',

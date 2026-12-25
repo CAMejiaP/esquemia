@@ -2,6 +2,7 @@ import {
   type Area,
   areaDe,
   buscarTabla,
+  CLASES_OBJETO,
   cajaTabla,
   type Tabla,
   tablasPuente,
@@ -19,6 +20,7 @@ import {
   Table2,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ICONO_OBJETO, VARIOS } from './clases.ts';
 import { NADA, palabras, useEditor } from './contexto.ts';
 import { PanelColeccion } from './PanelColeccion.tsx';
 import { PanelTabla } from './PanelTabla.tsx';
@@ -26,9 +28,9 @@ import { diseno } from './trazo.ts';
 
 /** Todo el diagrama en un panel: las áreas, dentro sus tablas, y dentro de cada tabla sus campos. */
 export function Estructura({ buscar }: { buscar: () => void }) {
-  const { motor, contenido, soloVer, seleccion, ir, crearArea } = useEditor();
+  const { motor, contenido, soloVer, seleccion, ir, crearArea, abrirObjeto } = useEditor();
   const palabra = palabras(motor);
-  const { tablas, relaciones, areas = [], notas = [] } = contenido;
+  const { tablas, relaciones, areas = [], notas = [], objetos = [] } = contenido;
   const [cerrados, setCerrados] = useState<ReadonlySet<string>>(new Set(['relaciones']));
   const alternar = (id: string) =>
     setCerrados((antes) => {
@@ -150,6 +152,35 @@ export function Estructura({ buscar }: { buscar: () => void }) {
           </ul>
         </Grupo>
       )}
+
+      {CLASES_OBJETO.map((clase) => {
+        const suyos = objetos.filter((o) => o.clase === clase);
+        return (
+          suyos.length > 0 && (
+            <Grupo
+              key={clase}
+              Icono={ICONO_OBJETO[clase]}
+              titulo={tr(VARIOS[clase])}
+              cuantos={suyos.length}
+              {...grupo(clase)}
+            >
+              <ul className="indice">
+                {suyos.map((o) => (
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      aria-current={seleccion.nodos.includes(o.id) || undefined}
+                      onClick={() => abrirObjeto(o.id)}
+                    >
+                      <code>{o.nombre || tr('Sin nombre')}</code>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Grupo>
+          )
+        );
+      })}
 
       {notas.length > 0 && (
         <Grupo Icono={StickyNote} titulo={tr('Notas')} cuantos={notas.length} {...grupo('notas')}>

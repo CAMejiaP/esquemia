@@ -1,5 +1,6 @@
 import {
   diagramaVacio,
+  esVacio,
   type FotoBase,
   fotoDe,
   importarSql,
@@ -51,8 +52,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
     [diferido, motor, contenido, reemplazar],
   );
   const hayAlgo = !!(leido?.nuevas.length || leido?.cambiadas || leido?.relaciones);
-  const conContenido =
-    !!contenido.tablas.length || !!contenido.areas?.length || !!contenido.notas?.length;
+  const conContenido = !esVacio(contenido);
 
   const abrir = async (elegido: File | undefined) => {
     if (!elegido) return;

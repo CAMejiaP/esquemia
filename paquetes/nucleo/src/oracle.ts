@@ -3,6 +3,7 @@ import type { Campo, ContenidoDiagrama, Tabla } from './diagrama.ts';
 import { enUnRenglon, foraneaSql, indicesSql, listaDe, nombreGenerado } from './generar-comun.ts';
 import { tr } from './idioma.ts';
 import type { Defecto } from './mysql.ts';
+import { objetosSql } from './objetos.ts';
 import { letrasLista, TIPOS_ORACLE } from './tipos-oracle.ts';
 import { campoPostgres } from './tipos-postgres.ts';
 
@@ -227,7 +228,8 @@ export function disparadoresOracle(t: Tabla, usados: string[]): string[] {
 /** Script completo. Solo es ejecutable si `revisarOracle` no encuentra errores. */
 export function generarOracle(contenido: ContenidoDiagrama): string {
   const { tablas } = contenido;
-  if (!tablas.length) return '';
+  const objetos = objetosSql('oracle', contenido);
+  if (!tablas.length && !objetos.length) return '';
   // Los nombres de índices no se repiten en todo el esquema, y los de restricciones tampoco.
   const indices = tablas.flatMap((t) => t.indices.map((i) => i.nombre));
   const restricciones = [
@@ -247,7 +249,7 @@ export function generarOracle(contenido: ContenidoDiagrama): string {
     const alBorrar = r.alBorrar === 'NO ACTION' ? '' : `\n  ON DELETE ${r.alBorrar}`;
     return `ALTER TABLE ${nombreOracle(f.origen.nombre)}\n  ADD CONSTRAINT ${nombreOracle(nombre)} ${f.sql}${alBorrar};`;
   });
-  const disparadores: string[] = [];
+  const disparadores = (contenido.objetos ?? []).map((o) => o.nombre);
   const script = [
     ...tablas.map((t) => tablaOracle(contenido, t)),
     tablas
@@ -263,6 +265,7 @@ export function generarOracle(contenido: ContenidoDiagrama): string {
     ...foraneas,
     tablas.flatMap(comentariosOracle).join('\n'),
     ...tablas.flatMap((t) => disparadoresOracle(t, disparadores)),
+    ...objetos,
   ].filter(Boolean);
   const ajustes = [
     // Para SQL*Plus, & pide un valor.

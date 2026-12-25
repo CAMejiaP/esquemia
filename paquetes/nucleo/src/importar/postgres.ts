@@ -4,6 +4,7 @@ import { defectoPostgres } from '../postgres.ts';
 import { campoPostgres, tipoPostgres } from '../tipos-postgres.ts';
 import { comentar } from './comun.ts';
 import type { Lector } from './lector.ts';
+import { LEXICOS } from './lexicos.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
 /** Otros nombres con los que PostgreSQL conoce un tipo. */
@@ -222,7 +223,7 @@ export function dialectoPostgres(): Dialecto {
   };
 
   return {
-    lexico: { comillaNombre: '"', escapes: false, comentariosMysql: false, psql: true },
+    lexico: LEXICOS.postgresql,
     restricciones: ['CONSTRAINT', 'PRIMARY', 'UNIQUE', 'FOREIGN', 'CHECK', 'EXCLUDE', 'LIKE'],
     sinAccion: 'NO ACTION',
     indicesConLargo: false,

@@ -11,6 +11,7 @@ import {
   sinCitar,
 } from './comun.ts';
 import type { Lector } from './lector.ts';
+import { LEXICOS } from './lexicos.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
 /** Tipos con otro nombre, o más antiguos, que guardan lo mismo. */
@@ -115,17 +116,7 @@ export function dialectoSqlserver(): Dialecto {
   /** Tipos que el script crea con CREATE TYPE. */
   const propios: Propios = new Map();
   return {
-    lexico: {
-      comillaNombre: '"',
-      corchetes: true,
-      escapes: false,
-      barraUneLineas: true,
-      comentariosMysql: false,
-      psql: false,
-      separador: 'GO',
-      sinPuntoYComa: true,
-      rutina: /CREATE\s+(?:OR\s+ALTER\s+)?(?:TRIGGER|PROC|PROCEDURE|FUNCTION|VIEW)\b/iy,
-    },
+    lexico: LEXICOS.sqlserver,
     parciales: true,
     restricciones: [
       'CONSTRAINT',

@@ -1,5 +1,5 @@
 import type { ContenidoDiagrama, ResumenVersion } from '@esquemia/nucleo';
-import { tr } from '@esquemia/nucleo';
+import { esVacio, tr } from '@esquemia/nucleo';
 import { ReactFlowProvider } from '@xyflow/react';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pedir } from '../api.ts';
@@ -178,6 +178,7 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
       crearTablaEn: nada,
       ir: nada,
       editar: nada,
+      abrirObjeto: nada,
       conPanel: false,
       crearArea: nada,
       crearTablaEnArea: nada,
@@ -187,7 +188,7 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
     }),
     [motor, contenido],
   );
-  if (!contenido.tablas.length && !contenido.areas?.length && !contenido.notas?.length) {
+  if (esVacio(contenido)) {
     return <p className="nota">{tr('Esta versión está vacía.')}</p>;
   }
   return (

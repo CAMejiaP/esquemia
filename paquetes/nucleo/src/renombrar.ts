@@ -7,7 +7,7 @@ import { nombreSqlite } from './sqlite.ts';
 import { nombreSqlserver } from './sqlserver.ts';
 import type { MotorSql } from './tipos.ts';
 
-const NOMBRAR: Record<MotorSql, (nombre: string) => string> = {
+export const NOMBRAR: Record<MotorSql, (nombre: string) => string> = {
   mysql: (n) => nombreMysql(n),
   mariadb: (n) => nombreMysql(n),
   postgresql: (n) => nombrePostgres(n),

@@ -359,6 +359,7 @@ export function moverNodos(
     tablas: c.tablas.map(mover),
     ...(c.areas && { areas: c.areas.map(mover) }),
     ...(c.notas && { notas: c.notas.map(mover) }),
+    ...(c.objetos && { objetos: c.objetos.map(mover) }),
   };
 }
 
@@ -370,6 +371,7 @@ export function borrarNodos(c: ContenidoDiagrama, ids: string[]): ContenidoDiagr
     tablas: quedan(c.tablas),
     ...(c.areas && { areas: quedan(c.areas) }),
     ...(c.notas && { notas: quedan(c.notas) }),
+    ...(c.objetos && { objetos: quedan(c.objetos) }),
   });
 }
 

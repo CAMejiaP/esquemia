@@ -11,6 +11,7 @@ import {
   pasarALista,
 } from './comun.ts';
 import type { Lector } from './lector.ts';
+import { LEXICOS } from './lexicos.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
 /** Tipos con otro nombre que guardan lo mismo. */
@@ -100,16 +101,7 @@ function leerDisparador(l: Lector, mesa: Mesa): boolean {
 const DE_ALMACEN = ['ENABLE', 'DISABLE', 'VALIDATE', 'NOVALIDATE', 'RELY', 'NORELY', 'VISIBLE'];
 
 export const dialectoOracle = (): Dialecto => ({
-  lexico: {
-    comillaNombre: '"',
-    escapes: false,
-    comentariosMysql: false,
-    psql: false,
-    oracle: true,
-    separador: '/',
-    rutina:
-      /CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:NON)?EDITIONABLE\s+)?(?:TRIGGER|PROCEDURE|FUNCTION|PACKAGE|TYPE)\b/iy,
-  },
+  lexico: LEXICOS.oracle,
   restricciones: ['CONSTRAINT', 'PRIMARY', 'UNIQUE', 'CHECK', 'FOREIGN', 'SUPPLEMENTAL'],
   sinAccion: 'NO ACTION',
   indicesConLargo: false,

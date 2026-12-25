@@ -7,6 +7,7 @@ export interface Problema {
   tabla?: string;
   campo?: string;
   relacion?: string;
+  objeto?: string;
   arreglo?: { etiqueta: string; aplicar: (c: ContenidoDiagrama) => ContenidoDiagrama };
 }
 

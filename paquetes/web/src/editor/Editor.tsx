@@ -8,19 +8,24 @@ import {
   borrarNodos,
   borrarRelacion,
   buscarTabla,
-  type Caja,
   type ContenidoDiagrama,
+  cajaDe,
+  cajasDe,
   cajaTabla,
+  cajaVista,
   cambiarAdorno,
   cambiarTabla,
   crearArea,
   crearColeccion,
   crearId,
   crearNota,
+  crearObjeto,
   crearTabla,
   type Diagrama,
   envolver,
+  esVacio,
   type Frase,
+  type Objeto,
   relacionar,
   revisar,
   seImporta,
@@ -30,6 +35,7 @@ import {
 } from '@esquemia/nucleo';
 import { Panel, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import {
+  Braces,
   CircleAlert,
   CircleCheck,
   CloudCheck,
@@ -68,8 +74,10 @@ import {
 } from './contexto.ts';
 import { DialogoImagen } from './DialogoImagen.tsx';
 import { DialogoImportar } from './DialogoImportar.tsx';
+import { DialogoObjeto } from './DialogoObjeto.tsx';
 import { Estructura } from './Estructura.tsx';
 import { Historial } from './Historial.tsx';
+import { NuevoObjeto } from './NuevoObjeto.tsx';
 import { ordenar } from './ordenar.ts';
 import './editor.css';
 import { Lienzo } from './Lienzo.tsx';
@@ -112,12 +120,6 @@ const escribiendo = (evento: KeyboardEvent) =>
     'input:not([type="checkbox"], [type="radio"]), select, textarea',
   );
 
-function cajaDe(c: ContenidoDiagrama, id: string): Caja | undefined {
-  const tabla = buscarTabla(c, id);
-  if (tabla) return cajaTabla(tabla);
-  return c.areas?.find((a) => a.id === id) ?? c.notas?.find((n) => n.id === id);
-}
-
 function Contenido({ diagrama, recargar }: Props) {
   const { motor } = diagrama;
   const palabra = palabras(motor);
@@ -145,6 +147,9 @@ function Contenido({ diagrama, recargar }: Props) {
   const lectura = useFoto(diagrama.id);
   const [modo, setModo] = useState<ModoScript>('todo');
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const [creando, setCreando] = useState(false);
+  const objeto = contenido.objetos?.find((o) => o.id === abierto);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
   const lienzo = useRef<HTMLDivElement>(null);
@@ -172,7 +177,13 @@ function Contenido({ diagrama, recargar }: Props) {
     setElegido(s);
   }, []);
 
+  const abrirObjeto = (id: string) => {
+    seleccionar({ nodos: [id], relacion: null });
+    setAbierto(id);
+  };
+
   const editar = (id: string, tabla = !!buscarTabla(contenido, id)) => {
+    if (contenido.objetos?.some((o) => o.id === id)) return abrirObjeto(id);
     seleccionar({ nodos: [id], relacion: null });
     if (!soloVer) setNueva(id);
     if (tabla) setConPanel(true);
@@ -213,8 +224,7 @@ function Contenido({ diagrama, recargar }: Props) {
     });
     const x = Math.round(centro.x - ancho / 2);
     const y = Math.round(centro.y - alto / 2);
-    const { areas = [], notas = [], tablas } = contenido;
-    const ocupado = [...tablas.map(cajaTabla), ...notas, ...(sobreAreas ? [] : areas)];
+    const ocupado = [...cajasDe(contenido), ...(sobreAreas ? [] : (contenido.areas ?? []))];
     const libre = (p: { x: number; y: number }) =>
       !ocupado.some((o) =>
         seTocan(o, { x: p.x - 20, y: p.y - 20, ancho: ancho + 40, alto: alto + 40 }),
@@ -261,6 +271,15 @@ function Contenido({ diagrama, recargar }: Props) {
     editar(id);
   };
 
+  const crearObjetoNuevo = (o: Omit<Objeto, 'x' | 'y'>) => {
+    // Lo que no es una vista no se dibuja, y su sitio da igual.
+    const alto = o.clase === 'vista' ? cajaVista(contenido, { ...o, x: 0, y: 0 }).alto : 0;
+    const sitio = alto ? sitioLibre(ANCHO_TABLA, alto, true) : { x: 0, y: 0 };
+    aplicar((c) => crearObjeto(c, { ...o, ...sitio }, o.id));
+    setCreando(false);
+    abrirObjeto(o.id);
+  };
+
   const ordenarTodo = () => {
     aplicar(ordenar);
     fitView({ maxZoom: 1, padding: '10%' });
@@ -288,6 +307,11 @@ function Contenido({ diagrama, recargar }: Props) {
   };
 
   const ir = (s: Seleccion) => {
+    const [solo] = s.nodos;
+    // Una función no está en el lienzo.
+    if (solo && contenido.objetos?.some((o) => o.id === solo && o.clase !== 'vista')) {
+      return abrirObjeto(solo);
+    }
     seleccionar(s);
     const relacion = contenido.relaciones.find((r) => r.id === s.relacion);
     const ids = relacion ? [relacion.origen, relacion.destino] : s.nodos;
@@ -359,7 +383,7 @@ function Contenido({ diagrama, recargar }: Props) {
     return () => window.removeEventListener('keydown', escuchar);
   }, []);
 
-  const vacio = !contenido.tablas.length && !contenido.areas?.length && !contenido.notas?.length;
+  const vacio = esVacio(contenido);
 
   const editor: TipoEditor = {
     motor,
@@ -375,6 +399,7 @@ function Contenido({ diagrama, recargar }: Props) {
     crearTablaEn,
     ir,
     editar,
+    abrirObjeto,
     conPanel,
     crearArea: crearAreaNueva,
     crearTablaEnArea,
@@ -562,6 +587,19 @@ function Contenido({ diagrama, recargar }: Props) {
                 <button
                   type="button"
                   className="boton boton-suave"
+                  title={
+                    motor === 'mongodb'
+                      ? tr('Una consulta guardada con su nombre')
+                      : tr('Vistas, funciones, procedimientos y triggers')
+                  }
+                  onClick={() => setCreando(true)}
+                >
+                  <Braces />
+                  {motor === 'mongodb' ? tr('Nueva vista') : tr('Nuevo objeto')}
+                </button>
+                <button
+                  type="button"
+                  className="boton boton-suave"
                   title={tr('Agrupa a la vista las {varias} que elijas', {
                     varias: palabra.varias,
                   })}
@@ -650,6 +688,15 @@ function Contenido({ diagrama, recargar }: Props) {
               tr('Listo. En Script, «Solo los cambios» lleva la base a como dejes el diagrama.'),
             );
           }}
+        />
+      )}
+      {creando && <NuevoObjeto cerrar={() => setCreando(false)} crear={crearObjetoNuevo} />}
+      {objeto && (
+        <DialogoObjeto
+          key={objeto.id}
+          objeto={objeto}
+          problemas={problemas.filter((p) => p.objeto === objeto.id)}
+          cerrar={() => setAbierto(null)}
         />
       )}
       {conImagen && <DialogoImagen nombre={diagrama.nombre} cerrar={() => setConImagen(false)} />}

@@ -19,6 +19,7 @@ import {
   sinCascadasQueChocan,
 } from '../src/index.ts';
 import { taller } from './casos-comunes.ts';
+import { conEsqueletos } from './casos-objetos.ts';
 import { actualizar, dosCaminos, INVALIDOS, texto, VALIDOS } from './casos-sqlserver.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
 import { servidorSqlserver } from './servidor-sqlserver.ts';
@@ -355,6 +356,17 @@ const direcciones = (process.env.SQLSERVER_URLS ?? '').split(',').filter(Boolean
 
 describe.skipIf(!direcciones.length).each(direcciones)('en %s', (direccion) => {
   const ejecutar = servidorSqlserver(direccion);
+  test('crea y usa vistas, funciones, procedimientos y disparadores', async () => {
+    const script = `${generarSqlserver(conEsqueletos('sqlserver'))}
+INSERT INTO cliente (saldo) VALUES (1), (2);
+INSERT INTO pedido (cliente_id, [total final]) VALUES (1, 5), (1, 7);
+EXEC [mi procedimiento] 1, 2;`;
+    expect(await ejecutar(script, 'SELECT * FROM resumen_cliente ORDER BY 1')).toMatchObject([
+      { cantidad_total: 2, total_total: 12, maximo_total: 7 },
+      { cantidad_total: 0, total_total: null, maximo_total: null },
+    ]);
+  }, 60_000);
+
   const contar = 'SELECT COUNT(*) AS n FROM sys.tables';
 
   test.each([...Object.entries(VALIDOS), ...plantillas])(

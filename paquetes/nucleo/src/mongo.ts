@@ -6,12 +6,13 @@ import {
   type Tabla,
 } from './diagrama.ts';
 import { tr, trNombre } from './idioma.ts';
+import { objetosSql } from './objetos.ts';
 import { nombreLibre } from './operaciones.ts';
 import { opcionesColeccion, opcionesIndice } from './operaciones-mongo.ts';
 import { antepasados, rutaCampo, tipoMongo } from './tipos-mongo.ts';
 
 /** Código que se escribe tal cual, como `NumberDecimal("0.5")`. */
-class Codigo {
+export class Codigo {
   readonly texto: string;
   constructor(texto: string) {
     this.texto = texto;
@@ -251,9 +252,11 @@ export function coleccionMongo(contenido: ContenidoDiagrama, t: Tabla): string {
 
 /** Script para mongosh. Solo es ejecutable si `revisarMongo` no encuentra errores. */
 export function generarMongo(contenido: ContenidoDiagrama): string {
-  if (!contenido.tablas.length) return '';
+  const vistas = objetosSql('mongodb', contenido);
+  if (!contenido.tablas.length && !vistas.length) return '';
   const base = opcionesBase(contenido);
   const partes = contenido.tablas.map((t) => coleccionMongo(contenido, t));
+  partes.push(...vistas);
   if (base.crear) {
     partes.unshift(`db = db.getSiblingDB(${escribirTexto(base.nombre)});`);
   }
