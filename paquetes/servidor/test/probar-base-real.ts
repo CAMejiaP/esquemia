@@ -288,6 +288,10 @@ export const activar = (script: string, marca = '--') => {
   return borrar.replace(new RegExp(`^${marca} ?`, 'gm'), '');
 };
 
+/** Lo que el script de MySQL le pide hacer a quien usa una versión que no guarda las condiciones. */
+const sinQuitarCondiciones = (script: string) =>
+  script.replace(/ALTER TABLE `.+`\n( {2}DROP CHECK `.+`[,;]\n)+/g, '');
+
 /**
  * Una base con filas tiene que quedar como el diagrama sin perder ninguna. Solo se admite que el
  * script falle por las filas si antes lo avisó.
@@ -316,10 +320,7 @@ async function comprobarCambios(
     const { script: escrito, advertencias } = generarCambios(motor, foto, despues);
     const sinGuardar =
       motor === 'mysql' && (await leerFoto(motor, base, partida)).sinCondiciones && desdeScript;
-    // Lo que el script le dice a quien usa una versión que no guarda las condiciones.
-    const script = sinGuardar
-      ? escrito.replace(/ALTER TABLE `.+`\n( {2}DROP CHECK `.+`[,;]\n)+/g, '')
-      : escrito;
+    const script = sinGuardar ? sinQuitarCondiciones(escrito) : escrito;
     try {
       await correr(base, script);
     } catch (e) {
@@ -430,10 +431,18 @@ export function probarPropuestas(
   describe.each(direcciones)(`aplicar una propuesta en ${motor}: %s`, (direccion) => {
     test.for(Object.entries(casos))('%s', { timeout: 60_000 }, async ([, [a, b]], { skip }) => {
       const [antes, despues] = [sinCrearBase(a), sinCrearBase(b)];
-      const { script } = scriptPropuesta({ motor, nombre: 'Tienda' }, null, antes, despues, false);
-      if (!script) return skip('no cambia nada en la base');
+      const { script: escrito } = scriptPropuesta(
+        { motor, nombre: 'Tienda' },
+        null,
+        antes,
+        despues,
+        false,
+      );
+      if (!escrito) return skip('no cambia nada en la base');
       await enBaseDePaso(motor, direccion, async (base) => {
         if (antes.tablas.length) await crearDiagrama(motor, base, antes);
+        const sinGuardar = motor === 'mysql' && (await leerFoto(motor, base, antes)).sinCondiciones;
+        const script = sinGuardar ? sinQuitarCondiciones(escrito) : escrito;
         const marca = motor === 'mongodb' ? '//' : '--';
         await base.ejecutar(script).catch(async (e: Error) => {
           // Lo que esa base tampoco acepta al crearla de cero no es culpa del script.
