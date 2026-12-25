@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import {
   analizar,
+  borrarCampo,
+  borrarNodos,
   cambiarCampo,
   cambiarTabla,
   crearObjeto,
   type Motor,
+  perdidos,
   quienUsa,
+  revisarObjetos,
   terminarNombre,
   terminarNombreTabla,
 } from '../src/index.ts';
@@ -144,4 +148,62 @@ test('una vista armada usa sus tablas y sus campos', () => {
   });
   expect(quienUsa('mysql', armada, 'ped', campoDe(c, 'ped', 'total final'))).toHaveLength(1);
   expect(quienUsa('mysql', armada, 'cli', campoDe(c, 'cli', 'saldo'))).toHaveLength(0);
+});
+
+const de = (motor: Motor, sql: string) => {
+  const c = con(motor, sql);
+  return revisarObjetos(motor, c).map((p) => [p.linea, p.mensaje]);
+};
+
+test('el revisor avisa de lo que nombra y ya no está, con su línea', () => {
+  expect(
+    de('mysql', 'CREATE VIEW v AS\nSELECT c.nombre\nFROM cliente c\nJOIN factura f ON 1 = 1'),
+  ).toEqual([
+    [2, 'v: cliente no tiene nombre, en la línea 2.'],
+    [4, 'v: factura no está en el diagrama, en la línea 4.'],
+  ]);
+});
+
+test('no toma por tabla lo que no lo es', () => {
+  for (const [motor, sql] of [
+    ['mysql', 'WITH x (a) AS (SELECT 1) SELECT EXTRACT(YEAR FROM ahora) FROM x, cliente'],
+    ['postgresql', 'SELECT * FROM generate_series(1, 2) g, pg_class, LATERAL (SELECT 1) y'],
+    ['postgresql', 'SELECT trim(both from saldo::text), x.a FROM (SELECT 1 AS a) x'],
+    ['oracle', 'SELECT 1 FROM dual'],
+    ['sqlserver', 'SELECT * FROM sys.objects, information_schema.tables'],
+    ['sqlite', 'WITH RECURSIVE n AS (SELECT 1 UNION SELECT 2 FROM n) SELECT * FROM n'],
+  ] as const) {
+    expect(de(motor, `CREATE VIEW v AS ${sql}`), sql).toEqual([]);
+  }
+  const rutina = crearObjeto(tienda('sqlserver'), {
+    clase: 'procedimiento',
+    nombre: 'p',
+    sql: `CREATE PROC p AS
+DECLARE cur CURSOR FOR SELECT id FROM cliente;
+DECLARE @t TABLE (a int); CREATE TABLE #x (a int);
+FETCH NEXT FROM cur; SELECT * FROM @t; SELECT * FROM #x; DELETE FROM cur2;`,
+    x: 0,
+    y: 0,
+  });
+  expect(revisarObjetos('sqlserver', rutina).map((p) => p.linea)).toEqual([4]);
+});
+
+test('todo lo que sale de Esquemia se revisa sin avisos', () => {
+  for (const motor of SQL) {
+    for (const c of [escritosAMano(motor), conEsqueletos(motor)]) {
+      expect(revisarObjetos(motor, c), motor).toEqual([]);
+    }
+  }
+});
+
+test('dice qué se quitó del diagrama y todavía se usa', () => {
+  const c = escritosAMano('mysql');
+  const sin = borrarCampo(c, 'cli', campoDe(c, 'cli', 'saldo'));
+  expect(perdidos('mysql', c, sin)).toMatchObject([
+    { nombre: 'cliente.saldo', objetos: [{ nombre: 'deudores' }, { nombre: 'cobrar' }, {}] },
+  ]);
+  expect(perdidos('mysql', c, borrarNodos(c, ['cli']))[0]?.nombre).toBe('cliente');
+  // Si también se quitan los que la usaban, no hay nada que avisar.
+  expect(perdidos('mysql', c, { ...borrarNodos(c, ['cli']), objetos: [] })).toEqual([]);
+  expect(perdidos('mysql', c, c)).toEqual([]);
 });

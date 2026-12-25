@@ -36,7 +36,7 @@ export interface Editor {
   /** Selecciona algo para escribir en ello: abre el panel si es una tabla. */
   editar: (id: string) => void;
   /** Muestra lo que hace una vista, una función, un procedimiento o un trigger. */
-  abrirObjeto: (id: string) => void;
+  abrirObjeto: (id: string, linea?: number) => void;
   /** Si el panel de la izquierda está a la vista. */
   conPanel: boolean;
   /** Rodea lo elegido, o queda en un sitio libre. */

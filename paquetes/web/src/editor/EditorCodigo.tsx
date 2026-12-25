@@ -80,27 +80,48 @@ function lenguaje(motor: Motor, tablas: Tabla[]): Extension {
   });
 }
 
+/** Pone el cursor en una línea, que queda resaltada y a la vista. */
+function llevarA(editor: EditorView, linea: number) {
+  const { doc } = editor.state;
+  const { from } = doc.line(Math.min(linea, doc.lines));
+  editor.dispatch({
+    selection: { anchor: from },
+    effects: EditorView.scrollIntoView(from, { y: 'center' }),
+  });
+  editor.focus();
+}
+
 interface Props {
   motor: Motor;
   tablas: Tabla[];
   etiqueta: string;
   valor: string;
+  /** Dónde poner el cursor al abrir. Si no, al final. */
+  linea?: number | undefined;
   soloVer: boolean;
   cambiar: (valor: string) => void;
   alSalir: () => void;
 }
 
-export default function EditorCodigo({ motor, tablas, valor, soloVer, etiqueta, ...props }: Props) {
+export default function EditorCodigo({
+  motor,
+  tablas,
+  valor,
+  linea,
+  soloVer,
+  etiqueta,
+  ...props
+}: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const vista = useRef<EditorView>(null);
   const avisos = useRef(props);
   avisos.current = props;
   const [lengua] = useRef([new Compartment()]).current;
-  const inicial = useRef({ valor, motor, tablas, soloVer, etiqueta });
+  const inicial = useRef({ valor, linea, motor, tablas, soloVer, etiqueta });
 
   useEffect(() => {
     if (!caja.current || !lengua) return;
-    const { valor, motor, tablas, soloVer, etiqueta } = inicial.current;
+    const { valor, linea, motor, tablas, soloVer, etiqueta } = inicial.current;
     const editor = new EditorView({
       parent: caja.current,
       doc: valor,
@@ -131,14 +152,19 @@ export default function EditorCodigo({ motor, tablas, valor, soloVer, etiqueta, 
     vista.current = editor;
     if (!soloVer) {
       editor.focus();
-      editor.dispatch({ selection: { anchor: editor.state.doc.length } });
     }
+    if (linea) llevarA(editor, linea);
+    else if (!soloVer) editor.dispatch({ selection: { anchor: editor.state.doc.length } });
     return () => editor.destroy();
   }, [lengua]);
 
   useEffect(() => {
     if (lengua) vista.current?.dispatch({ effects: lengua.reconfigure(lenguaje(motor, tablas)) });
   }, [lengua, motor, tablas]);
+
+  useEffect(() => {
+    if (linea && vista.current) llevarA(vista.current, linea);
+  }, [linea]);
 
   // Lo cambió otra persona, o el nombre de arriba: se reemplaza solo la parte distinta.
   useEffect(() => {

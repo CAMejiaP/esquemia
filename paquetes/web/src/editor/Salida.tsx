@@ -347,7 +347,7 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
   const { contenido, soloVer, aplicar, ir, abrirObjeto } = useEditor();
 
   const llevar = (p: Problema) => {
-    if (p.objeto) return abrirObjeto(p.objeto);
+    if (p.objeto) return abrirObjeto(p.objeto, p.linea);
     ir({
       nodos: p.tabla ? [p.tabla] : [],
       relacion: p.relacion ?? null,

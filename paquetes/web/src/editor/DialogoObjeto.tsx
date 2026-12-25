@@ -1,4 +1,5 @@
 import {
+  analizar,
   borrarObjeto,
   cambiarObjeto,
   escribirObjeto,
@@ -12,7 +13,7 @@ import {
   tr,
 } from '@esquemia/nucleo';
 import { CircleAlert, Lightbulb, PencilLine, Trash2 } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ArmarVista } from './ArmarVista.tsx';
 import { palabras, useEditor } from './contexto.ts';
@@ -24,14 +25,18 @@ const EditorCodigo = lazy(() => import('./EditorCodigo.tsx'));
 
 interface Props {
   objeto: Objeto;
+  /** La línea a la que llevar. */
+  linea?: number | undefined;
   problemas: Problema[];
   cerrar: () => void;
 }
 
-export function DialogoObjeto({ objeto: o, problemas, cerrar }: Props) {
-  const { motor, contenido, soloVer, aplicar, terminarFusion } = useEditor();
+export function DialogoObjeto({ objeto: o, linea, problemas, cerrar }: Props) {
+  const { motor, contenido, soloVer, aplicar, terminarFusion, abrirObjeto } = useEditor();
   const clase = nombreClase(o.clase);
   const armado = o.armado;
+  const { usos, dinamico } = useMemo(() => analizar(motor, contenido, o), [motor, contenido, o]);
+  const usadas = contenido.tablas.filter((t) => usos.some((u) => u.tabla === t.id));
   return (
     <Dialogo titulo={clase} ancho="maximo" cerrar={cerrar}>
       <div className="objeto">
@@ -99,6 +104,15 @@ export function DialogoObjeto({ objeto: o, problemas, cerrar }: Props) {
               <li key={p.mensaje} data-nivel={p.nivel}>
                 {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
                 <span>{p.mensaje}</span>
+                {p.linea && (
+                  <button
+                    type="button"
+                    className="enlace"
+                    onClick={() => abrirObjeto(o.id, p.linea)}
+                  >
+                    {tr('Ir')}
+                  </button>
+                )}
                 {p.arreglo && !soloVer && (
                   <button
                     type="button"
@@ -111,6 +125,17 @@ export function DialogoObjeto({ objeto: o, problemas, cerrar }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {!armado && (usadas.length > 0 || dinamico !== null) && (
+          <p className="nota">
+            {usadas.length > 0 &&
+              tr('Usa {nombres}.', { nombres: usadas.map((t) => t.nombre).join(', ') })}{' '}
+            {dinamico !== null &&
+              tr(
+                'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.',
+                { linea: dinamico },
+              )}
+          </p>
         )}
         {armado ? (
           <div className="objeto-armado">
@@ -134,6 +159,7 @@ export function DialogoObjeto({ objeto: o, problemas, cerrar }: Props) {
               tablas={contenido.tablas}
               etiqueta={tr('Código')}
               valor={o.sql}
+              linea={linea}
               soloVer={soloVer}
               cambiar={(sql) => aplicar((c) => escribirObjeto(motor, c, o.id, sql), `${o.id}:sql`)}
               alSalir={terminarFusion}

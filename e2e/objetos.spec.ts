@@ -86,6 +86,39 @@ test('un trigger nace escrito, y se guarda lo que se escribe en él', async ({ p
   await expect(await script(page)).not.toContainText('AFTER INSERT');
 });
 
+test('lo que usa una tabla sigue sus nombres, y avisa si se borra', async ({ page }) => {
+  await abrir(page, 'avisos@x.com', 'PostgreSQL');
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await dialogo(page)
+    .getByLabel('Script SQL')
+    .fill('CREATE VIEW caros AS\nSELECT p.nombre\nFROM producto p\nWHERE p.precio > 100;');
+  await expect(dialogo(page).getByRole('status')).toHaveText('1 vista');
+  await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
+
+  const panel = page.getByRole('complementary', { name: 'Estructura' });
+  await panel.getByRole('button', { name: /^producto/ }).click();
+  await panel.getByRole('button', { name: /^Atributos de precio/ }).click();
+  // El quinto de la plantilla.
+  await panel.getByLabel('Nombre del campo').nth(4).fill('valor');
+  await page.keyboard.press('Tab');
+  await panel.getByRole('button', { name: /caros Vista/ }).click();
+  const codigo = dialogo(page).getByRole('textbox', { name: 'Código' });
+  await expect(codigo).toContainText('p.valor > 100');
+  await expect(dialogo(page)).toContainText('Usa producto.');
+  await page.keyboard.press('Escape');
+
+  await panel.getByRole('button', { name: 'Borrar campo' }).click();
+  await expect(page.getByRole('alert')).toContainText('producto.valor todavía se usa en caros');
+  await page.getByRole('button', { name: /^Problemas/ }).click();
+  const problema = page.getByRole('listitem').filter({ hasText: 'producto no tiene valor' });
+  await expect(problema).toContainText('en la línea 4');
+  await problema.getByRole('button', { name: 'Ir' }).click();
+  await expect(codigo).toBeFocused();
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.insertText('WHERE p.nombre IS NOT NULL');
+  await expect(dialogo(page)).not.toContainText('no tiene valor');
+});
+
 test('en MongoDB solo hay vistas, y se escriben con sus pasos', async ({ page }) => {
   await abrir(page, 'vistas-mongo@x.com', 'MongoDB');
   await page.getByRole('button', { name: 'Nueva vista' }).click();

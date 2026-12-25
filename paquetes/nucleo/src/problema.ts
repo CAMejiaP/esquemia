@@ -8,6 +8,8 @@ export interface Problema {
   campo?: string;
   relacion?: string;
   objeto?: string;
+  /** La línea del texto del objeto. */
+  linea?: number;
   arreglo?: { etiqueta: string; aplicar: (c: ContenidoDiagrama) => ContenidoDiagrama };
 }
 

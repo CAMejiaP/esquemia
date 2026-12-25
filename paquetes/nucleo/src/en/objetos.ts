@@ -104,6 +104,14 @@ export const objetos = {
   'En la base': 'In the database',
   'En el diagrama': 'In the diagram',
   texto: 'text',
+  '{tabla} no tiene {campo}': '{tabla} does not have {campo}',
+  '{tabla} no está en el diagrama': '{tabla} is not in the diagram',
+  'Usada en': 'Used in',
+  'Usa {nombres}.': 'Uses {nombres}.',
+  'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.':
+    'On line {linea} it builds a query at run time: there is no way to know which tables it uses there.',
+  '{cual} todavía se usa en {objetos}. Corrígelo ahí o deshaz el cambio.':
+    '{cual} is still used in {objetos}. Fix it there or undo the change.',
   'Tienen algo que corregir, y no van en el script: {nombres}.':
     'They have something to fix, and are not in the script: {nombres}.',
   'Ya están en la base, pero la lectura no pudo ver cómo están hechos, y el script no los toca: {nombres}.':

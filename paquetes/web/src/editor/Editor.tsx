@@ -26,6 +26,7 @@ import {
   esVacio,
   type Frase,
   type Objeto,
+  perdidos,
   relacionar,
   revisar,
   seImporta,
@@ -133,7 +134,24 @@ function Contenido({ diagrama, recargar }: Props) {
   });
   const { contenido } = documento;
   const { terminarFusion, deshacer, rehacer } = doc;
-  const aplicar = soloVer ? NO_APLICAR : doc.aplicar;
+  /** Avisa si lo que se quitó todavía lo usa una vista, una función, un procedimiento o un trigger. */
+  const aplicarYAvisar = useCallback<TipoEditor['aplicar']>(
+    (cambio, fusion) => {
+      const antes = doc.estado().contenido;
+      doc.aplicar(cambio, fusion);
+      const quitado = perdidos(motor, antes, doc.estado().contenido);
+      if (!quitado.length) return;
+      const objetos = new Set(quitado.flatMap((x) => x.objetos.map((o) => o.nombre)));
+      const mensaje = tr('{cual} todavía se usa en {objetos}. Corrígelo ahí o deshaz el cambio.', {
+        cual: quitado.map((x) => x.nombre).join(', '),
+        objetos: [...objetos].join(', '),
+      });
+      // Después de lo que el mismo clic selecciona, que quita el aviso anterior.
+      queueMicrotask(() => setAviso(mensaje));
+    },
+    [doc, motor],
+  );
+  const aplicar = soloVer ? NO_APLICAR : aplicarYAvisar;
   const [elegido, setElegido] = useState<Seleccion>(NADA);
   const [nueva, setNueva] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista | null>(null);
@@ -152,9 +170,9 @@ function Contenido({ diagrama, recargar }: Props) {
   const lectura = useFoto(diagrama.id);
   const [modo, setModo] = useState<ModoScript>('todo');
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
-  const [abierto, setAbierto] = useState<string | null>(null);
+  const [abierto, setAbierto] = useState<{ id: string; linea?: number } | null>(null);
   const [creando, setCreando] = useState(false);
-  const objeto = contenido.objetos?.find((o) => o.id === abierto);
+  const objeto = contenido.objetos?.find((o) => o.id === abierto?.id);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
   const lienzo = useRef<HTMLDivElement>(null);
@@ -182,9 +200,11 @@ function Contenido({ diagrama, recargar }: Props) {
     setElegido(s);
   }, []);
 
-  const abrirObjeto = (id: string) => {
-    seleccionar({ nodos: [id], relacion: null });
-    setAbierto(id);
+  const abrirObjeto = (id: string, linea?: number) => {
+    // Quien viene de una tabla o de un aviso vuelve a donde estaba.
+    if (linea) setAviso('');
+    else seleccionar({ nodos: [id], relacion: null });
+    setAbierto({ id, ...(linea && { linea }) });
   };
 
   const editar = (id: string, tabla = !!buscarTabla(contenido, id)) => {
@@ -701,6 +721,7 @@ function Contenido({ diagrama, recargar }: Props) {
         <DialogoObjeto
           key={objeto.id}
           objeto={objeto}
+          linea={abierto?.linea}
           problemas={problemas.filter((p) => p.objeto === objeto.id)}
           cerrar={() => setAbierto(null)}
         />

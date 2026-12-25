@@ -24,6 +24,7 @@ import { Identidad } from './Identidad.tsx';
 import { IndicesMongo } from './IndicesMongo.tsx';
 import { RelacionesDe } from './RelacionesDe.tsx';
 import { resaltar } from './resaltar.tsx';
+import { UsadaEn } from './UsadaEn.tsx';
 
 /** Tipos que no tienen sentido para identificar un documento. */
 const NO_IDENTIFICAN = new Set(['object', 'bool', 'double', 'number']);
@@ -103,6 +104,7 @@ export function PanelColeccion({ coleccion: t }: { coleccion: Tabla }) {
       </section>
 
       <RelacionesDe tabla={t} />
+      <UsadaEn tabla={t} />
 
       <details>
         <summary>{tr('Documento de ejemplo')}</summary>

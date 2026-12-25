@@ -10,6 +10,7 @@ import { expresionCerradaPostgres } from './postgres.ts';
 import { type Problema, repetidos } from './problema.ts';
 import type { MotorSql } from './tipos.ts';
 import { leerTuberia } from './tuberia.ts';
+import { analizar } from './uso.ts';
 import { columnasDe, tablasDeVista, unionesDe } from './vistas.ts';
 
 const CERRADA: Record<MotorSql, (expresion: string) => boolean> = {
@@ -213,6 +214,27 @@ function espacio(motor: Motor, clase: ClaseObjeto): string | null {
   return motor === 'postgresql' ? null : clase;
 }
 
+/** Lo que nombra y ya no está. Son avisos: hay nombres que solo conoce la base. */
+function revisarUso(motor: Motor, c: ContenidoDiagrama, o: Objeto): Problema[] {
+  const { rotos, ajenas } = analizar(motor, c, o);
+  const vistos = new Set<string>();
+  return [
+    ...rotos.map((x) => ({
+      linea: x.linea,
+      mensaje: tr('{tabla} no tiene {campo}', { tabla: x.tabla, campo: x.campo }),
+    })),
+    ...ajenas.map((x) => ({
+      linea: x.linea,
+      mensaje: tr('{tabla} no está en el diagrama', { tabla: x.nombre }),
+    })),
+  ].flatMap(({ linea, mensaje }) => {
+    if (vistos.has(mensaje)) return [];
+    vistos.add(mensaje);
+    const texto = tr('{mensaje}, en la línea {linea}', { mensaje, linea });
+    return [{ nivel: 'aviso' as const, objeto: o.id, linea, mensaje: `${o.nombre}: ${texto}.` }];
+  });
+}
+
 /** Busca lo que haría fallar la parte del script que crea vistas, funciones y lo demás. */
 export function revisarObjetos(motor: Motor, c: ContenidoDiagrama): Problema[] {
   const objetos = c.objetos ?? [];
@@ -276,6 +298,7 @@ export function revisarObjetos(motor: Motor, c: ContenidoDiagrama): Problema[] {
     } else {
       const problema = revisarTexto(motor, o);
       if (problema) error(problema);
+      else problemas.push(...revisarUso(motor, c, o));
     }
   }
   return problemas;

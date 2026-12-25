@@ -33,11 +33,13 @@ export interface Roto {
 export interface Analisis {
   usos: Uso[];
   rotos: Roto[];
+  /** Tablas que no están en el diagrama. */
+  ajenas: { nombre: string; linea: number }[];
   /** La línea donde arma SQL al ejecutarse. */
   dinamico: number | null;
 }
 
-const NADA: Analisis = { usos: [], rotos: [], dinamico: null };
+const NADA: Analisis = { usos: [], rotos: [], ajenas: [], dinamico: null };
 
 /** Lo que puede seguir a una tabla sin ser su alias. */
 const NO_ALIAS = new Set(
@@ -92,8 +94,20 @@ function piezasDe(motor: MotorSql, sql: string, desde = 0): Pieza[] {
 const buscarCampo = (t: Tabla | undefined, clave: (x: string) => string, nombre: string) =>
   t?.campos.find((c) => clave(c.nombre) === clave(nombre));
 
-function enSql(motor: MotorSql, c: ContenidoDiagrama, sql: string): Analisis {
-  const piezas = piezasDe(motor, sql);
+/** Lo ya leído de cada objeto: al revisar un diagrama se vuelve a pedir con cada cambio. */
+const LEIDOS = new WeakMap<Objeto, { motor: MotorSql; piezas: Pieza[] }>();
+
+function leer(motor: MotorSql, o: Objeto): Pieza[] {
+  const leido = LEIDOS.get(o);
+  if (leido?.motor === motor) return leido.piezas;
+  const piezas = piezasDe(motor, o.sql);
+  LEIDOS.set(o, { motor, piezas });
+  return piezas;
+}
+
+function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
+  const { sql } = o;
+  const piezas = leer(motor, o);
   // PostgreSQL y Oracle distinguen lo que va entre comillas; para avisar basta con que se parezcan.
   const clave = (x: string) => x.toLowerCase();
   const tablas = new Map(c.tablas.map((t) => [clave(t.nombre), t]));
@@ -103,7 +117,8 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, sql: string): Analisis {
   );
   const saltos: number[] = [];
   for (let i = sql.indexOf('\n'); i >= 0; i = sql.indexOf('\n', i + 1)) saltos.push(i);
-  const lineaDe = (p: Pieza) => saltos.findLastIndex((x) => x < p.desde) + 2;
+  const lineaEn = (i: number) => saltos.findLastIndex((x) => x < i) + 2;
+  const lineaDe = (p: Pieza) => lineaEn(p.desde);
 
   const usos: Uso[] = [];
   const rotos: Roto[] = [];
@@ -113,6 +128,25 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, sql: string): Analisis {
     alias.set(clave(x), (alias.get(clave(x)) ?? new Set()).add(t));
   const declarados = new Set<string>();
   const deTabla = new Set<Pieza>();
+  const sinDibujar: number[] = [];
+  const ajenas = () => {
+    const suyos = new Set((c.objetos ?? []).map((x) => clave(x.nombre)));
+    return sinDibujar.flatMap((i) => {
+      const { valor: nombre, clase, desde } = piezas[i] as Pieza;
+      const conocida =
+        suyos.has(clave(nombre)) ||
+        declarados.has(clave(nombre)) ||
+        FILAS.has(clave(nombre)) ||
+        (clase === 'palabra' && NO_ALIAS.has(clave(nombre))) ||
+        /^(dual|lateral|only|unnest|rows|json_table|[#@].*|(pg|sqlite)_.*)$/i.test(nombre) ||
+        signo(piezas[i + 1], '(') ||
+        // `EXTRACT(year FROM fecha)` y `FETCH NEXT FROM cursor` no leen de una tabla.
+        !leeDeTablas(piezas, i) ||
+        // Una consulta con nombre, o una tabla que crea él mismo.
+        creadaAqui(piezas, clave, nombre);
+      return conocida ? [] : [{ nombre, linea: lineaEn(desde) }];
+    });
+  };
   let delTrigger: Tabla | undefined;
   let dinamico: number | null = null;
 
@@ -147,6 +181,7 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, sql: string): Analisis {
     if (antes === 'on' && !t) return;
     if (antes === 'of' && !t) return;
     deTabla.add(p);
+    if (!t && j === i && (antes === 'from' || antes === 'join' || enLista)) sinDibujar.push(i);
     if (t) {
       usadas.add(t);
       usos.push({ tabla: t.id, linea: lineaDe(p), desde: p.desde, hasta: p.hasta, seguro: true });
@@ -202,7 +237,7 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, sql: string): Analisis {
       });
     }
   });
-  return { usos, rotos, dinamico };
+  return { usos, rotos, ajenas: ajenas(), dinamico };
 }
 
 /** `INSERT INTO t (campo, …)`: un nombre seguido de paréntesis que no es una función. */
@@ -221,6 +256,37 @@ function esTrigger(piezas: Pieza[], i: number): boolean {
     if (/^(select|join|from)$/.test(palabra(piezas[j]))) return false;
   }
   return false;
+}
+
+/** Si el FROM que hay antes de `i` es el de un SELECT, un DELETE o un UPDATE. */
+function leeDeTablas(piezas: Pieza[], i: number): boolean {
+  let nivel = 0;
+  for (let j = i - 1; j >= 0; j--) {
+    const p = piezas[j];
+    if (signo(p, ')')) nivel++;
+    else if (signo(p, '(') && --nivel < 0) return false;
+    else if (!nivel) {
+      if (/^(select|delete|update|insert|merge)$/.test(palabra(p))) return true;
+      if (/^(fetch|execute|perform)$/.test(palabra(p))) return palabra(p) === 'perform';
+      if (signo(p, ';')) return false;
+    }
+  }
+  return false;
+}
+
+function creadaAqui(piezas: Pieza[], clave: (x: string) => string, nombre: string): boolean {
+  return piezas.some((p, i) => {
+    if (!esNombre(p) || clave(p.valor) !== clave(nombre)) return false;
+    let j = i + 1;
+    // `WITH x (a, b) AS (…)`
+    if (signo(piezas[j], '(')) while (j < piezas.length && !signo(piezas[j++], ')'));
+    if (palabra(piezas[j]) === 'as' && signo(piezas[j + 1], '(')) return true;
+    if (palabra(piezas[j]) === 'as' && /^(not|materialized)$/.test(palabra(piezas[j + 1]))) {
+      return true;
+    }
+    if (/^(cursor|table)$/.test(palabra(piezas[i - 1]))) return true;
+    return palabra(piezas[i - 1]) === 'exists' && palabra(piezas[i - 3]) === 'if';
+  });
 }
 
 /** Los nombres de los parámetros: lo primero de cada parte del primer paréntesis. */
@@ -283,7 +349,7 @@ function enMongo(c: ContenidoDiagrama, o: Objeto): Analisis {
       seguro: false,
     });
   }
-  return { usos, rotos: [], dinamico: null };
+  return { ...NADA, usos };
 }
 
 /** Lo que usa un objeto. Una vista armada sigue sola a sus tablas. */
@@ -308,7 +374,7 @@ export function analizar(motor: Motor, c: ContenidoDiagrama, o: Objeto): Analisi
         ]),
     };
   }
-  return motor === 'mongodb' ? enMongo(c, o) : enSql(motor, c, o.sql);
+  return motor === 'mongodb' ? enMongo(c, o) : enSql(motor, c, o);
 }
 
 export interface QuienLoUsa {
@@ -331,6 +397,39 @@ export function quienUsa(
     );
     const uno = suyos.find((u) => u.seguro) ?? suyos[0];
     return uno ? [{ objeto, linea: uno.linea, seguro: uno.seguro }] : [];
+  });
+}
+
+/** Una tabla o un campo que ya no está, y los objetos que lo usaban. */
+export interface Perdido {
+  nombre: string;
+  objetos: Objeto[];
+}
+
+/** Lo que un cambio quitó del diagrama y todavía usa algún objeto. */
+export function perdidos(
+  motor: Motor,
+  antes: ContenidoDiagrama,
+  despues: ContenidoDiagrama,
+): Perdido[] {
+  if (antes.tablas === despues.tablas || !antes.objetos?.length) return [];
+  const quedan = new Set(despues.objetos?.map((o) => o.id));
+  const porId = new Map(despues.tablas.map((t) => [t.id, t]));
+  type Quitado = { tabla: string; campo?: string; nombre: string };
+  const quitados = antes.tablas.flatMap((t): Quitado[] => {
+    const ahora = porId.get(t.id);
+    if (ahora === t) return [];
+    if (!ahora) return [{ tabla: t.id, nombre: t.nombre }];
+    const campos = new Set(ahora.campos.map((x) => x.id));
+    return t.campos
+      .filter((x) => !campos.has(x.id))
+      .map((x) => ({ tabla: t.id, campo: x.id, nombre: `${t.nombre}.${x.nombre}` }));
+  });
+  return quitados.flatMap(({ tabla, campo, nombre }) => {
+    const objetos = quienUsa(motor, antes, tabla, campo).flatMap((x) =>
+      quedan.has(x.objeto.id) ? [x.objeto] : [],
+    );
+    return objetos.length ? [{ nombre, objetos }] : [];
   });
 }
 
