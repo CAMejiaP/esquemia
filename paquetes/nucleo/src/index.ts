@@ -34,6 +34,7 @@ export * from './parche.ts';
 export * from './plantillas.ts';
 export * from './postgres.ts';
 export * from './problema.ts';
+export * from './propuesta.ts';
 export * from './proyecto.ts';
 export * from './pruebas/correr.ts';
 export * from './pruebas/documentos.ts';

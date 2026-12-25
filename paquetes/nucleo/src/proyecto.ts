@@ -5,6 +5,7 @@ import { type Frase, mensaje } from './idioma.ts';
 import type { Miniatura } from './miniatura.ts';
 import { MOTORES, type Motor } from './motor.ts';
 import { PLANTILLAS } from './plantillas.ts';
+import type { EstadoPropuesta } from './propuesta.ts';
 import type { AvisoBase } from './revision.ts';
 
 const nombre = (falta: Frase) =>
@@ -55,14 +56,17 @@ export type RolMiembro = (typeof ROLES_MIEMBRO)[number];
 export type RolProyecto = RolMiembro | 'dueno';
 
 const rolMiembro = z.enum(ROLES_MIEMBRO, mensaje('Elige si puede editar o solo ver.'));
+/** `aprueba` solo cuenta en un editor: puede aprobar propuestas, igual que el dueño. */
 export const invitacion = z.object({ correo, rol: rolMiembro });
-export const cambioMiembro = z.object({ rol: rolMiembro });
+export const cambioMiembro = z.object({ rol: rolMiembro, aprueba: z.boolean().optional() });
 
 export interface Miembro {
   id: number;
   nombre: string;
   correo: string;
   rol: RolMiembro;
+  /** Puede aprobar propuestas. */
+  aprueba: boolean;
 }
 
 export interface ResumenDiagrama {
@@ -75,6 +79,8 @@ export interface ResumenDiagrama {
   miniatura: Miniatura | null;
   /** Nulo si coincide con su base real, o si no salió de ninguna. */
   aviso: AvisoBase | null;
+  /** Sus tablas solo cambian con una propuesta aprobada. */
+  protegido: boolean;
 }
 
 export interface ResumenProyecto {
@@ -92,6 +98,8 @@ export interface ResumenProyecto {
   diagramas: Pick<ResumenDiagrama, 'id' | 'nombre' | 'motor'>[];
   /** Sus conexiones, sin decir a qué servidor van. */
   bases: { nombre: string; motor: Motor }[];
+  /** Las que siguen abiertas, y cuántas esperan a quien pregunta. */
+  propuestas: { abiertas: number; teTocan: number };
 }
 
 export interface Proyecto extends Omit<ResumenProyecto, 'diagramas'> {
@@ -112,5 +120,8 @@ export interface Diagrama {
   proyecto: { id: number; nombre: string };
   rol: RolProyecto;
   revision: number;
+  protegido: boolean;
+  /** Si es la copia de una propuesta: cuál es y de qué diagrama salió. */
+  propuesta: { titulo: string; estado: EstadoPropuesta; diagrama: number } | null;
   contenido: ContenidoDiagrama;
 }

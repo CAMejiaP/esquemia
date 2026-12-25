@@ -465,7 +465,7 @@ export function rutasCuentas(
       .innerJoin('miembro', 'miembro.proyecto_id', 'proyecto.id')
       .innerJoin('usuario', 'usuario.id', 'miembro.usuario_id')
       .select(['proyecto.id as proyecto_id', 'proyecto.nombre as proyecto_nombre'])
-      .select(['usuario.id', 'usuario.nombre', 'usuario.correo', 'miembro.rol'])
+      .select(['usuario.id', 'usuario.nombre', 'usuario.correo', 'miembro.rol', 'miembro.aprueba'])
       .where('proyecto.usuario_id', '=', usuarioId)
       .orderBy('proyecto.nombre')
       // Primero quienes ya editan: son la mejor opción para quedarse con el proyecto.
@@ -475,7 +475,13 @@ export function rutasCuentas(
     return [...Map.groupBy(filas, (f) => f.proyecto_id)].map(([id, grupo]) => ({
       id,
       nombre: grupo[0]?.proyecto_nombre ?? '',
-      miembros: grupo.map((f) => ({ id: f.id, nombre: f.nombre, correo: f.correo, rol: f.rol })),
+      miembros: grupo.map((f) => ({
+        id: f.id,
+        nombre: f.nombre,
+        correo: f.correo,
+        rol: f.rol,
+        aprueba: !!f.aprueba,
+      })),
     }));
   };
 

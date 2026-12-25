@@ -17,6 +17,7 @@ const proyecto = (
   miembros: 0,
   diagramas: diagramas.map(([n, motor], i) => ({ id: id * 10 + i, nombre: n, motor })),
   bases: [],
+  propuestas: { abiertas: 0, teTocan: 0 },
   ...resto,
 });
 

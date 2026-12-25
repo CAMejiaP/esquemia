@@ -3,6 +3,7 @@ import { consejos } from './consejos.ts';
 import { demo } from './demo.ts';
 import { nucleo } from './nucleo.ts';
 import { objetos } from './objetos.ts';
+import { propuestas } from './propuestas.ts';
 import { pruebas } from './pruebas.ts';
 import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
@@ -15,6 +16,7 @@ export const en = {
   ...demo,
   ...nucleo,
   ...objetos,
+  ...propuestas,
   ...pruebas,
   ...revision,
   ...servidor,

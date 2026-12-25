@@ -8,6 +8,7 @@ import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify
 import type { Base } from './base.ts';
 import type { Enviar } from './correo.ts';
 import type { Directorio } from './directorio.ts';
+import { Documentos } from './documentos.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { enIdiomaDe, idiomaPorPeticion } from './idioma.ts';
 import { Lecturas } from './lecturas.ts';
@@ -19,6 +20,7 @@ import { rutasConexiones } from './rutas/conexiones.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
 import { rutasEnVivo } from './rutas/en-vivo.ts';
 import { rutasMiembros } from './rutas/miembros.ts';
+import { rutasPropuestas } from './rutas/propuestas.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
 import { rutasPruebas } from './rutas/pruebas.ts';
 import { Sesiones } from './sesiones.ts';
@@ -57,6 +59,7 @@ export interface Contexto {
   llavero: Llavero;
   lecturas: Lecturas;
   revisor: Revisor;
+  documentos: Documentos;
   /** Sin motores cuando la instalación no encendió ninguno para probar. */
   laboratorio: Laboratorio;
 }
@@ -121,6 +124,7 @@ export function crearApp({
     urlPublica,
     lecturas,
     revisor: new Revisor(base, lecturas),
+    documentos: new Documentos(base),
     laboratorio,
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
   };
@@ -175,6 +179,7 @@ export function crearApp({
   rutasMiembros(app, contexto);
   rutasEnVivo(app, contexto);
   rutasConexiones(app, contexto);
+  rutasPropuestas(app, contexto);
   rutasPruebas(app, contexto);
 
   const hayWeb = existsSync(WEB);

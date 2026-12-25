@@ -1,49 +1,31 @@
 import {
   aplicarCambio,
-  type ContenidoDiagrama,
-  diferencia,
   envioCambio,
-  estaVacio,
+  mismaEstructura,
   type PuestaAlDia,
   presencia,
   tr,
   type Usuario,
-  VERSION_FORMATO,
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
-import { exigirDiagrama, marcarModificado } from '../acceso.ts';
+import { exigirDiagrama } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
-import { ErrorApi, leer, noEncontrado } from '../errores.ts';
-import { Salas } from '../salas.ts';
+import { ErrorApi, leer } from '../errores.ts';
 import { MINUTO } from '../seguridad.ts';
-import { anotarVersion } from '../versiones.ts';
 
 /** Mensajes de presencia por segundo. El editor manda como mucho 20. */
 const MAXIMO_PRESENCIA = 40;
 /** Pestañas en vivo de una misma cuenta. */
 const MAXIMO_CONEXIONES = 50;
 
-export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) {
-  const salas = new Salas();
-
-  const leerGuardado = async (id: number) => {
-    const fila = await base
-      .selectFrom('diagrama')
-      .select(['revision', 'contenido'])
-      .where('id', '=', id)
-      .executeTakeFirst();
-    if (!fila) throw noEncontrado();
-    const { revision } = fila;
-    const contenido: ContenidoDiagrama =
-      salas.contenido(id, revision) ?? JSON.parse(fila.contenido);
-    return { revision, contenido };
-  };
+export function rutasEnVivo(app: FastifyInstance, { base, sesiones, documentos }: Contexto) {
+  const { salas } = documentos;
 
   app.get('/api/diagramas/:id/cambios', async (peticion): Promise<PuestaAlDia> => {
     const usuario = await sesiones.exigir(peticion);
     const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
     const desde = Number((peticion.query as { desde?: string }).desde);
-    const guardado = await leerGuardado(id);
+    const guardado = await documentos.leer(id);
     return salas.faltan(id, desde, guardado.revision) ?? guardado;
   });
 
@@ -57,37 +39,23 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
       const { desde, envio, parche, aparte } = leer(envioCambio, peticion.body);
 
       return salas.enTurno(id, async () => {
-        // Pudo perder el acceso mientras esperaba su turno.
-        await exigirDiagrama(base, id, usuario.id, 'editor');
-        const { revision, contenido: actual } = await leerGuardado(id);
-        const alDia = () => salas.faltan(id, desde, revision) ?? { revision, contenido: actual };
+        // Pudo perder el acceso, o cambiar el diagrama de reglas, mientras esperaba su turno.
+        const { protegido } = await exigirDiagrama(base, id, usuario.id, 'editor');
+        const guardado = await documentos.leer(id);
+        const { revision, contenido: actual } = guardado;
+        const alDia = () => salas.faltan(id, desde, revision) ?? guardado;
         if (salas.yaLlego(id, envio)) return alDia();
         const aplicado = aplicarCambio(actual, parche);
         if ('motivo' in aplicado) throw new ErrorApi(422, aplicado.motivo);
         const { contenido } = aplicado;
-        const cambio = {
-          revision: revision + 1,
+        if (protegido && !mismaEstructura(actual, contenido)) {
+          throw new ErrorApi(422, tr('Este diagrama solo cambia con una propuesta aprobada.'));
+        }
+        const cambio = await documentos.guardar(id, proyecto_id, guardado, contenido, {
           envio,
-          // Lo que de verdad cambió: con esto todos llegan exactamente a lo guardado.
-          parche: diferencia(actual, contenido),
-        };
-        if (estaVacio(cambio.parche)) return alDia();
-        const ahora = new Date().toISOString();
-        await base.transaction().execute(async (tx) => {
-          await tx
-            .updateTable('diagrama')
-            .set({
-              contenido: JSON.stringify(contenido),
-              version_formato: VERSION_FORMATO,
-              revision: cambio.revision,
-              fecha_modificacion: ahora,
-            })
-            .where('id', '=', id)
-            .execute();
-          await anotarVersion(tx, id, contenido, ahora, aparte);
-          await marcarModificado(tx, proyecto_id, ahora);
+          aparte,
         });
-        salas.anotar(id, cambio, contenido);
+        if (!cambio) return alDia();
         if (desde === revision) return { cambios: [cambio] };
         return salas.faltan(id, desde, cambio.revision) ?? { revision: cambio.revision, contenido };
       });

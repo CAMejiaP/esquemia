@@ -1,5 +1,5 @@
 import type { RolMiembro, RolProyecto } from '@esquemia/nucleo';
-import { type Frase, tr } from '@esquemia/nucleo';
+import { estaAbierta, type Frase, tr } from '@esquemia/nucleo';
 import type { Base } from './base.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 
@@ -30,6 +30,10 @@ const FALTA: Record<Exclude<RolProyecto, 'lector'>, Frase> = {
   dueno: 'Solo puede hacerlo quien es dueño del proyecto.',
 };
 
+/** Quién aprueba propuestas: el dueño, y los editores a quienes les dio ese permiso. */
+export const puedeAprobar = (rol: RolProyecto, aprueba: number | null) =>
+  rol === 'dueno' || (rol === 'editor' && !!aprueba);
+
 export function exigirRol(rol: RolProyecto, minimo: RolProyecto) {
   if (minimo !== 'lector' && NIVEL[rol] < NIVEL[minimo]) {
     throw new ErrorApi(403, tr(FALTA[minimo]));
@@ -45,15 +49,19 @@ export async function exigirProyecto(
 ) {
   const fila = await alAlcance(base, usuarioId)
     .selectAll('proyecto')
-    .select(['dueno.nombre as dueno', 'miembro.rol as rol_miembro'])
+    .select(['dueno.nombre as dueno', 'miembro.rol as rol_miembro', 'miembro.aprueba'])
     .where('proyecto.id', '=', id)
     .executeTakeFirst();
   if (!fila) throw noEncontrado();
   const rol = rolDe(fila.rol_miembro);
   exigirRol(rol, minimo);
-  return { ...fila, rol };
+  return { ...fila, rol, aprueba: puedeAprobar(rol, fila.aprueba) };
 }
 
+/**
+ * En la copia de una propuesta, el rol es el que se tiene ahí: solo la cambia quien propone, y
+ * mientras siga abierta.
+ */
 export async function exigirDiagrama(
   base: Base,
   id: number,
@@ -62,16 +70,44 @@ export async function exigirDiagrama(
 ) {
   const fila = await alAlcance(base, usuarioId)
     .innerJoin('diagrama', 'diagrama.proyecto_id', 'proyecto.id')
+    .leftJoin('propuesta', 'propuesta.diagrama_id', 'diagrama.id')
     // Sin el contenido, que puede ser grande y casi nunca hace falta.
     .select(['diagrama.id', 'diagrama.nombre', 'diagrama.motor', 'diagrama.proyecto_id'])
-    .select(['diagrama.revision'])
+    .select(['diagrama.revision', 'diagrama.protegido', 'diagrama.propuesta_de'])
+    .select(['propuesta.autor_id', 'propuesta.estado', 'propuesta.titulo'])
     .select(['proyecto.nombre as proyecto_nombre', 'miembro.rol as rol_miembro'])
     .where('diagrama.id', '=', id)
     .executeTakeFirst();
   if (!fila) throw noEncontrado();
-  const rol = rolDe(fila.rol_miembro);
-  exigirRol(rol, minimo);
+  const suyo = rolDe(fila.rol_miembro);
+  if (!fila.estado) {
+    exigirRol(suyo, minimo);
+    return { ...fila, rol: suyo };
+  }
+  const escribe = fila.autor_id === usuarioId && suyo !== 'lector' && estaAbierta(fila.estado);
+  const rol: RolProyecto = escribe ? 'editor' : 'lector';
+  if (minimo !== 'lector' && !escribe) {
+    throw new ErrorApi(
+      403,
+      tr('Una propuesta solo la cambia quien la hizo, y mientras esté abierta.'),
+    );
+  }
   return { ...fila, rol };
+}
+
+/** Un diagrama del proyecto, y no la copia de una propuesta. */
+export async function exigirOriginal(
+  base: Base,
+  id: number,
+  usuarioId: number,
+  minimo: RolProyecto,
+) {
+  const d = await exigirDiagrama(base, id, usuarioId, 'lector');
+  if (d.propuesta_de !== null) {
+    throw new ErrorApi(409, tr('Eso se hace en el diagrama, no en una propuesta.'));
+  }
+  exigirRol(d.rol, minimo);
+  return d;
 }
 
 export const marcarModificado = (base: Base, proyectoId: number, fecha: string) =>
