@@ -33,6 +33,7 @@ import {
   CloudOff,
   CloudUpload,
   CodeXml,
+  History,
   ImageDown,
   LayoutDashboard,
   PanelLeft,
@@ -58,6 +59,7 @@ import {
 } from './contexto.ts';
 import { DialogoImagen } from './DialogoImagen.tsx';
 import { Estructura } from './Estructura.tsx';
+import { Historial } from './Historial.tsx';
 import { ordenar } from './ordenar.ts';
 import './editor.css';
 import { Lienzo } from './Lienzo.tsx';
@@ -111,7 +113,7 @@ function Contenido({ diagrama, recargar }: Props) {
   const palabra = PALABRAS[motor];
   const historial = useHistorial(diagrama.contenido);
   const { contenido, aplicar, terminarFusion, deshacer, rehacer } = historial;
-  const { estado, guardar, conservarEsta, descartar } = useGuardado(diagrama, contenido);
+  const { estado, guardar, separar, conservarEsta, descartar } = useGuardado(diagrama, contenido);
   const [elegido, setElegido] = useState<Seleccion>(NADA);
   const [nueva, setNueva] = useState<string | null>(null);
   const [aviso, setAviso] = useState('');
@@ -121,6 +123,7 @@ function Contenido({ diagrama, recargar }: Props) {
   const errores = problemas.filter((p) => p.nivel === 'error').length;
   const [buscando, setBuscando] = useState(false);
   const [conImagen, setConImagen] = useState(false);
+  const [conHistorial, setConHistorial] = useState(false);
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
@@ -235,6 +238,15 @@ function Contenido({ diagrama, recargar }: Props) {
   const ordenarTodo = () => {
     aplicar(ordenar);
     fitView({ maxZoom: 1, padding: '10%' });
+  };
+
+  const volverA = (version: ContenidoDiagrama, cual: string) => {
+    separar();
+    aplicar(() => version);
+    seleccionar(NADA);
+    setConHistorial(false);
+    setAviso(`Volviste a la versión «${cual}». Lo que tenías sigue en el historial.`);
+    trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }));
   };
 
   const ir = (s: Seleccion) => {
@@ -385,6 +397,15 @@ function Contenido({ diagrama, recargar }: Props) {
             >
               <Redo2 />
             </button>
+            <button
+              type="button"
+              className="boton-icono"
+              aria-label="Historial"
+              title="Historial de versiones"
+              onClick={() => setConHistorial(true)}
+            >
+              <History />
+            </button>
             <span className="separador" />
             <button
               type="button"
@@ -504,6 +525,14 @@ function Contenido({ diagrama, recargar }: Props) {
         </div>
         {vista && (
           <Salida nombre={diagrama.nombre} vista={vista} problemas={problemas} ver={setVista} />
+        )}
+        {conHistorial && (
+          <Historial
+            id={diagrama.id}
+            guardar={guardar}
+            volverA={volverA}
+            cerrar={() => setConHistorial(false)}
+          />
         )}
       </div>
       {buscando && <Buscador cerrar={() => setBuscando(false)} />}

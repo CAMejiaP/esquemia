@@ -202,4 +202,6 @@ export const guardadoDiagrama = z.object({
   /** Revisión sobre la que se hicieron los cambios. */
   revision: z.number().int(),
   contenido: contenidoDiagrama,
+  /** Conserva en el historial lo que había, aunque se guardara hace un momento. */
+  aparte: z.boolean().default(false),
 });

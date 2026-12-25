@@ -47,8 +47,8 @@ export interface OpcionesApp {
   fastify?: FastifyServerOptions;
 }
 
-export function idDe(peticion: FastifyRequest): number {
-  const id = Number((peticion.params as { id: string }).id);
+export function idDe(peticion: FastifyRequest, parametro = 'id'): number {
+  const id = Number((peticion.params as Record<string, string>)[parametro]);
   if (!Number.isSafeInteger(id)) throw noEncontrado();
   return id;
 }

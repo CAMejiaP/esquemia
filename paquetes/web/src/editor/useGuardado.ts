@@ -8,8 +8,8 @@ export type EstadoGuardado =
 const ESPERA = 800;
 
 /** Guardados que siguen en camino al salir del editor, para no abrir antes una versión vieja. */
-const enCamino = new Map<number, Promise<void>>();
-export const esperarGuardado = (id: number) => enCamino.get(id) ?? Promise.resolve();
+const enCamino = new Map<number, Promise<boolean>>();
+export const esperarGuardado = (id: number) => enCamino.get(id) ?? Promise.resolve(true);
 
 /** Guarda el contenido poco después de cada cambio, de uno en uno. */
 export function useGuardado(diagrama: Diagrama, contenido: ContenidoDiagrama) {
@@ -19,12 +19,15 @@ export function useGuardado(diagrama: Diagrama, contenido: ContenidoDiagrama) {
   const guardado = useRef(contenido);
   const revision = useRef(diagrama.revision);
   const enConflicto = useRef(false);
+  const aparte = useRef(false);
   actual.current = contenido;
 
-  const guardar = useCallback((): Promise<void> => {
+  /** Dice si ya no queda nada sin guardar. */
+  const guardar = useCallback((): Promise<boolean> => {
     const previo = enCamino.get(id);
     if (previo) return previo;
-    if (actual.current === guardado.current || enConflicto.current) return Promise.resolve();
+    if (enConflicto.current) return Promise.resolve(false);
+    if (actual.current === guardado.current) return Promise.resolve(true);
     const trabajo = (async () => {
       try {
         while (actual.current !== guardado.current && !enConflicto.current) {
@@ -33,11 +36,14 @@ export function useGuardado(diagrama: Diagrama, contenido: ContenidoDiagrama) {
           const r = await pedir<{ revision: number }>('PUT', `/diagramas/${id}/contenido`, {
             revision: revision.current,
             contenido: enviado,
+            aparte: aparte.current,
           });
+          aparte.current = false;
           revision.current = r.revision;
           guardado.current = enviado;
         }
         if (!enConflicto.current) setEstado({ tipo: 'guardado' });
+        return !enConflicto.current;
       } catch (e) {
         if (e instanceof ErrorPeticion && e.estado === 409) {
           enConflicto.current = true;
@@ -45,6 +51,7 @@ export function useGuardado(diagrama: Diagrama, contenido: ContenidoDiagrama) {
         } else {
           setEstado({ tipo: 'error', mensaje: (e as Error).message });
         }
+        return false;
       } finally {
         enCamino.delete(id);
       }
@@ -76,11 +83,17 @@ export function useGuardado(diagrama: Diagrama, contenido: ContenidoDiagrama) {
     };
   }, [guardar]);
 
-  /** Tras un conflicto, guarda esta versión encima de la otra. */
+  /** Lo próximo que se guarde no reemplaza en el historial a lo que había. */
+  const separar = () => {
+    aparte.current = true;
+  };
+
+  /** Tras un conflicto, guarda esta versión encima de la otra, que queda en el historial. */
   const conservarEsta = async () => {
     try {
       revision.current = (await pedir<Diagrama>('GET', `/diagramas/${id}`)).revision;
       enConflicto.current = false;
+      separar();
       await guardar();
     } catch {
       // Sin conexión: el aviso del conflicto sigue ahí para volver a intentarlo.
@@ -92,5 +105,5 @@ export function useGuardado(diagrama: Diagrama, contenido: ContenidoDiagrama) {
     guardado.current = actual.current;
   };
 
-  return { estado, guardar, conservarEsta, descartar };
+  return { estado, guardar, separar, conservarEsta, descartar };
 }

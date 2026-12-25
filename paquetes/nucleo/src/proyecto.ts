@@ -26,6 +26,19 @@ export const datosDiagrama = z.object({
 /** El motor no está aquí a propósito: no se puede cambiar. */
 export const cambioDiagrama = z.object({ nombre: nombre('diagrama') });
 
+/** Vacío para quitarle el nombre. */
+export const cambioVersion = z.object({
+  nombre: z.string().trim().max(120, 'Usa como máximo 120 caracteres.'),
+});
+
+export interface ResumenVersion {
+  id: number;
+  /** Vacío si se guardó sola. */
+  nombre: string;
+  fecha: string;
+  tablas: number;
+}
+
 export interface ResumenDiagrama {
   id: number;
   nombre: string;

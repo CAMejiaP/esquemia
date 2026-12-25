@@ -54,10 +54,19 @@ const ETIQUETAS = {
   'controls.fitView.ariaLabel': 'Ver todo',
 };
 
-export function Lienzo({ children }: { children: ReactNode }) {
+export function Lienzo({ children }: { children?: ReactNode }) {
   const editor = useEditor();
-  const { motor, contenido, aplicar, seleccion, seleccionar, crearTablaEn, editar, avisar } =
-    editor;
+  const {
+    motor,
+    soloVer = false,
+    contenido,
+    aplicar,
+    seleccion,
+    seleccionar,
+    crearTablaEn,
+    editar,
+    avisar,
+  } = editor;
   const { screenToFlowPosition } = useReactFlow();
   // Mientras se arrastra, la posición vive aquí; al soltar pasa al diagrama como un solo cambio.
   const [arrastre, setArrastre] = useState<Record<string, Punto>>({});
@@ -269,6 +278,13 @@ export function Lienzo({ children }: { children: ReactNode }) {
 
   return (
     <ReactFlow
+      // Puede haber dos a la vez, y sus identificadores no deben repetirse.
+      id={soloVer ? 'solo-ver' : 'editor'}
+      nodesDraggable={!soloVer}
+      nodesConnectable={!soloVer}
+      nodesFocusable={!soloVer}
+      edgesFocusable={!soloVer}
+      elementsSelectable={!soloVer}
       nodes={nodos}
       edges={aristas}
       nodeTypes={NODOS}
@@ -277,7 +293,7 @@ export function Lienzo({ children }: { children: ReactNode }) {
       onEdgesChange={alCambiarAristas}
       onConnectStart={() => setConectando(true)}
       onConnectEnd={alConectar}
-      className={conectando ? 'conectando' : undefined}
+      className={soloVer ? 'solo-ver' : conectando ? 'conectando' : undefined}
       onNodeDoubleClick={(_, nodo) => {
         if (nodo.type !== 'area') editar(nodo.id);
       }}

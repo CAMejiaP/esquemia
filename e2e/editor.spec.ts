@@ -214,6 +214,45 @@ test('dos pestañas con el mismo diagrama no se pisan', async ({ page, context }
   await expect(nodo(otra, 'tabla')).toHaveCount(0);
 });
 
+test('el historial guarda versiones y deja volver a una', async ({ page }) => {
+  await abrirDiagrama(page, 'historial@x.com', 'Blog');
+  const nodos = page.locator('.editor-lienzo .nodo');
+  const total = await nodos.count();
+  await page.getByRole('button', { name: 'Historial' }).click();
+  const historial = page.getByRole('dialog', { name: 'Historial de versiones' });
+  const versiones = historial.getByRole('list', { name: 'Versiones' }).getByRole('listitem');
+  await expect(historial.locator('.nodo')).toHaveCount(total);
+  await expect(historial.getByRole('button', { name: 'Volver a esta versión' })).toHaveCount(0);
+  await historial.getByLabel('Nombre').fill('Primera entrega');
+  await historial.getByRole('button', { name: 'Guardar nombre' }).click();
+  await expect(versiones.first()).toContainText('Primera entrega');
+  await historial.getByRole('button', { name: 'Cerrar' }).click();
+
+  // Sin esperar a que se guarde: el historial lo hace al abrirse.
+  await page.getByRole('button', { name: 'Nueva tabla' }).click();
+  await expect(nodos).toHaveCount(total + 1);
+  await page.getByRole('button', { name: 'Historial' }).click();
+  await expect(versiones).toHaveCount(2);
+  await historial.getByRole('button', { name: /Primera entrega/ }).click();
+  await expect(historial.locator('.nodo')).toHaveCount(total);
+  // La vista previa no se puede cambiar.
+  await historial.locator('.nodo').first().click({ force: true });
+  await page.keyboard.press('Delete');
+  await expect(historial.locator('.nodo')).toHaveCount(total);
+  await historial.getByRole('button', { name: 'Volver a esta versión' }).click();
+  await expect(historial).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('Volviste a la versión «Primera entrega»');
+  await expect(nodos).toHaveCount(total);
+  await guardado(page);
+
+  // Lo que había sigue en el historial, y también se puede deshacer.
+  await page.getByRole('button', { name: 'Historial' }).click();
+  await expect(versiones).toHaveCount(3);
+  await historial.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(nodos).toHaveCount(total + 1);
+});
+
 test('los errores bloquean la descarga y se corrigen desde la lista', async ({ page }) => {
   await abrirDiagrama(page, 'problemas@x.com');
   await crearTabla(page, 'cliente', 50, 50);
