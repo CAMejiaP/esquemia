@@ -77,7 +77,7 @@ export interface Tablas {
   };
   conexion: {
     id: Generated<number>;
-    /** `null` en las de antes de la 1.4.1, que eran de cada persona. */
+    /** `null` en las de antes de la 1.5.0, que eran de cada persona. */
     proyecto_id: number | null;
     /** Quien la creó. `null` si ya no tiene cuenta. */
     usuario_id: number | null;

@@ -298,10 +298,10 @@ export const baseReal = {
   'Conecta una base que ya existe para dibujarla y sacar los cambios. Quienes puedan editar el proyecto también podrán usarla.':
     'Connect an existing database to draw it and get the changes. People who can edit the project will also be able to use it.',
   'Crear un diagrama desde {nombre}': 'Create a diagram from {nombre}',
-  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve: para usarlas, pásalas a un proyecto.':
-    'Your connections without a project. You created them before version 1.4.1 and nobody else sees them: to use them, move them to a project.',
-  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.':
-    'Your connections without a project. You created them before version 1.4.1 and nobody else sees them. To move them to a project, ask your Esquemia administrator to let you connect databases.',
+  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve: para usarlas, pásalas a un proyecto.':
+    'Your connections without a project. You created them before version 1.5.0 and nobody else sees them: to use them, move them to a project.',
+  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.':
+    'Your connections without a project. You created them before version 1.5.0 and nobody else sees them. To move them to a project, ask your Esquemia administrator to let you connect databases.',
   'Pasar {nombre} a este proyecto': 'Move {nombre} to this project',
   'Pasar a este proyecto': 'Move to this project',
   'Nadie del proyecto podrá volver a leerla. Los diagramas y la base no cambian.':
