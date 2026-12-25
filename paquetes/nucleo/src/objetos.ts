@@ -101,11 +101,13 @@ export function leerCabecera(motor: MotorSql, sql: string, clase?: ClaseObjeto):
 
 /** Cambia por un espacio los puntos y coma que haya después de `desde`, fuera de los comentarios. */
 export function sinPuntoYComa(motor: MotorSql, sql: string, desde: number): string {
-  let texto = sql;
+  const partes: string[] = [];
+  let copiado = 0;
   for (let i = desde; ; i++) {
-    i = saltarBlancos(texto, i, LEXICOS[motor]);
-    if (texto[i] !== ';') return texto;
-    texto = `${texto.slice(0, i)} ${texto.slice(i + 1)}`;
+    i = saltarBlancos(sql, i, LEXICOS[motor]);
+    if (sql[i] !== ';') return partes.join('') + sql.slice(copiado);
+    partes.push(sql.slice(copiado, i), ' ');
+    copiado = i + 1;
   }
 }
 
@@ -173,7 +175,7 @@ export function vistaMongo(c: ContenidoDiagrama, o: Objeto): string {
 }
 
 const NOMBRES =
-  /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|["`[]([^"`\]]+)["`\]]|([\p{L}_][\p{L}\p{N}_$#]*)/gu;
+  /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*(?:'|$)|["`[]([^"`\]]{1,256})["`\]]|([\p{L}_][\p{L}\p{N}_$#]*)/gu;
 
 /** Los nombres que aparecen en un texto, en minúsculas. No sabe si son de una tabla o de otra cosa. */
 export function nombresEn(sql: string): Set<string> {

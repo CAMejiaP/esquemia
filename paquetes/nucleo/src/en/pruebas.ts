@@ -19,8 +19,8 @@ export const pruebas = {
   'Esta instalación no tiene {motor} para probar.': 'This installation has no {motor} to test on.',
   'El {motor} de pruebas tiene una base que Esquemia no creó, «{base}». Para no tocar nada ajeno, no se prueba ahí.':
     'The test {motor} has a database Esquemia did not create, “{base}”. To avoid touching anything else, nothing is tested there.',
-  'Devolvió demasiados datos y se detuvo. Prueba con algo que dé menos filas.':
-    'It returned too much data and was stopped. Try something that gives fewer rows.',
+  'Devolvió demasiados datos y se detuvo. Prueba con algo que dé menos filas, o revisa si tiene un ciclo que nunca termina.':
+    'It returned too much data and was stopped. Try something that gives fewer rows, or check for a loop that never ends.',
   'El {motor} de pruebas no contesta. Si acaba de encenderse, espera un momento y vuelve a intentarlo.':
     'The test {motor} does not answer. If it has just started, wait a moment and try again.',
   'Ya estás probando algo. Espera a que termine o detenlo.':

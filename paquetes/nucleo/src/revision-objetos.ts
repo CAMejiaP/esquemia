@@ -37,8 +37,11 @@ const ACOMPANA = new Set(['CREATE', 'COMMENT', 'GRANT', 'REVOKE']);
 
 const lineaDe = (texto: string, posicion: number) => texto.slice(0, posicion).split('\n').length;
 
-const abreLinea = (sql: string, i: number) =>
-  /^[ \t]*$/m.test(sql.slice(0, i).split('\n').at(-1) ?? '');
+function abreLinea(sql: string, i: number): boolean {
+  let j = i - 1;
+  while (j >= 0 && sql[j] !== '\n' && /\s/.test(sql[j] as string)) j--;
+  return j < 0 || sql[j] === '\n';
+}
 
 /** Lo que el lector se saltó sin ser un blanco, un comentario ni un punto y coma. */
 function saltado(motor: MotorSql, sql: string, piezas: Pieza[]): string | null {

@@ -282,7 +282,7 @@ test('al actualizar, las conexiones de la 1.4.0 siguen, y se avisa de la lista d
     const db = new Database(join(otra.carpeta, 'esquemia.db'));
     db.exec(`DROP TRIGGER tr_usuario_conexiones; DROP TABLE conexion;
       ALTER TABLE usuario DROP COLUMN conecta_bases; ALTER TABLE usuario DROP COLUMN ldap_conecta;
-      DELETE FROM migracion WHERE version = 8;`);
+      DELETE FROM migracion WHERE version >= 8;`);
     const sql = readFileSync(
       join(import.meta.dirname, '..', 'migraciones', '007_conexiones.sql'),
       'utf8',

@@ -152,7 +152,8 @@ export function probarLaboratorio(motor: MotorSqlDePrueba, casos: Casos) {
       test('corta un ciclo sin fin y una respuesta enorme, y no deja nada', async () => {
         const { probar, vacio } = abrirLaboratorio(motor, direccion, 2);
         const c = con('procedimiento', 'x', casos.ciclo);
-        await expect(probar(c, objetoDe(c, 'x'))).rejects.toThrow(/Se cortó a los 2 segundos/);
+        // SQL Server avisa de cada vuelta, y puede llegar antes al tope de datos que al de tiempo.
+        await expect(probar(c, objetoDe(c, 'x'))).rejects.toThrow(/un ciclo que nunca termina/);
         const m = con('procedimiento', 'x', casos.mover.replace('mover', 'x'), casos.muchas);
         await expect(probar(m, objetoDe(m, 'x'))).rejects.toThrow(/Devolvió demasiados datos/);
         await vacio();

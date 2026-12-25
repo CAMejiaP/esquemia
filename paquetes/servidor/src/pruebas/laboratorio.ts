@@ -150,7 +150,9 @@ export class Laboratorio {
     if (e instanceof DemasiadasFilas) {
       return new ErrorApi(
         422,
-        tr('Devolvió demasiados datos y se detuvo. Prueba con algo que dé menos filas.'),
+        tr(
+          'Devolvió demasiados datos y se detuvo. Prueba con algo que dé menos filas, o revisa si tiene un ciclo que nunca termina.',
+        ),
       );
     }
     this.#opciones.alFallar?.(e);

@@ -105,6 +105,21 @@ function leer(motor: MotorSql, o: Objeto): Pieza[] {
   return piezas;
 }
 
+/** Dice en qué línea cae cada posición, sin volver a contar desde el principio cada vez. */
+function contarLineas(sql: string): (i: number) => number {
+  const saltos: number[] = [];
+  for (let i = sql.indexOf('\n'); i >= 0; i = sql.indexOf('\n', i + 1)) saltos.push(i);
+  return (i) => {
+    let [desde, hasta] = [0, saltos.length];
+    while (desde < hasta) {
+      const medio = (desde + hasta) >> 1;
+      if ((saltos[medio] as number) < i) desde = medio + 1;
+      else hasta = medio;
+    }
+    return desde + 1;
+  };
+}
+
 function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
   const { sql } = o;
   const piezas = leer(motor, o);
@@ -115,9 +130,7 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
     c.tablas.flatMap((t) => t.campos.map((x) => ({ t, x }))),
     ({ x }) => clave(x.nombre),
   );
-  const saltos: number[] = [];
-  for (let i = sql.indexOf('\n'); i >= 0; i = sql.indexOf('\n', i + 1)) saltos.push(i);
-  const lineaEn = (i: number) => saltos.findLastIndex((x) => x < i) + 2;
+  const lineaEn = contarLineas(sql);
   const lineaDe = (p: Pieza) => lineaEn(p.desde);
 
   const usos: Uso[] = [];
@@ -131,6 +144,8 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
   const sinDibujar: number[] = [];
   const ajenas = () => {
     const suyos = new Set((c.objetos ?? []).map((x) => clave(x.nombre)));
+    const creadas = creadasEn(piezas, clave);
+    const consulta = deConsulta(piezas);
     return sinDibujar.flatMap((i) => {
       const { valor: nombre, clase, desde } = piezas[i] as Pieza;
       const conocida =
@@ -141,9 +156,9 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
         /^(dual|lateral|only|unnest|rows|json_table|[#@].*|(pg|sqlite)_.*)$/i.test(nombre) ||
         signo(piezas[i + 1], '(') ||
         // `EXTRACT(year FROM fecha)` y `FETCH NEXT FROM cursor` no leen de una tabla.
-        !leeDeTablas(piezas, i) ||
+        !consulta[i] ||
         // Una consulta con nombre, o una tabla que crea él mismo.
-        creadaAqui(piezas, clave, nombre);
+        creadas.has(clave(nombre));
       return conocida ? [] : [{ nombre, linea: lineaEn(desde) }];
     });
   };
@@ -168,7 +183,8 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
       dinamico = lineaDe(p);
     }
     if (suya === 'declare' && esNombre(sigue)) declarados.add(clave(sigue?.valor ?? ''));
-    if (!esNombre(p)) return;
+    // El nombre de una tabla es el último de `base.esquema.tabla`.
+    if (!esNombre(p) || signo(sigue, '.')) return;
     // En una lista de tablas separadas por comas, el alias de la anterior ya se leyó.
     const t = tablas.get(clave(p.valor));
     let j = i;
@@ -176,7 +192,6 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
     const antes = anterior(j);
     const enLista = signo(piezas[j - 1], ',') && deLista(piezas, j - 1, deTabla);
     if (!(ANTES_DE_TABLA.has(antes) || enLista || (t && anterior(j) === 'only'))) return;
-    if (signo(sigue, '.')) return;
     // `ON` también une tablas, y ahí no viene una.
     if (antes === 'on' && !t) return;
     if (antes === 'of' && !t) return;
@@ -258,35 +273,43 @@ function esTrigger(piezas: Pieza[], i: number): boolean {
   return false;
 }
 
-/** Si el FROM que hay antes de `i` es el de un SELECT, un DELETE o un UPDATE. */
-function leeDeTablas(piezas: Pieza[], i: number): boolean {
-  let nivel = 0;
-  for (let j = i - 1; j >= 0; j--) {
-    const p = piezas[j];
-    if (signo(p, ')')) nivel++;
-    else if (signo(p, '(') && --nivel < 0) return false;
-    else if (!nivel) {
-      if (/^(select|delete|update|insert|merge)$/.test(palabra(p))) return true;
-      if (/^(fetch|execute|perform)$/.test(palabra(p))) return palabra(p) === 'perform';
-      if (signo(p, ';')) return false;
-    }
-  }
-  return false;
+/** Las piezas a las que les toca el FROM de un SELECT, un DELETE o un UPDATE. */
+function deConsulta(piezas: Pieza[]): boolean[] {
+  const niveles = [false];
+  return piezas.map((p) => {
+    const suya = niveles.at(-1) ?? false;
+    const poner = (x: boolean) => {
+      niveles[niveles.length - 1] = x;
+    };
+    if (signo(p, '(')) niveles.push(false);
+    else if (signo(p, ')')) {
+      if (niveles.length > 1) niveles.pop();
+    } else if (/^(select|delete|update|insert|merge|perform)$/.test(palabra(p))) poner(true);
+    else if (/^(fetch|execute)$/.test(palabra(p)) || signo(p, ';')) poner(false);
+    return suya;
+  });
 }
 
-function creadaAqui(piezas: Pieza[], clave: (x: string) => string, nombre: string): boolean {
-  return piezas.some((p, i) => {
-    if (!esNombre(p) || clave(p.valor) !== clave(nombre)) return false;
-    let j = i + 1;
+/** Las consultas con nombre, los cursores y las tablas que crea el mismo texto. */
+function creadasEn(piezas: Pieza[], clave: (x: string) => string): Set<string> {
+  const cierre: number[] = [];
+  let ultimo = piezas.length;
+  for (let i = piezas.length - 1; i >= 0; i--) {
+    if (signo(piezas[i], ')')) ultimo = i;
+    cierre[i] = ultimo;
+  }
+  const creada = (i: number) => {
     // `WITH x (a, b) AS (…)`
-    if (signo(piezas[j], '(')) while (j < piezas.length && !signo(piezas[j++], ')'));
-    if (palabra(piezas[j]) === 'as' && signo(piezas[j + 1], '(')) return true;
-    if (palabra(piezas[j]) === 'as' && /^(not|materialized)$/.test(palabra(piezas[j + 1]))) {
-      return true;
-    }
-    if (/^(cursor|table)$/.test(palabra(piezas[i - 1]))) return true;
-    return palabra(piezas[i - 1]) === 'exists' && palabra(piezas[i - 3]) === 'if';
-  });
+    const j = signo(piezas[i + 1], '(') ? (cierre[i + 1] ?? i) + 1 : i + 1;
+    const luego = piezas[j + 1];
+    return (
+      (palabra(piezas[j]) === 'as' &&
+        (signo(luego, '(') || /^(not|materialized)$/.test(palabra(luego)))) ||
+      /^(cursor|table)$/.test(palabra(piezas[i - 1])) ||
+      (palabra(piezas[i - 1]) === 'exists' && palabra(piezas[i - 3]) === 'if')
+    );
+  };
+  return new Set(piezas.flatMap((p, i) => (esNombre(p) && creada(i) ? [clave(p.valor)] : [])));
 }
 
 /** Los nombres de los parámetros: lo primero de cada parte del primer paréntesis. */
@@ -313,7 +336,7 @@ const DE_COLECCION = /(["']?\$?(?:from|coll|into)["']?\s*:\s*)(["'])([^"'\n]+)\2
 /** Los pasos de una vista de MongoDB: de qué colecciones lee, y qué campos nombra de la primera. */
 function enMongo(c: ContenidoDiagrama, o: Objeto): Analisis {
   const usos: Uso[] = [];
-  const lineaDe = (i: number) => o.sql.slice(0, i).split('\n').length;
+  const lineaDe = contarLineas(o.sql);
   if (o.coleccion) usos.push({ tabla: o.coleccion, linea: 1, desde: 0, hasta: 0, seguro: true });
   for (const m of o.sql.matchAll(DE_COLECCION)) {
     const t = c.tablas.find((x) => x.nombre === m[3]);
@@ -334,7 +357,7 @@ function enMongo(c: ContenidoDiagrama, o: Objeto): Analisis {
   );
   // `"$campo"`, `"$campo.otro"` y `campo: …`. Tras agrupar puede ser otra cosa: por eso no es seguro.
   for (const m of o.sql.matchAll(
-    /["']\$([^$"'.\n]+)|(?<=[{,]\s*)["']?([\p{L}_][\p{L}\p{N}_]*)["']?\s*:/gu,
+    /["']\$([^$"'.\n]+)|[{,]\s*["']?([\p{L}_][\p{L}\p{N}_]*)["']?\s*:/gu,
   )) {
     const nombre = m[1] ?? m[2] ?? '';
     const campo = porNombre.get(nombre);

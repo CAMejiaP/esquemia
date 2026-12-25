@@ -6,6 +6,7 @@ import {
   cambiarCampo,
   cambiarTabla,
   crearObjeto,
+  generarScript,
   type Motor,
   perdidos,
   quienUsa,
@@ -206,4 +207,21 @@ test('dice qué se quitó del diagrama y todavía se usa', () => {
   // Si también se quitan los que la usaban, no hay nada que avisar.
   expect(perdidos('mysql', c, { ...borrarNodos(c, ['cli']), objetos: [] })).toEqual([]);
   expect(perdidos('mysql', c, c)).toEqual([]);
+});
+
+test.each([
+  ['mysql', 'FROM id, '],
+  ['postgresql', 'a.'],
+  ['sqlite', 'a.'],
+  ['oracle', 'x['],
+  ['sqlserver', '; '],
+  ['mongodb', '\n'],
+] as const)('en %s, un texto larguísimo de «%s» no congela el editor', (motor, trozo) => {
+  const c = con(motor, `CREATE VIEW v AS SELECT 1 ${trozo}`.padEnd(150_000, trozo));
+  const inicio = performance.now();
+  analizar(motor, c, c.objetos?.[0] as never);
+  revisarObjetos(motor, c);
+  generarScript(motor, c);
+  // Antes tardaba más de un minuto; el margen es para una máquina lenta.
+  expect(performance.now() - inicio).toBeLessThan(8000);
 });
