@@ -11,10 +11,12 @@ import {
   fotoDe,
   generarCambios,
   generarScript,
+  type Motor,
   type MotorConConexion,
   type MotorSql,
   nombreOracle,
   nombreSqlite,
+  scriptPropuesta,
   sinCambios,
   type Tabla,
   tipoCanonico,
@@ -415,6 +417,36 @@ export function probarCambiosDesde(
   describe.each(direcciones)(`cambiar una base ajena de ${motor}: %s`, (direccion) => {
     test.each(Object.entries(casos))('%s', { timeout: 60_000 }, async (_, [script, cambiar]) => {
       await comprobarCambios(motor, direccion, (b) => b.ejecutar(script), null, cambiar);
+    });
+  });
+}
+
+/** El script que se revisa en una propuesta, sin haber leído la base: lo que falta sale del diagrama. */
+export function probarPropuestas(
+  motor: Motor,
+  direcciones: string[],
+  casos: Record<string, Cambio>,
+) {
+  describe.each(direcciones)(`aplicar una propuesta en ${motor}: %s`, (direccion) => {
+    test.for(Object.entries(casos))('%s', { timeout: 60_000 }, async ([, [a, b]], { skip }) => {
+      const [antes, despues] = [sinCrearBase(a), sinCrearBase(b)];
+      const { script } = scriptPropuesta({ motor, nombre: 'Tienda' }, null, antes, despues, false);
+      if (!script) return skip('no cambia nada en la base');
+      await enBaseDePaso(motor, direccion, async (base) => {
+        if (antes.tablas.length) await crearDiagrama(motor, base, antes);
+        const marca = motor === 'mongodb' ? '//' : '--';
+        await base.ejecutar(script).catch(async (e: Error) => {
+          // Lo que esa base tampoco acepta al crearla de cero no es culpa del script.
+          await enBaseDePaso(motor, direccion, (b) => crearDiagrama(motor, b, despues)).catch(
+            (e: Error) => skip(e.message),
+          );
+          throw new Error(`${e.message}\n${script}`);
+        });
+        const borrar = activar(script, marca);
+        if (borrar.trim()) await base.ejecutar(borrar);
+        const foto = await leerFoto(motor, base, despues);
+        expect(resumir(comparar(motor, foto, despues)), script).toEqual([]);
+      });
     });
   });
 }

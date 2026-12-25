@@ -21,7 +21,7 @@ import {
   leerFoto,
   sinCrearBase,
 } from './bases-reales.ts';
-import { activar, direccionesDe, resumir } from './probar-base-real.ts';
+import { activar, direccionesDe, probarPropuestas, resumir } from './probar-base-real.ts';
 
 /** Todo lo que guardan los documentos en un campo, también dentro de listas. */
 function valoresDe(documentos: Record<string, unknown>[], t: Tabla, id: string): string[] {
@@ -151,3 +151,5 @@ function cambiarCampos(nombres: Record<string, string>) {
     })),
   });
 }
+
+probarPropuestas('mongodb', direccionesDe('MONGO_URLS'), CAMBIOS_MONGO);

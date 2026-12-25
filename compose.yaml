@@ -14,7 +14,7 @@ x-pruebas: &pruebas
 
 services:
   esquemia:
-    image: ghcr.io/camejiap/esquemia:1
+    image: ghcr.io/camejiap/esquemia:2
     build: .
     restart: unless-stopped
     ports:

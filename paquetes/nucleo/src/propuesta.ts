@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { type Diferencia, diferencias, traer } from './cambios/diferencias.ts';
 import { type FotoBase, fotoVacia } from './cambios/foto.ts';
 import { generarCambios } from './cambios/generar.ts';
+import { fotoDe } from './cambios/leer.ts';
 import { type ContenidoDiagrama, opcionesBase } from './diagrama.ts';
 import { mensaje, tr } from './idioma.ts';
 import type { Motor } from './motor.ts';
+import { generarScript } from './motores.ts';
 import { iguales } from './operaciones.ts';
 import { diferencia, mezclar, parcheRecibido } from './parche.ts';
 import type { RolProyecto } from './proyecto.ts';
@@ -283,6 +285,24 @@ export function conMarcas(
   };
 }
 
+/**
+ * Cómo quedaría una base hecha con el diagrama. Leer su propio script da lo que el diagrama no sabe:
+ * los nombres que pone cada motor y qué depende de qué, sin lo cual un cambio de clave o de relación
+ * no se puede ejecutar.
+ */
+function fotoDelDiagrama(motor: Motor, origen: string, c: ContenidoDiagrama): FotoBase {
+  const vacia = { ...fotoVacia(c), origen };
+  if (motor === 'mongodb') return vacia;
+  try {
+    const script = generarScript(motor, c.base ? { ...c, base: { ...c.base, crear: false } } : c);
+    const foto = fotoDe(motor, { script, base: '', esquema: '' }, origen, c);
+    return diferencias(motor, foto, c).length ? vacia : foto;
+  } catch {
+    // Un diagrama con errores puede dar un script que no se entiende.
+    return vacia;
+  }
+}
+
 /** El script de una propuesta. Mientras no se apruebe, lo dice en su primera línea. */
 export function scriptPropuesta(
   { motor, nombre }: { motor: Motor; nombre: string },
@@ -296,7 +316,7 @@ export function scriptPropuesta(
   const sirve = foto && !diferencias(motor, foto, antes).length;
   const { script, advertencias } = generarCambios(
     motor,
-    sirve ? foto : { ...fotoVacia(antes), origen: nombre },
+    sirve ? foto : fotoDelDiagrama(motor, nombre, antes),
     despues,
   );
   return { script: aprobada ? script : conAviso(motor, script), advertencias };
