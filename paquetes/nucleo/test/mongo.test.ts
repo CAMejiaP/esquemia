@@ -26,6 +26,7 @@ import {
 } from '../src/index.ts';
 import { con, conColecciones, ENGANOSOS, INVALIDOS, VALIDOS } from './casos-mongo.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
+import { interpretar } from './servidor-mongo.ts';
 
 const errores = (c: ContenidoDiagrama) => revisarMongo(c).filter((p) => p.nivel === 'error');
 const nombres = (c: ContenidoDiagrama) => {
@@ -238,31 +239,6 @@ test.each(plantillas)('la plantilla %s no tiene problemas ni colecciones encimad
     expect(c.areas?.filter((z) => contiene(z, cajaTabla(a))).length, a.nombre).toBe(1);
   }
 });
-
-/** Ejecuta con el driver un código escrito para mongosh. */
-async function interpretar(db: Db, codigo: string) {
-  const pendientes: (() => Promise<unknown>)[] = [];
-  const de = (base: Db) => ({
-    createCollection: (n: string, o: object) => pendientes.push(() => base.createCollection(n, o)),
-    getCollection: (n: string) => ({
-      createIndex: (k: Record<string, 1>, o: object) =>
-        pendientes.push(() => base.collection(n).createIndex(Object.entries(k), o)),
-    }),
-    // Las pruebas no salen de su propia base; el nombre se comprueba igual.
-    getSiblingDB: (nombre: string) => {
-      pendientes.push(async () => {
-        if (/\s/.test(nombre)) throw new Error('mongosh no admite ese nombre');
-      });
-      return de(base);
-    },
-  });
-  new Function('db', 'NumberDecimal', 'NumberLong', codigo)(
-    de(db),
-    (x: string) => Decimal128.fromString(x),
-    (x: string) => Long.fromString(x),
-  );
-  for (const hacer of pendientes) await hacer();
-}
 
 const documento = (codigo: string) =>
   new Function('ObjectId', 'ISODate', 'NumberDecimal', 'NumberLong', 'BinData', `return ${codigo}`)(

@@ -29,7 +29,7 @@ export const nombreSqlite = (nombre: string) =>
 const textoSql = (texto: string) => `'${texto.replaceAll('\0', '').replaceAll("'", "''")}'`;
 const lista = (nombres: string[]) => listaDe(nombreSqlite, nombres);
 
-function tipoSql(c: Campo): string {
+export function tipoSqlite(c: Campo): string {
   // SQLite no conoce estos tipos: la comprobación la hace un CHECK.
   if (c.tipo === 'ENUM' || c.tipo === 'JSON') return 'TEXT';
   return `${c.tipo}${c.parametros && `(${c.parametros.replace(',', ', ')})`}`;
@@ -55,7 +55,7 @@ const REGLAS: ReglasDefecto = {
   momento: (texto) => textoSql(texto.replace('T', ' ')),
   binario: (bytes) => `X'${bytes}'`,
   funciones: FUNCIONES_SQLITE,
-  tipo: tipoSql,
+  tipo: tipoSqlite,
   cerrada: (expresion) => expresionCerradaComun(expresion, 'todas'),
 };
 
@@ -85,7 +85,7 @@ function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
     const unicaClave = c.pk && pk.length === 1;
     const partes = [
       nombreSqlite(c.nombre),
-      tipoSql(c),
+      tipoSqlite(c),
       // Un INTEGER PRIMARY KEY nunca es NULL; las demás claves lo aceptarían.
       !c.nulo && !(unicaClave && c.tipo === 'INTEGER') && 'NOT NULL',
       unicaClave && 'PRIMARY KEY',

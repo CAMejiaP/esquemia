@@ -1,0 +1,198 @@
+import type { Campo, ContenidoDiagrama, Tabla } from '../diagrama.ts';
+import { guardadoOracle } from '../oracle.ts';
+import type { MotorSql } from '../tipos.ts';
+import {
+  comentarioCanonico,
+  defectoCanonico,
+  defectoDe,
+  guardaComentarios,
+  tipoCanonico,
+} from './campos.ts';
+import type { FotoBase } from './foto.ts';
+import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
+
+/** Qué cambia entre lo que tiene una base y lo que dice el diagrama. */
+
+export interface CambioCampo {
+  antes: Campo;
+  despues: Campo;
+  nombre: boolean;
+  tipo: boolean;
+  nulo: boolean;
+  defecto: boolean;
+  autoincremento: boolean;
+  comentario: boolean;
+}
+
+export interface CambioTabla {
+  antes: Tabla;
+  despues: Tabla;
+  nombre: boolean;
+  comentario: boolean;
+  agregados: Campo[];
+  quitados: Campo[];
+  campos: CambioCampo[];
+  quitar: Pieza[];
+  poner: Pieza[];
+  /** Los que solo cambian de nombre. */
+  renombrar: { pieza: Pieza; real: string; nombre: string }[];
+}
+
+export interface Comparacion {
+  motor: MotorSql;
+  foto: FotoBase;
+  despues: ContenidoDiagrama;
+  nuevas: Tabla[];
+  borradas: Tabla[];
+  cambiadas: CambioTabla[];
+}
+
+export const motorDe = (c: ContenidoDiagrama): MotorSql => c.motor ?? 'mysql';
+
+/** Si dos nombres son el mismo para el motor. */
+export function mismoNombre(motor: MotorSql, a: string, b: string): boolean {
+  return motor === 'oracle' ? guardadoOracle(a) === guardadoOracle(b) : a === b;
+}
+
+function compararCampo(motor: MotorSql, antes: Campo, despues: Campo): CambioCampo | null {
+  const cambio: CambioCampo = {
+    antes,
+    despues,
+    nombre: !mismoNombre(motor, antes.nombre, despues.nombre),
+    tipo: tipoCanonico(motor, antes) !== tipoCanonico(motor, despues),
+    nulo: antes.nulo !== despues.nulo,
+    // Al cambiar el tipo, el mismo valor se puede escribir de otra forma.
+    defecto:
+      defectoCanonico(motor, antes) !== defectoCanonico(motor, despues) ||
+      (tipoCanonico(motor, antes) !== tipoCanonico(motor, despues) &&
+        defectoDe(motor, antes) !== defectoDe(motor, despues)),
+    autoincremento: antes.autoincremento !== despues.autoincremento,
+    comentario:
+      guardaComentarios(motor) &&
+      comentarioCanonico(motor, antes.comentario) !== comentarioCanonico(motor, despues.comentario),
+  };
+  const { nombre, tipo, nulo, defecto, autoincremento, comentario } = cambio;
+  return nombre || tipo || nulo || defecto || autoincremento || comentario ? cambio : null;
+}
+
+/** Empareja las partes de una tabla: primero por su llave, y luego por lo que hacen. */
+function compararPiezas(
+  motor: MotorSql,
+  antes: Pieza[],
+  despues: Pieza[],
+  faltan: Pieza[],
+  foto: FotoBase,
+): Pick<CambioTabla, 'quitar' | 'poner' | 'renombrar'> {
+  const quitar = new Set(antes);
+  const poner = new Set(despues);
+  const renombrar: CambioTabla['renombrar'] = [];
+  const nombreReal = (p: Pieza) => foto.reales.nombres[p.llave] ?? p.nombre;
+  const igualar = (vieja: Pieza, nueva: Pieza) => {
+    const real = nombreReal(vieja);
+    // Los índices cambian de nombre sin volver a crearse; una condición se quita y se pone.
+    const otro = nueva.nombre && real && !mismoNombre(motor, real, nueva.nombre);
+    if (otro && nueva.clase === 'check') return;
+    if (otro) renombrar.push({ pieza: vieja, real, nombre: nueva.nombre });
+    quitar.delete(vieja);
+    poner.delete(nueva);
+  };
+  const buscar = (con: (vieja: Pieza, nueva: Pieza) => boolean) => {
+    for (const nueva of [...poner]) {
+      const vieja = [...quitar].find((v) => v.firma === nueva.firma && con(v, nueva));
+      if (vieja) igualar(vieja, nueva);
+    }
+  };
+  buscar((v, n) => v.llave === n.llave);
+  // El índice de una relación puede tener sus campos en otro orden, y sirve igual.
+  for (const nueva of [...poner].filter((p) => p.llave.startsWith('ix:'))) {
+    const vieja = antes.find((v) => v.llave === nueva.llave && quitar.has(v));
+    if (vieja && [...vieja.campos].sort().join() === [...nueva.campos].sort().join()) {
+      igualar(vieja, nueva);
+    }
+  }
+  buscar((v, n) => !!n.nombre && nombreReal(v) === n.nombre);
+  buscar(() => true);
+  // Una relación que ya estaba sin índice se queda como estaba.
+  for (const nueva of [...poner]) {
+    if (nueva.llave.startsWith('ix:') && faltan.some((f) => f.firma === nueva.firma)) {
+      poner.delete(nueva);
+    }
+  }
+  return { quitar: [...quitar], poner: [...poner], renombrar };
+}
+
+export function comparar(foto: FotoBase, despues: ContenidoDiagrama): Comparacion {
+  const motor = motorDe(despues);
+  const { contenido: antes, reales } = foto;
+  const viejas = new Map(antes.tablas.map((t) => [t.id, t]));
+  const nuevas = new Map(despues.tablas.map((t) => [t.id, t]));
+  const nombresNuevos = new Map(
+    despues.tablas.flatMap((t) => t.campos.map((c) => [c.id, c.nombre] as const)),
+  );
+  const renombrar = (id: string) => {
+    const campos = viejas.get(id)?.campos ?? [];
+    return (nombre: string) => {
+      const campo = campos.find((c) => c.nombre.toLowerCase() === nombre.toLowerCase());
+      return (campo && nombresNuevos.get(campo.id)) ?? nombre;
+    };
+  };
+  const cambiadas = antes.tablas.flatMap((vieja): CambioTabla[] => {
+    const nueva = nuevas.get(vieja.id);
+    if (!nueva) return [];
+    const campos = new Map(nueva.campos.map((c) => [c.id, c]));
+    const antesDe = new Set(vieja.campos.map((c) => c.id));
+    const { hay, faltan } = piezasReales(piezasDe(motor, antes, vieja, { renombrar }), reales);
+    const deRelacion = new Set(despues.relaciones.map((r) => r.id));
+    // El índice de una relación que ya no está, aunque otro también la cubriera.
+    for (const r of antes.relaciones) {
+      const llave = `ix:${r.id}`;
+      if (r.origen !== vieja.id || deRelacion.has(r.id) || !reales.nombres[llave]) continue;
+      if (hay.some((p) => p.llave === llave)) continue;
+      const ids = r.pares.map((p) => p.origen);
+      hay.push({
+        llave,
+        clase: 'indice',
+        tabla: vieja.id,
+        firma: JSON.stringify(['indice', ids, false, '', 'btree']),
+        nombre: '',
+        campos: ids,
+        elemento: { clase: 'relacion', id: r.id },
+      });
+    }
+    const cambio: CambioTabla = {
+      antes: vieja,
+      despues: nueva,
+      nombre: foto.tablasEnMinusculas
+        ? vieja.nombre.toLowerCase() !== nueva.nombre.toLowerCase()
+        : !mismoNombre(motor, vieja.nombre, nueva.nombre),
+      comentario:
+        guardaComentarios(motor) &&
+        comentarioCanonico(motor, vieja.comentario) !== comentarioCanonico(motor, nueva.comentario),
+      agregados: nueva.campos.filter((c) => !antesDe.has(c.id)),
+      quitados: vieja.campos.filter((c) => !campos.has(c.id)),
+      campos: vieja.campos.flatMap((c) => {
+        const otro = campos.get(c.id);
+        const suyo = otro && compararCampo(motor, c, otro);
+        return suyo ? [suyo] : [];
+      }),
+      ...compararPiezas(motor, hay, piezasDe(motor, despues, nueva), faltan, foto),
+    };
+    const igual =
+      !cambio.nombre &&
+      !cambio.comentario &&
+      ![cambio.agregados, cambio.quitados, cambio.campos].some((x) => x.length) &&
+      ![cambio.quitar, cambio.poner, cambio.renombrar].some((x) => x.length);
+    return igual ? [] : [cambio];
+  });
+  return {
+    motor,
+    foto,
+    despues,
+    nuevas: despues.tablas.filter((t) => !viejas.has(t.id)),
+    borradas: antes.tablas.filter((t) => !nuevas.has(t.id)),
+    cambiadas,
+  };
+}
+
+export const sinCambios = ({ nuevas, borradas, cambiadas }: Comparacion) =>
+  !nuevas.length && !borradas.length && !cambiadas.length;

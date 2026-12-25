@@ -2,7 +2,14 @@ import type { Campo } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { defectoOracle, guardadoOracle, nombreOracle } from '../oracle.ts';
 import { letrasLista, TIPOS_ORACLE } from '../tipos-oracle.ts';
-import { ATRIBUTOS, comentar, comoLista, leerDefectoComun, pasarALista } from './comun.ts';
+import {
+  ATRIBUTOS,
+  comentar,
+  comoLista,
+  leerDefectoComun,
+  nombreDisparador,
+  pasarALista,
+} from './comun.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
@@ -85,6 +92,7 @@ function leerDisparador(l: Lector, mesa: Mesa): boolean {
     ?.campos.find((c) => c.nombre.toLowerCase() === cual);
   if (!campo || !TIPOS_ORACLE.find((x) => x.nombre === campo.tipo)?.fecha) return false;
   campo.postgres = { lista: false, actualizar: true };
+  mesa.nombrar(`tr:${campo.id}`, nombreDisparador(l));
   return true;
 }
 

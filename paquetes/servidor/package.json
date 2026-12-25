@@ -18,7 +18,12 @@
     "fastify": "^5.12.10",
     "kysely": "^0.29.10",
     "ldapts": "^9.3.11",
-    "nodemailer": "^11.1.0"
+    "mongodb": "^8.0.0",
+    "mssql": "^12.8.9",
+    "mysql2": "^3.27.0",
+    "nodemailer": "^11.1.0",
+    "oracledb": "^26.2.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

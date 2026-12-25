@@ -1,0 +1,212 @@
+import {
+  type ContenidoDiagrama,
+  type FotoBase,
+  fotoDe,
+  generarScript,
+  type Lectura,
+  type Motor,
+  type MotorConConexion,
+} from '@esquemia/nucleo';
+import { MongoClient } from 'mongodb';
+import mssql from 'mssql';
+import { createConnection } from 'mysql2/promise';
+import oracledb from 'oracledb';
+import pg from 'pg';
+import { interpretar } from '../../nucleo/test/servidor-mongo.ts';
+import { sentenciasOracle } from '../../nucleo/test/servidor-oracle.ts';
+import { lotes } from '../../nucleo/test/servidor-sqlserver.ts';
+import type { Destino } from '../src/lectores/comun.ts';
+import { LECTORES } from '../src/lectores/index.ts';
+
+/** Una base real de paso, para leerla y para ejecutar en ella los scripts de Esquemia. */
+export interface BaseDePaso {
+  ejecutar(script: string): Promise<void>;
+  /** Una consulta, y sus filas con los nombres de sus campos en minúsculas. */
+  consultar(sql: string): Promise<Record<string, unknown>[]>;
+  leer(datos?: Partial<Destino>): Promise<Lectura>;
+  cerrar(): Promise<unknown>;
+}
+
+const minusculas = (filas: object[]) =>
+  filas.map((f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k.toLowerCase(), v])));
+
+function destinoDe(motor: MotorConConexion, direccion: string, base: string): Destino {
+  const { hostname, port, username, password } = new URL(direccion);
+  return {
+    motor,
+    servidor: hostname,
+    ip: hostname === 'localhost' ? '127.0.0.1' : hostname,
+    puerto: Number(port),
+    base,
+    esquema: '',
+    usuario: decodeURIComponent(username),
+    contrasena: decodeURIComponent(password),
+    cifrado: 'no',
+    ca: null,
+  };
+}
+
+const leerDestino = async (d: Destino) => (await LECTORES[d.motor]())(d, () => {});
+
+type Abrir = (direccion: string, base: string) => Promise<BaseDePaso>;
+
+const enMysql =
+  (motor: 'mysql' | 'mariadb'): Abrir =>
+  async (direccion, base) => {
+    const conexion = await createConnection({ uri: direccion, multipleStatements: true });
+    await conexion.query(`CREATE DATABASE ${base}; USE ${base}`);
+    return {
+      ejecutar: async (script) => void (await conexion.query(script)),
+      consultar: async (sql) => minusculas((await conexion.query(sql))[0] as object[]),
+      leer: (datos) => leerDestino({ ...destinoDe(motor, direccion, base), ...datos }),
+      cerrar: async () => {
+        await conexion.query(`DROP DATABASE ${base}`);
+        await conexion.end();
+      },
+    };
+  };
+
+const ABRIR: Record<MotorConConexion, Abrir> = {
+  mysql: enMysql('mysql'),
+  mariadb: enMysql('mariadb'),
+
+  async postgresql(direccion, base) {
+    const raiz = new pg.Client(direccion);
+    await raiz.connect();
+    await raiz.query(`CREATE DATABASE ${base}`);
+    const nueva = new URL(direccion);
+    nueva.pathname = base;
+    const cliente = new pg.Client(String(nueva));
+    await cliente.connect();
+    return {
+      async ejecutar(script) {
+        await cliente.query(script).catch(async (e) => {
+          await cliente.query('ROLLBACK');
+          throw e;
+        });
+      },
+      consultar: async (sql) => (await cliente.query(sql)).rows,
+      leer: (datos) => leerDestino({ ...destinoDe('postgresql', direccion, base), ...datos }),
+      async cerrar() {
+        await cliente.end();
+        await raiz.query(`DROP DATABASE ${base}`);
+        await raiz.end();
+      },
+    };
+  },
+
+  async sqlserver(direccion, base) {
+    const d = destinoDe('sqlserver', direccion, 'master');
+    const conexion = await new mssql.ConnectionPool({
+      server: d.servidor,
+      port: d.puerto,
+      user: d.usuario,
+      password: d.contrasena,
+      options: { trustServerCertificate: true },
+      pool: { max: 1 },
+    }).connect();
+    await conexion.query(`CREATE DATABASE ${base}`);
+    await conexion.batch(`USE ${base}`);
+    return {
+      async ejecutar(script) {
+        await conexion.batch('SET QUOTED_IDENTIFIER OFF');
+        try {
+          for (const lote of lotes(script)) await conexion.batch(lote);
+        } catch (e) {
+          const antes = (e as { precedingErrors?: Error[] }).precedingErrors?.[0]?.message ?? '';
+          throw new Error(`${antes} ${(e as Error).message}`);
+        } finally {
+          await conexion.batch('IF @@TRANCOUNT > 0 ROLLBACK; SET XACT_ABORT OFF');
+        }
+      },
+      consultar: async (sql) => minusculas((await conexion.query(sql)).recordset ?? []),
+      leer: (datos) => leerDestino({ ...d, base, ...datos }),
+      async cerrar() {
+        await conexion.batch(`USE master; DROP DATABASE ${base}`);
+        await conexion.close();
+      },
+    };
+  },
+
+  async oracle(direccion) {
+    const { pathname } = new URL(direccion);
+    const d = destinoDe('oracle', direccion, pathname.slice(1));
+    const conexion = await oracledb.getConnection({
+      user: d.usuario,
+      password: d.contrasena,
+      connectString: `${d.ip}:${d.puerto}${pathname}`,
+    });
+    const limpiar = () =>
+      conexion.execute(`BEGIN
+        FOR t IN (SELECT table_name AS n FROM user_tables) LOOP
+          EXECUTE IMMEDIATE 'DROP TABLE "' || t.n || '" CASCADE CONSTRAINTS PURGE';
+        END LOOP;
+      END;`);
+    await limpiar();
+    return {
+      async ejecutar(script) {
+        for (const sentencia of sentenciasOracle(script)) {
+          const { warning } = await conexion.execute(sentencia).catch((e) => {
+            throw new Error(`${e.message}: ${sentencia}`);
+          });
+          if (warning) throw new Error(`${warning.message}: ${sentencia}`);
+        }
+        await conexion.commit();
+      },
+      consultar: async (sql) =>
+        minusculas(
+          ((await conexion.execute(sql, {}, { outFormat: oracledb.OUT_FORMAT_OBJECT })).rows ??
+            []) as object[],
+        ),
+      leer: (datos) => leerDestino({ ...d, ...datos }),
+      async cerrar() {
+        await limpiar();
+        await conexion.close();
+      },
+    };
+  },
+
+  async mongodb(direccion, base) {
+    const cliente = await new MongoClient(direccion).connect();
+    const db = cliente.db(base);
+    return {
+      ejecutar: (script) => interpretar(db, script),
+      consultar: async (coleccion) => db.collection(coleccion).find().toArray(),
+      leer: (datos) => leerDestino({ ...destinoDe('mongodb', direccion, base), ...datos }),
+      async cerrar() {
+        await db.dropDatabase();
+        await cliente.close();
+      },
+    };
+  },
+};
+
+/** Hace algo en una base nueva, y la borra al terminar. */
+export async function enBaseDePaso(
+  motor: MotorConConexion,
+  direccion: string,
+  hacer: (base: BaseDePaso) => Promise<void>,
+) {
+  const base = await ABRIR[motor](direccion, `esquemia_${crypto.randomUUID().replaceAll('-', '')}`);
+  try {
+    await hacer(base);
+  } finally {
+    await base.cerrar();
+  }
+}
+
+/** Un diagrama sin lo que crea la base: las tablas van en la de paso. */
+export const sinCrearBase = (c: ContenidoDiagrama): ContenidoDiagrama =>
+  c.base ? { ...c, base: { ...c.base, crear: false } } : c;
+
+export async function leerFoto(
+  motor: Motor,
+  base: BaseDePaso,
+  diagrama: ContenidoDiagrama,
+  anterior: FotoBase | null = null,
+): Promise<FotoBase> {
+  return fotoDe(motor, await base.leer(), 'prueba', diagrama, anterior);
+}
+
+export const crearDiagrama = (motor: Motor, base: BaseDePaso, c: ContenidoDiagrama) =>
+  base.ejecutar(generarScript(motor, sinCrearBase(c)));

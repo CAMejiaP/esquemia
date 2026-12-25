@@ -1,0 +1,91 @@
+import type { Lectura } from '@esquemia/nucleo';
+import { createConnection, type RowDataPacket } from 'mysql2/promise';
+import {
+  type Destino,
+  EnchufeFijo,
+  ESPERA_CONEXION,
+  ESPERA_CONSULTA,
+  limitarTablas,
+  opcionesTls,
+  Redactor,
+} from './comun.ts';
+
+const citar = (nombre: string) => `\`${nombre.replaceAll('`', '``')}\``;
+
+/** MySQL y MariaDB escriben ellos mismos el CREATE TABLE de cada tabla. */
+export async function leerMysql(
+  d: Destino,
+  alCerrar: (cerrar: () => unknown) => void,
+): Promise<Lectura> {
+  const ssl = opcionesTls(d);
+  const enchufe = new EnchufeFijo(d);
+  const abierta = createConnection({
+    host: d.servidor,
+    port: d.puerto,
+    stream: () => enchufe.connect(),
+    user: d.usuario,
+    password: d.contrasena,
+    database: d.base,
+    connectTimeout: ESPERA_CONEXION,
+    // Sin esto, un servidor malicioso podría pedir que se le envíe un archivo de este equipo.
+    flags: ['-LOCAL_FILES'],
+    infileStreamFactory: () => {
+      throw new Error('LOCAL INFILE');
+    },
+    supportBigNumbers: true,
+    dateStrings: true,
+    ...(ssl && { ssl: { ...ssl, verifyIdentity: ssl.rejectUnauthorized } }),
+  });
+  alCerrar(() => enchufe.destroy());
+  const conexion = await abierta;
+  try {
+    const consultar = async (sql: string, valores: unknown[] = []) =>
+      (
+        await conexion.query<RowDataPacket[]>({ sql, timeout: ESPERA_CONSULTA }, valores)
+      )[0] as Record<string, string>[];
+    await conexion
+      .query("SET SESSION TRANSACTION READ ONLY, sql_mode = '', sql_quote_show_create = 1")
+      .catch(async () => {
+        await conexion.query('SET SESSION TRANSACTION READ ONLY');
+        await conexion.query("SET SESSION sql_mode = '', sql_quote_show_create = 1");
+      });
+    const [ajustes] = await consultar('SELECT @@lower_case_table_names AS minusculas');
+    const objetos = await consultar(
+      `SELECT TABLE_NAME AS nombre, TABLE_TYPE AS tipo FROM information_schema.TABLES
+       WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`,
+      [d.base],
+    );
+    // MariaDB cuenta aparte las tablas que guardan su historial y las secuencias.
+    const tablas = objetos.filter((x) => /^(BASE TABLE|SYSTEM VERSIONED)$/.test(x.tipo ?? ''));
+    limitarTablas(tablas.length);
+    const redactor = new Redactor();
+    for (const { nombre = '' } of tablas) {
+      const [fila] = await consultar(`SHOW CREATE TABLE ${citar(d.base)}.${citar(nombre)}`);
+      redactor.poner(`${fila?.['Create Table'] ?? ''};`);
+    }
+    for (const x of objetos.filter((x) => /VIEW/.test(x.tipo ?? ''))) {
+      redactor.poner(`CREATE VIEW ${citar(x.nombre ?? '')} AS SELECT 1;`);
+    }
+    const otros = await consultar(
+      `SELECT ROUTINE_TYPE AS tipo, ROUTINE_NAME AS nombre FROM information_schema.ROUTINES
+         WHERE ROUTINE_SCHEMA = ?
+       UNION ALL SELECT 'TRIGGER', TRIGGER_NAME FROM information_schema.TRIGGERS
+         WHERE TRIGGER_SCHEMA = ?
+       UNION ALL SELECT 'EVENT', EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ?`,
+      [d.base, d.base, d.base],
+    );
+    for (const x of otros.filter((x) =>
+      /^(FUNCTION|PROCEDURE|TRIGGER|EVENT)$/.test(x.tipo ?? ''),
+    )) {
+      redactor.poner(`CREATE ${x.tipo} ${citar(x.nombre ?? '')};`);
+    }
+    return {
+      script: redactor.texto,
+      base: d.base,
+      esquema: '',
+      tablasEnMinusculas: Number(ajustes?.minusculas) === 1,
+    };
+  } finally {
+    conexion.destroy();
+  }
+}

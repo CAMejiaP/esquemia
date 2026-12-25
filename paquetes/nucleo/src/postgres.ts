@@ -101,7 +101,7 @@ const INTERVALO = new RegExp(
 );
 
 /** Tipo de un campo sin contar si es una lista ni el nombre de su enum. */
-const conParametros = ({ tipo, parametros }: Campo) =>
+export const conParametros = ({ tipo, parametros }: Campo) =>
   `${tipo}${parametros && `(${parametros.replace(',', ', ')})`}`;
 
 /** Si el número, ya redondeado a los decimales del campo, cabe en su precisión. */

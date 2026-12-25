@@ -60,7 +60,7 @@ const sinVariables = (expresion: string) => expresion.trim().replaceAll('$(', '$
 
 const lista = (nombres: string[]) => listaDe(nombreSqlserver, nombres);
 
-function tipoSql(c: Campo): string {
+export function tipoSqlserver(c: Campo): string {
   if (c.tipo === 'enum') return `nvarchar(${largoLista(c.valores)})`;
   if (c.tipo === 'json') return 'nvarchar(max)';
   if (/^(n?var(char|binary))$/.test(c.tipo)) return `${c.tipo}(${c.parametros || 'max'})`;
@@ -113,7 +113,7 @@ const REGLAS: ReglasDefecto = {
   momento: momentoSql,
   binario: (bytes) => `0x${bytes}`,
   funciones: FUNCIONES_SQLSERVER,
-  tipo: tipoSql,
+  tipo: tipoSqlserver,
   cerrada: (expresion) => expresionCerradaComun(expresion, 'corchetes'),
 };
 
@@ -169,7 +169,7 @@ function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
     const defecto = defectoSqlserver(c);
     return [
       nombreSqlserver(c.nombre),
-      tipoSql(c),
+      tipoSqlserver(c),
       c.autoincremento && 'IDENTITY(1, 1)',
       c.nulo ? 'NULL' : 'NOT NULL',
       c.pk && pk.length === 1 && 'PRIMARY KEY',
