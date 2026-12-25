@@ -139,3 +139,11 @@ test('solo entra quien puede ver el diagrama, y desde la misma dirección', asyn
   const dentro = await abrir(ana, ruta, { origin: 'http://esquemia.test' });
   await dentro.recibir('entrada');
 });
+
+test('una cuenta no abre conexiones sin límite', async () => {
+  const { ana, beto, ruta } = await preparar();
+  for (let i = 0; i < 50; i++) await (await abrir(ana, ruta)).recibir('entrada');
+  const sobra = await abrir(ana, ruta);
+  await vi.waitFor(() => expect(sobra.cerrado()).toBe(true));
+  await (await abrir(beto, ruta)).recibir('entrada');
+});

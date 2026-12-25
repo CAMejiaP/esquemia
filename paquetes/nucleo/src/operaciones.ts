@@ -11,6 +11,7 @@ import {
 } from './diagrama.ts';
 import { normalizarCampoMongo, ordenarArbol } from './tipos-mongo.ts';
 import { tipoMysql } from './tipos-mysql.ts';
+import { campoPostgres, indicePostgres, tipoPostgres } from './tipos-postgres.ts';
 
 /**
  * Cambios sobre un diagrama. Ninguna función modifica lo que recibe: devuelven un contenido nuevo,
@@ -55,28 +56,43 @@ export const nuevoCampo = (datos: Partial<Campo> = {}): Campo => ({
   ...datos,
 });
 
-const campoId = () =>
-  nuevoCampo({ nombre: 'id', pk: true, nulo: false, sinSigno: true, autoincremento: true });
+const esPostgres = (c: ContenidoDiagrama) => c.motor === 'postgresql';
+
+const campoId = (c: ContenidoDiagrama) =>
+  nuevoCampo({
+    nombre: 'id',
+    pk: true,
+    nulo: false,
+    autoincremento: true,
+    ...(esPostgres(c) ? { tipo: 'bigint' } : { sinSigno: true }),
+  });
+
+/** Los nombres no se confunden entre motores: MySQL va en mayúsculas y PostgreSQL en minúsculas. */
+const tipoSqlDe = (nombre: string) => tipoMysql(nombre) ?? tipoPostgres(nombre);
 
 export const buscarTabla = (c: ContenidoDiagrama, id: string) => c.tablas.find((t) => t.id === id);
 
 /** Quita lo que el tipo no admite y lo que contradice a otro atributo. */
 function normalizarCampo(campo: Campo, unicaClave = false): Campo {
   if (campo.mongo) return normalizarCampoMongo(campo);
-  const tipo = tipoMysql(campo.tipo);
+  const tipo = tipoSqlDe(campo.tipo);
   if (!tipo) return campo;
-  const autoincremento = campo.autoincremento && !!tipo.entero;
+  const { lista, actualizar } = campoPostgres(campo);
+  const autoincremento = campo.autoincremento && !!tipo.entero && !lista;
   return {
     ...campo,
     parametros:
       tipo.parametros === 'longitud' || tipo.parametros === 'precision' ? campo.parametros : '',
     valores: tipo.parametros === 'valores' ? campo.valores : [],
-    sinSigno: campo.sinSigno && !!tipo.sinSigno,
+    sinSigno: campo.sinSigno && 'sinSigno' in tipo && !!tipo.sinSigno,
     autoincremento,
     nulo: campo.nulo && !campo.pk && !autoincremento,
     // Una clave primaria de un solo campo ya es única.
     unico: campo.unico && !unicaClave,
     porDefecto: autoincremento ? null : campo.porDefecto,
+    ...(campo.postgres && {
+      postgres: { lista, actualizar: actualizar && !lista && 'fecha' in tipo && !!tipo.fecha },
+    }),
   };
 }
 
@@ -84,7 +100,22 @@ export const mismoTipo = (a: Campo, b: Campo) =>
   a.tipo === b.tipo &&
   a.parametros === b.parametros &&
   a.sinSigno === b.sinSigno &&
-  a.valores.join('\0') === b.valores.join('\0');
+  a.valores.join('\0') === b.valores.join('\0') &&
+  campoPostgres(a).lista === campoPostgres(b).lista;
+
+/** Lo que una clave foránea toma del campo al que apunta. */
+export function tipoHeredado(clave: Campo, propio?: Campo): Partial<Campo> {
+  const { tipo, parametros, sinSigno, valores } = clave;
+  const { lista } = campoPostgres(clave);
+  const { actualizar } = propio ? campoPostgres(propio) : { actualizar: false };
+  return {
+    tipo,
+    parametros,
+    sinSigno,
+    valores,
+    ...((clave.postgres || propio?.postgres) && { postgres: { lista, actualizar } }),
+  };
+}
 
 /** Deja el diagrama coherente: una clave foránea siempre tiene el tipo del campo al que apunta. */
 export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
@@ -114,8 +145,7 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
       const origen = campos.get(par.origen);
       const destino = campos.get(par.destino);
       if (!origen || !destino || origen === destino || mismoTipo(origen, destino)) continue;
-      const { tipo, parametros, sinSigno, valores } = destino;
-      campos.set(origen.id, normalizarCampo({ ...origen, tipo, parametros, sinSigno, valores }));
+      campos.set(origen.id, normalizarCampo({ ...origen, ...tipoHeredado(destino, origen) }));
       cambio = true;
     }
   }
@@ -174,6 +204,8 @@ export function iguales(a: unknown, b: unknown): boolean {
 
 function normalizarIndice(i: Indice, ids: Set<string>): Indice {
   const campos = i.campos.filter((c) => ids.has(c));
+  // Solo un índice B-tree puede impedir que algo se repita.
+  if (i.postgres) return { ...i, campos, unico: i.unico && i.postgres.metodo === 'btree' };
   if (!i.mongo) return { ...i, campos };
   const { texto, caduca, descendentes } = i.mongo;
   return {
@@ -209,7 +241,7 @@ export function crearTabla(c: ContenidoDiagrama, x: number, y: number, id = crea
     y,
     color: 'verde',
     comentario: '',
-    campos: [campoId()],
+    campos: [campoId(c)],
     indices: [],
     restricciones: [],
   };
@@ -295,8 +327,7 @@ export const agregarCampo = (c: ContenidoDiagrama, tablaId: string, datos: Parti
     campos: [
       ...t.campos,
       nuevoCampo({
-        tipo: 'VARCHAR',
-        parametros: '255',
+        ...(esPostgres(c) ? { tipo: 'text' } : { tipo: 'VARCHAR', parametros: '255' }),
         ...datos,
         nombre: nombreLibre(
           datos.nombre ?? 'campo',
@@ -317,11 +348,11 @@ export function cambiarCampo(
     campos: t.campos.map((campo) => {
       if (campo.id !== campoId) {
         // MySQL admite un solo campo autoincremental por tabla.
-        return datos.autoincremento ? { ...campo, autoincremento: false } : campo;
+        return datos.autoincremento && !esPostgres(c) ? { ...campo, autoincremento: false } : campo;
       }
       const nuevo = { ...campo, ...datos };
       if (datos.tipo && datos.tipo !== campo.tipo) {
-        nuevo.parametros = datos.parametros ?? tipoMysql(datos.tipo)?.inicial ?? '';
+        nuevo.parametros = datos.parametros ?? tipoSqlDe(datos.tipo)?.inicial ?? '';
       }
       // El último cambio manda: aceptar NULL quita lo que lo impedía.
       if (datos.nulo) {
@@ -349,6 +380,14 @@ export const moverCampo = (c: ContenidoDiagrama, tablaId: string, campoId: strin
   });
 
 export function agregarFechas(c: ContenidoDiagrama, tablaId: string) {
+  if (esPostgres(c)) {
+    const fecha = { tipo: 'timestamptz', nulo: false, porDefecto: 'now()' };
+    return agregarCampo(agregarCampo(c, tablaId, { ...fecha, nombre: 'fecha_creacion' }), tablaId, {
+      ...fecha,
+      nombre: 'fecha_modificacion',
+      postgres: { lista: false, actualizar: true },
+    });
+  }
   const fecha = { tipo: 'DATETIME', parametros: '', nulo: false };
   const conCreacion = agregarCampo(c, tablaId, {
     ...fecha,
@@ -364,12 +403,18 @@ export function agregarFechas(c: ContenidoDiagrama, tablaId: string) {
 
 // --- Índices ---
 
+/** En PostgreSQL, los índices no pueden llamarse como otro índice ni como una tabla del esquema. */
+export const nombresDeIndices = (c: ContenidoDiagrama, t: Tabla): string[] =>
+  esPostgres(c)
+    ? c.tablas.flatMap((x) => [x.nombre, ...x.indices.map((i) => i.nombre)])
+    : t.indices.map((i) => i.nombre);
+
+/** Un índice único parcial solo mira algunas filas, así que en las demás se puede repetir. */
+export const evitaRepetidos = (i: Indice) => i.unico && !indicePostgres(i).donde.trim();
+
 export function agregarIndice(c: ContenidoDiagrama, tablaId: string) {
   return cambiarTablas(c, tablaId, (t) => {
-    const nombre = nombreLibre(
-      `ix_${t.nombre}`,
-      t.indices.map((i) => i.nombre),
-    );
+    const nombre = nombreLibre(`ix_${t.nombre}`, nombresDeIndices(c, t));
     return {
       ...t,
       indices: [...t.indices, { id: crearId(), nombre, campos: [], unico: false }],
@@ -402,13 +447,13 @@ export const agregarClave = (c: ContenidoDiagrama, tablaId: string) =>
           ...t,
           campos: [
             {
-              ...campoId(),
+              ...campoId(c),
               nombre: nombreLibre(
                 'id',
                 t.campos.map((x) => x.nombre),
               ),
             },
-            ...t.campos.map((x) => ({ ...x, autoincremento: false })),
+            ...t.campos.map((x) => (esPostgres(c) ? x : { ...x, autoincremento: false })),
           ],
         },
   );
@@ -429,10 +474,9 @@ function agregarFk(
   const nuevos = padre.campos
     .filter((x) => x.pk)
     .map((clave) => {
-      const { tipo, parametros, valores, sinSigno } = clave;
       const nombre = nombreLibre(`${padre.nombre}_${clave.nombre}`, nombres);
       nombres.push(nombre);
-      const campo = nuevoCampo({ nombre, tipo, parametros, valores, sinSigno, ...datos });
+      const campo = nuevoCampo({ nombre, ...tipoHeredado(clave), ...datos });
       pares.push({ origen: campo.id, destino: clave.id });
       return campo;
     });
@@ -552,7 +596,7 @@ export function esUnica(c: ContenidoDiagrama, r: Relacion): boolean {
   return (
     camposOrigen(c, r).some((x) => x.unico) ||
     mismosCampos(pk, ids) ||
-    tabla.indices.some((i) => i.unico && mismosCampos(i.campos, ids))
+    tabla.indices.some((i) => evitaRepetidos(i) && mismosCampos(i.campos, ids))
   );
 }
 
@@ -590,12 +634,9 @@ export function marcarDestinoUnico(c: ContenidoDiagrama, relacionId: string) {
 
 function marcarCamposUnicos(c: ContenidoDiagrama, tablaId: string, ids: string[], unica: boolean) {
   return cambiarTablas(c, tablaId, (t) => {
-    const indices = t.indices.filter((i) => !(i.unico && mismosCampos(i.campos, ids)));
+    const indices = t.indices.filter((i) => !(evitaRepetidos(i) && mismosCampos(i.campos, ids)));
     if (unica && ids.length > 1) {
-      const nombre = nombreLibre(
-        `uq_${t.nombre}`,
-        indices.map((i) => i.nombre),
-      );
+      const nombre = nombreLibre(`uq_${t.nombre}`, nombresDeIndices(c, { ...t, indices }));
       return {
         ...t,
         indices: [...indices, { id: crearId(), nombre, campos: ids, unico: true }],

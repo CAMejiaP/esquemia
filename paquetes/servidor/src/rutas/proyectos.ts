@@ -134,7 +134,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
     const proyecto = await exigirProyecto(base, idDe(peticion), usuario.id, 'editor');
     const datos = leer(datosDiagrama, peticion.body);
     const plantilla = PLANTILLAS.find((p) => p.id === datos.plantilla && p.motor === datos.motor);
-    const contenido = plantilla ? plantilla.crear() : diagramaVacio();
+    const contenido = plantilla ? plantilla.crear() : diagramaVacio(datos.motor);
     const ahora = new Date().toISOString();
     const { id } = await base
       .insertInto('diagrama')

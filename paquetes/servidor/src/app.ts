@@ -6,6 +6,7 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import type { Base } from './base.ts';
 import type { Enviar } from './correo.ts';
+import type { Directorio } from './directorio.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { rutasAdministracion } from './rutas/administracion.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
@@ -40,12 +41,15 @@ export interface Contexto {
   sesiones: Sesiones;
   /** `null` cuando la instalación no tiene servidor de correo. */
   enviar: Enviar | null;
+  /** `null` cuando la instalación no usa Active Directory ni OpenLDAP. */
+  directorio: Directorio | null;
   urlPublica: string | null;
 }
 
 export interface OpcionesApp {
   base: Base;
   enviar?: Enviar | null;
+  directorio?: Directorio | null;
   urlPublica?: string | null;
   fastify?: FastifyServerOptions;
 }
@@ -75,11 +79,18 @@ function comprobarOrigen(origen: string, host: string | undefined, urlPublica: s
   }
 }
 
-export function crearApp({ base, enviar = null, urlPublica = null, fastify = {} }: OpcionesApp) {
+export function crearApp({
+  base,
+  enviar = null,
+  directorio = null,
+  urlPublica = null,
+  fastify = {},
+}: OpcionesApp) {
   const app = Fastify(fastify);
   const contexto: Contexto = {
     base,
     enviar,
+    directorio,
     urlPublica,
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
   };

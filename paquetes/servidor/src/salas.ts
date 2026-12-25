@@ -81,6 +81,13 @@ export class Salas {
     return conexion;
   }
 
+  /** Cuántas conexiones tiene abiertas una cuenta, en todos los diagramas. */
+  abiertas(usuario: number) {
+    return [...this.#salas.values()]
+      .flatMap((s) => [...s.conexiones])
+      .filter((c) => c.persona.usuario === usuario).length;
+  }
+
   salir(diagrama: number, conexion: Conexion) {
     const sala = this.#salas.get(diagrama);
     if (!sala?.conexiones.delete(conexion)) return;

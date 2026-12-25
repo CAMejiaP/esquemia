@@ -1,10 +1,19 @@
-import { type Campo, type Color, type ContenidoDiagrama, diagramaVacio } from './diagrama.ts';
+import {
+  type Campo,
+  type Color,
+  type ContenidoDiagrama,
+  diagramaVacio,
+  type Indice,
+} from './diagrama.ts';
 import type { Motor } from './motor.ts';
 import {
   agregarCampo,
   agregarFechas,
+  agregarIndice,
+  buscarTabla,
   cambiarAcciones,
   cambiarCampo,
+  cambiarIndice,
   cambiarTabla,
   crearArea,
   crearId,
@@ -66,8 +75,33 @@ const dinero = (nombre: string) =>
 const opciones = (nombre: string, ...valores: string[]) =>
   campo(nombre, 'ENUM', { valores, porDefecto: valores[0] ?? null });
 
-function dibujar(boceto: Boceto): ContenidoDiagrama {
-  let c = diagramaVacio();
+/** El tipo de PostgreSQL que cumple lo mismo, y lo que cambia con él. */
+const EN_POSTGRES: Record<string, Partial<Campo>> = {
+  VARCHAR: { tipo: 'text', parametros: '' },
+  TEXT: { tipo: 'text' },
+  MEDIUMTEXT: { tipo: 'text' },
+  INT: { tipo: 'integer' },
+  SMALLINT: { tipo: 'smallint' },
+  TINYINT: { tipo: 'smallint' },
+  YEAR: { tipo: 'smallint' },
+  DECIMAL: { tipo: 'numeric' },
+  BOOLEAN: { tipo: 'boolean' },
+  ENUM: { tipo: 'enum' },
+  DATE: { tipo: 'date' },
+  TIME: { tipo: 'time' },
+  DATETIME: { tipo: 'timestamptz' },
+};
+
+const enPostgres = (datos: DatosCampo): DatosCampo => ({
+  ...datos,
+  ...EN_POSTGRES[datos.tipo ?? ''],
+  sinSigno: false,
+  ...(datos.porDefecto === 'CURRENT_TIMESTAMP' && { porDefecto: 'now()' }),
+});
+
+function dibujar(boceto: Boceto, motor: 'mysql' | 'postgresql' = 'mysql'): ContenidoDiagrama {
+  const adaptar = motor === 'postgresql' ? enPostgres : (datos: DatosCampo) => datos;
+  let c = diagramaVacio(motor);
   const ids: Record<string, string> = {};
   for (const [nombre, { en }] of Object.entries(boceto.tablas)) {
     const id = crearId();
@@ -84,7 +118,7 @@ function dibujar(boceto: Boceto): ContenidoDiagrama {
       const id = c.tablas.at(-1)?.id ?? '';
       ids[nombre] = id;
       c = cambiarTabla(c, id, { nombre, x: en[0], y: en[1] });
-      for (const datos of campos) c = agregarCampo(c, id, datos);
+      for (const datos of campos) c = agregarCampo(c, id, adaptar(datos));
     } else if (relacion) {
       const [par] = relacion.pares;
       if (r.campo && par) c = cambiarCampo(c, relacion.origen, par.origen, { nombre: r.campo });
@@ -96,7 +130,7 @@ function dibujar(boceto: Boceto): ContenidoDiagrama {
     }
   }
   for (const [nombre, { campos, fechas }] of Object.entries(boceto.tablas)) {
-    for (const datos of campos) c = agregarCampo(c, idDe(nombre), datos);
+    for (const datos of campos) c = agregarCampo(c, idDe(nombre), adaptar(datos));
     if (fechas) c = agregarFechas(c, idDe(nombre));
   }
   for (const [nombre, expresion] of Object.entries(boceto.restricciones ?? {})) {
@@ -371,6 +405,60 @@ const citas: Boceto = {
   ],
 };
 
+/** La misma tienda, con lo que PostgreSQL tiene de propio: listas, `jsonb` e índices GIN y parciales. */
+function tiendaPostgres(): ContenidoDiagrama {
+  let c = dibujar(
+    {
+      ...tienda,
+      restricciones: {
+        detalle_pedido: 'cantidad > 0',
+        producto: 'precio >= 0 AND existencias >= 0',
+      },
+      // El producto tiene aquí dos campos más.
+      areas: tienda.areas.map((a) =>
+        a.nombre === 'Catálogo' ? { ...a, caja: [-40, -60, 680, 410] } : a,
+      ),
+    },
+    'postgresql',
+  );
+  const idDe = (nombre: string) => c.tablas.find((t) => t.nombre === nombre)?.id ?? '';
+  const indexar = (
+    tabla: string,
+    nombre: string,
+    campo: string,
+    postgres: NonNullable<Indice['postgres']>,
+  ) => {
+    const id = idDe(tabla);
+    c = agregarIndice(c, id);
+    const t = buscarTabla(c, id);
+    c = cambiarIndice(c, id, t?.indices.at(-1)?.id ?? '', {
+      nombre,
+      campos: t?.campos.filter((x) => x.nombre === campo).map((x) => x.id) ?? [],
+      postgres,
+    });
+  };
+  c = agregarCampo(c, idDe('producto'), {
+    nombre: 'etiquetas',
+    tipo: 'text',
+    nulo: false,
+    porDefecto: '{}',
+    postgres: { lista: true, actualizar: false },
+  });
+  c = agregarCampo(c, idDe('producto'), {
+    nombre: 'atributos',
+    tipo: 'jsonb',
+    nulo: false,
+    porDefecto: '{}',
+  });
+  indexar('producto', 'ix_producto_etiquetas', 'etiquetas', { metodo: 'gin', donde: '' });
+  indexar('producto', 'ix_producto_atributos', 'atributos', { metodo: 'gin', donde: '' });
+  indexar('pedido', 'ix_pedido_pendiente', 'fecha_creacion', {
+    metodo: 'btree',
+    donde: "estado = 'pendiente'",
+  });
+  return c;
+}
+
 export const PLANTILLAS: readonly Plantilla[] = [
   {
     id: 'tienda',
@@ -399,6 +487,34 @@ export const PLANTILLAS: readonly Plantilla[] = [
     nombre: 'Agenda de citas',
     descripcion: 'Clientes, servicios y horarios reservados',
     crear: () => dibujar(citas),
+  },
+  {
+    id: 'postgres-tienda',
+    motor: 'postgresql',
+    nombre: 'Tienda en línea',
+    descripcion: 'Productos, clientes, pedidos y pagos',
+    crear: tiendaPostgres,
+  },
+  {
+    id: 'postgres-blog',
+    motor: 'postgresql',
+    nombre: 'Blog',
+    descripcion: 'Artículos, etiquetas y comentarios',
+    crear: () => dibujar(blog, 'postgresql'),
+  },
+  {
+    id: 'postgres-escuela',
+    motor: 'postgresql',
+    nombre: 'Control escolar',
+    descripcion: 'Cursos, secciones, inscripciones y notas',
+    crear: () => dibujar(escuela, 'postgresql'),
+  },
+  {
+    id: 'postgres-citas',
+    motor: 'postgresql',
+    nombre: 'Agenda de citas',
+    descripcion: 'Clientes, servicios y horarios reservados',
+    crear: () => dibujar(citas, 'postgresql'),
   },
   ...PLANTILLAS_MONGO,
 ];

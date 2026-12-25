@@ -9,9 +9,9 @@ export const crearHashContrasena = (contrasena: string) => argon2.hash(contrasen
 const hashFalso = crearHashContrasena(randomBytes(16).toString('hex'));
 
 /** Sin cuenta también calcula un hash, para que la demora no revele si el correo existe. */
-export async function contrasenaCorrecta(hash: string | undefined, contrasena: string) {
+export async function contrasenaCorrecta(hash: string | null | undefined, contrasena: string) {
   const coincide = await argon2.verify(hash ?? (await hashFalso), contrasena);
-  return hash !== undefined && coincide;
+  return typeof hash === 'string' && coincide;
 }
 
 export const crearToken = () => randomBytes(32).toString('base64url');

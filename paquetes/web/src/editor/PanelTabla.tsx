@@ -7,12 +7,18 @@ import {
   cambiarCampo,
   cambiarIndice,
   cambiarTabla,
+  campoPostgres,
   clavesForaneas,
   crearId,
+  type Indice,
+  indicePostgres,
+  type MetodoIndice,
   moverCampo,
   type Tabla,
   TIPOS_MYSQL,
+  TIPOS_POSTGRES,
   tipoMysql,
+  tipoPostgres,
 } from '@esquemia/nucleo';
 import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -21,8 +27,19 @@ import { Casilla, Texto } from './controles.tsx';
 import { Identidad } from './Identidad.tsx';
 import { RelacionesDe } from './RelacionesDe.tsx';
 
-const GRUPOS = [...new Set(TIPOS_MYSQL.map((t) => t.grupo))];
+const TIPOS = { mysql: TIPOS_MYSQL, postgresql: TIPOS_POSTGRES };
 const AHORA = 'CURRENT_TIMESTAMP';
+
+/** Valores por defecto que se calculan al guardar cada fila. */
+const CALCULADOS: Record<string, string[]> = {
+  DATETIME: [AHORA, `${AHORA} ON UPDATE ${AHORA}`],
+  TIMESTAMP: [AHORA, `${AHORA} ON UPDATE ${AHORA}`],
+  timestamptz: ['now()'],
+  timestamp: ['now()'],
+  date: ['CURRENT_DATE'],
+  time: ['LOCALTIME'],
+  uuid: ['gen_random_uuid()'],
+};
 
 export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
   const { contenido, aplicar, seleccion, seleccionar } = useEditor();
@@ -136,12 +153,17 @@ interface PropsCampo {
 
 function EditorCampo(props: PropsCampo) {
   const { tablaId, campo, sigueA, abierto } = props;
-  const { aplicar, soloVer } = useEditor();
-  const tipo = tipoMysql(campo.tipo);
+  const { motor, aplicar, soloVer } = useEditor();
+  const enPostgres = motor === 'postgresql';
+  const tipos = enPostgres ? TIPOS.postgresql : TIPOS.mysql;
+  const mysql = enPostgres ? undefined : tipoMysql(campo.tipo);
+  const postgres = enPostgres ? tipoPostgres(campo.tipo) : undefined;
+  const tipo = postgres ?? mysql;
+  const propias = campoPostgres(campo);
   const nombre = campo.nombre || 'campo sin nombre';
   const cambiar = (datos: Partial<Campo>) => (c: Parameters<typeof cambiarCampo>[0]) =>
     cambiarCampo(c, tablaId, campo.id, datos);
-  const conFecha = campo.tipo === 'DATETIME' || campo.tipo === 'TIMESTAMP';
+  const calculados = !propias.lista && CALCULADOS[campo.tipo];
 
   return (
     <li>
@@ -162,11 +184,13 @@ function EditorCampo(props: PropsCampo) {
           title={sigueA && `Sigue a ${sigueA}`}
           onChange={(e) => aplicar(cambiar({ tipo: e.target.value }))}
         >
-          {GRUPOS.map((grupo) => (
+          {[...new Set(tipos.map((x) => x.grupo))].map((grupo) => (
             <optgroup key={grupo} label={grupo}>
-              {TIPOS_MYSQL.filter((x) => x.grupo === grupo).map((x) => (
-                <option key={x.nombre}>{x.nombre}</option>
-              ))}
+              {tipos
+                .filter((x) => x.grupo === grupo)
+                .map((x) => (
+                  <option key={x.nombre}>{x.nombre}</option>
+                ))}
             </optgroup>
           ))}
         </select>
@@ -242,7 +266,7 @@ function EditorCampo(props: PropsCampo) {
               desactivada={props.unicaClave}
               cambio={(unico) => cambiar({ unico })}
             />
-            {tipo?.sinSigno && (
+            {mysql?.sinSigno && (
               <Casilla
                 etiqueta="UNSIGNED"
                 valor={campo.sinSigno}
@@ -250,12 +274,27 @@ function EditorCampo(props: PropsCampo) {
                 cambio={(sinSigno) => cambiar({ sinSigno })}
               />
             )}
-            {tipo?.entero && (
+            {tipo?.entero && !propias.lista && (
               <Casilla
                 etiqueta="Autoincremento"
                 valor={campo.autoincremento}
                 desactivada={sigueA !== undefined}
                 cambio={(autoincremento) => cambiar({ autoincremento })}
+              />
+            )}
+            {postgres && !campo.autoincremento && (
+              <Casilla
+                etiqueta={`Lista (${campo.tipo}[])`}
+                valor={propias.lista}
+                desactivada={sigueA !== undefined}
+                cambio={(lista) => cambiar({ postgres: { ...propias, lista } })}
+              />
+            )}
+            {postgres?.fecha && !propias.lista && (
+              <Casilla
+                etiqueta="Se actualiza sola"
+                valor={propias.actualizar}
+                cambio={(actualizar) => cambiar({ postgres: { ...propias, actualizar } })}
               />
             )}
           </div>
@@ -264,9 +303,9 @@ function EditorCampo(props: PropsCampo) {
               etiqueta="Valor por defecto"
               valor={campo.porDefecto ?? ''}
               clave={`${campo.id}:defecto`}
-              marcador="Sin valor"
+              marcador={propias.lista ? 'Sin valor. Por ejemplo {} o {uno,dos}' : 'Sin valor'}
               maximo={2000}
-              {...(conFecha && { lista: [AHORA, `${AHORA} ON UPDATE ${AHORA}`] })}
+              {...(calculados && { lista: calculados })}
               cambio={(v) => cambiar({ porDefecto: v || null })}
             />
           )}
@@ -312,7 +351,7 @@ function EditorCampo(props: PropsCampo) {
 }
 
 function Indices({ tabla: t }: { tabla: Tabla }) {
-  const { aplicar } = useEditor();
+  const { motor, aplicar } = useEditor();
   return (
     <>
       <p className="nota">
@@ -346,11 +385,14 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
               );
             })}
           </div>
-          <Casilla
-            etiqueta="Único: no se repite la combinación"
-            valor={indice.unico}
-            cambio={(unico) => (c) => cambiarIndice(c, t.id, indice.id, { unico })}
-          />
+          {indicePostgres(indice).metodo === 'btree' && (
+            <Casilla
+              etiqueta="Único: no se repite la combinación"
+              valor={indice.unico}
+              cambio={(unico) => (c) => cambiarIndice(c, t.id, indice.id, { unico })}
+            />
+          )}
+          {motor === 'postgresql' && <IndicePostgres tablaId={t.id} indice={indice} />}
           <button
             type="button"
             className="enlace"
@@ -372,6 +414,45 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
         <Plus />
         Agregar índice
       </button>
+    </>
+  );
+}
+
+const METODOS: Record<MetodoIndice, string> = {
+  btree: 'B-tree: iguales y en orden',
+  gin: 'GIN: dentro de listas y jsonb',
+  gist: 'GiST: rangos y puntos',
+};
+
+function IndicePostgres({ tablaId, indice }: { tablaId: string; indice: Indice }) {
+  const { aplicar, soloVer } = useEditor();
+  const opciones = indicePostgres(indice);
+  const cambiar = (datos: Partial<typeof opciones>) => (c: Parameters<typeof cambiarIndice>[0]) =>
+    cambiarIndice(c, tablaId, indice.id, { postgres: { ...opciones, ...datos } });
+  return (
+    <>
+      <label className="campo">
+        <strong>Clase</strong>
+        <select
+          value={opciones.metodo}
+          disabled={soloVer}
+          onChange={(e) => aplicar(cambiar({ metodo: e.target.value as MetodoIndice }))}
+        >
+          {Object.entries(METODOS).map(([metodo, texto]) => (
+            <option key={metodo} value={metodo}>
+              {texto}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Texto
+        etiqueta="Solo las filas que cumplan (opcional)"
+        valor={opciones.donde}
+        clave={`${indice.id}:donde`}
+        marcador="estado = 'pendiente'"
+        maximo={2000}
+        cambio={(donde) => cambiar({ donde })}
+      />
     </>
   );
 }

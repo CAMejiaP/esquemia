@@ -614,6 +614,11 @@ textarea {
   background: light-dark(#e4eff9, #1d3347);
 }
 
+.motor[data-motor="postgresql"] {
+  color: light-dark(#4c3d8f, #c3b8f5);
+  background: light-dark(#edeaf9, #2d2748);
+}
+
 .motor[data-motor="mongodb"] {
   color: light-dark(#2a611b, #a5da92);
   background: light-dark(#e7f3e3, #223a1c);
@@ -1132,6 +1137,10 @@ input[type="checkbox"] {
 :is(.motores, .plantillas) label:has(:focus-visible) {
   outline: 2px solid var(--acento);
   outline-offset: 2px;
+}
+
+.motores {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 }
 
 .motores input {

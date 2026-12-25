@@ -51,16 +51,16 @@ const RANGOS: Record<string, number> = {
 const AHORA = String.raw`(?:CURRENT_TIMESTAMP|NOW|LOCALTIME|LOCALTIMESTAMP)(?:\s*\(\s*\d?\s*\))?`;
 const MARCA_DE_TIEMPO = new RegExp(`^(${AHORA})?\\s*(ON\\s+UPDATE\\s+${AHORA})?$`, 'i');
 
-function fechaValida(texto: string): boolean {
+export function fechaValida(texto: string): boolean {
   const [, a, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto) ?? [];
   if (!a || a === '0000') return false;
   const fecha = new Date(`${texto}T00:00:00Z`);
   return fecha.getUTCMonth() + 1 === Number(m) && fecha.getUTCDate() === Number(d);
 }
 
-const HORA = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,6})?)?$/;
+export const HORA = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,6})?)?$/;
 
-type Defecto = { sql: string } | { error: string };
+export type Defecto = { sql: string } | { error: string };
 
 /** Convierte lo que la persona escribió como valor por defecto en su cláusula SQL. */
 export function defectoSql(campo: Campo): Defecto {

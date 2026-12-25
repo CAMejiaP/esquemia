@@ -513,6 +513,59 @@ test('MongoDB: colecciones, campos dentro de objetos, referencias y script', asy
   expect(await estado(page)).toEqual(antes);
 });
 
+test('PostgreSQL: tipos propios, listas, índices y script', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await abrirDiagrama(page, 'postgres@x.com', 'En blanco', 'PostgreSQL');
+  await page.getByRole('button', { name: 'Crear la primera tabla' }).click();
+  await page.keyboard.type('cliente');
+  await expect(nodo(page, 'cliente')).toContainText('bigint');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('etiquetas');
+  await expect(panel(page).getByLabel('Tipo de etiquetas')).toHaveValue('text');
+  await panel(page).getByRole('button', { name: 'Atributos de etiquetas' }).click();
+  await panel(page).getByLabel('Lista (text[])').check();
+  await expect(nodo(page, 'cliente')).toContainText('text[]');
+  await expect(panel(page).getByLabel('UNSIGNED')).toHaveCount(0);
+  await panel(page).getByLabel('Valor por defecto').fill('{}');
+  await panel(page).getByRole('button', { name: 'Agregar fechas' }).click();
+
+  // Un B-tree no busca dentro de una lista: el consejo lo cambia a GIN.
+  await panel(page).getByText('Índices (0)').click();
+  await panel(page).getByRole('button', { name: 'Agregar índice' }).click();
+  const indice = panel(page).getByRole('group', { name: /^Índice/ });
+  await indice.getByLabel('etiquetas').check();
+  await page.getByRole('button', { name: 'Problemas (1)' }).click();
+  await page.getByRole('button', { name: 'Cambiarlo a GIN' }).click();
+  await expect(indice.getByLabel('Clase')).toHaveValue('gin');
+  await expect(indice.getByLabel(/^Único/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+
+  await page.locator('.react-flow__pane').dblclick({ position: { x: 40, y: 500 } });
+  await page.keyboard.type('pedido');
+  await relacionar(page, 'cliente', 'pedido');
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  const salida = page.getByRole('region', { name: 'Script PostgreSQL' });
+  await expect(salida).toContainText("etiquetas text[] DEFAULT '{}'");
+  await expect(salida).toContainText('USING gin (etiquetas)');
+  await expect(salida).toContainText('ADD FOREIGN KEY (cliente_id) REFERENCES cliente (id)');
+  await expect(salida).toContainText('CREATE TRIGGER poner_fecha_modificacion');
+  await salida.getByText('Opciones de la base').click();
+  await salida.getByLabel('Crear las tablas en su propio esquema').check();
+  await expect(salida).toContainText('CREATE SCHEMA IF NOT EXISTS ventas');
+  const descarga = page.waitForEvent('download');
+  await salida.getByRole('button', { name: 'Descargar .sql' }).click();
+  expect(readFileSync(await (await descarga).path(), 'utf8')).toBe(
+    await salida.locator('pre code').textContent(),
+  );
+  await salida.getByRole('button', { name: 'Cerrar' }).click();
+
+  await guardado(page);
+  const antes = await estado(page);
+  await page.reload();
+  await expect(page.locator('.relacion')).toHaveCount(1);
+  expect(await estado(page)).toEqual(antes);
+});
+
 test('las áreas se eligen con un clic y guardan sus tablas', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await abrirDiagrama(page, 'areas@x.com');
@@ -598,4 +651,52 @@ test('una relación se crea de círculo a círculo y se edita desde sus burbujas
   await expect(linea.first()).toHaveAttribute('data-tipo', 'muchos-muchos');
   await tarjeta(page).getByRole('button', { name: 'Borrar relación' }).click();
   await expect(linea).toHaveCount(1);
+});
+
+test('importa un script pegado, y otro desde un archivo junto a lo que ya había', async ({
+  page,
+}) => {
+  await abrirDiagrama(page, 'importar@x.com');
+  await page.getByRole('button', { name: 'Importar un script SQL' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Importar un script SQL' });
+  const importar = dialogo.getByRole('button', { name: 'Importar', exact: true });
+  await expect(importar).toBeDisabled();
+  await dialogo.getByLabel('Script SQL').fill('SELECT 1');
+  await expect(dialogo.getByRole('status')).toHaveText(/No encontré ningún CREATE TABLE/);
+  await dialogo.getByLabel('Script SQL').fill(`
+    CREATE TABLE rol (id INT PRIMARY KEY, nombre VARCHAR(50));
+    CREATE TABLE usuario (id INT PRIMARY KEY, rol_id INT, FOREIGN KEY (rol_id) REFERENCES rol (id));
+    CREATE VIEW v AS SELECT * FROM rol;`);
+  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación');
+  await expect(dialogo.getByRole('listitem')).toHaveText(/1 vista/);
+  await importar.click();
+  await expect(nodo(page, 'usuario')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.relacion')).toHaveCount(1);
+  await guardado(page);
+
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  const script = 'CREATE TABLE rol (x INT); CREATE TABLE año (rol_id INT REFERENCES rol (id));';
+  await dialogo.getByLabel('Archivo del script').setInputFiles({
+    name: 'copia.sql',
+    mimeType: 'application/sql',
+    // Como lo guarda PowerShell.
+    buffer: Buffer.from(`\ufeff${script}`, 'utf16le'),
+  });
+  await expect(dialogo.getByText('copia.sql')).toBeVisible();
+  await expect(dialogo.getByRole('status')).toHaveText('1 tabla nueva, 1 relación');
+  await expect(dialogo.getByRole('listitem')).toHaveText(/rol ya está en el diagrama/);
+  await importar.click();
+  await expect(page.locator('.relacion')).toHaveCount(2);
+  await expect(nodo(page, 'año')).toBeInViewport({ ratio: 1 });
+  const separadas = await distancia(nodo(page, 'rol'), nodo(page, 'año'));
+  expect(separadas[0]).toBeGreaterThan(0);
+
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await dialogo.getByLabel('Reemplazar todo el diagrama').check();
+  await dialogo.getByLabel('Script SQL').fill('CREATE TABLE sola (id INT PRIMARY KEY)');
+  await expect(dialogo.getByRole('status')).toHaveText('1 tabla nueva');
+  await importar.click();
+  await expect(page.locator('.nodo')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.locator('.nodo')).toHaveCount(3);
 });

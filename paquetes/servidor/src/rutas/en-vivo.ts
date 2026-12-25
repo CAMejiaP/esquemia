@@ -20,6 +20,8 @@ import { anotarVersion } from '../versiones.ts';
 
 /** Mensajes de presencia por segundo. El editor manda como mucho 20. */
 const MAXIMO_PRESENCIA = 40;
+/** Pestañas en vivo de una misma cuenta. */
+const MAXIMO_CONEXIONES = 50;
 
 export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) {
   const salas = new Salas();
@@ -66,6 +68,9 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
           );
         }
         const contenido = mezclado.data;
+        if (contenido.motor !== actual.motor) {
+          throw new ErrorApi(422, 'El motor de un diagrama no se puede cambiar.');
+        }
         const cambio = {
           revision: revision + 1,
           envio,
@@ -116,6 +121,9 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
         // Se escucha antes de esperar a la base: lo que llegue mientras tanto se perdería.
         const entrando = salas.enTurno(idDe(peticion), async () => {
           const d = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
+          if (salas.abiertas(usuario.id) >= MAXIMO_CONEXIONES) {
+            throw new ErrorApi(429, 'Tienes demasiados diagramas abiertos.');
+          }
           return socket.readyState === socket.OPEN
             ? salas.entrar(d.id, d.revision, {
                 usuario: usuario.id,

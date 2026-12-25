@@ -1,4 +1,4 @@
-import { crearTabla, diagramaVacio, diferencia } from '@esquemia/nucleo';
+import { crearId, crearTabla, diagramaVacio, diferencia, type Parche } from '@esquemia/nucleo';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { crearEntorno, type Entorno } from './ayuda.ts';
 
@@ -57,6 +57,23 @@ test('cada diagrama muestra su dibujo, si tiene tablas', async () => {
   expect(diagrama.contenido).toBeUndefined();
   expect(diagrama.miniatura.tablas).toHaveLength(diagrama.tablas);
   expect(diagrama.miniatura.lineas.length).toBeGreaterThan(0);
+});
+
+test('un diagrama de PostgreSQL recuerda su motor al guardarse', async () => {
+  const ana = await e.registrar('Ana', 'ana@x.com');
+  const { id } = (await ana('POST', '/api/proyectos', { nombre: 'Tienda' })).datos;
+  const nuevo = { nombre: 'Ventas', motor: 'postgresql' };
+  const creado = await ana('POST', `/api/proyectos/${id}/diagramas`, nuevo);
+  expect(creado.estado).toBe(201);
+  const url = `/api/diagramas/${creado.datos.id}`;
+  const { revision, contenido } = (await ana('GET', url)).datos;
+  expect(contenido).toEqual({ motor: 'postgresql', tablas: [], relaciones: [] });
+  const cambiar = (parche: Parche) =>
+    ana('POST', `${url}/cambios`, { desde: revision, envio: crearId(), parche });
+  const conTabla = crearTabla(contenido, 0, 0);
+  expect((await cambiar(diferencia(contenido, conTabla))).estado).toBe(200);
+  expect((await cambiar({ quitar: ['motor'] })).estado).toBe(422);
+  expect((await ana('GET', url)).datos).toMatchObject({ motor: 'postgresql', contenido: conTabla });
 });
 
 test('exige nombre y un motor conocido', async () => {

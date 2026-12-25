@@ -1,0 +1,155 @@
+/** Parte un script SQL en sentencias, y cada sentencia en piezas. */
+
+export interface Pieza {
+  /** `nombre` va entre comillas de nombre; `palabra` puede ser un nombre o una palabra de SQL. */
+  clase: 'palabra' | 'nombre' | 'texto' | 'numero' | 'signo';
+  /** Sin comillas y con los escapes resueltos. */
+  valor: string;
+  desde: number;
+  hasta: number;
+}
+
+/** Lo que cambia de un motor a otro al leer. */
+export interface Lexico {
+  comillaNombre: string;
+  /** Además de `'`. */
+  comillaTexto?: string;
+  /** `\'` es una comilla dentro de un texto. */
+  escapes: boolean;
+  /**
+   * `#` también comenta, `--` solo lo hace si le sigue un espacio, y lo que hay entre `/*!` y el
+   * cierre se ejecuta.
+   */
+  comentariosMysql: boolean;
+}
+
+export class ErrorLectura extends Error {
+  posicion: number;
+  constructor(mensaje: string, posicion: number) {
+    super(mensaje);
+    this.posicion = posicion;
+  }
+}
+
+const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', Z: '\x1a', 0: '\0' };
+
+const PALABRA = /[\p{L}\p{N}_$@]+/uy;
+const NUMERO = /(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?![\p{L}\p{N}_$])/iuy;
+const PRIMERA = /[\p{L}_]+/uy;
+const DELIMITADOR = /[ \t]+(\S+)[^\n]*/y;
+
+function coincidir(patron: RegExp, texto: string, i: number): string | null {
+  patron.lastIndex = i;
+  return patron.exec(texto)?.[0] ?? null;
+}
+
+/** Posición después de los espacios y comentarios que haya en `i`. */
+function saltarBlancos(s: string, i: number, lexico: Lexico): number {
+  for (;;) {
+    const letra = s[i];
+    if (letra === undefined) return i;
+    if (/\s|\ufeff/.test(letra)) i++;
+    else if (
+      (letra === '#' && lexico.comentariosMysql) ||
+      (s.startsWith('--', i) && (!lexico.comentariosMysql || /^\s?$/.test(s[i + 2] ?? '')))
+    ) {
+      const fin = s.indexOf('\n', i);
+      if (fin < 0) return s.length;
+      i = fin + 1;
+    } else if (s.startsWith('/*', i)) {
+      if (lexico.comentariosMysql && s[i + 2] === '!') {
+        i += 3;
+        while (/\d/.test(s[i] ?? '')) i++;
+        continue;
+      }
+      const fin = s.indexOf('*/', i + 2);
+      if (fin < 0) throw new ErrorLectura('Hay un comentario sin cerrar', i);
+      i = fin + 2;
+      // El cierre de un comentario cuyo contenido sí se lee.
+    } else if (lexico.comentariosMysql && s.startsWith('*/', i)) i += 2;
+    else return i;
+  }
+}
+
+/** Posición después de la comilla que cierra. */
+function finComillas(s: string, inicio: number, escapes: boolean): number {
+  const comilla = s[inicio];
+  for (let i = inicio + 1; i < s.length; i++) {
+    if (s[i] === '\\' && escapes) i++;
+    else if (s[i] === comilla) {
+      if (s[i + 1] !== comilla) return i + 1;
+      i++;
+    }
+  }
+  throw new ErrorLectura('Hay una comilla sin cerrar', inicio);
+}
+
+function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean): Pieza {
+  const letra = s[desde] as string;
+  const esNombre = letra === lexico.comillaNombre;
+  if (esNombre || letra === "'" || letra === lexico.comillaTexto) {
+    const escapes = !esNombre && lexico.escapes;
+    const hasta = finComillas(s, desde, escapes);
+    let valor = conValor ? s.slice(desde + 1, hasta - 1).replaceAll(letra + letra, letra) : '';
+    if (escapes && valor.includes('\\')) {
+      // `\%` y `\_` conservan la barra: solo importan al buscar con LIKE.
+      valor = valor.replace(/\\([^%_])/gs, (_, x: string) => ESCAPES[x] ?? x);
+    }
+    return { clase: esNombre ? 'nombre' : 'texto', valor, desde, hasta };
+  }
+  const numero = coincidir(NUMERO, s, desde);
+  const palabra = numero ?? coincidir(PALABRA, s, desde);
+  const valor = palabra ?? letra;
+  return {
+    clase: numero ? 'numero' : palabra ? 'palabra' : 'signo',
+    valor,
+    desde,
+    hasta: desde + valor.length,
+  };
+}
+
+/**
+ * Recorre las sentencias del script. De las que no interesan no guarda las piezas, porque una copia
+ * de seguridad puede traer millones de filas.
+ */
+export function* sentencias(
+  script: string,
+  lexico: Lexico,
+  interesa: (primera: string) => boolean,
+): Generator<Pieza[]> {
+  let delimitador = ';';
+  let i = 0;
+  for (;;) {
+    i = saltarBlancos(script, i, lexico);
+    if (i >= script.length) return;
+    if (script.startsWith(delimitador, i)) {
+      i += delimitador.length;
+      continue;
+    }
+    const primera = coincidir(PRIMERA, script, i)?.toUpperCase() ?? '';
+    if (primera === 'DELIMITER') {
+      // Es una orden del cliente de MySQL: ocupa su línea y no termina en punto y coma.
+      DELIMITADOR.lastIndex = i + primera.length;
+      const orden = DELIMITADOR.exec(script);
+      delimitador = orden?.[1] ?? delimitador;
+      i = orden ? DELIMITADOR.lastIndex : i + primera.length;
+      continue;
+    }
+    // Con otro delimitador viene el cuerpo de una rutina, que tiene sus propios puntos y comas.
+    let tope = script.length;
+    if (delimitador !== ';') {
+      const fin = script.indexOf(delimitador, i);
+      if (fin >= 0) tope = fin;
+    }
+    const guardar = interesa(primera);
+    const piezas: Pieza[] = [];
+    while (i < tope) {
+      const pieza = leerPieza(script, i, lexico, guardar);
+      if (delimitador === ';' && pieza.valor === ';' && pieza.clase === 'signo') break;
+      if (guardar) piezas.push(pieza);
+      i = saltarBlancos(script, pieza.hasta, lexico);
+    }
+    if (tope < script.length) i = Math.max(i, tope);
+    if (piezas.length) yield piezas;
+  }
+}

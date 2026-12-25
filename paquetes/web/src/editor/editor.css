@@ -457,6 +457,13 @@ kbd {
   font-weight: 500;
 }
 
+.comienzo-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
 .comienzo-ejemplos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
@@ -614,12 +621,61 @@ kbd {
   flex: none;
 }
 
-.solo-ver .react-flow__handle {
-  visibility: hidden;
-}
-
 .vista-previa :is(.area, .relacion) {
   cursor: inherit;
+}
+
+.importar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+.importar textarea {
+  height: 13rem;
+  font-family: var(--codigo);
+  font-size: 0.85rem;
+  white-space: pre;
+  resize: vertical;
+}
+
+.importar .importar-archivo {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.importar .importar-archivo > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.importar .importar-modo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.importar-avisos {
+  display: grid;
+  gap: 0.45rem;
+  max-height: 11rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  list-style: none;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.importar-avisos small {
+  color: var(--tenue);
 }
 
 /* --- Lo que aparece junto a lo elegido --- */
@@ -1146,7 +1202,7 @@ kbd {
 .campos-columnas,
 .campo-fila {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem 1.4rem 2.1rem 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 7.7rem 1.4rem 2.1rem 1.5rem;
   gap: 0.35rem;
   align-items: center;
 }
@@ -1164,6 +1220,10 @@ kbd {
 .campo-fila :is(input[type="text"], select) {
   font-family: var(--codigo);
   font-size: 0.89rem;
+}
+
+.campos .campo-fila select {
+  padding-inline: 0.4rem 1.2rem;
 }
 
 .campo-fila :is(input[type="text"], select):not(:hover, :focus-visible) {

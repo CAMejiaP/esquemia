@@ -10,7 +10,7 @@ import {
 } from './operaciones.ts';
 import { SIN_LIMITES } from './tipos-mongo.ts';
 
-/** Cambios propios de MongoDB. Los demás están en `operaciones.ts` y sirven para los dos motores. */
+/** Cambios propios de MongoDB. Los demás están en `operaciones.ts` y sirven para todos los motores. */
 
 /** MongoDB distingue mayúsculas en todos los nombres. */
 const exacto = (nombre: string) => nombre;
@@ -143,7 +143,7 @@ const referencia = (origen: string, campo: string, destino: string, clave: strin
   origen,
   destino,
   pares: [{ origen: campo, destino: clave }],
-  // MongoDB no hace nada por su cuenta al borrar: estos datos solo cuentan en MySQL.
+  // MongoDB no hace nada por su cuenta al borrar: estos datos solo cuentan en los motores SQL.
   alBorrar: 'NO ACTION',
   alActualizar: 'NO ACTION',
 });

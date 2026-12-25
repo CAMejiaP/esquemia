@@ -4,7 +4,7 @@ Gracias por ayudar. Se agradecen los reportes de errores, las ideas y los cambio
 
 ## Reportar un error o proponer algo
 
-Abre un [issue](https://github.com/CAMejiaP/esquemia/issues). Para un error, cuenta qué hiciste, qué esperabas y qué pasó, con tu versión de Esquemia y tu navegador. Si falla un script generado, incluye el script y el mensaje de MySQL o MongoDB.
+Abre un [issue](https://github.com/CAMejiaP/esquemia/issues). Para un error, cuenta qué hiciste, qué esperabas y qué pasó, con tu versión de Esquemia y tu navegador. Si falla un script generado, incluye el script y el mensaje de MySQL, PostgreSQL o MongoDB.
 
 Los problemas de seguridad se reportan en privado: lee [SECURITY.md](SECURITY.md).
 
@@ -42,11 +42,21 @@ npm run test:e2e    # la primera vez: npx playwright install chromium
 
 ```bash
 docker run -d -p 3306:3306 -e MYSQL_ALLOW_EMPTY_PASSWORD=yes mysql:8.4
+docker run -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:19
 docker run -d -p 27017:27017 mongo:8.0
-MYSQL_URLS=mysql://root@127.0.0.1:3306 MONGO_URLS=mongodb://127.0.0.1:27017 npm test
+MYSQL_URLS=mysql://root@127.0.0.1:3306 \
+  POSTGRES_URLS=postgres://postgres@127.0.0.1:5432/postgres \
+  MONGO_URLS=mongodb://127.0.0.1:27017 npm test
 ```
 
-Las pruebas automáticas usan MySQL 8.4 y 9.7 y MongoDB 8.0 y 9.0.
+- Si cambias la entrada con el directorio, pruébala con un Active Directory (Samba) y un OpenLDAP reales:
+
+```bash
+docker compose -f paquetes/servidor/test/directorios/compose.yaml up -d --build --wait
+AD_URL=ldaps://localhost:3636 AD_URL_STARTTLS=ldap://localhost:3389 OPENLDAP_URL=ldap://localhost:3390 npm test
+```
+
+Las pruebas automáticas usan MySQL 8.4 y 9.7, PostgreSQL 15 y 19 y MongoDB 8.0 y 9.0.
 
 ## Publicar una versión
 
