@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Esquemia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Design MySQL, PostgreSQL and MongoDB databases in a diagram and download the script that creates them. Open source and self-hosted.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en">
+<meta property="og:title" content="Esquemia: MySQL, PostgreSQL and MongoDB databases in a diagram">
+<meta property="og:description" content="Draw your database and download the script that creates it. Open source and self-hosted.">
+<meta property="og:url" content="https://camejiap.github.io/esquemia/en/">
+<meta property="og:image" content="https://camejiap.github.io/esquemia/pagina/en/compartir.png">
+<meta property="og:image:alt" content="Diagram of a store in the Esquemia editor">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://camejiap.github.io/esquemia/en/">
+<link rel="alternate" hreflang="es" href="https://camejiap.github.io/esquemia/">
+<link rel="alternate" hreflang="en" href="https://camejiap.github.io/esquemia/en/">
+<link rel="icon" href="../pagina/icono.svg" type="image/svg+xml">
+<link rel="preload" href="../pagina/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../pagina/pagina.css">
+</head>
+<body>
+<div class="franja portada">
+  <header>
+    <a class="marca" href="./"><img src="../pagina/icono.svg" alt="" width="36" height="36">Esquemia</a>
+    <a class="guia" href="#instalar">Install</a>
+    <a class="codigo" href="https://github.com/CAMejiaP/esquemia">GitHub</a>
+    <a href="#donar">Donate</a>
+    <a class="idioma" href="../" lang="es" hreflang="es" data-idioma="es">Español</a>
+  </header>
+  <main>
+    <div class="lema">
+      <h1>Draw your database, in MySQL, PostgreSQL or MongoDB</h1>
+      <div>
+        <p>Create tables or collections, drag to connect them and download the script that creates them. Esquemia is open source and runs on your own server.</p>
+        <div class="botones">
+          <a class="boton lleno" href="#instalar">Install</a>
+          <a class="boton" href="https://github.com/CAMejiaP/esquemia">View the code</a>
+        </div>
+      </div>
+    </div>
+    <div class="muestra">
+      <input type="radio" name="motor" id="ver-mysql" checked>
+      <input type="radio" name="motor" id="ver-postgresql">
+      <input type="radio" name="motor" id="ver-mongodb">
+      <div class="motores">
+        <div>
+          <label for="ver-mysql">MySQL</label>
+          <label for="ver-postgresql">PostgreSQL</label>
+          <label for="ver-mongodb">MongoDB</label>
+        </div>
+        <span>The same store in each engine</span>
+      </div>
+      <figure class="mysql">
+        <picture>
+          <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../pagina/en/mysql-oscuro-movil.webp" width="1000" height="1060">
+          <source media="(max-width: 560px)" srcset="../pagina/en/mysql-claro-movil.webp" width="1000" height="1060">
+          <source media="(prefers-color-scheme: dark)" srcset="../pagina/en/mysql-oscuro.webp">
+          <img src="../pagina/en/mysql-claro.webp" width="2720" height="1700" alt="Esquemia editor with six MySQL tables connected by one-to-many and many-to-many relationships">
+        </picture>
+        <figcaption>When you connect two tables, the foreign key, its type and its index are created for you.</figcaption>
+      </figure>
+      <figure class="postgresql">
+        <picture>
+          <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../pagina/en/postgresql-oscuro-movil.webp" width="1000" height="1060">
+          <source media="(max-width: 560px)" srcset="../pagina/en/postgresql-claro-movil.webp" width="1000" height="1060">
+          <source media="(prefers-color-scheme: dark)" srcset="../pagina/en/postgresql-oscuro.webp">
+          <img src="../pagina/en/postgresql-claro.webp" width="2720" height="1700" loading="lazy" alt="Esquemia editor with the same six tables in PostgreSQL, with its own types">
+        </picture>
+        <figcaption>With what makes PostgreSQL different: <code>jsonb</code>, arrays, enums, and GIN, GiST and partial indexes.</figcaption>
+      </figure>
+      <figure class="mongodb">
+        <picture>
+          <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="../pagina/en/mongodb-oscuro-movil.webp" width="1000" height="1060">
+          <source media="(max-width: 560px)" srcset="../pagina/en/mongodb-claro-movil.webp" width="1000" height="1060">
+          <source media="(prefers-color-scheme: dark)" srcset="../pagina/en/mongodb-oscuro.webp">
+          <img src="../pagina/en/mongodb-claro.webp" width="2720" height="1700" loading="lazy" alt="Esquemia editor with four MongoDB collections, with nested fields and references between them">
+        </picture>
+        <figcaption>When you connect two collections, you choose between storing the <code>_id</code> of one in the other or embedding the whole document.</figcaption>
+      </figure>
+    </div>
+  </main>
+</div>
+
+<section class="franja">
+  <h2>Each engine is designed its own way</h2>
+  <p class="entrada"><span>You choose the engine when you create the diagram, and Esquemia offers what that engine has. This is how the products of a purchase look in MySQL and in MongoDB. In PostgreSQL they also go in a join table, with its own types.</span></p>
+  <div class="lados">
+    <article>
+      <h3>MySQL: a join table</h3>
+      <p>Keys, UNSIGNED, auto-increment, default values, CHECK and indexes.</p>
+      <pre><code>CREATE TABLE <mark>`purchase_item`</mark> (
+  `purchase_id` INT UNSIGNED NOT NULL,
+  `product_id` INT UNSIGNED NOT NULL,
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `unit_price` DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`purchase_id`, `product_id`),
+  KEY `ix_purchase_item_product_id` (`product_id`),
+  CHECK (quantity &gt; 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 …</code></pre>
+    </article>
+    <article>
+      <h3>MongoDB: an array inside the purchase</h3>
+      <p>Nested fields, arrays, validation and indexes.</p>
+      <pre><code><mark>items</mark>: {
+  bsonType: "array",
+  minItems: 1,
+  items: {
+    bsonType: "object",
+    required: ["product_id", "name", "quantity", "price"],
+    properties: {
+      product_id: { bsonType: "objectId" },
+      name: { bsonType: "string", minLength: 1, … },
+      quantity: { bsonType: "int", minimum: 1 },
+      price: { bsonType: "decimal", … }</code></pre>
+    </article>
+  </div>
+</section>
+
+<section class="franja funciones">
+  <h2>From the first sketch to the script</h2>
+  <dl>
+    <div><dt>Start from a template</dt><dd>Online store, blog or appointments. You can also start from a blank canvas.</dd></div>
+    <div><dt>Bring what you already have</dt><dd>Paste or open a MySQL or PostgreSQL script and its tables and relationships are drawn.</dd></div>
+    <div><dt>Design together</dt><dd>Share a project to view or edit. Everyone’s changes and cursors show up instantly.</dd></div>
+    <div><dt>Organize by area</dt><dd>Group tables by topic and move them together. One button arranges the whole diagram.</dd></div>
+    <div><dt>Fix it before you run it</dt><dd>The problem list takes you to whatever would make the script fail.</dd></div>
+    <div><dt>Tested scripts</dt><dd>Every change to Esquemia is tested on real MySQL 8.4 and 9.7, PostgreSQL 15 and 19, and MongoDB 8.0 and 9.0.</dd></div>
+    <div><dt>Go back</dt><dd>The history keeps versions of the diagram, and you can name them.</dd></div>
+    <div><dt>Download it as an image</dt><dd>As PNG or SVG, for your documentation.</dd></div>
+    <div><dt>Your data, on your server</dt><dd>With its own accounts or those in Active Directory and OpenLDAP. Everything stays in your installation.</dd></div>
+  </dl>
+</section>
+
+<section class="franja" id="instalar">
+  <div class="instalar">
+    <div>
+      <h2>Install it with Docker</h2>
+      <p class="entrada"><span>You need Git and Docker with Docker Compose. You do not need MySQL, PostgreSQL or MongoDB.</span></p>
+      <p>When it finishes, open <code>http://localhost:3000</code> on that same machine and create your account. The first one is the admin.</p>
+      <p><a href="https://github.com/CAMejiaP/esquemia/blob/main/docs/installation.md">Installation guide</a>: HTTPS, access from other machines and backups.</p>
+    </div>
+    <div class="terminal">
+      <pre><code id="comandos">git clone https://github.com/CAMejiaP/esquemia
+cd esquemia
+docker compose up -d</code></pre>
+      <button type="button" id="copiar" hidden>Copy commands</button>
+    </div>
+  </div>
+</section>
+
+<section class="franja donar" id="donar">
+  <h2>Is Esquemia useful to you?</h2>
+  <p class="entrada"><span>It is free. If you want to support its development, you can donate on Ko-fi. Reporting a bug or recommending it also helps.</span></p>
+  <div class="botones">
+    <a class="boton lleno" href="https://ko-fi.com/esquemia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15.4 3 8.9A4.9 4.9 0 0 1 12 6a4.9 4.9 0 0 1 9 2.9C21 15.4 12 21 12 21z"/></svg>Donate on Ko-fi</a>
+    <a class="boton" href="https://github.com/CAMejiaP/esquemia/issues">Report a bug</a>
+  </div>
+</section>
+
+<footer>
+  <span>Esquemia is released under the <a href="https://github.com/CAMejiaP/esquemia/blob/main/LICENSE">AGPL-3.0</a> license</span>
+  <a href="https://github.com/CAMejiaP/esquemia/releases">Releases</a>
+  <a href="https://github.com/CAMejiaP/esquemia/blob/main/CONTRIBUTING.en.md">Contribute</a>
+  <a href="https://github.com/CAMejiaP/esquemia/blob/main/SECURITY.md">Security</a>
+</footer>
+<script>
+{
+  const boton = document.getElementById('copiar');
+  // Sin HTTPS el navegador no deja copiar, y el botón no se muestra.
+  boton.hidden = !navigator.clipboard;
+  boton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('comandos').textContent);
+      boton.textContent = 'Copied';
+    } catch {
+      boton.textContent = 'Could not copy';
+    }
+    setTimeout(() => {
+      boton.textContent = 'Copy commands';
+    }, 2000);
+  });
+}
+for (const enlace of document.querySelectorAll('[data-idioma]')) {
+  enlace.addEventListener('click', () => {
+    try {
+      localStorage.setItem('esquemia-idioma', enlace.dataset.idioma);
+    } catch {
+      // Sin almacenamiento, basta con abrir la otra página.
+    }
+  });
+}
+</script>
+</body>
+</html>

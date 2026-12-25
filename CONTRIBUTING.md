@@ -1,5 +1,7 @@
 # Colaborar con Esquemia
 
+**Español** · [English](CONTRIBUTING.en.md)
+
 Gracias por ayudar. Se agradecen los reportes de errores, las ideas y los cambios de código.
 
 ## Reportar un error o proponer algo
@@ -35,7 +37,9 @@ npm test
 npm run test:e2e    # la primera vez: npx playwright install chromium
 ```
 
-- El código, los textos y los mensajes están en español.
+- El código y sus comentarios están en español.
+- Los textos que ve la gente se escriben en español con `tr('…')` y su traducción se agrega en `paquetes/nucleo/src/en`. Si falta, `npm run tipos` lo dice. `tr` se llama al mostrar el texto, no al cargar el módulo, porque el idioma puede cambiar.
+- La página, la guía, el README y este documento existen en los dos idiomas: cambia ambos. Si no escribes uno de los dos, dilo en el pull request.
 - Todo cambio de comportamiento lleva su prueba.
 - Si cambias la base de Esquemia, agrega un archivo nuevo en `paquetes/servidor/migraciones`. No edites los que ya existen.
 - Si cambias un generador, ejecuta los scripts en bases reales, que es la única forma de saber que funcionan. Indica una o varias separadas por comas. Cada prueba crea su propia base y la borra:

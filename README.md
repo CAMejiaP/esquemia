@@ -1,5 +1,7 @@
 # Esquemia
 
+**Español** · [English](README.en.md)
+
 Herramienta web autoalojada y de código abierto para diseñar bases de datos en un diagrama y exportar el script que las crea, para MySQL, PostgreSQL o MongoDB.
 
 [Página de Esquemia](https://camejiap.github.io/esquemia/) · [Instalar](#instalar) · [Donar](https://ko-fi.com/esquemia)
@@ -14,6 +16,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean. Pueden trabajar a la vez en el mismo diagrama, con los cambios y los cursores de cada quien a la vista.
 - **Tuya:** cuentas propias o de Active Directory y OpenLDAP, varios proyectos y todos los datos en tu servidor.
+- **En español y en inglés:** usa el idioma de tu navegador, y se cambia al pie de la página.
 
 ## Instalar
 
