@@ -56,8 +56,17 @@ const ETIQUETAS = {
 
 export function Lienzo({ children }: { children: ReactNode }) {
   const editor = useEditor();
-  const { motor, contenido, aplicar, seleccion, seleccionar, crearTablaEn, editar, avisar } =
-    editor;
+  const {
+    motor,
+    contenido,
+    soloVer,
+    aplicar,
+    seleccion,
+    seleccionar,
+    crearTablaEn,
+    editar,
+    avisar,
+  } = editor;
   const { screenToFlowPosition } = useReactFlow();
   // Mientras se arrastra, la posición vive aquí; al soltar pasa al diagrama como un solo cambio.
   const [arrastre, setArrastre] = useState<Record<string, Punto>>({});
@@ -277,7 +286,7 @@ export function Lienzo({ children }: { children: ReactNode }) {
       onEdgesChange={alCambiarAristas}
       onConnectStart={() => setConectando(true)}
       onConnectEnd={alConectar}
-      className={conectando ? 'conectando' : undefined}
+      className={soloVer ? 'solo-ver' : conectando ? 'conectando' : undefined}
       onNodeDoubleClick={(_, nodo) => {
         if (nodo.type !== 'area') editar(nodo.id);
       }}
@@ -290,6 +299,8 @@ export function Lienzo({ children }: { children: ReactNode }) {
       }}
       connectionMode={ConnectionMode.Loose}
       zoomOnDoubleClick={false}
+      nodesDraggable={!soloVer}
+      nodesConnectable={!soloVer}
       // Si no, las líneas de la tabla elegida pasan por encima de las demás.
       elevateNodesOnSelect={false}
       deleteKeyCode={null}

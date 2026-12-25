@@ -69,8 +69,85 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   // Borrar la cuenta la deja fuera.
   await ana.getByRole('link', { name: 'Luis' }).click();
   await ana.getByRole('button', { name: 'Borrar mi cuenta' }).click();
-  await ana.getByLabel('Tu contraseña').last().fill('otra clave larga');
+  await ana.getByRole('dialog').getByLabel('Tu contraseña').fill('otra clave larga');
   await ana.getByRole('dialog').getByRole('button', { name: 'Borrar mi cuenta' }).click();
   await expect(ana.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  await otro.close();
+});
+
+test('compartir un proyecto para verlo o para editarlo', async ({ page, browser }) => {
+  await registrar(page, 'Dora', 'dora@x.com');
+  const otro = await browser.newContext();
+  const beto = await otro.newPage();
+  await registrar(beto, 'Beto', 'beto@x.com');
+
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Escuela');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByLabel('Nombre').fill('Notas');
+  await page.getByRole('radio', { name: 'Tienda' }).check();
+  await page.getByRole('button', { name: 'Crear diagrama' }).click();
+  await page.getByRole('link', { name: 'Escuela', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Compartir' }).click();
+  const dialogo = page.getByRole('dialog');
+  await dialogo.getByLabel('Correo de su cuenta').fill('nadie@x.com');
+  await dialogo.getByRole('button', { name: 'Compartir', exact: true }).click();
+  await expect(dialogo.getByLabel('Correo de su cuenta')).toHaveAccessibleDescription(/Nadie/);
+  await dialogo.getByLabel('Correo de su cuenta').fill('beto@x.com');
+  await dialogo.getByLabel('Qué puede hacer', { exact: true }).selectOption('lector');
+  await dialogo.getByRole('button', { name: 'Compartir', exact: true }).click();
+  await expect(dialogo.getByLabel('Qué puede hacer Beto')).toHaveValue('lector');
+
+  // Lector: recorre el diagrama y ve el script, sin nada con qué cambiarlo.
+  await beto.reload();
+  await expect(beto.getByText('De Dora')).toBeVisible();
+  await beto.getByRole('link', { name: 'Escuela' }).click();
+  await expect(beto.getByText('Solo puedes verlo')).toBeVisible();
+  await expect(beto.getByRole('button', { name: 'Nuevo diagrama' })).toHaveCount(0);
+  await expect(beto.getByRole('button', { name: 'Renombrar Notas' })).toHaveCount(0);
+  await beto.getByRole('link', { name: 'Notas' }).click();
+  await expect(beto.getByText('Solo lectura')).toBeVisible();
+  await expect(beto.getByRole('button', { name: 'Nueva tabla' })).toHaveCount(0);
+  const producto = beto.getByRole('group', { name: 'Tabla producto', exact: true });
+  await producto.click({ position: { x: 60, y: 12 } });
+  const panel = beto.getByRole('complementary', { name: 'Estructura' });
+  await expect(panel.getByLabel('Tabla', { exact: true })).toHaveValue('producto');
+  await expect(panel.getByLabel('Tabla', { exact: true })).not.toBeEditable();
+  await expect(panel.getByRole('button', { name: 'Agregar campo' })).toHaveCount(0);
+  await panel
+    .getByRole('button', { name: /^Atributos de/ })
+    .first()
+    .click();
+  await expect(panel.getByRole('checkbox', { name: 'Único' })).toBeDisabled();
+  await beto.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
+  await producto.click({ position: { x: 60, y: 12 } });
+  await producto.focus();
+  await beto.keyboard.press('Delete');
+  await expect(producto).toBeVisible();
+  await beto.getByRole('button', { name: 'Script' }).click();
+  await expect(beto.locator('pre').last()).toContainText('CREATE TABLE');
+
+  // Editor: ya puede cambiarlo.
+  await dialogo.getByLabel('Qué puede hacer Beto').selectOption('editor');
+  await expect(dialogo.getByLabel('Qué puede hacer Beto')).toHaveValue('editor');
+  await beto.reload();
+  await beto.getByRole('button', { name: 'Nueva tabla' }).click();
+  await expect(beto.getByRole('status')).toHaveText('Guardado');
+  await beto.getByRole('link', { name: 'Escuela', exact: true }).click();
+  await expect(beto.getByRole('button', { name: 'Borrar Notas' })).toHaveCount(0);
+
+  // Dora borra su cuenta y le deja el proyecto.
+  await dialogo.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('link', { name: 'Dora' }).click();
+  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await expect(dialogo.getByLabel('Escuela')).toContainText('Beto (beto@x.com)');
+  await dialogo.getByLabel('Tu contraseña').fill(CLAVE);
+  await dialogo.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  await beto.reload();
+  await expect(beto.getByRole('button', { name: 'Compartir' })).toBeVisible();
+  await expect(beto.getByRole('link', { name: 'Notas' })).toBeVisible();
   await otro.close();
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { correo } from './cuenta.ts';
 import type { ContenidoDiagrama } from './diagrama.ts';
 import type { Miniatura } from './miniatura.ts';
 import { MOTORES, type Motor } from './motor.ts';
@@ -26,6 +27,22 @@ export const datosDiagrama = z.object({
 /** El motor no está aquí a propósito: no se puede cambiar. */
 export const cambioDiagrama = z.object({ nombre: nombre('diagrama') });
 
+/** Lo que puede hacer en un proyecto alguien con quien se comparte. */
+export const ROLES_MIEMBRO = ['editor', 'lector'] as const;
+export type RolMiembro = (typeof ROLES_MIEMBRO)[number];
+export type RolProyecto = RolMiembro | 'dueno';
+
+const rolMiembro = z.enum(ROLES_MIEMBRO, 'Elige si puede editar o solo ver.');
+export const invitacion = z.object({ correo, rol: rolMiembro });
+export const cambioMiembro = z.object({ rol: rolMiembro });
+
+export interface Miembro {
+  id: number;
+  nombre: string;
+  correo: string;
+  rol: RolMiembro;
+}
+
 export interface ResumenDiagrama {
   id: number;
   nombre: string;
@@ -41,6 +58,12 @@ export interface ResumenProyecto {
   nombre: string;
   descripcion: string;
   fechaModificacion: string;
+  /** El de quien pregunta. */
+  rol: RolProyecto;
+  /** Nombre de la cuenta dueña. */
+  dueno: string;
+  /** Con cuántas cuentas más se comparte. */
+  miembros: number;
   /** Del último que cambió al más antiguo. */
   diagramas: Pick<ResumenDiagrama, 'id' | 'nombre' | 'motor'>[];
 }
@@ -49,11 +72,19 @@ export interface Proyecto extends Omit<ResumenProyecto, 'diagramas'> {
   diagramas: ResumenDiagrama[];
 }
 
+/** Proyecto que otras personas perderían si se borra la cuenta dueña. */
+export interface ProyectoCompartido {
+  id: number;
+  nombre: string;
+  miembros: Miembro[];
+}
+
 export interface Diagrama {
   id: number;
   nombre: string;
   motor: Motor;
   proyecto: { id: number; nombre: string };
+  rol: RolProyecto;
   revision: number;
   contenido: ContenidoDiagrama;
 }

@@ -156,7 +156,7 @@ interface PropsCampo {
 
 function EditorCampo(props: PropsCampo) {
   const { coleccion: t, campo, sigueA, abierto } = props;
-  const { aplicar } = useEditor();
+  const { aplicar, soloVer } = useEditor();
   const m = campo.mongo ?? SIN_LIMITES;
   const nombre = campo.nombre || 'campo sin nombre';
   const cambiar = (datos: Partial<Campo>) => (c: Parameters<typeof cambiarCampo>[0]) =>
@@ -199,7 +199,7 @@ function EditorCampo(props: PropsCampo) {
         <select
           aria-label={`Tipo de ${nombre}`}
           value={campo.tipo}
-          disabled={sigueA !== undefined}
+          disabled={soloVer || sigueA !== undefined}
           title={sigueA ? `Sigue a ${sigueA}` : tipo?.descripcion}
           onChange={(e) => aplicar(cambiar({ tipo: e.target.value }))}
         >
@@ -214,7 +214,7 @@ function EditorCampo(props: PropsCampo) {
           aria-label={`${nombre}: lista`}
           title="Guarda una lista de valores"
           checked={m.lista}
-          disabled={campo.pk}
+          disabled={soloVer || campo.pk}
           onChange={(e) => aplicar(limitar({ lista: e.target.checked }))}
         />
         <input
@@ -222,7 +222,7 @@ function EditorCampo(props: PropsCampo) {
           aria-label={`${nombre}: obligatorio`}
           title="Todo documento debe tenerlo"
           checked={!campo.nulo}
-          disabled={campo.pk}
+          disabled={soloVer || campo.pk}
           onChange={(e) => aplicar(cambiar({ nulo: !e.target.checked }))}
         />
         <button

@@ -76,7 +76,7 @@ async function copiar(texto: string, elemento: HTMLElement | null) {
 }
 
 function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
-  const { motor, contenido, aplicar } = useEditor();
+  const { motor, contenido, soloVer, aplicar } = useEditor();
   const { extension, tipo } = ARCHIVO[motor];
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
   const script = useMemo(() => generarScript(motor, diferido), [motor, diferido]);
@@ -161,6 +161,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
               <strong>Al comparar textos</strong>
               <select
                 value={base.intercalacion}
+                disabled={soloVer}
                 onChange={(e) => {
                   const intercalacion = e.target.value as Intercalacion;
                   aplicar((c) => cambiarBase(c, { intercalacion }));
@@ -201,7 +202,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
 }
 
 function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
-  const { contenido, aplicar, ir } = useEditor();
+  const { contenido, soloVer, aplicar, ir } = useEditor();
 
   const llevar = (p: Problema) =>
     ir({
@@ -238,7 +239,7 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
                     Ir
                   </button>
                 )}
-                {p.arreglo && (
+                {p.arreglo && !soloVer && (
                   <button
                     type="button"
                     className="boton"

@@ -199,7 +199,7 @@ test('dos pestañas con el mismo diagrama no se pisan', async ({ page, context }
   await crearTabla(page, 'segunda', 400, 50);
   await guardado(page);
   await otra.getByRole('button', { name: 'Nueva tabla' }).click();
-  await expect(otra.getByRole('alert')).toContainText('cambió en otra pestaña');
+  await expect(otra.getByRole('alert')).toContainText('cambió en otro lugar');
   await otra.getByRole('button', { name: 'Abrir la otra versión' }).click();
   await expect(nodo(otra, 'segunda')).toBeVisible();
   await expect(nodo(otra, 'tabla')).toHaveCount(0);

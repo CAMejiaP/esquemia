@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Motor } from '@esquemia/nucleo';
+import type { Motor, RolMiembro } from '@esquemia/nucleo';
 import Database from 'better-sqlite3';
 import { type Generated, Kysely, SqliteDialect } from 'kysely';
 import { migrar } from './migraciones.ts';
@@ -42,6 +42,12 @@ export interface Tablas {
     descripcion: string | null;
     fecha_creacion: string;
     fecha_modificacion: string;
+  };
+  miembro: {
+    proyecto_id: number;
+    usuario_id: number;
+    rol: RolMiembro;
+    fecha_creacion: string;
   };
   diagrama: {
     id: Generated<number>;

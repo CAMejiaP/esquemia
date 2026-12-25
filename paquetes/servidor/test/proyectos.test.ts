@@ -105,6 +105,7 @@ test('guardar un diagrama no pisa los cambios de otra pestaña', async () => {
     id,
     ...nuevo,
     proyecto: { id: proyecto.id, nombre: 'Tienda' },
+    rol: 'dueno',
     revision: 1,
     contenido: diagramaVacio(),
   });

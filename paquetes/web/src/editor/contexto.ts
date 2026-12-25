@@ -15,6 +15,8 @@ export const NADA: Seleccion = { nodos: [], relacion: null };
 export interface Editor {
   motor: Motor;
   contenido: ContenidoDiagrama;
+  /** Quien es lector recorre y exporta el diagrama: `aplicar` no hace nada. */
+  soloVer: boolean;
   aplicar: (cambio: Cambio, fusion?: string | null) => void;
   terminarFusion: () => void;
   seleccion: Seleccion;

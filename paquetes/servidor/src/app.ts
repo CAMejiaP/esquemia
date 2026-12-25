@@ -8,6 +8,7 @@ import type { Enviar } from './correo.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { rutasAdministracion } from './rutas/administracion.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
+import { rutasMiembros } from './rutas/miembros.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
 import { Sesiones } from './sesiones.ts';
 
@@ -116,6 +117,7 @@ export function crearApp({ base, enviar = null, urlPublica = null, fastify = {} 
   rutasCuentas(app, contexto);
   rutasAdministracion(app, contexto);
   rutasProyectos(app, contexto);
+  rutasMiembros(app, contexto);
 
   const hayWeb = existsSync(WEB);
   if (hayWeb) app.register(estaticos, { root: WEB });

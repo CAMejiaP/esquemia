@@ -4,6 +4,7 @@ import {
   cambioCorreo,
   type EstadoSesion,
   entrada,
+  type ProyectoCompartido,
   perfil,
   registro,
   restablecer,
@@ -13,6 +14,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { leerAjustes } from '../ajustes.ts';
 import type { Contexto } from '../app.ts';
+import type { Base } from '../base.ts';
 import { ErrorApi, leer } from '../errores.ts';
 import {
   contrasenaCorrecta,
@@ -348,9 +350,38 @@ export function rutasCuentas(
     return { porConfirmar: true };
   });
 
+  /** Proyectos suyos que también usan otras personas. */
+  const compartidosDe = async (
+    conexion: Base,
+    usuarioId: number,
+  ): Promise<ProyectoCompartido[]> => {
+    const filas = await conexion
+      .selectFrom('proyecto')
+      .innerJoin('miembro', 'miembro.proyecto_id', 'proyecto.id')
+      .innerJoin('usuario', 'usuario.id', 'miembro.usuario_id')
+      .select(['proyecto.id as proyecto_id', 'proyecto.nombre as proyecto_nombre'])
+      .select(['usuario.id', 'usuario.nombre', 'usuario.correo', 'miembro.rol'])
+      .where('proyecto.usuario_id', '=', usuarioId)
+      .orderBy('proyecto.nombre')
+      // Primero quienes ya editan: son la mejor opción para quedarse con el proyecto.
+      .orderBy('miembro.rol')
+      .orderBy('miembro.fecha_creacion')
+      .execute();
+    return [...Map.groupBy(filas, (f) => f.proyecto_id)].map(([id, grupo]) => ({
+      id,
+      nombre: grupo[0]?.proyecto_nombre ?? '',
+      miembros: grupo.map((f) => ({ id: f.id, nombre: f.nombre, correo: f.correo, rol: f.rol })),
+    }));
+  };
+
+  app.get('/api/cuenta/compartidos', async (peticion) => {
+    const usuario = await sesiones.exigir(peticion);
+    return compartidosDe(base, usuario.id);
+  });
+
   app.post('/api/cuenta/borrar', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const { contrasena } = leer(borradoCuenta, peticion.body);
+    const { contrasena, proyectos } = leer(borradoCuenta, peticion.body);
     await exigirContrasena(usuario.id, contrasena, 'contrasena');
     await base.transaction().execute(async (tx) => {
       const otras = await tx
@@ -363,6 +394,24 @@ export function rutasCuentas(
           409,
           'Eres la única cuenta administradora. Nombra a otra antes de borrarla.',
         );
+      }
+      for (const { id, nombre, miembros } of await compartidosDe(tx, usuario.id)) {
+        const decision = proyectos.find((p) => p.id === id);
+        const { pasarA } = decision ?? {};
+        // Pudo compartirse, o cambiar de miembros, con la pantalla de borrar ya abierta.
+        if (!decision || (pasarA && !miembros.some((m) => m.id === pasarA))) {
+          throw new ErrorApi(
+            409,
+            `Vuelve a elegir qué pasa con «${nombre}»: cambió con quién se comparte.`,
+          );
+        }
+        if (!pasarA) continue;
+        await tx.updateTable('proyecto').set({ usuario_id: pasarA }).where('id', '=', id).execute();
+        await tx
+          .deleteFrom('miembro')
+          .where('proyecto_id', '=', id)
+          .where('usuario_id', '=', pasarA)
+          .execute();
       }
       await tx.deleteFrom('usuario').where('id', '=', usuario.id).execute();
     });

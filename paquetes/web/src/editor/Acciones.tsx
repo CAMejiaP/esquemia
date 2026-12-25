@@ -16,11 +16,11 @@ import { TarjetaRelacion } from './TarjetaRelacion.tsx';
 
 /** Barra junto a lo que está elegido en el lienzo. */
 export function Acciones() {
-  const { contenido, seleccion, conPanel } = useEditor();
+  const { contenido, seleccion, conPanel, soloVer } = useEditor();
   const relacion = contenido.relaciones.find((r) => r.id === seleccion.relacion);
   if (relacion) return <TarjetaRelacion key={relacion.id} relacion={relacion} />;
   const [id, ...mas] = seleccion.nodos;
-  if (!id) return null;
+  if (!id || soloVer) return null;
   if (mas.length) return <BarraVarios ids={seleccion.nodos} />;
   const tabla = buscarTabla(contenido, id);
   // Con el panel a la vista, la tabla ya está abierta ahí.

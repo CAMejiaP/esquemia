@@ -1,11 +1,13 @@
-import { CONTRASENA_MINIMA } from '@esquemia/nucleo';
+import { CONTRASENA_MINIMA, type ProyectoCompartido } from '@esquemia/nucleo';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
+import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { guardarTema, leerTema, type Tema } from '../tema.ts';
+import { useDatos } from '../useDatos.ts';
 
 const TEMAS = [
   { id: 'sistema', nombre: 'Automático', Icono: Monitor },
@@ -157,25 +159,66 @@ export function Perfil() {
 
       <Seccion
         titulo="Borrar la cuenta"
-        detalle="Se borran tu cuenta, tus proyectos y tus diagramas."
+        detalle="Se borran tu cuenta, tus proyectos y tus diagramas. Lo que compartes se lo puedes dejar a otra persona."
       >
         <button type="button" className="boton boton-peligro" onClick={() => setBorrando(true)}>
           Borrar mi cuenta
         </button>
       </Seccion>
 
-      {borrando && (
-        <Dialogo titulo="¿Borrar tu cuenta?" cerrar={() => setBorrando(false)}>
+      {borrando && <BorrarCuenta cerrar={() => setBorrando(false)} />}
+    </>
+  );
+}
+
+function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
+  const { actualizar } = useSesion();
+  const { datos, error, recargar } = useDatos<ProyectoCompartido[]>('/cuenta/compartidos');
+  if (!datos && !error) return null;
+  return (
+    <Dialogo titulo="¿Borrar tu cuenta?" cerrar={cerrar}>
+      {error ? (
+        <ErrorCarga error={error} reintentar={recargar} />
+      ) : (
+        <>
           <p>No se puede deshacer. Escribe tu contraseña para continuar.</p>
           <Formulario
             boton="Borrar mi cuenta"
             peligro
-            cancelar={() => setBorrando(false)}
-            enviar={async (campos) => {
-              await pedir('POST', '/cuenta/borrar', campos);
+            cancelar={cerrar}
+            enviar={async ({ contrasena, ...elegidos }) => {
+              const proyectos = Object.entries(elegidos).map(([id, a]) => ({
+                id: Number(id),
+                pasarA: a ? Number(a) : null,
+              }));
+              try {
+                await pedir('POST', '/cuenta/borrar', { contrasena, proyectos });
+              } catch (e) {
+                // Pudo cambiar con quién se comparte algún proyecto.
+                await recargar();
+                throw e;
+              }
               await actualizar();
             }}
           >
+            {!!datos?.length && (
+              <fieldset className="heredar">
+                <legend>¿Quién se queda con lo que compartes?</legend>
+                {datos.map((p) => (
+                  <label key={p.id} className="campo">
+                    <span>{p.nombre}</span>
+                    <select name={`${p.id}`}>
+                      {p.miembros.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nombre} ({m.correo})
+                        </option>
+                      ))}
+                      <option value="">Nadie: borrarlo</option>
+                    </select>
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <Campo
               name="contrasena"
               etiqueta="Tu contraseña"
@@ -184,8 +227,8 @@ export function Perfil() {
               autoFocus
             />
           </Formulario>
-        </Dialogo>
+        </>
       )}
-    </>
+    </Dialogo>
   );
 }
