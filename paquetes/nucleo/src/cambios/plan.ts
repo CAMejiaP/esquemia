@@ -37,12 +37,21 @@ export interface Poner {
 
 export interface PlanTabla {
   cambio: CambioTabla;
+  /** Los campos que cambian en su sitio. */
+  cambian: CambioCampo[];
+  /**
+   * Los que el motor no convierte: se pasan a un campo nuevo, y el anterior se queda con otro
+   * nombre hasta que la persona lo borre.
+   */
+  copian: CambioCampo[];
   quitar: Quitar[];
   poner: Poner[];
 }
 
 export interface Reglas {
   nombrar: Nombrar;
+  /** Si hay que decir también en qué esquema está una tabla. */
+  nombrarTabla?: Nombrar;
   /** Largo máximo de un nombre. */
   maximo?: number;
   medir?(nombre: string): number;
@@ -52,6 +61,10 @@ export interface Reglas {
   estorba(p: Pieza, tocados: Map<string, CambioCampo>): boolean;
   /** El nombre que le habría puesto el motor, si en el script no tenía. */
   adivinar?(p: Pieza, t: Tabla): string | null;
+  /** El script puede buscar en la base cómo se llama algo que no tenía nombre. */
+  busca?(p: Pieza): boolean;
+  /** Si el motor no puede cambiar este campo sin perder lo que guarda. */
+  copia?(c: CambioCampo): boolean;
   largo(campo: string): string;
 }
 
@@ -102,8 +115,19 @@ export class Plan {
     this.tablas = cmp.comunes.map((cambio) => this.#planear(cambio));
     this.#planearForaneas();
     this.#apartar(cmp.borradas, this.despues.tablas, []);
-    for (const { antes, despues, quitados } of cmp.comunes) {
+    for (const { copian, cambio } of this.tablas) {
+      const { antes, despues, quitados } = cambio;
       this.#apartar(quitados, despues.campos, antes.campos);
+      for (const { antes: c, despues: nuevo } of copian) {
+        const nombre = this.nombreNuevo(c.nombre, 'antes');
+        this.apartados.set(c.id, nombre);
+        this.advertir(
+          tr(
+            '{campo} cambia a un tipo al que la base no lo puede pasar directamente: el script copia sus valores a un campo nuevo, y deja el anterior como {nombre} hasta que lo borres.',
+            { campo: `${antes.nombre}.${nuevo.nombre}`, nombre },
+          ),
+        );
+      }
     }
   }
 
@@ -124,11 +148,21 @@ export class Plan {
   nombreDe = (x: { id: string; nombre: string }) => this.apartados.get(x.id) ?? x.nombre;
 
   /** Los nombres que cambian en una tabla, en un orden en que nunca coinciden dos. */
-  renombresCampos = ({ campos, quitados }: CambioTabla) =>
+  renombresCampos = (p: PlanTabla) =>
     this.renombres([
-      ...quitados.map((c) => ({ de: c.nombre, a: this.nombreDe(c) })).filter((x) => x.de !== x.a),
-      ...campos.filter((c) => c.nombre).map((c) => ({ de: c.antes.nombre, a: c.despues.nombre })),
+      ...this.sobrantes(p)
+        .map((c) => ({ de: c.nombre, a: this.nombreDe(c) }))
+        .filter((x) => x.de !== x.a),
+      ...p.cambian
+        .filter((c) => c.nombre)
+        .map((c) => ({ de: c.antes.nombre, a: c.despues.nombre })),
     ]);
+
+  /** Los campos que la persona puede borrar cuando el script termine. */
+  sobrantes = ({ cambio, copian }: PlanTabla) => [
+    ...cambio.quitados,
+    ...copian.map((c) => c.antes),
+  ];
 
   renombresTablas = () =>
     this.renombres([
@@ -167,7 +201,7 @@ export class Plan {
     const t = this.tablaAntes(pieza.tabla);
     if (!nombres.length) {
       const nombre = (t && this.#reglas.adivinar?.(pieza, t)) || pieza.nombre;
-      if (!nombre) {
+      if (!nombre && !this.#reglas.busca?.(pieza)) {
         this.advertir(
           tr(
             'No se sabe cómo se llama en la base {que} de {tabla}. Lee la base real para que el script lo pueda cambiar.',
@@ -208,7 +242,12 @@ export class Plan {
       ...cambio,
       renombrar: cambio.renombrar.filter((r) => !estorbadas.has(r.pieza)),
     };
-    return { cambio: nuevo, quitar, poner };
+    const copia = (c: CambioCampo) =>
+      !this.cmp.foto.reales.calculados.includes(c.antes.id) && !!this.#reglas.copia?.(c);
+    const [copian = [], cambian = []] = [true, false].map((si) =>
+      cambio.campos.filter((c) => copia(c) === si),
+    );
+    return { cambio: nuevo, cambian, copian, quitar, poner };
   }
 
   /** Una clave foránea se quita también si cambia algo de los campos que une o de la clave que usa. */
@@ -265,16 +304,25 @@ export class Plan {
         if (pieza.clase === 'fk') this.foraneasPoner.push({ pieza, nombre: '', vuelve: false });
       }
     }
+    const conCascada = (c: ContenidoDiagrama, p: Pieza) => {
+      const r = c.relaciones.find((x) => x.id === p.elemento.id);
+      return !!r && [r.alBorrar, r.alActualizar].some((x) => x !== 'NO ACTION');
+    };
+    // SQL Server no admite que un cambio llegue a la misma tabla por dos caminos.
+    const otrosCaminos =
+      this.motor === 'sqlserver' &&
+      this.foraneasPoner.some((x) => conCascada(this.despues, x.pieza));
     // Una tabla que ya no está en el diagrama sigue en la base, y su relación puede estorbar.
     for (const t of this.cmp.borradas) {
       const { hay } = piezasReales(piezasDe(this.motor, this.antes, t), this.cmp.foto.reales);
       for (const p of hay) {
-        if (p.clase !== 'fk' || !estorba(p)) continue;
+        if (p.clase !== 'fk') continue;
+        if (!estorba(p) && !(otrosCaminos && conCascada(this.antes, p))) continue;
         this.foraneasQuitar.push(...this.#quitar(p));
         const r = this.antes.relaciones.find((x) => x.id === p.elemento.id);
         this.advertir(
           tr(
-            'Se quita la relación de {tabla} hacia {destino}, porque cambia el campo al que apunta. {tabla} ya no está en el diagrama, y no se vuelve a poner.',
+            'Se quita la relación de {tabla} hacia {destino}, porque estorba para hacer otro cambio. {tabla} ya no está en el diagrama, y no se vuelve a poner.',
             { tabla: t.nombre, destino: this.tablaAntes(r?.destino ?? '')?.nombre },
           ),
         );
@@ -288,7 +336,8 @@ export class Plan {
   /** `FOREIGN KEY (…) REFERENCES …` de una que se pone, y su nombre. */
   foranea({ pieza, nombre }: Poner) {
     const r = this.relacion(pieza);
-    const partes = r && foraneaSql(this.despues, r, this.#reglas.nombrar);
+    const partes =
+      r && foraneaSql(this.despues, r, this.#reglas.nombrar, this.#reglas.nombrarTabla);
     if (!r || !partes) return null;
     return {
       ...partes,
@@ -322,9 +371,9 @@ export class Plan {
 
   /** Avisa de lo que puede fallar o perderse según las filas que haya. Las consultas usan los nombres de antes. */
   revisar() {
-    const { nombrar, largo } = this.#reglas;
+    const { nombrar, largo, nombrarTabla = nombrar } = this.#reglas;
     const contar = (t: Tabla, donde: string) =>
-      `SELECT COUNT(*) FROM ${nombrar(t.nombre)} WHERE ${donde};`;
+      `SELECT COUNT(*) FROM ${nombrarTabla(t.nombre)} WHERE ${donde};`;
     for (const { cambio, poner } of this.tablas) {
       const { antes, despues, agregados, campos } = cambio;
       const viejos = new Set(antes.campos.map((c) => c.id));
@@ -341,7 +390,7 @@ export class Plan {
                   '{campo} es obligatorio y no tiene valor por defecto: el script falla si {tabla} ya tiene filas. Ponle un valor por defecto, o déjalo opcional y llénalo antes.',
                   { campo: lugar(c), tabla: antes.nombre },
                 ),
-            `SELECT COUNT(*) FROM ${nombrar(antes.nombre)};`,
+            `SELECT COUNT(*) FROM ${nombrarTabla(antes.nombre)};`,
           );
         }
       }
@@ -370,7 +419,7 @@ export class Plan {
               campos: nuevos,
             }),
             existen
-              ? `SELECT ${nombres.join(', ')}, COUNT(*) FROM ${nombrar(antes.nombre)} WHERE ${llenos} GROUP BY ${nombres.join(', ')} HAVING COUNT(*) > 1;`
+              ? `SELECT ${nombres.join(', ')}, COUNT(*) FROM ${nombrarTabla(antes.nombre)} WHERE ${llenos} GROUP BY ${nombres.join(', ')} HAVING COUNT(*) > 1;`
               : undefined,
           );
         } else if (pieza.clase === 'check') {
@@ -410,7 +459,7 @@ export class Plan {
           { tabla: origen.nombre, destino: this.tablaDespues(r.destino)?.nombre },
         ),
         completos && destino
-          ? `SELECT COUNT(*) FROM ${nombrar(origen.nombre)} a WHERE ${pares.map((p) => `${a(p.propio)} IS NOT NULL`).join(' AND ')} AND NOT EXISTS (SELECT 1 FROM ${nombrar(destino.nombre)} b WHERE ${pares.map((p) => `${b(p.ajeno)} = ${a(p.propio)}`).join(' AND ')});`
+          ? `SELECT COUNT(*) FROM ${nombrarTabla(origen.nombre)} a WHERE ${pares.map((p) => `${a(p.propio)} IS NOT NULL`).join(' AND ')} AND NOT EXISTS (SELECT 1 FROM ${nombrarTabla(destino.nombre)} b WHERE ${pares.map((p) => `${b(p.ajeno)} = ${a(p.propio)}`).join(' AND ')});`
           : undefined,
       );
     }
@@ -468,19 +517,17 @@ export class Plan {
           );
         }
       }
-      for (const id of [antes.id, ...antes.indices.map((i) => i.id)]) {
-        const detalle = reales.detalles[id];
-        const cambia =
-          id !== antes.id &&
-          this.tablas.some((p) => p.quitar.some((q) => q.pieza.elemento.id === id));
-        if (detalle && cambia) {
-          this.advertir(
-            tr('El índice {indice} vuelve sin {detalle}, que Esquemia no guarda.', {
-              indice: antes.indices.find((i) => i.id === id)?.nombre,
-              detalle,
-            }),
-          );
-        }
+    }
+    for (const { quitar, poner } of this.tablas) {
+      for (const { pieza, nombre } of quitar) {
+        const detalle = reales.detalles[detalleDe(pieza)];
+        if (!detalle || !poner.some((p) => p.pieza.elemento.id === pieza.elemento.id)) continue;
+        this.advertir(
+          tr('El índice {indice} vuelve sin {detalle}, que Esquemia no guarda.', {
+            indice: nombre,
+            detalle,
+          }),
+        );
       }
     }
     const quitaONombra = this.tablas.some(
@@ -553,6 +600,9 @@ const yaEstaba = ({ quitar }: CambioTabla, nueva: Pieza) => {
 
 /** Un único que solo mira algunas filas deja repetir las demás. */
 const conDonde = (p: Pieza) => p.clase === 'unico' && JSON.parse(p.firma)[3] !== '';
+
+/** Dónde está en `reales.detalles` lo que un índice tiene de más. */
+export const detalleDe = (p: Pieza) => (p.elemento.clase === 'indice' ? p.elemento.id : p.llave);
 
 /** Cada línea detrás de `--`, para que ningún nombre raro se ejecute. */
 export const comentar = (texto: string) =>

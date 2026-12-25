@@ -12,3 +12,7 @@ probarCambios('mariadb', direccionesDe('MARIADB_URLS'), {
     'INET6',
   ]),
 });
+
+probarCambios('mariadb', direccionesDe('MARIADB_URLS'), cambiosDe('mariadb'), {
+  desdeScript: true,
+});

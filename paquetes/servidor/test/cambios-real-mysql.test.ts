@@ -7,3 +7,5 @@ probarCambios('mysql', direccionesDe('MYSQL_URLS'), {
   ...cambiosDe('mysql'),
   ...cadena({ ...VALIDOS, ...Object.fromEntries(plantillasDe('mysql')) }),
 });
+
+probarCambios('mysql', direccionesDe('MYSQL_URLS'), cambiosDe('mysql'), { desdeScript: true });

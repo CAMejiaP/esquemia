@@ -81,8 +81,8 @@ export const baseReal = {
   condición: 'condition',
   'No se sabe cómo se llama en la base {que} de {tabla}. Lee la base real para que el script lo pueda cambiar.':
     'The database name of {que} in {tabla} is unknown. Read the real database so the script can change it.',
-  'Se quita la relación de {tabla} hacia {destino}, porque cambia el campo al que apunta. {tabla} ya no está en el diagrama, y no se vuelve a poner.':
-    'The relationship from {tabla} to {destino} is removed, because the field it points to changes. {tabla} is no longer in the diagram, so it is not added back.',
+  'Se quita la relación de {tabla} hacia {destino}, porque estorba para hacer otro cambio. {tabla} ya no está en el diagrama, y no se vuelve a poner.':
+    'The relationship from {tabla} to {destino} is removed, because it gets in the way of another change. {tabla} is no longer in the diagram, so it is not added back.',
   '{campo} es obligatorio y no tiene valor por defecto: las filas que ya existen quedarán con 0, un texto vacío o algo parecido.':
     '{campo} is required and has no default value: existing rows will get 0, an empty text or something similar.',
   '{campo} es obligatorio y no tiene valor por defecto: el script falla si {tabla} ya tiene filas. Ponle un valor por defecto, o déjalo opcional y llénalo antes.':
@@ -103,6 +103,10 @@ export const baseReal = {
     '{campo} is computed by the database. The script does not change it: do it by hand.',
   '{campo} lo calcula la base a partir de otros campos. Si usa alguno de los que cambian, el script puede fallar.':
     '{campo} is computed by the database from other fields. If it uses one of those that change, the script may fail.',
+  '{campo} cambia a un tipo al que la base no lo puede pasar directamente: el script copia sus valores a un campo nuevo, y deja el anterior como {nombre} hasta que lo borres.':
+    '{campo} changes to a type the database cannot convert it to directly: the script copies its values to a new field, and keeps the old one as {nombre} until you delete it.',
+  '{campo} empieza a numerarse solo, y {motor} no lo permite en un campo que ya existe: el script no lo cambia.':
+    '{campo} becomes auto-increment, and {motor} does not allow that on an existing field: the script does not change it.',
   'El índice {indice} vuelve sin {detalle}, que Esquemia no guarda.':
     'The index {indice} comes back without {detalle}, which Esquemia does not keep.',
   'La base tiene vistas, funciones o triggers que Esquemia no dibuja ({nombres}). Revisa si usan algo de lo que cambia.':

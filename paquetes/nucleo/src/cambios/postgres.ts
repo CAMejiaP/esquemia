@@ -175,12 +175,12 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
       ...plan
         .renombresTablas()
         .map((x) => `ALTER TABLE ${nombrePostgres(x.de)} RENAME TO ${nombrePostgres(x.a)};`),
-      ...plan.tablas.flatMap(({ cambio }) => [
+      ...plan.tablas.flatMap((p) => [
         ...plan
-          .renombresCampos(cambio)
+          .renombresCampos(p)
           .map(
             (x) =>
-              `${enTabla(cambio.despues)} RENAME COLUMN ${nombrePostgres(x.de)} TO ${nombrePostgres(x.a)};`,
+              `${enTabla(p.cambio.despues)} RENAME COLUMN ${nombrePostgres(x.de)} TO ${nombrePostgres(x.a)};`,
           ),
       ]),
       ...plan

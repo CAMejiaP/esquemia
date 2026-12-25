@@ -672,19 +672,23 @@ class Importador implements Mesa {
     this.reales.tipos[actual.id] = escrito.slice(0, 4000);
     delete this.reales.colaciones[actual.id];
     delete this.reales.detalles[actual.id];
-    // El nombre que le pone cada motor a la clave de un campo único.
-    const automatico = this.c.motor === 'postgresql' ? `${t.nombre}_${nombre}_key` : nombre;
+    const automatico = this.nombreAutomatico(t, [actual.id], true);
     if (actual.unico) {
       // Como índice hasta el final, para que el script pueda borrarlo por su nombre.
       actual.unico = false;
       this.agregarIndice(t, automatico, [actual.id], true, undefined, true);
     }
 
-    this.atributos(l, t, actual, automatico);
+    this.atributos(l, t, actual);
   }
 
   /** Lo que sigue al tipo de un campo. */
-  private atributos(l: Lector, t: Tabla, actual: Campo, automatico = actual.nombre) {
+  private atributos(
+    l: Lector,
+    t: Tabla,
+    actual: Campo,
+    automatico = this.nombreAutomatico(t, [actual.id], true),
+  ) {
     const { posicion } = l;
     const avisar = (mensaje: string) =>
       this.avisar(`${t.nombre}.${actual.nombre}: ${mensaje}.`, posicion);
@@ -939,6 +943,15 @@ class Importador implements Mesa {
     return this.dialecto.expresion?.(texto) ?? texto;
   }
 
+  /** El que le pone el motor a un índice sin nombre, o vacío si lo inventa cada vez. */
+  private nombreAutomatico(t: Tabla, campos: string[], restriccion: boolean): string {
+    const nombres = campos.map((id) => t.campos.find((c) => c.id === id)?.nombre ?? '');
+    if (this.c.motor === 'postgresql') {
+      return [t.nombre, ...nombres, restriccion ? 'key' : 'idx'].join('_');
+    }
+    return /^(mysql|mariadb)$/.test(this.c.motor ?? '') ? (nombres[0] ?? '') : '';
+  }
+
   private agregarIndice(
     t: Tabla,
     nombre: string,
@@ -1121,7 +1134,10 @@ class Importador implements Mesa {
         const llave = campo ? `uq:${campo.id}` : relacion ? `ix:${relacion}` : `in:${i.id}`;
         const { nombres, restricciones, detalles } = this.reales;
         // Si hay dos iguales, `nombrar` les pone llaves distintas.
-        this.nombrar(llave, nuevo.nombre || i.nombre);
+        this.nombrar(
+          llave,
+          nuevo.nombre || this.nombreAutomatico(t, i.campos, i.unico && !!nuevo.restriccion),
+        );
         if (nuevo.restriccion) {
           for (const [k, nombre] of Object.entries(nombres)) {
             if (k.split('#')[0] === llave && nombre === nuevo.nombre) restricciones.push(k);

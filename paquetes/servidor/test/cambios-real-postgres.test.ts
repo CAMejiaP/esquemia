@@ -106,3 +106,5 @@ probarCambiosDesde('postgresql', direcciones, {
     cambiando({ 'x.n': { nombre: 'm' }, 'x.d': { nombre: 'doble' } }),
   ],
 });
+
+probarCambios('postgresql', direcciones, cambiosDe('postgresql'), { desdeScript: true });
