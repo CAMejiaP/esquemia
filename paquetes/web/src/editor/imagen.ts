@@ -160,18 +160,14 @@ function dibujarNota(n: Nota): string {
   return `<g transform="translate(${n.x} ${n.y})"><rect width="${n.ancho}" height="${n.alto}" rx="4" fill="#fff"/><rect width="${n.ancho}" height="${n.alto}" rx="4" fill="${COLOR[n.color]}" fill-opacity=".16" stroke="${COLOR[n.color]}"/>${textos.join('')}</g>`;
 }
 
-/** `entero` es el diagrama del que sale una parte, que decide de qué clase es cada relación. */
-export function dibujarSvg(
-  c: ContenidoDiagrama,
-  entero = c,
-): { svg: string; ancho: number; alto: number } {
+export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; alto: number } {
   const { areas = [], notas = [] } = c;
   const tablas = new Map(c.tablas.map((t) => [t.id, t]));
-  const foraneas = clavesForaneas(entero);
+  const foraneas = clavesForaneas(c);
   const vista = envolver([...cajasDe(c), ...areas], MARGEN);
 
   const esMongo = c.tablas.some((t) => t.campos.some((x) => x.mongo));
-  const puentes = tablasPuente(entero);
+  const puentes = tablasPuente(c);
   const relaciones = c.relaciones.flatMap((r) => {
     const origen = tablas.get(r.origen);
     const destino = tablas.get(r.destino);

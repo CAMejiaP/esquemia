@@ -8,8 +8,8 @@ import {
   porDescribir,
   tr,
 } from '@esquemia/nucleo';
-import { FileText, FileType } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { EN_DEMO } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { fechaDeHoy } from '../fecha.ts';
@@ -41,18 +41,8 @@ export function DialogoDocumentar({ nombre, cerrar }: { nombre: string; cerrar: 
   const [conCodigo, setConCodigo] = useState(true);
   const [conNotas, setConNotas] = useState(false);
   const [conMarca, setConMarca] = useState(true);
-  const [creando, setCreando] = useState(false);
-  const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
-  const curso = useRef<AbortController | null>(null);
-  useEffect(() => () => curso.current?.abort(), []);
 
-  const guardar = async (formato: 'pdf' | 'md') => {
-    const control = new AbortController();
-    curso.current = control;
-    setError('');
-    setAviso('');
-    setCreando(true);
+  const guardar = () => {
     const documentacion = documentar(motor, contenido, {
       titulo: nombre,
       conCodigo,
@@ -60,42 +50,15 @@ export function DialogoDocumentar({ nombre, cerrar }: { nombre: string; cerrar: 
       sinAprobar: !!sinAprobar,
     });
     const firma = [EN_DEMO ? null : usuario?.nombre, fechaDeHoy()].filter(Boolean).join(' · ');
-    try {
-      if (formato === 'md') {
-        const texto = documentacionMarkdown(documentacion, {
-          motor,
-          contenido,
-          conDiagrama,
-          firma,
-          conMarca,
-        });
-        descargar(new Blob([texto], { type: 'text/markdown' }), nombre, 'md');
-        cerrar();
-        return;
-      }
-      const { crearPdf, dibujosDe, papelDe } = await import('../documentar/pdf.ts');
-      const papel = papelDe(navigator.languages);
-      const dibujos =
-        conDiagrama && contenido.tablas.length ? dibujosDe(contenido, conNotas, papel) : [];
-      const { pdf, faltan } = await crearPdf(
-        { documentacion, motor, dibujos, firma, conMarca, papel },
-        control.signal,
-      );
-      descargar(pdf, nombre, 'pdf');
-      if (!faltan.length) return cerrar();
-      setAviso(
-        tr(
-          'El PDF se descargó, pero no puede mostrar estos caracteres: {letras}. En Markdown sí salen.',
-          { letras: faltan.slice(0, 20).join(' ') },
-        ),
-      );
-    } catch (e) {
-      if (control.signal.aborted) return;
-      console.error(e);
-      setError(tr('No se pudo crear el PDF. Prueba con Markdown.'));
-    } finally {
-      setCreando(false);
-    }
+    const texto = documentacionMarkdown(documentacion, {
+      motor,
+      contenido,
+      conDiagrama,
+      firma,
+      conMarca,
+    });
+    descargar(new Blob([texto], { type: 'text/markdown' }), nombre, 'md');
+    cerrar();
   };
 
   const casilla = (etiqueta: string, valor: boolean, cambiar: (x: boolean) => void) => (
@@ -134,26 +97,13 @@ export function DialogoDocumentar({ nombre, cerrar }: { nombre: string; cerrar: 
             setConMarca,
           )}
         </fieldset>
-        <div className="opciones-imagen documentar-formatos">
-          <button type="button" disabled={creando} onClick={() => guardar('pdf')}>
-            <FileText />
-            <strong>PDF</strong>
-            <small>{tr('Para entregar o imprimir')}</small>
+        <div className="acciones">
+          <button type="button" className="boton boton-principal" onClick={guardar}>
+            <Download />
+            {tr('Descargar Markdown')}
           </button>
-          <button type="button" disabled={creando} onClick={() => guardar('md')}>
-            <FileType />
-            <strong>Markdown</strong>
-            <small>{tr('Para GitHub, GitLab o una wiki')}</small>
-          </button>
+          <span className="nota">{tr('Para GitHub, GitLab o una wiki')}</span>
         </div>
-        <p role="status" className="nota">
-          {creando ? tr('Creando el documento…') : aviso}
-        </p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
       </div>
     </Dialogo>
   );

@@ -128,7 +128,9 @@ export function documentacionMarkdown(
       `## ${tr('Diagrama')}`,
       mermaid
         ? bloque('mermaid', mermaid)
-        : tr('El diagrama es demasiado grande para Markdown. Está en el PDF.'),
+        : tr(
+            'El diagrama es demasiado grande para Markdown. Descárgalo como imagen desde Esquemia.',
+          ),
     );
   }
   for (const grupo of d.grupos) {
