@@ -25,6 +25,8 @@ const CABECERAS = {
   // Los estilos en línea los usan React Flow y los colores de las tablas.
   'content-security-policy': [
     "default-src 'self'",
+    // PostgreSQL y SQLite corren en el navegador para probar: son WebAssembly, no JavaScript suelto.
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
@@ -163,7 +165,7 @@ export function crearApp({
   rutasConexiones(app, contexto);
 
   const hayWeb = existsSync(WEB);
-  if (hayWeb) app.register(estaticos, { root: WEB });
+  if (hayWeb) app.register(estaticos, { root: WEB, preCompressed: true });
 
   app.setNotFoundHandler((peticion, respuesta) => {
     // Las rutas de la interfaz las resuelve el navegador, así que reciben index.html.

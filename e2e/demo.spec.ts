@@ -220,3 +220,32 @@ test('la demo conserva lo que se guardó con la versión anterior', async ({ pag
   await expect(page.getByRole('link', { name: 'De antes' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toHaveCount(0);
 });
+
+test('la demo prueba un trigger de PostgreSQL y uno de SQLite', async ({ page }) => {
+  test.setTimeout(90_000);
+  const casos = {
+    PostgreSQL: `CREATE FUNCTION subir() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.precio := 99;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER al_crear BEFORE INSERT ON producto FOR EACH ROW EXECUTE FUNCTION subir();`,
+    SQLite: `CREATE TRIGGER al_crear AFTER INSERT ON producto BEGIN
+  UPDATE producto SET precio = 99 WHERE id = NEW.id;
+END;`,
+  };
+  for (const [motor, sql] of Object.entries(casos)) {
+    await page.goto(DEMO);
+    await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
+    await page.getByRole('link', { name: `Tienda en ${motor}` }).click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Script SQL' }).fill(sql);
+    await page.getByRole('dialog').getByRole('button', { name: 'Importar', exact: true }).click();
+    await page.getByRole('button', { name: 'al_crear', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Probar' }).click();
+    const panel = page.getByRole('region', { name: 'Probar' });
+    await panel.getByRole('button', { name: 'Ejecutar' }).click();
+    await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
+    await expect(panel.locator('[data-marca="nueva"]')).toContainText('99');
+  }
+});

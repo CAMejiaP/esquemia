@@ -11,7 +11,7 @@ import { expresionCanonica, numeroCanonico, type OpcionesExpresion } from './exp
 
 /** Cómo escribe cada motor un campo, y cuándo dos escritos distintos quieren decir lo mismo. */
 
-const DEFECTOS: Record<MotorSql, (c: Campo) => Defecto> = {
+export const DEFECTOS: Record<MotorSql, (c: Campo) => Defecto> = {
   mysql: defectoSql,
   mariadb: defectoSql,
   postgresql: defectoPostgres,

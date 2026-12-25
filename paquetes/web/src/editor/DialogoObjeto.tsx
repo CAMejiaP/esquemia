@@ -12,12 +12,14 @@ import {
   textoArmado,
   tr,
 } from '@esquemia/nucleo';
-import { CircleAlert, Lightbulb, PencilLine, Trash2 } from 'lucide-react';
-import { lazy, Suspense, useMemo } from 'react';
+import { CircleAlert, FlaskConical, Lightbulb, PencilLine, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
+import { enNavegador } from '../probar/probar.ts';
 import { ArmarVista } from './ArmarVista.tsx';
 import { palabras, useEditor } from './contexto.ts';
 import { Texto } from './controles.tsx';
+import { Probar } from './Probar.tsx';
 import { resaltar } from './resaltar.tsx';
 
 // Pesa más que el resto del editor, y solo hace falta aquí.
@@ -35,6 +37,8 @@ export function DialogoObjeto({ objeto: o, linea, problemas, cerrar }: Props) {
   const { motor, contenido, soloVer, aplicar, terminarFusion, abrirObjeto } = useEditor();
   const clase = nombreClase(o.clase);
   const armado = o.armado;
+  const [probando, setProbando] = useState(false);
+  const errores = problemas.some((p) => p.nivel === 'error');
   const { usos, dinamico } = useMemo(() => analizar(motor, contenido, o), [motor, contenido, o]);
   const usadas = contenido.tablas.filter((t) => usos.some((u) => u.tabla === t.id));
   return (
@@ -72,6 +76,18 @@ export function DialogoObjeto({ objeto: o, linea, problemas, cerrar }: Props) {
           )}
           {!soloVer && (
             <div className="acciones">
+              {enNavegador(motor) && (
+                <button
+                  type="button"
+                  className="boton"
+                  aria-pressed={probando}
+                  title={tr('Ejecutarlo en una base de prueba, con filas de ejemplo')}
+                  onClick={() => setProbando(!probando)}
+                >
+                  <FlaskConical />
+                  {tr('Probar')}
+                </button>
+              )}
               {armado && (
                 <button
                   type="button"
@@ -137,35 +153,40 @@ export function DialogoObjeto({ objeto: o, linea, problemas, cerrar }: Props) {
               )}
           </p>
         )}
-        {armado ? (
-          <div className="objeto-armado">
-            <ArmarVista vista={o} armado={armado} />
-            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: así se puede desplazar con el teclado. */}
-            <pre tabIndex={0}>
-              <code>
-                {resaltar(
-                  motor === 'mongodb'
-                    ? textoArmado(motor, contenido, armado)
-                    : sqlDe(motor, contenido, o),
-                  motor,
-                )}
-              </code>
-            </pre>
-          </div>
-        ) : (
-          <Suspense fallback={<p className="nota">{tr('Cargando…')}</p>}>
-            <EditorCodigo
-              motor={motor}
-              tablas={contenido.tablas}
-              etiqueta={tr('Código')}
-              valor={o.sql}
-              linea={linea}
-              soloVer={soloVer}
-              cambiar={(sql) => aplicar((c) => escribirObjeto(motor, c, o.id, sql), `${o.id}:sql`)}
-              alSalir={terminarFusion}
-            />
-          </Suspense>
-        )}
+        <div className="objeto-cuerpo" data-probando={probando || undefined}>
+          {armado ? (
+            <div className="objeto-armado">
+              <ArmarVista vista={o} armado={armado} />
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: así se puede desplazar con el teclado. */}
+              <pre tabIndex={0}>
+                <code>
+                  {resaltar(
+                    motor === 'mongodb'
+                      ? textoArmado(motor, contenido, armado)
+                      : sqlDe(motor, contenido, o),
+                    motor,
+                  )}
+                </code>
+              </pre>
+            </div>
+          ) : (
+            <Suspense fallback={<p className="nota">{tr('Cargando…')}</p>}>
+              <EditorCodigo
+                motor={motor}
+                tablas={contenido.tablas}
+                etiqueta={tr('Código')}
+                valor={o.sql}
+                linea={linea}
+                soloVer={soloVer}
+                cambiar={(sql) =>
+                  aplicar((c) => escribirObjeto(motor, c, o.id, sql), `${o.id}:sql`)
+                }
+                alSalir={terminarFusion}
+              />
+            </Suspense>
+          )}
+          {probando && !soloVer && <Probar objeto={o} errores={errores} />}
+        </div>
       </div>
     </Dialogo>
   );

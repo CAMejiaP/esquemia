@@ -1,0 +1,47 @@
+/** Probar una vista, una función, un procedimiento o un trigger. */
+export const pruebas = {
+  'La fila {n} de {tabla} no se puso: {campo} {mensaje}.':
+    'Row {n} of {tabla} was not added: {campo} {mensaje}.',
+  'La fila {n} de {tabla} no se puso: {mensaje}': 'Row {n} of {tabla} was not added: {mensaje}',
+  '{nombre} no se pudo crear: {mensaje}': '{nombre} could not be created: {mensaje}',
+  'El motor tardó demasiado en cargar. Inténtalo otra vez.':
+    'The engine took too long to load. Try again.',
+  'No se pudo cargar el motor. {mensaje}': 'The engine could not be loaded. {mensaje}',
+  'Se cortó a los {n} segundos: puede tener un ciclo que nunca termina.':
+    'It was stopped after {n} seconds: it may have a loop that never ends.',
+  Probar: 'Try it',
+  'Ejecutarlo en una base de prueba, con filas de ejemplo':
+    'Run it on a test database, with sample rows',
+  'Qué se ejecuta': 'What runs',
+  Ejecutar: 'Run',
+  Detener: 'Stop',
+  'Ctrl+Enter': 'Ctrl+Enter',
+  'Primero corrige los errores de arriba': 'Fix the errors above first',
+  'Volver a la sugerida': 'Back to the suggested one',
+  'Probando…': 'Trying it…',
+  'Datos de ejemplo': 'Sample data',
+  'Se prueba en una base vacía de {motor} que se crea en tu navegador y se borra al terminar, con filas inventadas. Nunca toca tu base real.':
+    'It runs on an empty {motor} database created in your browser and deleted when it finishes, with made-up rows. It never touches your real database.',
+  '1 fila': '1 row',
+  '{n} filas': '{n} rows',
+  '{campo} de la fila {n}': '{campo} of row {n}',
+  automático: 'automatic',
+  'Quitar la fila {n}': 'Remove row {n}',
+  'Agregar fila': 'Add row',
+  'Volver a las inventadas': 'Back to the made-up ones',
+  'No se pudieron crear las tablas': 'The tables could not be created',
+  'No se pudo crear': 'It could not be created',
+  'Falló al ejecutarlo': 'It failed when run',
+  'línea {n}': 'line {n}',
+  'Ir a la línea': 'Go to the line',
+  'Funcionó, en {n} ms.': 'It worked, in {n} ms.',
+  Mensajes: 'Messages',
+  'Lo que devolvió': 'What it returned',
+  'Las primeras {n} de {total} filas.': 'The first {n} of {total} rows.',
+  'Lo que cambió en': 'What changed in',
+  'No devolvió filas ni cambió ninguna.': 'It returned no rows and changed none.',
+  Quitar: 'Remove',
+  nueva: 'new',
+  cambiada: 'changed',
+  borrada: 'deleted',
+} as const;

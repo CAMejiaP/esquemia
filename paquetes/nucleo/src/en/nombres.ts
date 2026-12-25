@@ -2,6 +2,7 @@
 export const NOMBRES = new Map(
   Object.entries({
     tabla: 'new_table',
+    ejemplo: 'example',
     coleccion: 'collection',
     campo: 'field',
     texto: 'body',

@@ -211,6 +211,24 @@ const armado = z.object({
   donde: z.string().max(2000),
 });
 
+/** Cómo se prueba un objeto en una base de usar y tirar. */
+const prueba = z.object({
+  /** Las filas de ejemplo que la persona cambió. Las demás tablas llevan las que inventa Esquemia. */
+  datos: z
+    .array(
+      z.object({
+        tabla: id,
+        /** Por el id de cada campo. Lo que falta lo pone la base, y `null` es NULL. */
+        filas: z.array(z.record(id, z.string().max(10_000).nullable())).max(50),
+        /** MongoDB: los documentos, escritos como en mongosh. */
+        documentos: z.string().max(100_000).optional(),
+      }),
+    )
+    .max(100),
+  /** Lo que se ejecuta para probarlo. */
+  llamada: z.string().max(20_000),
+});
+
 /** Lo que la base sabe hacer además de guardar: vistas, funciones, procedimientos y triggers. */
 const objeto = z.object({
   id,
@@ -222,6 +240,7 @@ const objeto = z.object({
   /** MongoDB: la colección de la que lee la vista. */
   coleccion: id.nullable().optional(),
   armado: armado.optional(),
+  prueba: prueba.optional(),
   /** Dónde se dibuja. Solo las vistas están en el lienzo. */
   x: z.number(),
   y: z.number(),
@@ -290,6 +309,7 @@ export type Nota = z.infer<typeof nota>;
 export type Relacion = z.infer<typeof relacion>;
 export type Objeto = z.infer<typeof objeto>;
 export type Armado = z.infer<typeof armado>;
+export type Prueba = z.infer<typeof prueba>;
 
 export const diagramaVacio = (motor?: Motor): ContenidoDiagrama => ({
   ...(MOTORES_GUARDADOS.some((m) => m === motor) && {

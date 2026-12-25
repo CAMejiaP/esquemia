@@ -135,3 +135,69 @@ test('en MongoDB solo hay vistas, y se escriben con sus pasos', async ({ page })
   await dialogo(page).getByRole('button', { name: 'Cerrar' }).click();
   await expect(await script(page)).toContainText('db.createView("resumen"');
 });
+
+const importar = async (page: Page, sql: string) => {
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await dialogo(page).getByLabel('Script SQL').fill(sql);
+  await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
+};
+const estructura = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
+
+test('PostgreSQL se prueba en el navegador: resultado, cambios, error y ciclo sin fin', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await abrir(page, 'probar-pg@x.com', 'PostgreSQL');
+  await importar(
+    page,
+    `CREATE PROCEDURE subir(cual bigint) LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE producto SET precio = precio * 2 WHERE id = cual;
+  RAISE NOTICE 'listo';
+END $$;`,
+  );
+  await estructura(page).getByRole('button', { name: 'subir', exact: true }).click();
+  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
+  const panel = dialogo(page).getByRole('region', { name: 'Probar' });
+  const llamada = panel.getByLabel('Qué se ejecuta');
+  await expect(llamada).toHaveValue('CALL subir(1);');
+  await panel.getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
+  await expect(panel).toContainText('listo');
+  await expect(panel.locator('[data-marca="cambiada"]')).toContainText('10.5');
+
+  // Las filas se cambian, y la prueba se guarda con el diagrama.
+  await panel.getByLabel('precio de la fila 1').fill('4');
+  await llamada.fill('CALL subir(1);\nSELECT 1/0;');
+  await llamada.press('Control+Enter');
+  await expect(panel.getByRole('alert')).toContainText('division by zero', { timeout: 30_000 });
+  await expect(panel.locator('[data-marca="cambiada"]')).toContainText('8');
+  await dialogo(page).getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.locator('.editor-estado')).toHaveText('Guardado');
+  await page.reload();
+  await estructura(page).getByRole('button', { name: 'subir', exact: true }).click();
+  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
+  await expect(llamada).toHaveValue(/1\/0/);
+
+  await llamada.fill('DO $$ BEGIN LOOP END LOOP; END $$;');
+  await panel.getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel.getByRole('alert')).toContainText('Se cortó a los 10 segundos', {
+    timeout: 45_000,
+  });
+  await panel.getByRole('button', { name: 'Volver a la sugerida' }).click();
+  await expect(llamada).toHaveValue('CALL subir(1);');
+});
+
+test('SQLite se prueba en el navegador', async ({ page }) => {
+  await abrir(page, 'probar-sqlite@x.com', 'SQLite');
+  await importar(
+    page,
+    'CREATE VIEW caros AS SELECT nombre, precio FROM producto WHERE precio > 15;',
+  );
+  await vista(page, 'caros').dblclick();
+  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
+  const panel = dialogo(page).getByRole('region', { name: 'Probar' });
+  await panel.getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
+  await expect(panel.getByRole('row')).toContainText(['nombre', 'producto 2', 'producto 3']);
+});
