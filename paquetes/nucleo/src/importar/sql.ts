@@ -24,6 +24,7 @@ import { Lector } from './lector.ts';
 import { ErrorLectura, type Lexico, sentencias } from './lexico.ts';
 import { dialectoMysql } from './mysql.ts';
 import { dialectoPostgres } from './postgres.ts';
+import { dialectoSqlite } from './sqlite.ts';
 
 /**
  * Lee los CREATE TABLE, ALTER TABLE y CREATE INDEX de un script y los convierte en un diagrama.
@@ -42,6 +43,8 @@ export interface Mesa {
 /** Lo que cambia de un motor a otro. Lo demás de SQL es común. */
 export interface Dialecto {
   lexico: Lexico;
+  /** Un índice puede llevar una condición: `WHERE activo = 1`. */
+  parciales?: boolean;
   /** Palabras con las que empieza lo que no es un campo dentro de CREATE TABLE. */
   restricciones: string[];
   /** Lo que hace una clave foránea que no dice ON DELETE ni ON UPDATE. */
@@ -60,6 +63,8 @@ export interface Dialecto {
   condicion?(expresion: string, tabla: Tabla): boolean;
   /** Cambia lo que una expresión no puede llevar en el diagrama. */
   expresion?(texto: string): string;
+  /** Lee algo propio del motor después de los campos de una tabla. */
+  opcion?(l: Lector, t: Tabla, mesa: Mesa): boolean;
   /** Lee una sentencia propia del motor. Devuelve falso si no lo es. */
   sentencia?(l: Lector, mesa: Mesa): boolean;
 }
@@ -68,6 +73,7 @@ export interface Dialecto {
 const DIALECTOS: Partial<Record<Motor, () => Dialecto>> = {
   mysql: dialectoMysql,
   mariadb: () => dialectoMysql('mariadb'),
+  sqlite: dialectoSqlite,
   postgresql: dialectoPostgres,
 };
 
@@ -118,6 +124,7 @@ const RUTINAS: Record<string, [Frase, Frase]> = {
   FUNCTION: ['función', 'funciones'],
   PARTITION: ['partición', 'particiones'],
   EVENT: ['evento', 'eventos'],
+  VIRTUAL: ['tabla virtual', 'tablas virtuales'],
   SEQUENCE: ['secuencia', 'secuencias'],
   POLICY: ['política de acceso', 'políticas de acceso'],
   RULE: ['regla', 'reglas'],
@@ -266,6 +273,7 @@ class Importador implements Mesa {
       // En PostgreSQL suelen ser las que numeran un campo, que ya se importa como autoincremento.
       if (tipo === 'SEQUENCE' && this.c.motor === 'postgresql') return;
       if (tipo) {
+        if (tipo === 'VIRTUAL') l.tomar('TABLE');
         l.tomar('IF', 'NOT', 'EXISTS');
         this.contar(tipo, l.nombreTabla());
         return;
@@ -277,7 +285,8 @@ class Importador implements Mesa {
   /** Algo que no es una tabla. Lo que el script le haga después se pasa por alto. */
   private contar(tipo: string, nombre: string) {
     this.rutinas.set(tipo, (this.rutinas.get(tipo) ?? new Set()).add(this.clave(nombre)));
-    if (tipo === 'VIEW' || tipo === PARTICION) this.omitidas.add(this.clave(nombre));
+    if (tipo === 'VIEW' || tipo === 'VIRTUAL' || tipo === PARTICION)
+      this.omitidas.add(this.clave(nombre));
   }
 
   private crearTabla(l: Lector) {
@@ -380,6 +389,7 @@ class Importador implements Mesa {
           );
         continue;
       }
+      if (t && this.dialecto.opcion?.(l, t, this)) continue;
       if (l.tomar('WITH', 'SYSTEM', 'VERSIONING')) {
         if (t) this.agrupar(tr('no se importa que guarde su historial'), t);
         continue;
@@ -682,9 +692,15 @@ class Importador implements Mesa {
       this.c.motor === 'mariadb' &&
       partes.length === 1 &&
       /^(768|3072)$/.test(partes[0]?.ver(1)?.valor ?? '');
-    const alReves = partes.some((p) => {
-      while (!p.fin) if (p.avanzar().valor.toUpperCase() === 'DESC') return true;
-      return false;
+    let alReves = false;
+    partes.forEach((p, i) => {
+      while (!p.fin) {
+        const palabra = p.avanzar().valor.toUpperCase();
+        if (palabra === 'DESC') alReves = true;
+        // SQLite también lo admite aquí: `PRIMARY KEY (id AUTOINCREMENT)`.
+        const campo = palabra === 'AUTOINCREMENT' && t.campos.find((c) => c.id === campos[i]);
+        if (campo) campo.autoincremento = true;
+      }
     });
     if (alReves) this.agrupar(tr('sus índices con DESC quedan en el orden normal'), t);
     return { campos, recortados, alTope, metodo };
@@ -727,7 +743,12 @@ class Importador implements Mesa {
     }
     const metodo = METODOS.find((m) => m === leido.metodo);
     if (this.c.motor !== 'postgresql') {
-      this.agregarIndice(t, nombre, leido.campos, especial === 'UNIQUE');
+      if (donde && !this.dialecto.parciales) {
+        this.avisar(tr('{lugar} solo mira algunas filas, y no se importa.', { lugar }), posicion);
+        return;
+      }
+      const parcial = donde ? { metodo: 'btree' as const, donde } : undefined;
+      this.agregarIndice(t, nombre, leido.campos, especial === 'UNIQUE', parcial);
       return;
     }
     const campos = t.campos.filter((c) => leido.campos.includes(c.id));

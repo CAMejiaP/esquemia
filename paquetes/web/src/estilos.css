@@ -656,6 +656,11 @@ textarea {
   background: light-dark(#edeaf9, #2d2748);
 }
 
+.motor[data-motor="sqlite"] {
+  color: light-dark(#0b5c63, #8ad6dc);
+  background: light-dark(#e0f2f4, #15383b);
+}
+
 .motor[data-motor="mongodb"] {
   color: light-dark(#2a611b, #a5da92);
   background: light-dark(#e7f3e3, #223a1c);

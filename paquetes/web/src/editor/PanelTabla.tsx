@@ -14,14 +14,11 @@ import {
   type Indice,
   indicePostgres,
   type MetodoIndice,
+  type Motor,
   moverCampo,
   type Tabla,
-  TIPOS_MARIADB,
-  TIPOS_MYSQL,
-  TIPOS_POSTGRES,
   tieneFechas,
-  tipoMysql,
-  tipoPostgres,
+  tiposDe,
   tr,
 } from '@esquemia/nucleo';
 import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, Plus, Trash2 } from 'lucide-react';
@@ -31,19 +28,23 @@ import { Casilla, Texto } from './controles.tsx';
 import { Identidad } from './Identidad.tsx';
 import { RelacionesDe } from './RelacionesDe.tsx';
 
-const TIPOS = { mysql: TIPOS_MYSQL, mariadb: TIPOS_MARIADB, postgresql: TIPOS_POSTGRES };
 const AHORA = 'CURRENT_TIMESTAMP';
 
 /** Valores por defecto que se calculan al guardar cada fila. */
-const CALCULADOS: Record<string, string[]> = {
-  DATETIME: [AHORA, `${AHORA} ON UPDATE ${AHORA}`],
-  TIMESTAMP: [AHORA, `${AHORA} ON UPDATE ${AHORA}`],
-  timestamptz: ['now()'],
-  timestamp: ['now()'],
-  date: ['CURRENT_DATE'],
-  time: ['LOCALTIME'],
-  UUID: ['UUID()'],
-  uuid: ['gen_random_uuid()'],
+const CALCULADOS: Partial<Record<Motor, Record<string, string[]>>> = {
+  mysql: {
+    DATETIME: [AHORA, `${AHORA} ON UPDATE ${AHORA}`],
+    TIMESTAMP: [AHORA, `${AHORA} ON UPDATE ${AHORA}`],
+    UUID: ['UUID()'],
+  },
+  postgresql: {
+    timestamptz: ['now()'],
+    timestamp: ['now()'],
+    date: ['CURRENT_DATE'],
+    time: ['LOCALTIME'],
+    uuid: ['gen_random_uuid()'],
+  },
+  sqlite: { DATETIME: [AHORA], DATE: ['CURRENT_DATE'], TIME: ['CURRENT_TIME'] },
 };
 
 export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
@@ -159,15 +160,13 @@ function EditorCampo(props: PropsCampo) {
   const { tablaId, campo, sigueA, abierto } = props;
   const { motor, aplicar, soloVer } = useEditor();
   const enPostgres = motor === 'postgresql';
-  const tipos = TIPOS[motor === 'mongodb' ? 'mysql' : motor];
-  const mysql = enPostgres ? undefined : tipoMysql(campo.tipo);
-  const postgres = enPostgres ? tipoPostgres(campo.tipo) : undefined;
-  const tipo = postgres ?? mysql;
+  const tipos = tiposDe(motor === 'mongodb' ? undefined : motor);
+  const tipo = tipos.find((t) => t.nombre === campo.tipo);
   const propias = campoPostgres(campo);
   const nombre = campo.nombre || tr('campo sin nombre');
   const cambiar = (datos: Partial<Campo>) => (c: Parameters<typeof cambiarCampo>[0]) =>
     cambiarCampo(c, tablaId, campo.id, datos);
-  const calculados = !propias.lista && CALCULADOS[campo.tipo];
+  const calculados = !propias.lista && (CALCULADOS[motor] ?? CALCULADOS.mysql)?.[campo.tipo];
 
   return (
     <li>
@@ -272,7 +271,7 @@ function EditorCampo(props: PropsCampo) {
               desactivada={props.unicaClave}
               cambio={(unico) => cambiar({ unico })}
             />
-            {mysql?.sinSigno && (
+            {tipo && 'sinSigno' in tipo && tipo.sinSigno && (
               <Casilla
                 etiqueta="UNSIGNED"
                 valor={campo.sinSigno}
@@ -288,7 +287,7 @@ function EditorCampo(props: PropsCampo) {
                 cambio={(autoincremento) => cambiar({ autoincremento })}
               />
             )}
-            {postgres && !campo.autoincremento && (
+            {enPostgres && tipo && !campo.autoincremento && (
               <Casilla
                 etiqueta={tr('Lista ({tipo}[])', { tipo: campo.tipo })}
                 valor={propias.lista}
@@ -296,7 +295,7 @@ function EditorCampo(props: PropsCampo) {
                 cambio={(lista) => cambiar({ postgres: { ...propias, lista } })}
               />
             )}
-            {postgres?.fecha && !propias.lista && (
+            {tipo && 'fecha' in tipo && tipo.fecha && !propias.lista && (
               <Casilla
                 etiqueta={tr('Se actualiza sola')}
                 valor={propias.actualizar}
@@ -404,7 +403,9 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
               cambio={(unico) => (c) => cambiarIndice(c, t.id, indice.id, { unico })}
             />
           )}
-          {motor === 'postgresql' && <IndicePostgres tablaId={t.id} indice={indice} />}
+          {(motor === 'postgresql' || motor === 'sqlite') && (
+            <OpcionesIndice tablaId={t.id} indice={indice} />
+          )}
           <button
             type="button"
             className="enlace"
@@ -436,27 +437,30 @@ const METODOS: Record<MetodoIndice, Frase> = {
   gist: 'GiST: rangos y puntos',
 };
 
-function IndicePostgres({ tablaId, indice }: { tablaId: string; indice: Indice }) {
-  const { aplicar, soloVer } = useEditor();
+/** Lo que un índice tiene además en PostgreSQL y en SQLite. */
+function OpcionesIndice({ tablaId, indice }: { tablaId: string; indice: Indice }) {
+  const { motor, aplicar, soloVer } = useEditor();
   const opciones = indicePostgres(indice);
   const cambiar = (datos: Partial<typeof opciones>) => (c: Parameters<typeof cambiarIndice>[0]) =>
     cambiarIndice(c, tablaId, indice.id, { postgres: { ...opciones, ...datos } });
   return (
     <>
-      <label className="campo">
-        <strong>{tr('Clase')}</strong>
-        <select
-          value={opciones.metodo}
-          disabled={soloVer}
-          onChange={(e) => aplicar(cambiar({ metodo: e.target.value as MetodoIndice }))}
-        >
-          {(Object.entries(METODOS) as [MetodoIndice, Frase][]).map(([metodo, texto]) => (
-            <option key={metodo} value={metodo}>
-              {tr(texto)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {motor === 'postgresql' && (
+        <label className="campo">
+          <strong>{tr('Clase')}</strong>
+          <select
+            value={opciones.metodo}
+            disabled={soloVer}
+            onChange={(e) => aplicar(cambiar({ metodo: e.target.value as MetodoIndice }))}
+          >
+            {(Object.entries(METODOS) as [MetodoIndice, Frase][]).map(([metodo, texto]) => (
+              <option key={metodo} value={metodo}>
+                {tr(texto)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <Texto
         etiqueta={tr('Solo las filas que cumplan (opcional)')}
         valor={opciones.donde}

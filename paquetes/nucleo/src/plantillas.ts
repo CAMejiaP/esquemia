@@ -24,6 +24,7 @@ import {
   type TipoRelacion,
 } from './operaciones.ts';
 import { PLANTILLAS_MONGO } from './plantillas-mongo.ts';
+import type { MotorSql } from './tipos.ts';
 
 export interface Plantilla {
   id: string;
@@ -93,12 +94,33 @@ const EN_POSTGRES: Record<string, Partial<Campo>> = {
   DATETIME: { tipo: 'timestamptz' },
 };
 
-const enPostgres = (datos: DatosCampo): DatosCampo => ({
-  ...datos,
-  ...EN_POSTGRES[datos.tipo ?? ''],
-  sinSigno: false,
-  ...(datos.porDefecto === 'CURRENT_TIMESTAMP' && { porDefecto: 'now()' }),
-});
+const EN_SQLITE: Record<string, Partial<Campo>> = {
+  VARCHAR: { tipo: 'TEXT', parametros: '' },
+  MEDIUMTEXT: { tipo: 'TEXT' },
+  INT: { tipo: 'INTEGER' },
+  SMALLINT: { tipo: 'INTEGER' },
+  TINYINT: { tipo: 'INTEGER' },
+  YEAR: { tipo: 'INTEGER' },
+  DECIMAL: { tipo: 'NUMERIC' },
+};
+
+const EQUIVALENTES: Partial<Record<Motor, Record<string, Partial<Campo>>>> = {
+  postgresql: EN_POSTGRES,
+  sqlite: EN_SQLITE,
+};
+
+/** Los bocetos están escritos para MySQL. */
+function enMotor(datos: DatosCampo, motor: Motor): DatosCampo {
+  const equivalentes = EQUIVALENTES[motor];
+  if (!equivalentes) return datos;
+  const ahora = motor === 'postgresql' ? 'now()' : 'CURRENT_TIMESTAMP';
+  return {
+    ...datos,
+    ...equivalentes[datos.tipo ?? ''],
+    sinSigno: false,
+    ...(datos.porDefecto === 'CURRENT_TIMESTAMP' && { porDefecto: ahora }),
+  };
+}
 
 /** Los bocetos están en español: los nombres y valores pasan al idioma de quien los usa. */
 const enIdioma = (datos: DatosCampo): DatosCampo => ({
@@ -110,9 +132,8 @@ const enIdioma = (datos: DatosCampo): DatosCampo => ({
 
 const trExpresion = (expresion: string) => expresion.replace(/[\p{L}_]+/gu, trNombre);
 
-function dibujar(boceto: Boceto, motor: Exclude<Motor, 'mongodb'> = 'mysql'): ContenidoDiagrama {
-  const adaptar = (datos: DatosCampo) =>
-    enIdioma(motor === 'postgresql' ? enPostgres(datos) : datos);
+function dibujar(boceto: Boceto, motor: MotorSql = 'mysql'): ContenidoDiagrama {
+  const adaptar = (datos: DatosCampo) => enIdioma(enMotor(datos, motor));
   let c = diagramaVacio(motor);
   const ids: Record<string, string> = {};
   for (const [nombre, { en }] of Object.entries(boceto.tablas)) {
@@ -420,15 +441,17 @@ const citas: Boceto = {
   ],
 };
 
+/** Solo MySQL y MariaDB tienen UNSIGNED: en los demás, lo comprueba una condición. */
+const tiendaSinUnsigned: Boceto = {
+  ...tienda,
+  restricciones: { ...tienda.restricciones, producto: 'precio >= 0 AND existencias >= 0' },
+};
+
 /** La misma tienda, con lo que PostgreSQL tiene de propio: listas, `jsonb` e índices GIN y parciales. */
 function tiendaPostgres(): ContenidoDiagrama {
   let c = dibujar(
     {
-      ...tienda,
-      restricciones: {
-        detalle_pedido: 'cantidad > 0',
-        producto: 'precio >= 0 AND existencias >= 0',
-      },
+      ...tiendaSinUnsigned,
       // El producto tiene aquí dos campos más.
       areas: tienda.areas.map((a) =>
         a.nombre === 'Catálogo' ? { ...a, caja: [-40, -60, 680, 410] } : a,
@@ -474,90 +497,46 @@ function tiendaPostgres(): ContenidoDiagrama {
   return c;
 }
 
+/** Las mismas plantillas en cada motor SQL. El prefijo distingue sus identificadores. */
+const deMotor = (motor: MotorSql, prefijo: string): Plantilla[] => [
+  {
+    id: `${prefijo}tienda`,
+    motor,
+    nombre: 'Tienda en línea',
+    descripcion: 'Productos, clientes, pedidos y pagos',
+    crear: () => {
+      if (motor === 'postgresql') return tiendaPostgres();
+      const conUnsigned = motor === 'mysql' || motor === 'mariadb';
+      return dibujar(conUnsigned ? tienda : tiendaSinUnsigned, motor);
+    },
+  },
+  {
+    id: `${prefijo}blog`,
+    motor,
+    nombre: 'Blog',
+    descripcion: 'Artículos, etiquetas y comentarios',
+    crear: () => dibujar(blog, motor),
+  },
+  {
+    id: `${prefijo}escuela`,
+    motor,
+    nombre: 'Control escolar',
+    descripcion: 'Cursos, secciones, inscripciones y notas',
+    crear: () => dibujar(escuela, motor),
+  },
+  {
+    id: `${prefijo}citas`,
+    motor,
+    nombre: 'Agenda de citas',
+    descripcion: 'Clientes, servicios y horarios reservados',
+    crear: () => dibujar(citas, motor),
+  },
+];
+
 export const PLANTILLAS: readonly Plantilla[] = [
-  {
-    id: 'tienda',
-    motor: 'mysql',
-    nombre: 'Tienda en línea',
-    descripcion: 'Productos, clientes, pedidos y pagos',
-    crear: () => dibujar(tienda),
-  },
-  {
-    id: 'blog',
-    motor: 'mysql',
-    nombre: 'Blog',
-    descripcion: 'Artículos, etiquetas y comentarios',
-    crear: () => dibujar(blog),
-  },
-  {
-    id: 'escuela',
-    motor: 'mysql',
-    nombre: 'Control escolar',
-    descripcion: 'Cursos, secciones, inscripciones y notas',
-    crear: () => dibujar(escuela),
-  },
-  {
-    id: 'citas',
-    motor: 'mysql',
-    nombre: 'Agenda de citas',
-    descripcion: 'Clientes, servicios y horarios reservados',
-    crear: () => dibujar(citas),
-  },
-  {
-    id: 'mariadb-tienda',
-    motor: 'mariadb',
-    nombre: 'Tienda en línea',
-    descripcion: 'Productos, clientes, pedidos y pagos',
-    crear: () => dibujar(tienda, 'mariadb'),
-  },
-  {
-    id: 'mariadb-blog',
-    motor: 'mariadb',
-    nombre: 'Blog',
-    descripcion: 'Artículos, etiquetas y comentarios',
-    crear: () => dibujar(blog, 'mariadb'),
-  },
-  {
-    id: 'mariadb-escuela',
-    motor: 'mariadb',
-    nombre: 'Control escolar',
-    descripcion: 'Cursos, secciones, inscripciones y notas',
-    crear: () => dibujar(escuela, 'mariadb'),
-  },
-  {
-    id: 'mariadb-citas',
-    motor: 'mariadb',
-    nombre: 'Agenda de citas',
-    descripcion: 'Clientes, servicios y horarios reservados',
-    crear: () => dibujar(citas, 'mariadb'),
-  },
-  {
-    id: 'postgres-tienda',
-    motor: 'postgresql',
-    nombre: 'Tienda en línea',
-    descripcion: 'Productos, clientes, pedidos y pagos',
-    crear: tiendaPostgres,
-  },
-  {
-    id: 'postgres-blog',
-    motor: 'postgresql',
-    nombre: 'Blog',
-    descripcion: 'Artículos, etiquetas y comentarios',
-    crear: () => dibujar(blog, 'postgresql'),
-  },
-  {
-    id: 'postgres-escuela',
-    motor: 'postgresql',
-    nombre: 'Control escolar',
-    descripcion: 'Cursos, secciones, inscripciones y notas',
-    crear: () => dibujar(escuela, 'postgresql'),
-  },
-  {
-    id: 'postgres-citas',
-    motor: 'postgresql',
-    nombre: 'Agenda de citas',
-    descripcion: 'Clientes, servicios y horarios reservados',
-    crear: () => dibujar(citas, 'postgresql'),
-  },
+  ...deMotor('mysql', ''),
+  ...deMotor('mariadb', 'mariadb-'),
+  ...deMotor('postgresql', 'postgres-'),
+  ...deMotor('sqlite', 'sqlite-'),
   ...PLANTILLAS_MONGO,
 ];

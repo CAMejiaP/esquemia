@@ -110,6 +110,7 @@ async function crearEjemplo(op: Operaciones) {
   // El último que se crea queda primero.
   const tiendas: [Motor, string, string][] = [
     ['mongodb', 'mongo-tienda', tr('Tienda en MongoDB')],
+    ['sqlite', 'sqlite-tienda', tr('Tienda en SQLite')],
     ['postgresql', 'postgres-tienda', tr('Tienda en PostgreSQL')],
     ['mariadb', 'mariadb-tienda', tr('Tienda en MariaDB')],
     ['mysql', 'tienda', tr('Tienda en MySQL')],

@@ -110,6 +110,15 @@ export class Lector {
     return new Lector(this.script, this.piezas.slice(desde, this.i));
   }
 
+  /** Un valor suelto, con su signo o el prefijo de un texto: `-1`, `N'a'`, `X'ff'`. */
+  valor(): Lector {
+    const desde = this.i;
+    this.signo('-') || this.signo('+');
+    const prefijo = this.avanzar().clase === 'palabra' && this.ver()?.clase === 'texto';
+    if (prefijo) this.avanzar();
+    return new Lector(this.script, this.piezas.slice(desde, this.i));
+  }
+
   /** Lo que queda, separado por las comas que no están entre paréntesis ni corchetes. */
   partes(): Lector[] {
     const partes: Pieza[][] = [[]];

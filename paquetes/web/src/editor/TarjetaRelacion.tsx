@@ -42,7 +42,7 @@ const EXPLICACION: Record<AccionFk, Frase> = {
 };
 
 const explicarAccion = (motor: Motor, accion: AccionFk) =>
-  motor === 'postgresql' && accion === 'NO ACTION'
+  (motor === 'postgresql' || motor === 'sqlite') && accion === 'NO ACTION'
     ? tr('Impedirlo, pero se comprueba al final de la orden')
     : tr(EXPLICACION[accion], { motor: nombreMotor(motor) });
 

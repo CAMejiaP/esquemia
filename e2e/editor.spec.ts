@@ -723,7 +723,10 @@ test('importa un script de PostgreSQL con su enum y su referencia', async ({ pag
 });
 
 /** Lo propio de cada motor que se ve en su tienda: un tipo que ofrece y algo de su script. */
-const TIENDAS = [['MariaDB', 'UUID', 'COLLATE utf8mb4_unicode_ci']] as const;
+const TIENDAS = [
+  ['MariaDB', 'UUID', 'COLLATE utf8mb4_unicode_ci'],
+  ['SQLite', 'JSON', 'json_valid(extra)'],
+] as const;
 
 for (const [motor, tipo, texto] of TIENDAS) {
   test(`${motor}: la tienda se abre, se cambia y se vuelve a importar`, async ({ page }) => {

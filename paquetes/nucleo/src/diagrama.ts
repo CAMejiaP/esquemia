@@ -61,6 +61,7 @@ const campo = z.object({
   porDefecto: z.string().max(2000).nullable(),
   comentario,
   mongo: campoMongo.optional(),
+  /** Se llama así porque PostgreSQL fue el primero: los motores que vinieron después también lo usan. */
   postgres: z
     .object({
       /** Guarda una lista de valores de su tipo: `text[]`. */
@@ -89,6 +90,7 @@ const indice = z.object({
       caduca: z.string().max(10),
     })
     .optional(),
+  /** Igual que en un campo: SQLite y SQL Server también tienen índices parciales. */
   postgres: z
     .object({
       metodo: z.enum(['btree', 'gin', 'gist']),

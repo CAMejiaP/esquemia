@@ -417,6 +417,39 @@ export const nucleo = {
   Números: 'Numbers',
   Binarios: 'Binary',
   Otros: 'Other',
+  // SQLite, SQL Server y Oracle
+  'debe ser una fecha como 2026-01-31, o {funcion}': 'must be a date like 2026-01-31, or {funcion}',
+  'debe ser una hora como 08:30:00, o {funcion}': 'must be a time like 08:30:00, or {funcion}',
+  'debe ser {funcion} o una fecha como 2026-01-31 08:30:00':
+    'must be {funcion} or a date like 2026-01-31 08:30:00',
+  'debe ser un UUID, o {funcion}': 'must be a UUID, or {funcion}',
+  'debe ser una lista de bytes como 0x1f2e': 'must be a list of bytes like 0x1f2e',
+  'necesita una precisión de 1 a {maximo}, y no más decimales que la precisión':
+    'needs a precision from 1 to {maximo}, and no more decimals than the precision',
+  '{tabla}: el índice {nombre} se llama como una tabla.':
+    '{tabla}: the index {nombre} is named like a table.',
+  '{tabla}: ya hay otro índice llamado {nombre}.':
+    '{tabla}: there is already another index named {nombre}.',
+  'Hay más de una restricción llamada {nombre}, y en {motor} no se pueden repetir.':
+    'There is more than one constraint named {nombre}, and in {motor} they cannot repeat.',
+  '{lugar}: en {motor}, un autoincremento debe ser toda la clave primaria.':
+    '{lugar}: in {motor}, an auto-increment must be the whole primary key.',
+  'Quitar el autoincremento': 'Remove the auto-increment',
+  'tiene paréntesis o comillas sin cerrar, o un comentario':
+    'has unclosed parentheses or quotes, or a comment',
+  'usa {usa}, y {motor} no lo admite ahí': 'uses {usa}, and {motor} does not allow it there',
+  '{tabla}: {nombre} tiene más de {maximo} campos.':
+    '{tabla}: {nombre} has more than {maximo} fields.',
+  'el tipo {escrito} no está en Esquemia, y queda como TEXT':
+    'the type {escrito} is not in Esquemia, and becomes TEXT',
+  'no dice su tipo, y queda como TEXT': 'does not say its type, and becomes TEXT',
+  '{lugar} solo mira algunas filas, y no se importa.':
+    '{lugar} only covers some rows, and is not imported.',
+  'tabla virtual': 'virtual table',
+  'tablas virtuales': 'virtual tables',
+  'no puede empezar con sqlite_, que es de SQLite':
+    'cannot start with sqlite_, which belongs to SQLite',
+  'tiene símbolos que SQLite no admite': 'has symbols that SQLite does not accept',
   'UUID y red': 'UUID and network',
   'Booleano y UUID': 'Boolean and UUID',
   JSON: 'JSON',

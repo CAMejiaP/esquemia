@@ -7,11 +7,14 @@ import type { Problema } from './problema.ts';
 import { revisarMongo } from './revision-mongo.ts';
 import { revisarMysql } from './revision-mysql.ts';
 import { revisarPostgres } from './revision-postgres.ts';
+import { revisarSqlite } from './revision-sqlite.ts';
+import { generarSqlite } from './sqlite.ts';
 
 const GENERAR = {
   mysql: generarMysql,
   mariadb: generarMysql,
   postgresql: generarPostgres,
+  sqlite: generarSqlite,
   mongodb: generarMongo,
 } as const satisfies Record<Motor, unknown>;
 
@@ -19,6 +22,7 @@ const REVISAR = {
   mysql: revisarMysql,
   mariadb: revisarMysql,
   postgresql: revisarPostgres,
+  sqlite: revisarSqlite,
   mongodb: revisarMongo,
 } as const satisfies Record<Motor, unknown>;
 

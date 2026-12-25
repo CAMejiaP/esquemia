@@ -10,9 +10,9 @@ import {
   type Tabla,
 } from './diagrama.ts';
 import { tr, trNombre } from './idioma.ts';
+import { type MotorSql, tipoSqlDe } from './tipos.ts';
 import { normalizarCampoMongo, ordenarArbol } from './tipos-mongo.ts';
-import { tipoMysql } from './tipos-mysql.ts';
-import { campoPostgres, indicePostgres, tipoPostgres } from './tipos-postgres.ts';
+import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
 
 /**
  * Cambios sobre un diagrama. Ninguna función modifica lo que recibe: devuelven un contenido nuevo,
@@ -57,7 +57,34 @@ export const nuevoCampo = (datos: Partial<Campo> = {}): Campo => ({
   ...datos,
 });
 
-const esPostgres = (c: ContenidoDiagrama) => c.motor === 'postgresql';
+/** Con qué empieza lo que se crea en cada motor. */
+interface Iniciales {
+  id: Partial<Campo>;
+  campo: Partial<Campo>;
+  /** Una fecha con hora, y cómo se pide la de ahora. */
+  momento: Partial<Campo> & { porDefecto: string };
+}
+
+const DE_MYSQL: Iniciales = {
+  id: { sinSigno: true },
+  campo: { tipo: 'VARCHAR', parametros: '255' },
+  momento: { tipo: 'DATETIME', parametros: '', porDefecto: 'CURRENT_TIMESTAMP' },
+};
+const INICIALES: Record<MotorSql, Iniciales> = {
+  mysql: DE_MYSQL,
+  mariadb: DE_MYSQL,
+  postgresql: {
+    id: { tipo: 'bigint' },
+    campo: { tipo: 'text' },
+    momento: { tipo: 'timestamptz', porDefecto: 'now()' },
+  },
+  sqlite: {
+    id: { tipo: 'INTEGER' },
+    campo: { tipo: 'TEXT' },
+    momento: { tipo: 'DATETIME', porDefecto: 'CURRENT_TIMESTAMP' },
+  },
+};
+const iniciales = (c: ContenidoDiagrama) => INICIALES[c.motor ?? 'mysql'];
 
 const campoId = (c: ContenidoDiagrama) =>
   nuevoCampo({
@@ -65,18 +92,15 @@ const campoId = (c: ContenidoDiagrama) =>
     pk: true,
     nulo: false,
     autoincremento: true,
-    ...(esPostgres(c) ? { tipo: 'bigint' } : { sinSigno: true }),
+    ...iniciales(c).id,
   });
-
-/** Los nombres no se confunden entre motores: MySQL va en mayúsculas y PostgreSQL en minúsculas. */
-const tipoSqlDe = (nombre: string) => tipoMysql(nombre) ?? tipoPostgres(nombre);
 
 export const buscarTabla = (c: ContenidoDiagrama, id: string) => c.tablas.find((t) => t.id === id);
 
 /** Quita lo que el tipo no admite y lo que contradice a otro atributo. */
-function normalizarCampo(campo: Campo, unicaClave = false): Campo {
+function normalizarCampo(campo: Campo, motor: MotorSql | undefined, unicaClave = false): Campo {
   if (campo.mongo) return normalizarCampoMongo(campo);
-  const tipo = tipoSqlDe(campo.tipo);
+  const tipo = tipoSqlDe(motor, campo.tipo);
   if (!tipo) return campo;
   const { lista, actualizar } = campoPostgres(campo);
   const autoincremento = campo.autoincremento && !!tipo.entero && !lista;
@@ -135,7 +159,7 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
   for (const t of contenido.tablas) {
     const variasClaves = t.campos.filter((c) => c.pk).length > 1;
     for (const c of t.campos) {
-      campos.set(c.id, normalizarCampo(c, c.pk && !variasClaves));
+      campos.set(c.id, normalizarCampo(c, entrada.motor, c.pk && !variasClaves));
       tablaDe.set(c.id, t.id);
     }
   }
@@ -155,7 +179,10 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
       const origen = campos.get(par.origen);
       const destino = campos.get(par.destino);
       if (!origen || !destino || origen === destino || mismoTipo(origen, destino)) continue;
-      campos.set(origen.id, normalizarCampo({ ...origen, ...tipoHeredado(destino, origen) }));
+      campos.set(
+        origen.id,
+        normalizarCampo({ ...origen, ...tipoHeredado(destino, origen) }, entrada.motor),
+      );
       cambio = true;
     }
   }
@@ -338,7 +365,7 @@ export const agregarCampo = (c: ContenidoDiagrama, tablaId: string, datos: Parti
     campos: [
       ...t.campos,
       nuevoCampo({
-        ...(esPostgres(c) ? { tipo: 'text' } : { tipo: 'VARCHAR', parametros: '255' }),
+        ...iniciales(c).campo,
         ...datos,
         nombre: nombreLibre(
           datos.nombre ?? trNombre('campo'),
@@ -358,12 +385,14 @@ export function cambiarCampo(
     ...t,
     campos: t.campos.map((campo) => {
       if (campo.id !== campoId) {
-        // MySQL admite un solo campo autoincremental por tabla.
-        return datos.autoincremento && !esPostgres(c) ? { ...campo, autoincremento: false } : campo;
+        // Salvo en PostgreSQL, se admite un solo campo autoincremental por tabla.
+        return datos.autoincremento && c.motor !== 'postgresql'
+          ? { ...campo, autoincremento: false }
+          : campo;
       }
       const nuevo = { ...campo, ...datos };
       if (datos.tipo && datos.tipo !== campo.tipo) {
-        nuevo.parametros = datos.parametros ?? tipoSqlDe(datos.tipo)?.inicial ?? '';
+        nuevo.parametros = datos.parametros ?? tipoSqlDe(c.motor, datos.tipo)?.inicial ?? '';
       }
       // El último cambio manda: aceptar NULL quita lo que lo impedía.
       if (datos.nulo) {
@@ -398,36 +427,27 @@ export const tieneFechas = (t: Tabla): boolean =>
   ].some((par) => par.every((nombre) => t.campos.some((c) => c.nombre === nombre)));
 
 export function agregarFechas(c: ContenidoDiagrama, tablaId: string) {
-  if (esPostgres(c)) {
-    const fecha = { tipo: 'timestamptz', nulo: false, porDefecto: 'now()' };
-    return agregarCampo(
-      agregarCampo(c, tablaId, { ...fecha, nombre: trNombre('fecha_creacion') }),
-      tablaId,
-      {
-        ...fecha,
-        nombre: trNombre('fecha_modificacion'),
-        postgres: { lista: false, actualizar: true },
-      },
-    );
-  }
-  const fecha = { tipo: 'DATETIME', parametros: '', nulo: false };
-  const conCreacion = agregarCampo(c, tablaId, {
-    ...fecha,
-    nombre: trNombre('fecha_creacion'),
-    porDefecto: 'CURRENT_TIMESTAMP',
-  });
-  return agregarCampo(conCreacion, tablaId, {
-    ...fecha,
-    nombre: trNombre('fecha_modificacion'),
-    porDefecto: 'CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP',
-  });
+  const { momento } = iniciales(c);
+  const fecha = { ...momento, nulo: false };
+  const deMysql = momento === DE_MYSQL.momento;
+  return agregarCampo(
+    agregarCampo(c, tablaId, { ...fecha, nombre: trNombre('fecha_creacion') }),
+    tablaId,
+    {
+      ...fecha,
+      nombre: trNombre('fecha_modificacion'),
+      ...(deMysql
+        ? { porDefecto: 'CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP' }
+        : { postgres: { lista: false, actualizar: true } }),
+    },
+  );
 }
 
 // --- Índices ---
 
-/** En PostgreSQL, los índices no pueden llamarse como otro índice ni como una tabla del esquema. */
+/** En MySQL cada tabla tiene los suyos. En los demás chocan con otro índice o con una tabla. */
 export const nombresDeIndices = (c: ContenidoDiagrama, t: Tabla): string[] =>
-  esPostgres(c)
+  c.motor && c.motor !== 'mariadb'
     ? c.tablas.flatMap((x) => [x.nombre, ...x.indices.map((i) => i.nombre)])
     : t.indices.map((i) => i.nombre);
 
@@ -475,7 +495,9 @@ export const agregarClave = (c: ContenidoDiagrama, tablaId: string) =>
                 t.campos.map((x) => x.nombre),
               ),
             },
-            ...t.campos.map((x) => (esPostgres(c) ? x : { ...x, autoincremento: false })),
+            ...t.campos.map((x) =>
+              c.motor === 'postgresql' ? x : { ...x, autoincremento: false },
+            ),
           ],
         },
   );

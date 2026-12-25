@@ -40,7 +40,8 @@ const archivoDe = (motor: Motor) =>
     ? { extension: 'js', tipo: 'text/javascript' }
     : { extension: 'sql', tipo: 'application/sql' };
 
-const CREAR: Record<Motor, Frase> = {
+/** En SQLite la base es un archivo, y se elige al ejecutar el script. */
+const CREAR: Partial<Record<Motor, Frase>> = {
   mysql: 'Crear también la base de datos',
   mariadb: 'Crear también la base de datos',
   postgresql: 'Crear las tablas en su propio esquema',
@@ -102,6 +103,7 @@ async function copiar(texto: string, elemento: HTMLElement | null) {
 function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
   const { motor, contenido, soloVer, aplicar } = useEditor();
   const { extension, tipo } = archivoDe(motor);
+  const crear = CREAR[motor];
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
   const script = useMemo(() => generarScript(motor, diferido), [motor, diferido]);
   const pintado = useMemo(() => resaltar(script, motor), [script, motor]);
@@ -161,56 +163,60 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           </button>
         </p>
       )}
-      <details>
-        <summary>{tr('Opciones de la base')}</summary>
-        <div className="salida-opciones">
-          <Casilla
-            etiqueta={tr(CREAR[motor])}
-            valor={base.crear}
-            cambio={(crear) => (c) => {
-              const actual = opcionesBase(c).nombre;
-              return cambiarBase(c, { crear, nombre: actual || nombreInicial(motor, nombre) });
-            }}
-          />
-          {base.crear && (
-            <Texto
-              etiqueta={motor === 'postgresql' ? tr('Nombre del esquema') : tr('Nombre de la base')}
-              valor={base.nombre}
-              clave="base:nombre"
-              cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
+      {crear && (
+        <details>
+          <summary>{tr('Opciones de la base')}</summary>
+          <div className="salida-opciones">
+            <Casilla
+              etiqueta={tr(crear)}
+              valor={base.crear}
+              cambio={(crear) => (c) => {
+                const actual = opcionesBase(c).nombre;
+                return cambiarBase(c, { crear, nombre: actual || nombreInicial(motor, nombre) });
+              }}
             />
-          )}
-          {(motor === 'mysql' || motor === 'mariadb') && (
-            <label className="campo">
-              <strong>{tr('Al comparar textos')}</strong>
-              <select
-                value={base.intercalacion}
-                disabled={soloVer}
-                onChange={(e) => {
-                  const intercalacion = e.target.value as Intercalacion;
-                  aplicar((c) => cambiarBase(c, { intercalacion }));
-                }}
-              >
-                {intercalacionesDe(contenido.motor).map((x) => (
-                  <option key={x} value={x}>
-                    {tr(DESCRIPCION[x])} ({x})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {motor === 'postgresql' && !base.crear && (
-            <p className="nota">{tr('Sin un esquema propio, las tablas quedan en public.')}</p>
-          )}
-          {motor === 'mongodb' && (
-            <p className="nota">
-              {base.crear
-                ? tr('MongoDB crea la base sola, con la primera colección.')
-                : tr('Sin elegirla, se usa la de la dirección con la que te conectes.')}
-            </p>
-          )}
-        </div>
-      </details>
+            {base.crear && (
+              <Texto
+                etiqueta={
+                  motor === 'postgresql' ? tr('Nombre del esquema') : tr('Nombre de la base')
+                }
+                valor={base.nombre}
+                clave="base:nombre"
+                cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
+              />
+            )}
+            {(motor === 'mysql' || motor === 'mariadb') && (
+              <label className="campo">
+                <strong>{tr('Al comparar textos')}</strong>
+                <select
+                  value={base.intercalacion}
+                  disabled={soloVer}
+                  onChange={(e) => {
+                    const intercalacion = e.target.value as Intercalacion;
+                    aplicar((c) => cambiarBase(c, { intercalacion }));
+                  }}
+                >
+                  {intercalacionesDe(contenido.motor).map((x) => (
+                    <option key={x} value={x}>
+                      {tr(DESCRIPCION[x])} ({x})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {motor === 'postgresql' && !base.crear && (
+              <p className="nota">{tr('Sin un esquema propio, las tablas quedan en public.')}</p>
+            )}
+            {motor === 'mongodb' && (
+              <p className="nota">
+                {base.crear
+                  ? tr('MongoDB crea la base sola, con la primera colección.')
+                  : tr('Sin elegirla, se usa la de la dirección con la que te conectes.')}
+              </p>
+            )}
+          </div>
+        </details>
+      )}
       {motor === 'mongodb' && script && (
         <p className="nota">
           {trNodos('Ejecútalo con {codigo}', {
@@ -223,6 +229,17 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           {trNodos(
             'Ejecútalo con {codigo}. Se crea todo o nada: si algo falla, la base queda como estaba.',
             { codigo: <code>{tr('psql -d base -f archivo.sql')}</code> },
+          )}
+        </p>
+      )}
+      {motor === 'sqlite' && script && (
+        <p className="nota">
+          {trNodos(
+            'Ejecútalo con {codigo}. SQLite solo cumple las relaciones si cada conexión empieza con {pragma}, y no comprueba el tipo ni el largo de lo que guardas.',
+            {
+              codigo: <code>{tr('sqlite3 base.db ".read archivo.sql"')}</code>,
+              pragma: <code>PRAGMA foreign_keys = ON;</code>,
+            },
           )}
         </p>
       )}

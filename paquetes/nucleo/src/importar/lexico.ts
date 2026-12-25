@@ -12,7 +12,10 @@ export interface Pieza {
 
 /** Lo que cambia de un motor a otro al leer. */
 export interface Lexico {
+  /** Una o más: SQLite también admite las de MySQL. */
   comillaNombre: string;
+  /** `[nombre]` es un nombre. */
+  corchetes?: boolean;
   /** Además de `'`. */
   comillaTexto?: string;
   /** `\'` es una comilla dentro de un texto. */
@@ -27,6 +30,14 @@ export interface Lexico {
    * `$$…$$` y `E'…'`, los comentarios se anidan, y COPY trae sus datos entre las sentencias.
    */
   psql: boolean;
+  /** Textos `q'[…]'` de Oracle, y nombres con `#`. */
+  oracle?: boolean;
+  /** Una línea con solo esto termina la sentencia: `GO` en SQL Server y `/` en Oracle. */
+  separador?: 'GO' | '/';
+  /** El punto y coma es opcional: una sentencia nueva empieza en otra línea. */
+  sinPuntoYComa?: boolean;
+  /** Lo que empieza así trae sentencias dentro, y no termina en el primer punto y coma. */
+  rutina?: RegExp;
 }
 
 export class ErrorLectura extends Error {
@@ -40,14 +51,36 @@ export class ErrorLectura extends Error {
 const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', Z: '\x1a', 0: '\0' };
 
 const PALABRA = /[\p{L}\p{N}_$@]+/uy;
+const PALABRA_CON_ALMOHADILLA = /[\p{L}\p{N}_$@#]+/uy;
 const NUMERO = /(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?![\p{L}\p{N}_$])/iuy;
 const PRIMERA = /[\p{L}_]+/uy;
 const DOLARES = /\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$/uy;
+const SEPARADORES = {
+  GO: /GO(?:[ \t]+\d+)?[ \t]*;?[ \t]*(?:--[^\n]*)?(?=\r?\n|$)/iy,
+  '/': /\/[ \t]*(?=\r?\n|$)/y,
+};
+/** Con qué empieza una sentencia de T-SQL. `ALTER COLUMN` y `DROP CONSTRAINT` son parte de otra. */
+const EMPIEZA =
+  /(?:CREATE|ALTER\s+(?!COLUMN)|DROP\s+(?!COLUMN|CONSTRAINT|PRIMARY)|EXEC(?:UTE)?|INSERT|SET(?!\s+(?:NULL|DEFAULT))|USE|IF|DECLARE|PRINT|BEGIN|END|SELECT|UPDATE|DELETE\s+(?!CASCADE|SET|NO)|GRANT|COMMIT)\b/iy;
+const CIERRES: Record<string, string> = { '[': ']', '{': '}', '(': ')', '<': '>' };
 const DELIMITADOR = /[ \t]+(\S+)[^\n]*/y;
 
 function coincidir(patron: RegExp, texto: string, i: number): string | null {
   patron.lastIndex = i;
   return patron.exec(texto)?.[0] ?? null;
+}
+
+/** Si `i` es lo primero de su línea. */
+function empiezaLinea(s: string, i: number): boolean {
+  let j = i - 1;
+  while (s[j] === ' ' || s[j] === '\t') j--;
+  return j < 0 || s[j] === '\n';
+}
+
+/** Posición después de un `GO` o una barra solos en su línea, o -1. */
+function finSeparador(s: string, i: number, { separador }: Lexico): number {
+  const cual = separador && empiezaLinea(s, i) && coincidir(SEPARADORES[separador], s, i);
+  return cual ? i + cual.length : -1;
 }
 
 function finComentario(s: string, inicio: number, anidados: boolean): number {
@@ -116,7 +149,20 @@ function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean):
   if (lexico.psql && /e/i.test(letra) && s[desde + 1] === "'") {
     return { ...leerPieza(s, desde + 1, { ...lexico, escapes: true }, conValor), desde };
   }
-  const esNombre = letra === lexico.comillaNombre;
+  if (lexico.corchetes && letra === '[') {
+    let fin = s.indexOf(']', desde);
+    while (fin >= 0 && s[fin + 1] === ']') fin = s.indexOf(']', fin + 2);
+    if (fin < 0) throw new ErrorLectura(tr('Hay una comilla sin cerrar'), desde);
+    const valor = s.slice(desde + 1, fin).replaceAll(']]', ']');
+    return { clase: 'nombre', valor, desde, hasta: fin + 1 };
+  }
+  if (lexico.oracle && /q/i.test(letra) && s[desde + 1] === "'") {
+    const abre = s[desde + 2] ?? '';
+    const fin = s.indexOf(`${CIERRES[abre] ?? abre}'`, desde + 3);
+    if (fin < 0) throw new ErrorLectura(tr('Hay una comilla sin cerrar'), desde);
+    return { clase: 'texto', valor: s.slice(desde + 3, fin), desde, hasta: fin + 2 };
+  }
+  const esNombre = lexico.comillaNombre.includes(letra);
   if (esNombre || letra === "'" || letra === lexico.comillaTexto) {
     const escapes = !esNombre && lexico.escapes;
     const hasta = finComillas(s, desde, escapes);
@@ -128,7 +174,13 @@ function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean):
     return { clase: esNombre ? 'nombre' : 'texto', valor, desde, hasta };
   }
   const numero = coincidir(NUMERO, s, desde);
-  const palabra = numero ?? coincidir(PALABRA, s, desde);
+  const palabra =
+    numero ??
+    coincidir(
+      lexico.oracle || lexico.separador === 'GO' ? PALABRA_CON_ALMOHADILLA : PALABRA,
+      s,
+      desde,
+    );
   const valor = palabra ?? letra;
   return {
     clase: numero ? 'numero' : palabra ? 'palabra' : 'signo',
@@ -178,12 +230,36 @@ export function* sentencias(
       const fin = script.indexOf(delimitador, i);
       if (fin >= 0) tope = fin;
     }
+    const salto = finSeparador(script, i, lexico);
+    if (salto >= 0) {
+      i = salto;
+      continue;
+    }
     const guardar = interesa(primera);
     const inicio = i;
     const piezas: Pieza[] = [];
+    const rutina = !!lexico.rutina && coincidir(lexico.rutina, script, i) !== null;
+    let nivel = 0;
+    let anterior = '';
     while (i < tope) {
+      if (lexico.separador && i > inicio) {
+        if (finSeparador(script, i, lexico) >= 0) break;
+        const otra =
+          lexico.sinPuntoYComa &&
+          !rutina &&
+          !nivel &&
+          empiezaLinea(script, i) &&
+          coincidir(EMPIEZA, script, i);
+        if (otra) break;
+      }
       const pieza = leerPieza(script, i, lexico, guardar);
-      if (delimitador === ';' && pieza.valor === ';' && pieza.clase === 'signo') break;
+      if (delimitador === ';' && pieza.valor === ';' && pieza.clase === 'signo') {
+        // Una rutina sigue hasta su separador o, si el motor no tiene uno, hasta su END.
+        if (!rutina || (!lexico.separador && /^end$/i.test(anterior))) break;
+      }
+      if (pieza.clase === 'signo')
+        nivel += Number(pieza.valor === '(') - Number(pieza.valor === ')');
+      anterior = script.slice(pieza.desde, Math.min(pieza.hasta, pieza.desde + 4));
       if (guardar) piezas.push(pieza);
       i = saltarBlancos(script, pieza.hasta, lexico);
     }

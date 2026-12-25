@@ -22,6 +22,7 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
     'Tienda en MySQL',
     'Tienda en MariaDB',
     'Tienda en PostgreSQL',
+    'Tienda en SQLite',
     'Tienda en MongoDB',
   ]);
   await expect(page.getByRole('button', { name: 'Compartir' })).toHaveCount(0);
