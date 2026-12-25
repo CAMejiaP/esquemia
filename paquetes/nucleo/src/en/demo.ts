@@ -5,9 +5,10 @@ export const demo = {
   Instalar: 'Install',
   'Guardado en este navegador': 'Saved in this browser',
   'Proyecto de ejemplo': 'Sample project',
-  'La misma tienda en los tres motores. Cámbiala o bórrala sin miedo.':
-    'The same store in all three engines. Feel free to change or delete it.',
+  'La misma tienda en cada motor. Cámbiala o bórrala sin miedo.':
+    'The same store in each engine. Feel free to change or delete it.',
   'Tienda en MySQL': 'Store in MySQL',
+  'Tienda en MariaDB': 'Store in MariaDB',
   'Tienda en PostgreSQL': 'Store in PostgreSQL',
   'Tienda en MongoDB': 'Store in MongoDB',
   'No queda espacio en este navegador. Borra algún diagrama y vuelve a intentarlo.':

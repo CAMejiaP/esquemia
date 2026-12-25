@@ -16,6 +16,7 @@ import {
   type MetodoIndice,
   moverCampo,
   type Tabla,
+  TIPOS_MARIADB,
   TIPOS_MYSQL,
   TIPOS_POSTGRES,
   tieneFechas,
@@ -30,7 +31,7 @@ import { Casilla, Texto } from './controles.tsx';
 import { Identidad } from './Identidad.tsx';
 import { RelacionesDe } from './RelacionesDe.tsx';
 
-const TIPOS = { mysql: TIPOS_MYSQL, postgresql: TIPOS_POSTGRES };
+const TIPOS = { mysql: TIPOS_MYSQL, mariadb: TIPOS_MARIADB, postgresql: TIPOS_POSTGRES };
 const AHORA = 'CURRENT_TIMESTAMP';
 
 /** Valores por defecto que se calculan al guardar cada fila. */
@@ -41,6 +42,7 @@ const CALCULADOS: Record<string, string[]> = {
   timestamp: ['now()'],
   date: ['CURRENT_DATE'],
   time: ['LOCALTIME'],
+  UUID: ['UUID()'],
   uuid: ['gen_random_uuid()'],
 };
 
@@ -157,7 +159,7 @@ function EditorCampo(props: PropsCampo) {
   const { tablaId, campo, sigueA, abierto } = props;
   const { motor, aplicar, soloVer } = useEditor();
   const enPostgres = motor === 'postgresql';
-  const tipos = enPostgres ? TIPOS.postgresql : TIPOS.mysql;
+  const tipos = TIPOS[motor === 'mongodb' ? 'mysql' : motor];
   const mysql = enPostgres ? undefined : tipoMysql(campo.tipo);
   const postgres = enPostgres ? tipoPostgres(campo.tipo) : undefined;
   const tipo = postgres ?? mysql;

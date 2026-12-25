@@ -1,12 +1,14 @@
 import { type ContenidoDiagrama, INTERCALACION_INICIAL, opcionesBase } from './diagrama.ts';
 import { tr } from './idioma.ts';
-import type { Motor } from './motor.ts';
+import { type Motor, nombreMotor } from './motor.ts';
 import { defectoSql } from './mysql.ts';
 
 export interface VersionMinima {
   /** Desde qué versión del motor funciona lo que dice el mensaje. */
   version: string;
   mensaje: string;
+  /** En una versión anterior el script corre, pero hace otra cosa. */
+  enSilencio?: true;
 }
 
 const MAXIMO_CAMPOS = 3;
@@ -22,8 +24,28 @@ function camposCon(
   return lugares.slice(0, MAXIMO_CAMPOS).join(', ') + (mas > 0 ? tr(' y {mas} más', { mas }) : '');
 }
 
+/** Antes, una fecha obligatoria sin valor se llenaba sola con la de ese momento. */
+function timestampObligatorio(c: ContenidoDiagrama, version: string): VersionMinima[] {
+  const campos = camposCon(
+    c,
+    (x) => x.tipo === 'TIMESTAMP' && !x.nulo && /^\s*(on\s+update\b.*)?$/i.test(x.porDefecto ?? ''),
+  );
+  return campos
+    ? [
+        {
+          version,
+          enSilencio: true,
+          mensaje: tr(
+            'Antes de {motor} {version}, estos TIMESTAMP obligatorios toman la fecha actual si no se les da una: {campos}.',
+            { motor: nombreMotor(c.motor), version, campos },
+          ),
+        },
+      ]
+    : [];
+}
+
 function deMysql(c: ContenidoDiagrama): VersionMinima[] {
-  const minimas: VersionMinima[] = [];
+  const minimas = timestampObligatorio(c, '8.0');
   if (opcionesBase(c).intercalacion.includes('_0900_') && !esInicial(c)) {
     minimas.push({
       version: '8.0',
@@ -45,6 +67,7 @@ function deMysql(c: ContenidoDiagrama): VersionMinima[] {
   if (c.tablas.some((t) => t.restricciones.length)) {
     minimas.push({
       version: '8.0.16',
+      enSilencio: true,
       mensaje: tr(
         'Las condiciones CHECK necesitan MySQL 8.0.16 o posterior. Las versiones anteriores las aceptan, pero no las comprueban.',
       ),
@@ -54,6 +77,24 @@ function deMysql(c: ContenidoDiagrama): VersionMinima[] {
 }
 
 const esInicial = (c: ContenidoDiagrama) => opcionesBase(c).intercalacion === INTERCALACION_INICIAL;
+
+function deMariadb(c: ContenidoDiagrama): VersionMinima[] {
+  const minimas = timestampObligatorio(c, '10.10');
+  const uuid = camposCon(c, (x) => x.tipo === 'UUID');
+  if (uuid) {
+    minimas.push({
+      version: '10.7',
+      mensaje: tr('El tipo UUID necesita MariaDB 10.7 o posterior: {campos}.', { campos: uuid }),
+    });
+  }
+  if (opcionesBase(c).intercalacion === 'utf8mb4_uca1400_ai_ci') {
+    minimas.push({
+      version: '10.10',
+      mensaje: tr('La forma de comparar textos que elegiste necesita MariaDB 10.10 o posterior.'),
+    });
+  }
+  return minimas;
+}
 
 function dePostgres(c: ContenidoDiagrama): VersionMinima[] {
   const campos = camposCon(c, (x) => /\buuidv7\s*\(/i.test(x.porDefecto ?? ''));
@@ -71,6 +112,7 @@ function dePostgres(c: ContenidoDiagrama): VersionMinima[] {
 
 const MINIMAS: Partial<Record<Motor, (c: ContenidoDiagrama) => VersionMinima[]>> = {
   mysql: deMysql,
+  mariadb: deMariadb,
   postgresql: dePostgres,
 };
 

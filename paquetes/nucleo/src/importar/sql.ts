@@ -3,8 +3,8 @@ import {
   type Campo,
   type ContenidoDiagrama,
   contenidoDiagrama,
-  INTERCALACIONES,
   type Indice,
+  intercalacionesDe,
   opcionesBase,
   type Tabla,
 } from '../diagrama.ts';
@@ -67,6 +67,7 @@ export interface Dialecto {
 /** Motores de los que se puede importar un script. Cada lectura empieza con un dialecto nuevo. */
 const DIALECTOS: Partial<Record<Motor, () => Dialecto>> = {
   mysql: dialectoMysql,
+  mariadb: () => dialectoMysql('mariadb'),
   postgresql: dialectoPostgres,
 };
 
@@ -117,6 +118,7 @@ const RUTINAS: Record<string, [Frase, Frase]> = {
   FUNCTION: ['función', 'funciones'],
   PARTITION: ['partición', 'particiones'],
   EVENT: ['evento', 'eventos'],
+  SEQUENCE: ['secuencia', 'secuencias'],
   POLICY: ['política de acceso', 'políticas de acceso'],
   RULE: ['regla', 'reglas'],
 };
@@ -261,6 +263,8 @@ class Importador implements Mesa {
     // Una vista o una rutina puede traer antes su DEFINER y otras opciones.
     while (!l.fin) {
       const tipo = l.una(...Object.keys(RUTINAS).filter((x) => x !== PARTICION));
+      // En PostgreSQL suelen ser las que numeran un campo, que ya se importa como autoincremento.
+      if (tipo === 'SEQUENCE' && this.c.motor === 'postgresql') return;
       if (tipo) {
         l.tomar('IF', 'NOT', 'EXISTS');
         this.contar(tipo, l.nombreTabla());
@@ -374,6 +378,10 @@ class Importador implements Mesa {
             tr('no se importa lo que hereda de {valor}', { valor: l.grupo().expresion() }),
             t,
           );
+        continue;
+      }
+      if (l.tomar('WITH', 'SYSTEM', 'VERSIONING')) {
+        if (t) this.agrupar(tr('no se importa que guarde su historial'), t);
         continue;
       }
       const opcion = l.tomar('CHARACTER', 'SET')
@@ -661,7 +669,7 @@ class Importador implements Mesa {
   private camposIndice(
     l: Lector,
     t: Tabla,
-  ): { campos: string[]; recortados: string[]; metodo: string } | null {
+  ): { campos: string[]; recortados: string[]; alTope: boolean; metodo: string } | null {
     const metodo = l.tomar('USING') ? l.nombre().toLowerCase() : 'btree';
     const partes = l.grupo().partes();
     const conFuncion = (p: Lector) => p.esSigno('(', 1) && !this.dialecto.indicesConLargo;
@@ -669,12 +677,17 @@ class Importador implements Mesa {
     const campos = partes.map((p) => this.exigirCampo(p, t));
     // `nombre(20)` indexa solo las primeras 20 letras.
     const recortados = campos.filter((_, i) => partes[i]?.esSigno('('));
+    // MariaDB recorta él solo el índice de un campo largo, y así lo muestra: 3072 bytes son 768 letras.
+    const alTope =
+      this.c.motor === 'mariadb' &&
+      partes.length === 1 &&
+      /^(768|3072)$/.test(partes[0]?.ver(1)?.valor ?? '');
     const alReves = partes.some((p) => {
       while (!p.fin) if (p.avanzar().valor.toUpperCase() === 'DESC') return true;
       return false;
     });
     if (alReves) this.agrupar(tr('sus índices con DESC quedan en el orden normal'), t);
-    return { campos, recortados, metodo };
+    return { campos, recortados, alTope, metodo };
   }
 
   private indice(l: Lector, t: Tabla, nombre: string, especial: string) {
@@ -692,7 +705,7 @@ class Importador implements Mesa {
       this.avisar(tr('{lugar} usa una expresión, y no se importa.', { lugar }), posicion);
       return;
     }
-    if (leido.recortados.length) {
+    if (leido.recortados.length && (especial === 'UNIQUE' || !leido.alTope)) {
       const largo = t.campos.some(
         (c) => leido.recortados.includes(c.id) && /TEXT$|BLOB$/.test(c.tipo),
       );
@@ -766,8 +779,10 @@ class Importador implements Mesa {
     }
     l.tomar('ENFORCED');
     if (this.dialecto.condicion?.(expresion, t)) return;
-    // MySQL numera las que no tienen nombre: se deja que lo vuelva a hacer.
-    const automatico = this.clave(nombre).startsWith(`${this.clave(t.nombre)}_chk_`);
+    // MySQL y MariaDB numeran las que no tienen nombre: se deja que lo vuelvan a hacer.
+    const automatico =
+      this.clave(nombre).startsWith(`${this.clave(t.nombre)}_chk_`) ||
+      /^constraint_\d+$/i.test(nombre);
     t.restricciones.push({ id: crearId(), nombre: automatico ? '' : nombre, expresion });
   }
 
@@ -943,7 +958,9 @@ class Importador implements Mesa {
 
   private elegirIntercalacion() {
     const veces = (x: string) => this.deTablas.get(x) ?? 0;
-    const conocida = INTERCALACIONES.filter(veces).sort((a, b) => veces(b) - veces(a))[0];
+    const conocida = intercalacionesDe(this.c.motor)
+      .filter(veces)
+      .sort((a, b) => veces(b) - veces(a))[0];
     if (this.vacio && conocida) {
       this.c.base = { ...opcionesBase(this.c), intercalacion: conocida };
     }

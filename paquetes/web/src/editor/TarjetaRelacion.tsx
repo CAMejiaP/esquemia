@@ -15,6 +15,7 @@ import {
   invertirRelacion,
   type Motor,
   marcarObligatoria,
+  nombreMotor,
   puedeAnidarse,
   puedeCambiarTipo,
   puedeInvertirse,
@@ -37,13 +38,13 @@ const EXPLICACION: Record<AccionFk, Frase> = {
   RESTRICT: 'Impedirlo',
   CASCADE: 'Hacer lo mismo aquí',
   'SET NULL': 'Dejar el campo vacío',
-  'NO ACTION': 'Sin acción (en MySQL, igual que impedirlo)',
+  'NO ACTION': 'Sin acción (en {motor}, igual que impedirlo)',
 };
 
 const explicarAccion = (motor: Motor, accion: AccionFk) =>
   motor === 'postgresql' && accion === 'NO ACTION'
     ? tr('Impedirlo, pero se comprueba al final de la orden')
-    : tr(EXPLICACION[accion]);
+    : tr(EXPLICACION[accion], { motor: nombreMotor(motor) });
 
 const EN_SQL: Record<TipoRelacion, Frase> = {
   'uno-uno': 'Uno a uno',
@@ -51,22 +52,15 @@ const EN_SQL: Record<TipoRelacion, Frase> = {
   'muchos-muchos': 'Muchos a muchos',
 };
 
-const NOMBRE_TIPO: Record<Motor, Record<TipoRelacion, Frase>> = {
-  mysql: EN_SQL,
-  postgresql: EN_SQL,
-  mongodb: {
-    'uno-uno': 'Un _id único',
-    'uno-muchos': 'Un _id',
-    'muchos-muchos': 'Lista de _id',
-  },
+const EN_MONGO: Record<TipoRelacion, Frase> = {
+  'uno-uno': 'Un _id único',
+  'uno-muchos': 'Un _id',
+  'muchos-muchos': 'Lista de _id',
 };
 
 /** Los tipos, en el orden en que se ofrecen: primero lo más común en cada motor. */
-const TIPOS: Record<Motor, TipoRelacion[]> = {
-  mysql: ['uno-uno', 'uno-muchos', 'muchos-muchos'],
-  postgresql: ['uno-uno', 'uno-muchos', 'muchos-muchos'],
-  mongodb: ['uno-muchos', 'uno-uno', 'muchos-muchos'],
-};
+const TIPOS_SQL: TipoRelacion[] = ['uno-uno', 'uno-muchos', 'muchos-muchos'];
+const TIPOS_MONGO: TipoRelacion[] = ['uno-muchos', 'uno-uno', 'muchos-muchos'];
 
 /** El mismo dibujo que tiene la relación en el lienzo. */
 function Dibujo({ motor, tipo }: { motor: Motor; tipo: TipoRelacion }) {
@@ -194,7 +188,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
       <fieldset className="tarjeta-cuerpo" disabled={soloVer}>
         <fieldset className="tipos-relacion">
           <legend className="oculto">{tr('Tipo de {union}', { union })}</legend>
-          {TIPOS[motor].map((t) => (
+          {(esMongo ? TIPOS_MONGO : TIPOS_SQL).map((t) => (
             <button
               key={t}
               type="button"
@@ -204,7 +198,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
               onClick={() => elegirTipo(t)}
             >
               <Dibujo motor={motor} tipo={t} />
-              {tr(NOMBRE_TIPO[motor][t])}
+              {tr((esMongo ? EN_MONGO : EN_SQL)[t])}
             </button>
           ))}
         </fieldset>

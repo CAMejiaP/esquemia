@@ -11,6 +11,11 @@ import { tr } from './idioma.ts';
 import { nombreLibre, sinAcentos } from './operaciones.ts';
 import { tipoMysql } from './tipos-mysql.ts';
 
+/**
+ * MariaDB nació de MySQL y comparte casi todo con él: aquí se escribe y se revisa para los dos, y
+ * `contenido.motor` dice cuál es cuando hay algo distinto.
+ */
+
 /** Largo máximo de un nombre en MySQL. */
 export const LARGO_NOMBRE = 64;
 
@@ -62,6 +67,13 @@ export function fechaValida(texto: string): boolean {
 }
 
 export const HORA = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,6})?)?$/;
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function ipv6Valida(texto: string): boolean {
+  // El navegador también comprueba así la dirección de una página.
+  return /^[0-9a-f:.]+$/i.test(texto) && URL.canParse(`http://[${texto}]`);
+}
 
 export type Defecto = { sql: string } | { error: string };
 
@@ -152,6 +164,15 @@ export function defectoSql(campo: Campo): Defecto {
         ? conValor(textoSql(texto))
         : { error: tr('debe ser CURRENT_TIMESTAMP o una fecha como 2026-01-31 08:30:00') };
     }
+    case 'UUID':
+      if (/^uuid\s*\(\s*\)$/i.test(escrito)) return conValor('(UUID())');
+      return UUID.test(texto)
+        ? conValor(textoSql(texto))
+        : { error: tr('debe ser UUID(), o un UUID escrito completo') };
+    case 'INET6':
+      return ipv6Valida(texto)
+        ? conValor(textoSql(texto))
+        : { error: tr('debe ser una dirección como 2001:db8::1 o ::ffff:10.0.0.1') };
     case 'JSON':
       try {
         JSON.parse(texto);
@@ -215,7 +236,8 @@ function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
     return [
       nombreSql(c.nombre),
       tipoSql(c),
-      !c.nulo && 'NOT NULL',
+      // Sin decirlo, MySQL 5.7 y MariaDB 10.6 vuelven obligatorio un TIMESTAMP.
+      c.nulo ? c.tipo === 'TIMESTAMP' && 'NULL' : 'NOT NULL',
       // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
       'sql' in defecto ? defecto.sql : `DEFAULT ${textoSql(c.porDefecto ?? '')}`,
       c.autoincremento && 'AUTO_INCREMENT',

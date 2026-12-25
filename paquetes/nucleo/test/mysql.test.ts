@@ -1,4 +1,3 @@
-import { createConnection } from 'mysql2/promise';
 import { describe, expect, test } from 'vitest';
 import {
   type ContenidoDiagrama,
@@ -15,6 +14,7 @@ import {
 } from '../src/index.ts';
 import { conCampo, conTablas, INVALIDOS, VALIDOS } from './casos-mysql.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
+import { alcanza, consultar, ejecutar, version } from './servidor-mysql.ts';
 
 const errores = (c: ContenidoDiagrama) => revisarMysql(c).filter((p) => p.nivel === 'error');
 
@@ -85,6 +85,7 @@ test('dice qué versión necesita, solo si el diagrama usa algo que la pide', ()
   expect(versiones(cambiarBase(conTablas('a'), { intercalacion: 'utf8mb4_0900_as_cs' }))).toEqual([
     '8.0',
   ]);
+  expect(versiones(conCampo({ tipo: 'TIMESTAMP', nulo: false }))).toEqual(['8.0']);
   const restricciones = [{ id: 'r', nombre: '', expresion: 'id > 0' }];
   expect(versiones(cambiarTabla(conTablas('a'), 't0', { restricciones }))).toEqual(['8.0.16']);
 });
@@ -99,9 +100,6 @@ const RECHAZADO_DESDE: Record<string, string> = {
   'condición con la fecha de hoy': '8.0.16',
   'condición con una función variable': '8.0.16',
 };
-
-const alcanza = (actual: string, minima: string) =>
-  actual.localeCompare(minima, 'en', { numeric: true }) >= 0;
 
 // Direcciones separadas por comas, por ejemplo mysql://root@localhost:3306.
 const direcciones = process.env.MYSQL_URLS?.split(',') ?? [];
@@ -119,39 +117,21 @@ test.each(plantillas)('la plantilla %s no tiene problemas ni tablas encimadas', 
 });
 
 describe.each(direcciones)('en MySQL, %s', (direccion: string) => {
-  async function ejecutar(c: ContenidoDiagrama) {
-    const conexion = await createConnection({ uri: direccion, multipleStatements: true });
-    const base = `esquemia_${crypto.randomUUID().replaceAll('-', '')}`;
-    try {
-      await conexion.query(`CREATE DATABASE ${base}; USE ${base}`);
-      await conexion.query(generarMysql(c));
-      const [filas] = await conexion.query('SHOW FULL TABLES');
-      return (filas as unknown[]).length;
-    } finally {
-      await conexion.query(`DROP DATABASE IF EXISTS ${base}`);
-      if (c.base?.crear) {
-        await conexion.query('DROP DATABASE IF EXISTS ??', [c.base.nombre]).catch(() => {});
-      }
-      await conexion.end();
-    }
-  }
-  async function version() {
-    const conexion = await createConnection({ uri: direccion });
-    const [filas] = await conexion.query('SELECT VERSION() AS v').finally(() => conexion.end());
-    return (filas as { v: string }[])[0]?.v ?? '';
-  }
-
   test.each([...Object.entries(VALIDOS), ...plantillas])('crea: %s', async (_, c) => {
-    const actual = await version();
-    // Las condiciones CHECK no estorban en una versión anterior: las ignora.
+    const actual = await version(direccion);
     const falta = versionesMinimas('mysql', c).some(
-      (v) => v.version !== '8.0.16' && !alcanza(actual, v.version),
+      (v) => !v.enSilencio && !alcanza(actual, v.version),
     );
-    if (falta) await expect(ejecutar(c)).rejects.toThrow();
-    else expect(await ejecutar(c)).toBe(c.tablas.length);
+    if (falta) await expect(ejecutar(direccion, c)).rejects.toThrow();
+    else expect(await ejecutar(direccion, c)).toBe(c.tablas.length);
   });
   test.each(Object.entries(INVALIDOS))('rechaza: %s', async (caso, c) => {
-    if (!alcanza(await version(), RECHAZADO_DESDE[caso] ?? '0')) return;
-    await expect(ejecutar(c)).rejects.toThrow();
+    if (!alcanza(await version(direccion), RECHAZADO_DESDE[caso] ?? '0')) return;
+    await expect(ejecutar(direccion, c)).rejects.toThrow();
+  });
+  test('un TIMESTAMP que acepta NULL se queda así', async () => {
+    const c = conCampo({ tipo: 'TIMESTAMP' });
+    const [fila] = await consultar(direccion, c, "SHOW COLUMNS FROM a LIKE 'x'");
+    expect(fila).toMatchObject({ Null: 'YES', Default: null, Extra: '' });
   });
 });

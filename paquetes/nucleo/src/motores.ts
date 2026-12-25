@@ -10,12 +10,14 @@ import { revisarPostgres } from './revision-postgres.ts';
 
 const GENERAR = {
   mysql: generarMysql,
+  mariadb: generarMysql,
   postgresql: generarPostgres,
   mongodb: generarMongo,
 } as const satisfies Record<Motor, unknown>;
 
 const REVISAR = {
   mysql: revisarMysql,
+  mariadb: revisarMysql,
   postgresql: revisarPostgres,
   mongodb: revisarMongo,
 } as const satisfies Record<Motor, unknown>;

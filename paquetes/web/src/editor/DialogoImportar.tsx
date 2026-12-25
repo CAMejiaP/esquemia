@@ -1,4 +1,4 @@
-import { diagramaVacio, importarSql, MOTORES, tr } from '@esquemia/nucleo';
+import { diagramaVacio, importarSql, nombreMotor, tr } from '@esquemia/nucleo';
 import { FileUp, X } from 'lucide-react';
 import { type DragEvent, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
@@ -27,7 +27,6 @@ interface Props {
 /** Pegar o abrir un script, ver qué se va a dibujar y dibujarlo. */
 export function DialogoImportar({ cerrar, alImportar }: Props) {
   const { motor, contenido, aplicar } = useEditor();
-  const nombreMotor = MOTORES.find((m) => m.id === motor)?.nombre;
   const [script, setScript] = useState('');
   // Un archivo puede ser enorme: se lee, pero no se muestra.
   const [archivo, setArchivo] = useState('');
@@ -92,7 +91,9 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
         <div className="importar-archivo">
           <span>
             {archivo ||
-              tr('Pega un script de {nombreMotor}, o abre un archivo .sql', { nombreMotor })}
+              tr('Pega un script de {nombreMotor}, o abre un archivo .sql', {
+                nombreMotor: nombreMotor(motor),
+              })}
           </span>
           {archivo && (
             <button

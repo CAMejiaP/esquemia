@@ -6,6 +6,7 @@ import {
   type Tabla,
 } from './diagrama.ts';
 import { tr } from './idioma.ts';
+import { nombreMotor } from './motor.ts';
 import { defectoSql, expresionCerrada, LARGO_NOMBRE } from './mysql.ts';
 import {
   agregarClave,
@@ -22,7 +23,7 @@ import {
   sinAcentos,
 } from './operaciones.ts';
 import { type Problema, repetidos } from './problema.ts';
-import { tipoMysql } from './tipos-mysql.ts';
+import { TIPOS_MARIADB, TIPOS_MYSQL, tipoMysql } from './tipos-mysql.ts';
 
 const TEXTOS = /'(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*"/gs;
 const sinTextos = (expresion: string) => expresion.replace(TEXTOS, "''").replace(/`[^`]+`/g, 'x');
@@ -50,6 +51,8 @@ const BYTES: Record<string, number> = {
   DATE: 3,
   INT: 4,
   FLOAT: 4,
+  UUID: 16,
+  INET6: 16,
 };
 
 const BYTES_INDICE = 3072;
@@ -76,6 +79,15 @@ const PALABRAS = new Set(
 const VARIABLE =
   /@|\b(?:(now|sysdate|curdate|curtime|rand|uuid|uuid_short|random_bytes|unix_timestamp|utc_date|utc_time|utc_timestamp|localtime|localtimestamp|current_date|current_time|current_timestamp|current_user|user|session_user|system_user|current_role|connection_id|database|schema|version|last_insert_id|found_rows|row_count|get_lock|sleep|benchmark|load_file)\s*\(|(current_date|current_time|current_timestamp|current_user|localtime|localtimestamp|utc_date|utc_time|utc_timestamp|select)\b)/i;
 
+/** Funciones y operadores de MySQL que MariaDB no tiene. */
+const SOLO_MYSQL = /\b(uuid_to_bin|bin_to_uuid|is_uuid|regexp_like|any_value)\s*\(|->>?/i;
+
+/** Lo que una expresión usa y MariaDB no conoce. */
+function soloMysql(contenido: ContenidoDiagrama, expresion: string): string | undefined {
+  if (contenido.motor !== 'mariadb') return undefined;
+  return SOLO_MYSQL.exec(sinTextos(expresion))?.[0].replace(/\s*\($/, '()');
+}
+
 /** Nombres que una condición usa como campos. */
 function camposUsados(expresion: string): string[] {
   const limpia = expresion.replace(TEXTOS, "''").replace(/\bcollate\s+\w+/gi, ' ');
@@ -91,18 +103,20 @@ function camposUsados(expresion: string): string[] {
   return nombres;
 }
 
-function problemaNombre(nombre: string): string | null {
+function problemaNombre(nombre: string, motor: string): string | null {
   if (!nombre.trim()) return tr('no tiene nombre');
   if (nombre !== nombre.trimEnd()) return tr('termina con un espacio');
   if ([...nombre].length > LARGO_NOMBRE)
     return tr('tiene un nombre de más de {maximo} letras', { maximo: LARGO_NOMBRE });
-  if (/[\u{10000}-\u{10ffff}\0]/u.test(nombre)) return tr('tiene símbolos que MySQL no admite');
+  if (/[\u{10000}-\u{10ffff}\0]/u.test(nombre))
+    return tr('tiene símbolos que {motor} no admite', { motor });
   return null;
 }
 
-function revisarParametros(c: Campo): string | null {
-  const tipo = tipoMysql(c.tipo);
-  if (!tipo) return tr('no es un tipo de MySQL');
+function revisarParametros(c: Campo, contenido: ContenidoDiagrama): string | null {
+  const tipos = contenido.motor === 'mariadb' ? TIPOS_MARIADB : TIPOS_MYSQL;
+  const tipo = tipos.find((t) => t.nombre === c.tipo);
+  if (!tipo) return tr('no es un tipo de {motor}', { motor: nombreMotor(contenido.motor) });
   if (tipo.parametros === 'valores') {
     if (!c.valores.length) return tr('necesita al menos un valor permitido');
     if (c.tipo === 'SET') {
@@ -131,15 +145,16 @@ function revisarParametros(c: Campo): string | null {
     : tr('admite de {minimo} a {maximo}', { minimo, maximo });
 }
 
-/** Busca lo que haría fallar el script en MySQL, y da algunos consejos. */
+/** Busca lo que haría fallar el script en MySQL o en MariaDB, y da algunos consejos. */
 export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
   const problemas: Problema[] = [];
   const { tablas, relaciones } = contenido;
   const base = opcionesBase(contenido);
+  const motor = nombreMotor(contenido.motor);
   const agregar = (p: Problema) => problemas.push(p);
 
   if (base.crear) {
-    const problema = problemaNombre(base.nombre);
+    const problema = problemaNombre(base.nombre, motor);
     if (problema) {
       agregar({
         nivel: 'error',
@@ -160,8 +175,8 @@ export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
     agregar({
       nivel: 'error',
       mensaje: tr(
-        'Hay más de una tabla llamada {nombre}. MySQL en Windows no distingue mayúsculas.',
-        { nombre: t.nombre },
+        'Hay más de una tabla llamada {nombre}. {motor} en Windows no distingue mayúsculas.',
+        { nombre: t.nombre, motor },
       ),
       tabla: t.id,
       arreglo: {
@@ -173,14 +188,23 @@ export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
 
   for (const t of tablas) revisarTabla(contenido, t, agregar);
 
+  // En MariaDB, cada tabla lleva los suyos por separado.
+  const porTabla = contenido.motor === 'mariadb';
   const checks = tablas.flatMap((t) => t.restricciones.map((r) => ({ t, r })));
-  for (const { t, r } of repetidos(checks, ({ r }) => minusculas(r.nombre))) {
+  const clave = ({ t, r }: (typeof checks)[number]) =>
+    r.nombre && `${porTabla ? t.id : ''}.${minusculas(r.nombre)}`;
+  for (const { t, r } of repetidos(checks, clave)) {
     agregar({
       nivel: 'error',
-      mensaje: tr(
-        'Hay más de una restricción llamada {nombre}. En MySQL no se pueden repetir en toda la base.',
-        { nombre: r.nombre },
-      ),
+      mensaje: porTabla
+        ? tr('{tabla} tiene más de una restricción llamada {nombre}.', {
+            tabla: t.nombre,
+            nombre: r.nombre,
+          })
+        : tr(
+            'Hay más de una restricción llamada {nombre}. En MySQL no se pueden repetir en toda la base.',
+            { nombre: r.nombre },
+          ),
       tabla: t.id,
       arreglo: {
         etiqueta: tr('Quitarle el nombre'),
@@ -203,6 +227,7 @@ function revisarTabla(
   agregar: (p: Problema) => void,
 ): void {
   const tabla = t.nombre || tr('Sin nombre');
+  const motor = nombreMotor(contenido.motor);
   const error = (mensaje: string, extra: Partial<Problema> = {}) =>
     agregar({ nivel: 'error', mensaje, tabla: t.id, ...extra });
   const arreglarCampo = (c: Campo, etiqueta: string, datos: Partial<Campo>) => ({
@@ -210,7 +235,7 @@ function revisarTabla(
     aplicar: (x: ContenidoDiagrama) => cambiarCampo(x, t.id, c.id, datos),
   });
 
-  const problema = problemaNombre(t.nombre);
+  const problema = problemaNombre(t.nombre, motor);
   if (problema)
     error(
       tr('Una tabla {problema}{resto}.', { problema, resto: t.nombre.trim() && `: ${t.nombre}` }),
@@ -248,13 +273,13 @@ function revisarTabla(
   let fila = Math.ceil(t.campos.filter((c) => c.nulo).length / 8);
   for (const c of t.campos) {
     const lugar = `${tabla}.${c.nombre || tr('sin nombre')}`;
-    const enNombre = problemaNombre(c.nombre);
+    const enNombre = problemaNombre(c.nombre, motor);
     if (enNombre) error(tr('{lugar}: el campo {enNombre}.', { lugar, enNombre }), { campo: c.id });
     if ([...c.comentario].length > 1024) {
       error(tr('{lugar}: el comentario pasa de 1024 letras.', { lugar }), { campo: c.id });
     }
 
-    const enTipo = revisarParametros(c);
+    const enTipo = revisarParametros(c, contenido);
     if (enTipo) {
       const inicial = tipoMysql(c.tipo)?.inicial;
       error(`${lugar}: ${c.tipo} ${enTipo}.`, {
@@ -272,7 +297,11 @@ function revisarTabla(
     const iguales = repetidos(c.valores, comparador(contenido));
     if (iguales.length) {
       error(
-        tr('{lugar}: MySQL considera repetido el valor {valor}.', { lugar, valor: iguales[0] }),
+        tr('{lugar}: {motor} considera repetido el valor {valor}.', {
+          lugar,
+          motor,
+          valor: iguales[0],
+        }),
         {
           campo: c.id,
           arreglo: arreglarCampo(c, tr('Quitar los repetidos'), {
@@ -292,6 +321,18 @@ function revisarTabla(
         {
           campo: c.id,
           arreglo: arreglarCampo(c, tr('Quitar el valor por defecto'), { porDefecto: null }),
+        },
+      );
+    }
+    const falta = 'sql' in defecto && soloMysql(contenido, defecto.sql);
+    if (falta) {
+      error(
+        tr('{lugar}: el valor por defecto usa {falta}, que MariaDB no tiene.', { lugar, falta }),
+        {
+          campo: c.id,
+          arreglo: /^uuid_to_bin/i.test(falta)
+            ? arreglarCampo(c, tr('Cambiarlo a UUID'), { tipo: 'UUID', porDefecto: 'UUID()' })
+            : arreglarCampo(c, tr('Quitar el valor por defecto'), { porDefecto: null }),
         },
       );
     }
@@ -322,7 +363,7 @@ function revisarTabla(
       aplicar: (c: ContenidoDiagrama) =>
         cambiarTabla(c, t.id, { restricciones: t.restricciones.filter((x) => x.id !== r.id) }),
     };
-    const enNombre = r.nombre && problemaNombre(r.nombre);
+    const enNombre = r.nombre && problemaNombre(r.nombre, motor);
     if (enNombre) error(`${nombre} ${enNombre}.`);
     if (!r.expresion.trim()) {
       error(tr('{tabla}: una restricción no tiene condición.', { tabla }), { arreglo: quitar });
@@ -336,11 +377,17 @@ function revisarTabla(
     if (variable) {
       const usa = variable.replace(/\s*\($/, '()');
       error(
-        tr('{nombre} usa {usa}, y MySQL solo admite condiciones con un resultado fijo.', {
+        tr('{nombre} usa {usa}, y {motor} solo admite condiciones con un resultado fijo.', {
           nombre,
+          motor,
           usa,
         }),
       );
+      continue;
+    }
+    const falta = soloMysql(contenido, r.expresion);
+    if (falta) {
+      error(tr('{nombre} usa {falta}, que MariaDB no tiene.', { nombre, falta }));
       continue;
     }
     // MySQL no deja comprobar lo que una relación puede cambiar por su cuenta.
@@ -374,8 +421,12 @@ function revisarTabla(
 function comparador(contenido: ContenidoDiagrama): (texto: string) => string {
   switch (opcionesBase(contenido).intercalacion) {
     case 'utf8mb4_0900_ai_ci':
+    case 'utf8mb4_unicode_ci':
+    case 'utf8mb4_general_ci':
+    case 'utf8mb4_uca1400_ai_ci':
       return sinAcentos;
     case 'utf8mb4_es_0900_ai_ci':
+    case 'utf8mb4_spanish_ci':
       // En español la ñ es otra letra.
       return (x) => sinAcentos(x.toLowerCase().replaceAll('ñ', '\u0001'));
     default:
@@ -390,6 +441,7 @@ function revisarIndices(
   agregar: (p: Problema) => void,
 ): void {
   const tabla = t.nombre || tr('Sin nombre');
+  const motor = nombreMotor(contenido.motor);
   const campo = (id: string) => t.campos.find((c) => c.id === id);
   const borrar = (id: string) => ({
     etiqueta: tr('Borrar el índice'),
@@ -412,7 +464,7 @@ function revisarIndices(
   for (const i of t.indices) {
     const enNombre = /^primary$/i.test(i.nombre)
       ? tr('no puede llamarse PRIMARY')
-      : problemaNombre(i.nombre);
+      : problemaNombre(i.nombre, motor);
     if (enNombre) error(tr('{tabla}: un índice {enNombre}.', { tabla, enNombre }));
     if (!i.campos.length) {
       error(tr('{tabla}: el índice {nombre} no tiene campos.', { tabla, nombre: i.nombre }), {
@@ -448,10 +500,25 @@ function revisarIndices(
       })),
   ];
   const foraneas = clavesForaneas(contenido);
+  const apuntados = contenido.relaciones
+    .filter((r) => r.destino === t.id)
+    .map((r) => r.pares.map((p) => p.destino));
+  /**
+   * MariaDB resume lo que no cabe en un índice único, y recorta el de un solo campo. No lo hace en
+   * una clave primaria, ni en una foránea o en el campo al que apunta.
+   */
+  const seAdapta = ({ campos, id, foranea }: (typeof claves)[number]) => {
+    if (contenido.motor !== 'mariadb' || foranea || campos === pk) return false;
+    const unico = id === null || t.indices.some((i) => i.id === id && i.unico);
+    if (!unico) return campos.length === 1;
+    return !apuntados.some((x) => x.length === campos.length && x.every((y) => campos.includes(y)));
+  };
   const avisados = new Set<string>();
-  for (const { nombre, campos, id } of claves) {
+  for (const clave of claves) {
+    const { nombre, campos, id } = clave;
+    const adaptado = seAdapta(clave);
     const suyos = campos.flatMap((x) => campo(x) ?? []);
-    const malo = suyos.find(sinIndice);
+    const malo = !adaptado && suyos.find(sinIndice);
     if (malo) {
       if (avisados.has(malo.id)) continue;
       avisados.add(malo.id);
@@ -475,12 +542,12 @@ function revisarIndices(
             }),
         },
       );
-    } else if (suyos.reduce((n, c) => n + bytes(c), 0) > BYTES_INDICE) {
+    } else if (!adaptado && suyos.reduce((n, c) => n + bytes(c), 0) > BYTES_INDICE) {
       const largo = suyos.reduce((a, b) => (bytes(b) > bytes(a) ? b : a));
       error(
         tr(
-          '{tabla}: {nombre} es demasiado largo. MySQL admite 3072 bytes, y {largoNombre} usa {bytes}.',
-          { tabla, nombre, largoNombre: largo.nombre, bytes: bytes(largo) },
+          '{tabla}: {nombre} es demasiado largo. {motor} admite 3072 bytes, y {largoNombre} usa {bytes}.',
+          { tabla, nombre, motor, largoNombre: largo.nombre, bytes: bytes(largo) },
         ),
         { campo: largo.id },
       );

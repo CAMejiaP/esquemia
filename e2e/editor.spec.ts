@@ -721,3 +721,38 @@ test('importa un script de PostgreSQL con su enum y su referencia', async ({ pag
   const salida = page.getByRole('region', { name: 'Script PostgreSQL' });
   await expect(salida).toContainText("CREATE TYPE rol_nivel AS ENUM ('bajo', 'alto');");
 });
+
+/** Lo propio de cada motor que se ve en su tienda: un tipo que ofrece y algo de su script. */
+const TIENDAS = [['MariaDB', 'UUID', 'COLLATE utf8mb4_unicode_ci']] as const;
+
+for (const [motor, tipo, texto] of TIENDAS) {
+  test(`${motor}: la tienda se abre, se cambia y se vuelve a importar`, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await abrirDiagrama(page, `${motor.replace(' ', '')}@x.com`, 'Tienda en línea', motor);
+    await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+    await nodo(page, 'pago').click({ position: { x: 60, y: 12 } });
+    await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+    await page.keyboard.type('extra');
+    await panel(page).getByLabel('Tipo de extra').selectOption(tipo);
+    await expect(nodo(page, 'pago')).toContainText(tipo);
+    await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Script', exact: true }).click();
+    const salida = page.getByRole('region', { name: `Script ${motor}` });
+    await expect(salida.locator('pre')).toContainText(texto);
+    const script = (await salida.locator('pre code').textContent()) ?? '';
+    await salida.getByRole('button', { name: 'Cerrar' }).click();
+    await guardado(page);
+    const antes = await estado(page);
+    await page.reload();
+    await expect(page.locator('.relacion')).toHaveCount(antes.lineas);
+    expect(await estado(page)).toEqual(antes);
+
+    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Importar un script SQL' });
+    await dialogo.getByLabel('Script SQL').fill(script);
+    await dialogo.getByLabel('Reemplazar todo el diagrama').check();
+    await expect(dialogo.getByRole('status')).toHaveText('6 tablas nuevas, 5 relaciones');
+    await expect(dialogo.getByRole('listitem')).toHaveCount(0);
+  });
+}

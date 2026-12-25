@@ -12,7 +12,12 @@ const PIEZAS_POSTGRES =
 const PIEZAS_JS =
   /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*"(?!:))|("(?:[^"\\]|\\.)*"(?=:)|[\w$]+(?=:))|\b(db|createCollection|getCollection|createIndex|getSiblingDB|NumberDecimal|NumberLong|ISODate|ObjectId|BinData|true|false|null)\b/g;
 
-const PIEZAS = { mysql: PIEZAS_SQL, postgresql: PIEZAS_POSTGRES, mongodb: PIEZAS_JS };
+const PIEZAS: Record<Motor, RegExp> = {
+  mysql: PIEZAS_SQL,
+  mariadb: PIEZAS_SQL,
+  postgresql: PIEZAS_POSTGRES,
+  mongodb: PIEZAS_JS,
+};
 
 const CLASES = ['sql-comentario', 'sql-texto', 'sql-nombre', 'sql-palabra'];
 

@@ -4,10 +4,10 @@ import {
   cambiarBase,
   type Frase,
   generarScript,
-  INTERCALACIONES,
   type Intercalacion,
-  MOTORES,
+  intercalacionesDe,
   type Motor,
+  nombreMotor,
   opcionesBase,
   type Problema,
   sinAcentos,
@@ -28,17 +28,21 @@ const DESCRIPCION: Record<Intercalacion, Frase> = {
   utf8mb4_0900_ai_ci: 'No distingue mayúsculas ni acentos',
   utf8mb4_es_0900_ai_ci: 'Español: tampoco, pero la ñ es otra letra',
   utf8mb4_0900_as_cs: 'Distingue mayúsculas y acentos',
+  utf8mb4_unicode_ci: 'No distingue mayúsculas ni acentos',
+  utf8mb4_spanish_ci: 'Español: tampoco, pero la ñ es otra letra',
+  utf8mb4_general_ci: 'Igual que la primera, con reglas más antiguas',
+  utf8mb4_uca1400_ai_ci: 'Igual que la primera, con reglas más nuevas',
   utf8mb4_bin: 'Compara exactamente, byte a byte',
 };
 
-const ARCHIVO = {
-  mysql: { extension: 'sql', tipo: 'application/sql' },
-  postgresql: { extension: 'sql', tipo: 'application/sql' },
-  mongodb: { extension: 'js', tipo: 'text/javascript' },
-} as const satisfies Record<Motor, object>;
+const archivoDe = (motor: Motor) =>
+  motor === 'mongodb'
+    ? { extension: 'js', tipo: 'text/javascript' }
+    : { extension: 'sql', tipo: 'application/sql' };
 
 const CREAR: Record<Motor, Frase> = {
   mysql: 'Crear también la base de datos',
+  mariadb: 'Crear también la base de datos',
   postgresql: 'Crear las tablas en su propio esquema',
   mongodb: 'Elegir la base en el script',
 };
@@ -51,8 +55,7 @@ const nombreInicial = (motor: Motor, nombre: string) =>
         .replace(/^_+|_+$/g, '')
     : nombre.trim();
 
-const titulo = (motor: Motor) =>
-  tr('Script {nombre}', { nombre: MOTORES.find((m) => m.id === motor)?.nombre });
+const titulo = (motor: Motor) => tr('Script {nombre}', { nombre: nombreMotor(motor) });
 
 interface Props {
   nombre: string;
@@ -98,7 +101,7 @@ async function copiar(texto: string, elemento: HTMLElement | null) {
 
 function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
   const { motor, contenido, soloVer, aplicar } = useEditor();
-  const { extension, tipo } = ARCHIVO[motor];
+  const { extension, tipo } = archivoDe(motor);
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
   const script = useMemo(() => generarScript(motor, diferido), [motor, diferido]);
   const pintado = useMemo(() => resaltar(script, motor), [script, motor]);
@@ -177,7 +180,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
               cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
             />
           )}
-          {motor === 'mysql' && (
+          {(motor === 'mysql' || motor === 'mariadb') && (
             <label className="campo">
               <strong>{tr('Al comparar textos')}</strong>
               <select
@@ -188,7 +191,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
                   aplicar((c) => cambiarBase(c, { intercalacion }));
                 }}
               >
-                {INTERCALACIONES.map((x) => (
+                {intercalacionesDe(contenido.motor).map((x) => (
                   <option key={x} value={x}>
                     {tr(DESCRIPCION[x])} ({x})
                   </option>
@@ -244,7 +247,7 @@ function Versiones() {
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
   const minimas = useMemo(() => versionesMinimas(motor, diferido), [motor, diferido]);
   return minimas.map((v) => (
-    <p key={v.version} className="nota">
+    <p key={v.mensaje} className="nota">
       {v.mensaje}
     </p>
   ));

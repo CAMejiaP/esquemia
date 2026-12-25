@@ -110,7 +110,7 @@ const enIdioma = (datos: DatosCampo): DatosCampo => ({
 
 const trExpresion = (expresion: string) => expresion.replace(/[\p{L}_]+/gu, trNombre);
 
-function dibujar(boceto: Boceto, motor: 'mysql' | 'postgresql' = 'mysql'): ContenidoDiagrama {
+function dibujar(boceto: Boceto, motor: Exclude<Motor, 'mongodb'> = 'mysql'): ContenidoDiagrama {
   const adaptar = (datos: DatosCampo) =>
     enIdioma(motor === 'postgresql' ? enPostgres(datos) : datos);
   let c = diagramaVacio(motor);
@@ -502,6 +502,34 @@ export const PLANTILLAS: readonly Plantilla[] = [
     nombre: 'Agenda de citas',
     descripcion: 'Clientes, servicios y horarios reservados',
     crear: () => dibujar(citas),
+  },
+  {
+    id: 'mariadb-tienda',
+    motor: 'mariadb',
+    nombre: 'Tienda en línea',
+    descripcion: 'Productos, clientes, pedidos y pagos',
+    crear: () => dibujar(tienda, 'mariadb'),
+  },
+  {
+    id: 'mariadb-blog',
+    motor: 'mariadb',
+    nombre: 'Blog',
+    descripcion: 'Artículos, etiquetas y comentarios',
+    crear: () => dibujar(blog, 'mariadb'),
+  },
+  {
+    id: 'mariadb-escuela',
+    motor: 'mariadb',
+    nombre: 'Control escolar',
+    descripcion: 'Cursos, secciones, inscripciones y notas',
+    crear: () => dibujar(escuela, 'mariadb'),
+  },
+  {
+    id: 'mariadb-citas',
+    motor: 'mariadb',
+    nombre: 'Agenda de citas',
+    descripcion: 'Clientes, servicios y horarios reservados',
+    crear: () => dibujar(citas, 'mariadb'),
   },
   {
     id: 'postgres-tienda',

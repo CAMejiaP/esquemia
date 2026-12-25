@@ -104,13 +104,14 @@ async function crearDiagrama(
 async function crearEjemplo(op: Operaciones) {
   const proyecto = await op.crear('proyecto', {
     nombre: tr('Proyecto de ejemplo'),
-    descripcion: tr('La misma tienda en los tres motores. Cámbiala o bórrala sin miedo.'),
+    descripcion: tr('La misma tienda en cada motor. Cámbiala o bórrala sin miedo.'),
     fecha: ahora(),
   });
   // El último que se crea queda primero.
   const tiendas: [Motor, string, string][] = [
     ['mongodb', 'mongo-tienda', tr('Tienda en MongoDB')],
     ['postgresql', 'postgres-tienda', tr('Tienda en PostgreSQL')],
+    ['mariadb', 'mariadb-tienda', tr('Tienda en MariaDB')],
     ['mysql', 'tienda', tr('Tienda en MySQL')],
   ];
   for (const [motor, plantilla, nombre] of tiendas) {

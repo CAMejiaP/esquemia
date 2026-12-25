@@ -2,7 +2,7 @@ export type Parametros = 'ninguno' | 'longitud' | 'precision' | 'valores';
 
 export interface TipoMysql {
   nombre: string;
-  grupo: 'Números' | 'Texto' | 'Fecha y hora' | 'Binarios' | 'Otros';
+  grupo: 'Números' | 'Texto' | 'Fecha y hora' | 'Binarios' | 'UUID y red' | 'Otros';
   parametros: Parametros;
   /** Valor que se propone al elegir el tipo. */
   inicial?: string;
@@ -60,6 +60,13 @@ export const TIPOS_MYSQL: readonly TipoMysql[] = [
   ...simple('Otros', 'JSON', 'GEOMETRY', 'POINT', 'LINESTRING', 'POLYGON'),
 ];
 
-const porNombre = new Map(TIPOS_MYSQL.map((t) => [t.nombre, t]));
+/** MariaDB tiene los de MySQL y dos propios. */
+export const TIPOS_MARIADB: readonly TipoMysql[] = [
+  ...TIPOS_MYSQL,
+  ...simple('UUID y red', 'UUID', 'INET6'),
+];
 
+const porNombre = new Map(TIPOS_MARIADB.map((t) => [t.nombre, t]));
+
+/** El tipo con ese nombre en MySQL o en MariaDB. */
 export const tipoMysql = (nombre: string): TipoMysql | undefined => porNombre.get(nombre);

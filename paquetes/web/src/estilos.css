@@ -646,6 +646,11 @@ textarea {
   background: light-dark(#e4eff9, #1d3347);
 }
 
+.motor[data-motor="mariadb"] {
+  color: light-dark(#7a4a16, #f0c08a);
+  background: light-dark(#f8ecdf, #40301d);
+}
+
 .motor[data-motor="postgresql"] {
   color: light-dark(#4c3d8f, #c3b8f5);
   background: light-dark(#edeaf9, #2d2748);

@@ -10,8 +10,11 @@ import {
   PLANTILLAS,
   revisarMysql,
   type Tabla,
+  versionesMinimas,
 } from '../src/index.ts';
+import { VALIDOS_MARIADB } from './casos-mariadb.ts';
 import { VALIDOS } from './casos-mysql.ts';
+import { alcanza, version } from './servidor-mysql.ts';
 
 const importar = (script: string, base = diagramaVacio()) => importarSql('mysql', script, base);
 const tabla = (c: ContenidoDiagrama, nombre: string) =>
@@ -277,10 +280,17 @@ test('una copia grande con muchas filas se lee rápido', () => {
   expect(performance.now() - inicio).toBeLessThan(5000);
 });
 
-const direcciones = process.env.MYSQL_URLS?.split(',') ?? [];
+const servidores = (['mysql', 'mariadb'] as const).flatMap((motor) =>
+  (process.env[`${motor.toUpperCase()}_URLS`]?.split(',') ?? []).map(
+    (uri) => [motor, uri] as const,
+  ),
+);
 
-describe.each(direcciones)('lo que muestra MySQL se importa sin perder nada, %s', (uri: string) => {
-  test.each(casos)('%s', async (_, c) => {
+describe.each(servidores)('lo que muestra %s se importa sin perder nada, %s', (motor, uri) => {
+  const suyos = motor === 'mysql' ? casos : Object.entries(VALIDOS_MARIADB);
+  test.each(suyos)('%s', async (_, c) => {
+    const actual = await version(uri);
+    if (versionesMinimas(motor, c).some((v) => !alcanza(actual, v.version))) return;
     const conexion = await createConnection({ uri, multipleStatements: true });
     const bases = [0, 1].map(() => `esquemia_${crypto.randomUUID().replaceAll('-', '')}`);
     const crear = async (base: string | undefined, script: string) => {
@@ -299,8 +309,10 @@ describe.each(direcciones)('lo que muestra MySQL se importa sin perder nada, %s'
     try {
       const sinBase = { ...c, ...(c.base && { base: { ...c.base, crear: false } }) };
       const original = await crear(bases[0], generarMysql(sinBase));
-      const { contenido, avisos } = importar(original);
-      expect(avisos).toEqual([]);
+      const { contenido, avisos } = importarSql(motor, original, diagramaVacio(motor));
+      // Cada campo JSON de MariaDB trae la suya, y es la única que se pierde.
+      const otros = avisos.filter((a) => !a.mensaje.startsWith('El script usa utf8mb4_bin.'));
+      expect(motor === 'mysql' ? avisos : otros).toEqual([]);
       const copia = await crear(bases[1], generarMysql(contenido));
       expect(comparable(copia)).toEqual(comparable(original));
     } finally {

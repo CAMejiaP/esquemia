@@ -33,7 +33,11 @@ const cambiar = (c: ContenidoDiagrama, t: string, nombre: string, datos: Partial
 /** Una tabla `a` con su `id` y un campo `x`. */
 export const conCampo = (datos: Partial<Campo>, c = conTablas('a')) =>
   agregarCampo(c, 't0', { nombre: 'x', parametros: '', ...datos });
-const conIndice = (c: ContenidoDiagrama, campos: string[], datos: { unico?: boolean } = {}) => {
+export const conIndice = (
+  c: ContenidoDiagrama,
+  campos: string[],
+  datos: { unico?: boolean } = {},
+) => {
   const nuevo = agregarIndice(c, 't0');
   const id = tabla(nuevo, 't0').indices.at(-1)?.id ?? '';
   return cambiarIndice(nuevo, 't0', id, {
@@ -41,7 +45,7 @@ const conIndice = (c: ContenidoDiagrama, campos: string[], datos: { unico?: bool
     campos: campos.map((n) => campo(nuevo, 't0', n).id),
   });
 };
-const conCheck = (c: ContenidoDiagrama, expresion: string, nombre = '', t = 't0') =>
+export const conCheck = (c: ContenidoDiagrama, expresion: string, nombre = '', t = 't0') =>
   cambiarTabla(c, t, {
     restricciones: [
       ...tabla(c, t).restricciones,

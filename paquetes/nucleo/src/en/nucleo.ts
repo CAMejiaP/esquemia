@@ -20,10 +20,11 @@ export const nucleo = {
   'Falta el {dolares} que cierra': 'The closing {dolares} is missing',
   'el tipo {escrito} no está en Esquemia, y queda como VARCHAR(255)':
     'the type {escrito} is not in Esquemia, so it becomes VARCHAR(255)',
-  '{tipo}({parametros}) queda como {tipo2}, porque MySQL ya no recomienda indicar cifras':
-    '{tipo}({parametros}) becomes {tipo2}, because MySQL no longer recommends setting digits',
-  '{tipo} queda sin UNSIGNED, porque MySQL ya solo lo recomienda en enteros':
-    '{tipo} loses UNSIGNED, because MySQL now only recommends it for integers',
+  '{tipo}({parametros}) queda como {tipo2}, sin decir cuántas cifras muestra':
+    '{tipo}({parametros}) becomes {tipo2}, without saying how many digits it shows',
+  '{tipo} queda sin UNSIGNED, que Esquemia solo ofrece en enteros':
+    '{tipo} loses UNSIGNED, which Esquemia only offers for integers',
+  'no se importa que guarde su historial': 'keeping its history is not imported',
   'Esquemia no tiene horas con zona, y queda como time':
     'Esquemia has no times with time zone, so it becomes time',
   'el tipo {escrito} no está en Esquemia, y queda como text':
@@ -100,6 +101,12 @@ export const nucleo = {
     'The way of comparing text that you chose needs MySQL 8.0 or later.',
   'Estos valores por defecto necesitan MySQL 8.0.13 o posterior: {campos}.':
     'These default values need MySQL 8.0.13 or later: {campos}.',
+  'Antes de {motor} {version}, estos TIMESTAMP obligatorios toman la fecha actual si no se les da una: {campos}.':
+    'Before {motor} {version}, these required TIMESTAMP fields take the current date when none is given: {campos}.',
+  'El tipo UUID necesita MariaDB 10.7 o posterior: {campos}.':
+    'The UUID type needs MariaDB 10.7 or later: {campos}.',
+  'La forma de comparar textos que elegiste necesita MariaDB 10.10 o posterior.':
+    'The way of comparing text that you chose needs MariaDB 10.10 or later.',
   'Las condiciones CHECK necesitan MySQL 8.0.16 o posterior. Las versiones anteriores las aceptan, pero no las comprueban.':
     'CHECK conditions need MySQL 8.0.16 or later. Earlier versions accept them but do not enforce them.',
   'Estos valores por defecto necesitan PostgreSQL 18 o posterior: {campos}.':
@@ -237,8 +244,8 @@ export const nucleo = {
     '{nombre} will not delete anything, because {nombre2} is not a date',
   'termina con un espacio': 'ends with a space',
   'tiene un nombre de más de {maximo} letras': 'has a name longer than {maximo} characters',
-  'tiene símbolos que MySQL no admite': 'has symbols that MySQL does not accept',
-  'no es un tipo de MySQL': 'is not a MySQL type',
+  'tiene símbolos que {motor} no admite': 'has symbols that {motor} does not accept',
+  'no es un tipo de {motor}': 'is not a {motor} type',
   'necesita al menos un valor permitido': 'needs at least one allowed value',
   'admite 64 valores como máximo': 'accepts 64 values at most',
   'no admite comas dentro de sus valores': 'does not accept commas inside its values',
@@ -250,8 +257,8 @@ export const nucleo = {
   'admite de {minimo} a {maximo}': 'accepts from {minimo} to {maximo}',
   'La base de datos {problema}.': 'The database {problema}.',
   'No crear la base en el script': 'Do not create the database in the script',
-  'Hay más de una tabla llamada {nombre}. MySQL en Windows no distingue mayúsculas.':
-    'There is more than one table named {nombre}. MySQL on Windows is not case sensitive.',
+  'Hay más de una tabla llamada {nombre}. {motor} en Windows no distingue mayúsculas.':
+    'There is more than one table named {nombre}. {motor} on Windows is not case sensitive.',
   'Hay más de una restricción llamada {nombre}. En MySQL no se pueden repetir en toda la base.':
     'There is more than one constraint named {nombre}. In MySQL they cannot repeat anywhere in the database.',
   'Quitarle el nombre': 'Remove its name',
@@ -268,8 +275,8 @@ export const nucleo = {
   '{lugar}: el comentario pasa de 1024 letras.':
     '{lugar}: the comment is longer than 1024 characters.',
   'Usar {tipo}({inicial})': 'Use {tipo}({inicial})',
-  '{lugar}: MySQL considera repetido el valor {valor}.':
-    '{lugar}: MySQL treats the value {valor} as repeated.',
+  '{lugar}: {motor} considera repetido el valor {valor}.':
+    '{lugar}: {motor} treats the value {valor} as repeated.',
   '{lugar}: el valor por defecto {porDefecto} no sirve, {error}.':
     '{lugar}: the default value {porDefecto} does not work, {error}.',
   '{lugar}: un autoincremento debe ser clave primaria o único.':
@@ -282,8 +289,16 @@ export const nucleo = {
   '{tabla}: una restricción no tiene condición.': '{tabla}: a constraint has no condition.',
   '{nombre} tiene paréntesis o comillas sin cerrar, o un comentario.':
     '{nombre} has unclosed parentheses or quotes, or a comment.',
-  '{nombre} usa {usa}, y MySQL solo admite condiciones con un resultado fijo.':
-    '{nombre} uses {usa}, and MySQL only accepts conditions with a fixed result.',
+  '{lugar}: el valor por defecto usa {falta}, que MariaDB no tiene.':
+    '{lugar}: the default value uses {falta}, which MariaDB does not have.',
+  '{nombre} usa {falta}, que MariaDB no tiene.':
+    '{nombre} uses {falta}, which MariaDB does not have.',
+  'Cambiarlo a UUID': 'Change it to UUID',
+  'debe ser UUID(), o un UUID escrito completo': 'must be UUID(), or a full UUID',
+  'debe ser una dirección como 2001:db8::1 o ::ffff:10.0.0.1':
+    'must be an address like 2001:db8::1 or ::ffff:10.0.0.1',
+  '{nombre} usa {usa}, y {motor} solo admite condiciones con un resultado fijo.':
+    '{nombre} uses {usa}, and {motor} only accepts conditions with a fixed result.',
   '{nombre} usa {usado}, que no es un campo de la tabla.':
     '{nombre} uses {usado}, which is not a field of the table.',
   '{nombre} no puede usar {usado}, que es autoincremento.':
@@ -302,8 +317,8 @@ export const nucleo = {
   '{tabla}.{nombre}: un campo {tipo} no puede estar en {nombre2}.':
     '{tabla}.{nombre}: a {tipo} field cannot be in {nombre2}.',
   'Cambiarlo a VARCHAR(255)': 'Change it to VARCHAR(255)',
-  '{tabla}: {nombre} es demasiado largo. MySQL admite 3072 bytes, y {largoNombre} usa {bytes}.':
-    '{tabla}: {nombre} is too long. MySQL accepts 3072 bytes, and {largoNombre} uses {bytes}.',
+  '{tabla}: {nombre} es demasiado largo. {motor} admite 3072 bytes, y {largoNombre} usa {bytes}.':
+    '{tabla}: {nombre} is too long. {motor} accepts 3072 bytes, and {largoNombre} uses {bytes}.',
   '{tabla}: {nombre} tiene más de 16 campos.': '{tabla}: {nombre} has more than 16 fields.',
   '{tabla}: {nombre} sobra, porque {repetidoNombre} ya cubre los mismos campos.':
     '{tabla}: {nombre} is not needed, because {repetidoNombre} already covers the same fields.',
@@ -380,6 +395,8 @@ export const nucleo = {
   partición: 'partition',
   particiones: 'partitions',
   evento: 'event',
+  secuencia: 'sequence',
+  secuencias: 'sequences',
   eventos: 'events',
   'política de acceso': 'access policy',
   'políticas de acceso': 'access policies',
@@ -400,6 +417,7 @@ export const nucleo = {
   Números: 'Numbers',
   Binarios: 'Binary',
   Otros: 'Other',
+  'UUID y red': 'UUID and network',
   'Booleano y UUID': 'Boolean and UUID',
   JSON: 'JSON',
   Rangos: 'Ranges',
