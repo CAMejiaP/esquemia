@@ -3,6 +3,7 @@ import {
   ALTO_TITULO,
   ANCHO_TABLA,
   type Area,
+  aconsejar,
   anidarColeccion,
   areaDe,
   borrarNodos,
@@ -23,6 +24,7 @@ import {
   crearTabla,
   type Diagrama,
   envolver,
+  estaCallado,
   esVacio,
   type Frase,
   type Objeto,
@@ -48,6 +50,7 @@ import {
   History,
   ImageDown,
   LayoutDashboard,
+  Lightbulb,
   PanelLeft,
   Redo2,
   SquareDashed,
@@ -169,6 +172,11 @@ function Contenido({ diagrama, recargar }: Props) {
     olvidarLectura(diagrama.id);
   }, [diagrama.id]);
   const lectura = useFoto(diagrama.id);
+  const consejos = useMemo(
+    () => aconsejar(motor, diferido, lectura.foto),
+    [motor, diferido, lectura.foto],
+  );
+  const pendientes = problemas.length + consejos.filter((x) => !estaCallado(diferido, x)).length;
   const [modo, setModo] = useState<ModoScript>('todo');
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
   const [abierto, setAbierto] = useState<{ id: string; linea?: number } | null>(null);
@@ -516,14 +524,22 @@ function Contenido({ diagrama, recargar }: Props) {
             <button
               type="button"
               className="boton boton-suave"
-              aria-label={tr('Problemas ({n})', { n: problemas.length })}
+              aria-label={tr('Problemas ({n})', { n: pendientes })}
               aria-pressed={vista === 'problemas'}
-              data-nivel={errores ? 'error' : problemas.length ? 'consejo' : 'bien'}
+              data-nivel={errores ? 'error' : pendientes ? 'consejo' : 'bien'}
               onClick={() => setVista(vista === 'problemas' ? null : 'problemas')}
             >
-              {errores ? <CircleAlert /> : problemas.length ? <TriangleAlert /> : <CircleCheck />}
+              {errores ? (
+                <CircleAlert />
+              ) : problemas.length ? (
+                <TriangleAlert />
+              ) : pendientes ? (
+                <Lightbulb />
+              ) : (
+                <CircleCheck />
+              )}
               <span className="solo-ancho">{tr('Problemas')}</span>
-              {problemas.length > 0 && <b>{problemas.length}</b>}
+              {pendientes > 0 && <b>{pendientes}</b>}
             </button>
             {!soloVer && (
               <button
@@ -673,6 +689,7 @@ function Contenido({ diagrama, recargar }: Props) {
             nombre={diagrama.nombre}
             vista={vista}
             problemas={problemas}
+            consejos={consejos}
             ver={setVista}
             lectura={lectura}
             modo={modo}

@@ -1,7 +1,12 @@
 import {
   buscarTabla,
+  type Consejo,
   type ContenidoDiagrama,
+  callar,
   cambiarBase,
+  claveDeRegla,
+  dejarDeCallar,
+  estaCallado,
   type Frase,
   generarCambios,
   generarScript,
@@ -11,12 +16,23 @@ import {
   nombreMotor,
   opcionesBase,
   type Problema,
+  REGLAS,
   sinAcentos,
+  TEXTO_REGLA,
   tr,
   versionesMinimas,
 } from '@esquemia/nucleo';
-import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BellOff,
+  CircleAlert,
+  CircleCheck,
+  Copy,
+  Download,
+  Lightbulb,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { momento } from '../fecha.ts';
 import { trNodos } from '../idioma.tsx';
@@ -25,6 +41,9 @@ import { Casilla, Texto } from './controles.tsx';
 import { descargar } from './descargar.ts';
 import { resaltar } from './resaltar.tsx';
 import type { Lectura } from './useFoto.ts';
+
+/** Una base heredada puede tener miles de lo mismo. */
+const MAXIMO_CONSEJOS = 100;
 
 export type Vista = 'script' | 'problemas';
 /** Crear la base entera, o cambiar la que ya se leyó. */
@@ -69,6 +88,8 @@ interface Props {
   nombre: string;
   vista: Vista;
   problemas: Problema[];
+  /** También los callados. */
+  consejos: Consejo[];
   ver: (vista: Vista | null) => void;
   lectura: Lectura;
   modo: ModoScript;
@@ -106,7 +127,14 @@ async function copiar(texto: string, elemento: HTMLElement | null) {
   getSelection()?.removeAllRanges();
 }
 
-function Script({ nombre, problemas, ver, lectura, modo, elegirModo }: Omit<Props, 'vista'>) {
+function Script({
+  nombre,
+  problemas,
+  ver,
+  lectura,
+  modo,
+  elegirModo,
+}: Omit<Props, 'vista' | 'consejos'>) {
   const { motor, contenido, soloVer, aplicar } = useEditor();
   const { extension, tipo } = archivoDe(motor);
   const crear = CREAR[motor];
@@ -347,17 +375,17 @@ function Versiones() {
   ));
 }
 
-function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
-  const { contenido, soloVer, aplicar, ir, abrirObjeto } = useEditor();
-
-  const llevar = (p: Problema) => {
-    if (p.objeto) return abrirObjeto(p.objeto, p.linea);
-    ir({
-      nodos: p.tabla ? [p.tabla] : [],
-      relacion: p.relacion ?? null,
-      campo: p.campo ?? null,
-    });
-  };
+function Problemas({
+  problemas,
+  consejos,
+  ver,
+  lectura,
+}: Pick<Props, 'problemas' | 'consejos' | 'ver' | 'lectura'>) {
+  // Algunos consejos salen de comparar con la base, si ya se leyó.
+  const { cargar } = lectura;
+  useEffect(() => {
+    cargar().catch(() => {});
+  }, [cargar]);
 
   return (
     <>
@@ -377,31 +405,127 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
           {problemas.map((p) => (
             <li key={`${p.tabla ?? p.relacion ?? p.objeto}:${p.mensaje}`}>
               <span className="nivel" data-nivel={p.nivel}>
-                {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
-                {p.nivel === 'error' ? tr('Error') : tr('Consejo')}
+                {p.nivel === 'error' ? <CircleAlert /> : <TriangleAlert />}
+                {p.nivel === 'error' ? tr('Error') : tr('Aviso')}
               </span>
               <span>{p.mensaje}</span>
-              <span className="acciones">
-                {(p.relacion || p.objeto || (p.tabla && buscarTabla(contenido, p.tabla))) && (
-                  <button type="button" className="boton" onClick={() => llevar(p)}>
-                    {tr('Ir')}
-                  </button>
-                )}
-                {p.arreglo && !soloVer && (
-                  <button
-                    type="button"
-                    className="boton"
-                    onClick={() => p.arreglo && aplicar(p.arreglo.aplicar)}
-                  >
-                    {p.arreglo.etiqueta}
-                  </button>
-                )}
-              </span>
+              <Atender problema={p} />
             </li>
           ))}
         </ul>
       )}
+      {consejos.length > 0 && <Consejos consejos={consejos} />}
       <Versiones />
     </>
+  );
+}
+
+/** Ir a donde está, y arreglarlo si se puede solo. */
+function Atender({ problema: p, children }: { problema: Problema; children?: ReactNode }) {
+  const { contenido, soloVer, aplicar, ir, abrirObjeto } = useEditor();
+  const llevar = () => {
+    if (p.objeto) return abrirObjeto(p.objeto, p.linea);
+    ir({
+      nodos: p.tabla ? [p.tabla] : [],
+      relacion: p.relacion ?? null,
+      campo: p.campo ?? null,
+    });
+  };
+  return (
+    <span className="acciones">
+      {(p.relacion || p.objeto || (p.tabla && buscarTabla(contenido, p.tabla))) && (
+        <button type="button" className="boton" onClick={llevar}>
+          {tr('Ir')}
+        </button>
+      )}
+      {p.arreglo && !soloVer && (
+        <button
+          type="button"
+          className="boton"
+          onClick={() => p.arreglo && aplicar(p.arreglo.aplicar)}
+        >
+          {p.arreglo.etiqueta}
+        </button>
+      )}
+      {children}
+    </span>
+  );
+}
+
+/** Se juntan por regla: así el porqué se lee una vez, y una base grande no llena la lista. */
+function Consejos({ consejos }: { consejos: Consejo[] }) {
+  const { contenido, soloVer, aplicar } = useEditor();
+  const vivos = consejos.filter((x) => !estaCallado(contenido, x));
+  const callados = consejos.length - vivos.length;
+
+  return (
+    <section className="consejos" aria-labelledby="consejos">
+      <h3 id="consejos">{tr('Consejos de diseño')}</h3>
+      {vivos.length > 0 && (
+        <p className="nota">{tr('No hacen fallar el script. Cada quien decide si le sirven.')}</p>
+      )}
+      {REGLAS.map((regla) => {
+        const suyos = vivos.filter((x) => x.regla === regla);
+        if (!suyos.length) return null;
+        const { titulo, porque } = TEXTO_REGLA[regla];
+        return (
+          <details key={regla} className="desplegable" open={suyos.length <= 5}>
+            <summary>
+              <Lightbulb aria-hidden="true" />
+              {tr(titulo)} <small>{suyos.length}</small>
+            </summary>
+            <div className="consejos-porque">
+              <p className="nota">{tr(porque)}</p>
+              {!soloVer && suyos.length > 1 && (
+                <button
+                  type="button"
+                  className="enlace"
+                  onClick={() => aplicar((c) => callar(c, [claveDeRegla(regla)]))}
+                >
+                  {tr('No avisar de ninguno')}
+                </button>
+              )}
+            </div>
+            <ul className="problemas">
+              {suyos.slice(0, MAXIMO_CONSEJOS).map((x) => (
+                <li key={x.clave}>
+                  <span>{x.mensaje}</span>
+                  <Atender problema={x}>
+                    {!soloVer && (
+                      <button
+                        type="button"
+                        className="boton-icono"
+                        aria-label={tr('No avisar más: {mensaje}', { mensaje: x.mensaje })}
+                        title={tr('No avisar más')}
+                        onClick={() => aplicar((c) => callar(c, [x.clave]))}
+                      >
+                        <BellOff />
+                      </button>
+                    )}
+                  </Atender>
+                </li>
+              ))}
+            </ul>
+            {suyos.length > MAXIMO_CONSEJOS && (
+              <p className="nota">
+                {tr('Y {resto} avisos más.', { resto: suyos.length - MAXIMO_CONSEJOS })}
+              </p>
+            )}
+          </details>
+        );
+      })}
+      {callados > 0 && (
+        <p className="nota">
+          {callados === 1
+            ? tr('Un consejo callado.')
+            : tr('{n} consejos callados.', { n: callados })}{' '}
+          {!soloVer && (
+            <button type="button" className="enlace" onClick={() => aplicar(dejarDeCallar)}>
+              {tr('Volver a mostrar')}
+            </button>
+          )}
+        </p>
+      )}
+    </section>
   );
 }

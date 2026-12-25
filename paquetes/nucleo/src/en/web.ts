@@ -295,7 +295,7 @@ export const web = {
   'No hay problemas: el script está listo para ejecutarse.':
     'No problems: the script is ready to run.',
   Error: 'Error',
-  Consejo: 'Tip',
+  Aviso: 'Warning',
   Ir: 'Go',
   'Impedirlo, pero se comprueba al final de la orden':
     'Prevent it, but check at the end of the statement',

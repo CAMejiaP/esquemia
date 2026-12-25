@@ -10,6 +10,7 @@ export * from './cambios/leer-mongo.ts';
 export type { Advertencia, ScriptCambios } from './cambios/plan.ts';
 export * from './cascadas.ts';
 export * from './conexion.ts';
+export * from './consejos.ts';
 export * from './cuenta.ts';
 export * from './cuenta-lectura.ts';
 export * from './diagrama.ts';

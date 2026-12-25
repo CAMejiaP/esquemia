@@ -976,6 +976,33 @@ kbd {
   border-bottom: 1px solid var(--borde);
 }
 
+.consejos {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 0;
+}
+
+.consejos h3,
+.consejos p {
+  margin: 0;
+}
+
+.consejos summary .lucide {
+  color: var(--clave);
+}
+
+.consejos-porque {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.consejos .problemas li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .nivel {
   display: flex;
   gap: 0.4rem;
@@ -1676,7 +1703,8 @@ kbd {
     height: 50dvh;
   }
 
-  .problemas li {
+  .problemas li,
+  .consejos .problemas li {
     grid-template-columns: minmax(0, 1fr);
   }
 

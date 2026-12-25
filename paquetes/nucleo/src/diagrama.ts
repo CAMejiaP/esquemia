@@ -264,6 +264,8 @@ export const formaDiagrama = z.object({
   areas: z.array(area).max(500).optional(),
   notas: z.array(nota).max(1000).optional(),
   objetos: z.array(objeto).max(1000).optional(),
+  /** Los consejos de diseño que ya no se quieren ver. */
+  callados: z.array(z.string().max(100)).max(20_000).optional(),
 });
 
 export const contenidoDiagrama = formaDiagrama.refine(
