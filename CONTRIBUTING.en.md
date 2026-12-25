@@ -10,7 +10,7 @@ Open an [issue](https://github.com/CAMejiaP/esquemia/issues). For a bug, tell us
 
 Security problems are reported privately: read [SECURITY.md](SECURITY.md#security).
 
-Before writing a large change, open an issue to agree on how to do it.
+What is planned is in the [roadmap](ROADMAP.md). Before writing a large change, open an issue to agree on how to do it.
 
 ## Set up the project
 
@@ -41,7 +41,7 @@ npm run test:e2e    # the first time: npx playwright install chromium
 
 - The code and its comments are in Spanish.
 - Text that people see is written in Spanish with `tr('…')`, and its translation goes in `paquetes/nucleo/src/en`. If it is missing, `npm run tipos` says so. Call `tr` when the text is shown, not when the module loads, because the language can change.
-- The website, the guide, the README and this document exist in both languages: change both. If you do not write one of them, say so in the pull request.
+- The website, the guide, the README, the roadmap and this document exist in both languages: change both. If you do not write one of them, say so in the pull request.
 - Every change in behavior comes with its test.
 - If you change Esquemia's database, add a new file in `paquetes/servidor/migraciones`. Do not edit the existing ones.
 - If you change a generator, run the scripts on real databases, which is the only way to know they work. Give one or several, separated by commas. Each test creates its own database and deletes it:
@@ -67,8 +67,25 @@ The automated tests use MySQL 8.4 and 9.7, PostgreSQL 15 and 19, and MongoDB 8.0
 ## Release a version
 
 1. Change the version in the four `package.json` files and run `npm install`.
-2. Wait for the tests on `main` to pass.
-3. Create the tag: `git tag v1.2.3 && git push origin v1.2.3`. That publishes the image at `ghcr.io/camejiap/esquemia`.
+2. **Mandatory for every update, however small:** do the hardening and the bug review below before merging the changes into `main`, because `main` publishes the website and the demo.
+3. Wait for the tests on `main` to pass.
+4. Create the tag: `git tag v1.2.3 && git push origin v1.2.3`. That publishes the image at `ghcr.io/camejiap/esquemia`.
+
+### Hardening
+
+- Permissions: nobody sees or changes what they should not, even when calling the API directly.
+- Data from outside (forms, imported scripts, the directory): it is validated and cannot inject anything into the page or the generated script.
+- Dependencies with no known flaws: `npm audit`.
+- Passwords, sessions and keys: they do not appear in logs or responses.
+
+### Bug review
+
+- Read every change since the previous version looking for bugs, not only the latest ones.
+- Run all the tests, including those on real databases.
+- Use what is new and what was already there by hand, in both languages and in the demo.
+- Update an installation of the previous version and check that it keeps its accounts and diagrams.
+
+Whatever you find is fixed, with its test, before the release. If something is left that is not a security problem and does not put data at risk, say so in the release notes.
 
 ## License
 

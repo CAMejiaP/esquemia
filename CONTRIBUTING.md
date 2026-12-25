@@ -10,7 +10,7 @@ Abre un [issue](https://github.com/CAMejiaP/esquemia/issues). Para un error, cue
 
 Los problemas de seguridad se reportan en privado: lee [SECURITY.md](SECURITY.md).
 
-Antes de escribir un cambio grande, abre un issue para acordar cómo hacerlo.
+Lo que se piensa hacer está en el [roadmap](ROADMAP.es.md). Antes de escribir un cambio grande, abre un issue para acordar cómo hacerlo.
 
 ## Preparar el proyecto
 
@@ -41,7 +41,7 @@ npm run test:e2e    # la primera vez: npx playwright install chromium
 
 - El código y sus comentarios están en español.
 - Los textos que ve la gente se escriben en español con `tr('…')` y su traducción se agrega en `paquetes/nucleo/src/en`. Si falta, `npm run tipos` lo dice. `tr` se llama al mostrar el texto, no al cargar el módulo, porque el idioma puede cambiar.
-- La página, la guía, el README y este documento existen en los dos idiomas: cambia ambos. Si no escribes uno de los dos, dilo en el pull request.
+- La página, la guía, el README, el roadmap y este documento existen en los dos idiomas: cambia ambos. Si no escribes uno de los dos, dilo en el pull request.
 - Todo cambio de comportamiento lleva su prueba.
 - Si cambias la base de Esquemia, agrega un archivo nuevo en `paquetes/servidor/migraciones`. No edites los que ya existen.
 - Si cambias un generador, ejecuta los scripts en bases reales, que es la única forma de saber que funcionan. Indica una o varias separadas por comas. Cada prueba crea su propia base y la borra:
@@ -67,8 +67,25 @@ Las pruebas automáticas usan MySQL 8.4 y 9.7, PostgreSQL 15 y 19 y MongoDB 8.0 
 ## Publicar una versión
 
 1. Cambia la versión en los cuatro `package.json` y ejecuta `npm install`.
-2. Espera a que las pruebas de `main` pasen.
-3. Crea la etiqueta: `git tag v1.2.3 && git push origin v1.2.3`. Eso publica la imagen en `ghcr.io/camejiap/esquemia`.
+2. **Obligatorio en cada actualización, por pequeña que sea:** haz el hardening y la revisión de errores de abajo antes de unir los cambios a `main`, porque `main` publica la página y la demo.
+3. Espera a que las pruebas de `main` pasen.
+4. Crea la etiqueta: `git tag v1.2.3 && git push origin v1.2.3`. Eso publica la imagen en `ghcr.io/camejiap/esquemia`.
+
+### Hardening
+
+- Permisos: nadie ve ni cambia lo que no le toca, tampoco llamando directo a la API.
+- Datos que llegan de fuera (formularios, scripts importados, directorio): se validan y no pueden inyectar nada en la página ni en el script generado.
+- Dependencias sin fallos conocidos: `npm audit`.
+- Contraseñas, sesiones y claves: no aparecen en los registros ni en las respuestas.
+
+### Revisión de errores
+
+- Lee todos los cambios desde la versión anterior buscando errores, no solo los últimos.
+- Ejecuta todas las pruebas, también con las bases reales.
+- Usa a mano lo nuevo y lo que ya existía, en los dos idiomas y en la demo.
+- Actualiza una instalación de la versión anterior y comprueba que conserva sus cuentas y diagramas.
+
+Lo que encuentres se corrige con su prueba antes de publicar. Si queda algo pendiente que no sea de seguridad ni ponga datos en riesgo, dilo en las notas de la versión.
 
 ## Licencia
 
