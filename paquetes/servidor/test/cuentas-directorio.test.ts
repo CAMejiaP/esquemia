@@ -29,6 +29,7 @@ const persona = (usuario: string, cambios: Partial<Persona> = {}) => ({
   nombre: usuario,
   correo: `${usuario}@x.com`,
   administra: false,
+  conecta: false,
   usuario,
   ...cambios,
 });
@@ -58,6 +59,7 @@ test('la cuenta se crea sola la primera vez, aunque el registro esté cerrado', 
       nombre: 'ana',
       correo: 'ana@x.com',
       esAdministrador: false,
+      conectaBases: false,
       conContrasena: false,
       enDirectorio: true,
     },
@@ -102,7 +104,9 @@ test('el grupo da y quita el rol, sin tocar el que se dio en Esquemia', async ()
   const beto = await entrar('beto');
   expect(ana.r.datos.esAdministrador).toBe(true);
   const rol = (id: number, esAdministrador: boolean) =>
-    admin('PATCH', `/api/administracion/cuentas/${id}`, { esAdministrador });
+    admin('PATCH', `/api/administracion/cuentas/${id}`, {
+      nivel: esAdministrador ? 'administra' : 'usuario',
+    });
   expect((await rol(ana.r.datos.id, false)).estado).toBe(409);
   expect((await rol(beto.r.datos.id, true)).estado).toBe(204);
   const { cuentas } = (await admin('GET', '/api/administracion')).datos;
@@ -223,7 +227,34 @@ test('siempre queda una cuenta administradora que no depende del directorio', as
   personas = [persona('ana', { administra: true })];
   await entrar('ana');
   const { id } = (await admin('GET', '/api/sesion')).datos.usuario;
-  const quitar = { esAdministrador: false };
+  const quitar = { nivel: 'usuario' };
   expect((await admin('PATCH', `/api/administracion/cuentas/${id}`, quitar)).estado).toBe(409);
   expect((await admin('POST', '/api/cuenta/borrar', { contrasena: CLAVE })).estado).toBe(409);
+});
+
+test('el grupo de conexiones da ese nivel, y lo quita al salir de él', async () => {
+  personas = [persona('ana', { conecta: true }), persona('beto')];
+  const admin = await e.registrar('Admin', 'admin@x.com');
+  const usuario = async (quien: Awaited<ReturnType<typeof entrar>>) =>
+    (await quien('GET', '/api/sesion')).datos.usuario;
+  const ana = await entrar('ana');
+  const beto = await entrar('beto');
+  expect(await usuario(ana)).toMatchObject({ conectaBases: true, esAdministrador: false });
+  expect((await usuario(beto)).conectaBases).toBe(false);
+  const nivel = async (quien: typeof ana, cual: string) =>
+    (
+      await admin('PATCH', `/api/administracion/cuentas/${(await usuario(quien)).id}`, {
+        nivel: cual,
+      })
+    ).estado;
+  expect(await nivel(ana, 'usuario')).toBe(409);
+  // Hacerla administradora y quitárselo no toca lo que da el grupo.
+  expect(await nivel(ana, 'administra')).toBe(204);
+  expect(await nivel(ana, 'conecta')).toBe(204);
+  expect(await nivel(beto, 'conecta')).toBe(204);
+  personas = [persona('ana'), persona('beto')];
+  await repasarCuentas(e.base, directorio);
+  expect((await usuario(ana)).conectaBases).toBe(false);
+  // Quien lo recibió en Esquemia lo conserva.
+  expect((await usuario(beto)).conectaBases).toBe(true);
 });

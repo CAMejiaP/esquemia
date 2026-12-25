@@ -912,6 +912,30 @@ td .acciones {
   justify-content: end;
 }
 
+td select + small {
+  display: block;
+}
+
+.niveles dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.niveles div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+}
+
+.niveles dt {
+  font-weight: 500;
+}
+
+.niveles dd {
+  margin: 0;
+  color: var(--tenue);
+}
+
 /* --- Compartir --- */
 
 .compartido {
@@ -1177,6 +1201,130 @@ a.boton {
   display: flex;
   gap: 0.6rem;
   align-items: center;
+}
+
+.nota {
+  color: var(--tenue);
+  font-size: 0.93rem;
+}
+
+/* --- Conexiones a bases reales --- */
+
+.dos-columnas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.8rem 1.25rem;
+  align-items: start;
+}
+
+.con-puerto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
+  gap: 0.75rem;
+}
+
+.opcion-con-nota {
+  align-items: start;
+}
+
+.opcion-con-nota small {
+  display: block;
+}
+
+/* Lo largo se desplaza dentro, sin ensanchar el diálogo. */
+.desplegable {
+  min-width: 0;
+}
+
+.desplegable summary {
+  cursor: pointer;
+}
+
+.desplegable pre {
+  margin: 0.5rem 0 0;
+  padding: 0.7rem 0.9rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.desplegable textarea {
+  font-family: var(--codigo);
+  font-size: 0.85rem;
+}
+
+.conexiones {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.conexiones legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+}
+
+.conexion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+  min-height: 3.4rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.conexion:has(:checked) {
+  border-color: var(--acento);
+}
+
+.conexion small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.confirmar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.confirmar span {
+  flex: 1;
+}
+
+/* En el proyecto no se eligen: cada una trae sus acciones. */
+.bases .conexion {
+  background: var(--hoja);
+  cursor: default;
+}
+
+.conexion:has(.icono-motor):has(input) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.bases {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.origen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* --- Elegir motor y plantilla --- */

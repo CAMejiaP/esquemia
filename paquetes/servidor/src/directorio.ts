@@ -25,6 +25,8 @@ export interface ConfigLdap {
   clave: string;
   /** DN del grupo que da el rol de administración. */
   grupoAdmin: string | null;
+  /** DN del grupo que permite crear conexiones a bases. */
+  grupoConexiones: string | null;
   /** Condición que además debe cumplir quien entra. */
   filtro: string | null;
   /** Certificado, en PEM, de la autoridad que firmó el del directorio. */
@@ -39,6 +41,7 @@ export interface Persona {
   /** `null` si el directorio no tiene uno válido. */
   correo: string | null;
   administra: boolean;
+  conecta: boolean;
 }
 
 export interface Directorio {
@@ -178,6 +181,9 @@ export function crearDirectorio(config: ConfigLdap): Directorio {
         correo: correos.find((c) => c.success)?.data ?? null,
         administra:
           config.grupoAdmin !== null && (await enGrupo(cliente, entrada.dn, config.grupoAdmin)),
+        conecta:
+          config.grupoConexiones !== null &&
+          (await enGrupo(cliente, entrada.dn, config.grupoConexiones)),
       };
     });
 

@@ -3,6 +3,7 @@ import {
   type Conexion,
   type ConexionNueva,
   cuentaDeLectura,
+  MOTORES_CON_CONEXION,
   type MotorConConexion,
   nombreMotor,
   PUERTOS,
@@ -23,15 +24,19 @@ const esquemaDe = (motor: MotorConConexion) => {
 };
 
 interface Props {
-  motor: MotorConConexion;
+  /** Sin él, se elige aquí. */
+  motor?: MotorConConexion | undefined;
   /** La que se va a cambiar, o nada para crear una. */
   conexion: Conexion | null;
+  boton: string;
   /** Recibe la contraseña aunque no se guarde, para poder leer la base enseguida. */
   enviar: (datos: ConexionNueva, contrasena: string, guardar: boolean) => Promise<void>;
   cancelar: () => void;
 }
 
-export function FormularioConexion({ motor, conexion, enviar, cancelar }: Props) {
+export function FormularioConexion({ motor: fijo, conexion, boton, enviar, cancelar }: Props) {
+  const [elegido, setMotor] = useState<MotorConConexion>(conexion?.motor ?? 'mysql');
+  const motor = fijo ?? elegido;
   const [base, setBase] = useState(conexion?.base ?? '');
   const [cifrado, setCifrado] = useState<Cifrado>(conexion?.cifrado ?? 'verificar');
   const [acepta, setAcepta] = useState(conexion?.cifrado === 'no');
@@ -40,7 +45,7 @@ export function FormularioConexion({ motor, conexion, enviar, cancelar }: Props)
 
   return (
     <Formulario
-      boton={conexion ? tr('Guardar y leer') : tr('Conectar y leer')}
+      boton={boton}
       cancelar={cancelar}
       enviar={async (d) => {
         if (cifrado === 'no' && !acepta) {
@@ -48,7 +53,7 @@ export function FormularioConexion({ motor, conexion, enviar, cancelar }: Props)
         }
         const contrasena = d.contrasena ?? '';
         const datos: ConexionNueva = {
-          nombre: d.nombre?.trim() || `${d.base?.trim()} (${d.servidor?.trim()})`.slice(0, 100),
+          nombre: d.nombre?.trim() || (d.base ?? '').trim().slice(0, 100),
           motor,
           servidor: d.servidor ?? '',
           puerto: Number(d.puerto),
@@ -63,24 +68,37 @@ export function FormularioConexion({ motor, conexion, enviar, cancelar }: Props)
       }}
     >
       <div className="dos-columnas">
+        {!fijo && (
+          <label className="campo">
+            <strong>{tr('Motor')}</strong>
+            <select value={motor} onChange={(e) => setMotor(e.target.value as MotorConConexion)}>
+              {MOTORES_CON_CONEXION.map((m) => (
+                <option key={m} value={m}>
+                  {nombreMotor(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="con-puerto">
           <Campo
             name="servidor"
             etiqueta={tr('Servidor')}
             placeholder="db.local"
             defaultValue={conexion?.servidor}
-            autoFocus={!conexion}
+            autoFocus={!!fijo && !conexion}
             autoComplete="off"
             spellCheck={false}
             maxLength={253}
           />
           <Campo
+            key={motor}
             name="puerto"
             etiqueta={tr('Puerto')}
             type="number"
             min={1}
             max={65535}
-            defaultValue={conexion?.puerto ?? PUERTOS[motor]}
+            defaultValue={conexion?.motor === motor ? conexion.puerto : PUERTOS[motor]}
           />
         </div>
         <Campo
@@ -110,6 +128,7 @@ export function FormularioConexion({ motor, conexion, enviar, cancelar }: Props)
         />
         {esquema && (
           <Campo
+            key={`esquema ${motor}`}
             name="esquema"
             etiqueta={esquema[0]}
             placeholder={esquema[1]}
@@ -181,7 +200,7 @@ export function FormularioConexion({ motor, conexion, enviar, cancelar }: Props)
   );
 }
 
-/** Como en otros programas, guardarla la decide cada quien, y se dice qué implica. */
+/** Guardarla la decide quien crea la conexión, y se dice qué implica. */
 export const GuardarContrasena = ({
   valor,
   cambiar,
@@ -192,13 +211,13 @@ export const GuardarContrasena = ({
   <label className="opcion opcion-con-nota">
     <input type="checkbox" checked={valor} onChange={(e) => cambiar(e.target.checked)} />
     <span>
-      {tr('Guardar la contraseña')}
+      {tr('Guardar la contraseña para el proyecto')}
       <small>
         {valor
           ? tr(
-              'Queda cifrada en el servidor de Esquemia. Quien se lleve ese servidor entero podría leerla.',
+              'Todos los que puedan editar el proyecto podrán leer la estructura de la base, sin ver la contraseña. Queda cifrada, pero quien se lleve el servidor entero podría leerla.',
             )
-          : tr('Si no, la escribes cada vez que leas la base.')}
+          : tr('Si no, cada persona la escribe cada vez que lee la base.')}
       </small>
     </span>
   </label>

@@ -28,6 +28,7 @@ export class Sesiones {
         'usuario.nombre',
         'usuario.correo',
         'usuario.es_administrador',
+        'usuario.conecta_bases',
         'usuario.hash_contrasena',
         'usuario.ldap_id',
       ])
@@ -88,6 +89,7 @@ export function aUsuario(fila: {
   nombre: string;
   correo: string;
   es_administrador: number;
+  conecta_bases: number;
   hash_contrasena: string | null;
   ldap_id: string | null;
 }): Usuario {
@@ -96,6 +98,7 @@ export function aUsuario(fila: {
     nombre: fila.nombre,
     correo: fila.correo,
     esAdministrador: fila.es_administrador === 1,
+    conectaBases: fila.es_administrador === 1 || fila.conecta_bases === 1,
     conContrasena: fila.hash_contrasena !== null,
     enDirectorio: fila.ldap_id !== null,
   };

@@ -22,6 +22,7 @@ describe('sin servidor de correo', () => {
       nombre: 'Ana',
       correo: 'ana@x.com',
       esAdministrador: true,
+      conectaBases: true,
       conContrasena: true,
       enDirectorio: false,
     });
@@ -142,7 +143,9 @@ describe('sin servidor de correo', () => {
     const admin = await e.registrar('Admin', 'admin@x.com');
     const ana = await e.registrar('Ana', 'ana@x.com');
     const rol = (id: number, esAdministrador: boolean) =>
-      admin('PATCH', `/api/administracion/cuentas/${id}`, { esAdministrador });
+      admin('PATCH', `/api/administracion/cuentas/${id}`, {
+        nivel: esAdministrador ? 'administra' : 'usuario',
+      });
     expect((await rol(1, false)).estado).toBe(409);
     expect((await admin('GET', '/api/sesion')).datos.usuario.esAdministrador).toBe(true);
     expect((await admin('POST', '/api/cuenta/borrar', { contrasena: CLAVE })).estado).toBe(409);

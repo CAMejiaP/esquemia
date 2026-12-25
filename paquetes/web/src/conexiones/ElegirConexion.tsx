@@ -9,28 +9,29 @@ import {
 } from '@esquemia/nucleo';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { Link } from 'react-router';
 import { pedir } from '../api.ts';
 import { Campo } from '../componentes/Formulario.tsx';
-import { useUsuario } from '../sesion.tsx';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { useDatos } from '../useDatos.ts';
 import { FormularioConexion, GuardarContrasena } from './FormularioConexion.tsx';
+import { donde, leerBase } from './lectura.ts';
 
 interface Props {
-  motor: MotorConConexion;
-  diagrama: number;
-  alLeer: (lectura: Lectura, origen: string) => void;
+  proyecto: number;
+  esDueno: boolean;
+  /** El del diagrama. Sin él valen las de cualquiera. */
+  motor?: MotorConConexion;
+  /** La que sale elegida al principio. */
+  inicial?: number | undefined;
+  alLeer: (lectura: Lectura, conexion: Pick<Conexion, 'nombre' | 'motor'>) => void | Promise<void>;
   cerrar: () => void;
 }
 
-const donde = (c: Conexion) =>
-  `${c.usuario && `${c.usuario}@`}${c.servidor}:${c.puerto}/${c.base}${c.esquema && ` · ${c.esquema}`}`;
-
-/** Elegir una conexión propia, o crearla, y leer la base con ella. */
-export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
-  const { esAdministrador } = useUsuario();
-  const { datos, error, recargar } = useDatos<ListaConexiones>('/conexiones');
-  const [elegida, setElegida] = useState<number | null>(null);
+/** Elegir una conexión del proyecto, o crearla, y leer la base con ella. */
+export function ElegirConexion({ proyecto, esDueno, motor, inicial, alLeer, cerrar }: Props) {
+  const ruta = `/proyectos/${proyecto}/conexiones`;
+  const { datos, error, recargar } = useDatos<ListaConexiones>(ruta);
+  const [elegida, setElegida] = useState<number | null>(inicial ?? null);
   /** La que se está cambiando, o `nueva`. */
   const [editando, setEditando] = useState<Conexion | 'nueva' | null>(null);
   const [borrando, setBorrando] = useState(false);
@@ -40,42 +41,32 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
   const [leyendo, setLeyendo] = useState(false);
 
   if (error) return <p className="error">{error.message}</p>;
-  if (!datos) return null;
-  const propias = datos.conexiones.filter((c) => c.motor === motor);
+  // Quien solo puede ver el proyecto no llega aquí.
+  if (!datos || datos.puede === 'ver') return null;
+  const propias = datos.conexiones.filter((c) => !motor || c.motor === motor);
+  const puedeCrear = datos.puede === 'crear';
   const actual = propias.find((c) => c.id === elegida) ?? propias[0];
 
-  if (!datos.activas) {
+  if (!propias.length && datos.puede !== 'crear') {
     return (
-      <>
-        <p>
-          {esAdministrador
-            ? tr(
-                'Las conexiones están apagadas. Actívalas y di a qué servidores se puede conectar Esquemia.',
-              )
-            : tr(
-                'Las conexiones están apagadas. Pídele a quien administra Esquemia que las active.',
-              )}
-        </p>
-        {esAdministrador && (
-          <div className="acciones">
-            <Link to="/administracion" className="boton boton-principal">
-              {tr('Ir a Administración')}
-            </Link>
-          </div>
-        )}
-      </>
+      <p>
+        {motor
+          ? tr('Este proyecto no tiene conexiones a {motor}.', { motor: nombreMotor(motor) })
+          : tr('Este proyecto no tiene conexiones.')}{' '}
+        {tr('Las agrega quien puede conectar bases.')}
+      </p>
     );
   }
 
-  const leer = async (id: number, origen: string, escrita: string | null) => {
+  const leer = async (
+    id: number,
+    conexion: Pick<Conexion, 'nombre' | 'motor'>,
+    escrita: string | null,
+  ) => {
     setLeyendo(true);
     setFallo('');
     try {
-      const lectura = await pedir<Lectura>('POST', `/diagramas/${diagrama}/leer-base`, {
-        conexion: id,
-        contrasena: escrita,
-      });
-      alLeer(lectura, origen);
+      await alLeer(await leerBase(id, escrita), conexion);
     } catch (e) {
       setFallo((e as Error).message);
     } finally {
@@ -97,11 +88,12 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
       <FormularioConexion
         motor={motor}
         conexion={conexion}
+        boton={conexion ? tr('Guardar y leer') : tr('Conectar y leer')}
         cancelar={() => (propias.length ? setEditando(null) : cerrar())}
         enviar={async (nueva: ConexionNueva, escrita, guardada) => {
           let id = conexion?.id;
           if (id === undefined) {
-            id = (await pedir<{ id: number }>('POST', '/conexiones', nueva)).id;
+            id = (await pedir<{ id: number }>('POST', ruta, nueva)).id;
           } else {
             await pedir('PUT', `/conexiones/${id}`, nueva);
             if (conexion?.guardada && !guardada) {
@@ -114,7 +106,7 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
           setGuardar(guardada);
           setEditando(null);
           // Al cambiar otra cosa, la contraseña guardada sigue sirviendo.
-          await leer(id, nueva.nombre, escrita || !conexion?.guardada ? escrita : null);
+          await leer(id, nueva, escrita || !conexion?.guardada ? escrita : null);
         }}
       />
     );
@@ -133,7 +125,7 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
       }
       await recargar();
     }
-    await leer(actual.id, actual.nombre, actual.guardada ? null : contrasena);
+    await leer(actual.id, actual, actual.guardada ? null : contrasena);
   };
 
   const hacer = async (accion: () => Promise<unknown>) => {
@@ -149,7 +141,7 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
   return (
     <form className="formulario" onSubmit={enviar}>
       <fieldset className="conexiones">
-        <legend>{tr('Tus conexiones de {motor}', { motor: nombreMotor(motor) })}</legend>
+        <legend>{tr('Conexiones del proyecto')}</legend>
         {propias.map((c) => (
           <label key={c.id} className="conexion">
             <input
@@ -158,21 +150,24 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
               checked={c === actual}
               onChange={() => elegir(c.id)}
             />
+            {!motor && <IconoMotor motor={c.motor} />}
             <span>
               <strong>{c.nombre}</strong>
               <small>{donde(c)}</small>
             </span>
-            {c === actual && (
+            {c === actual && (puedeCrear || esDueno) && (
               <span className="acciones">
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Cambiar {nombre}', { nombre: c.nombre })}
-                  title={tr('Cambiar')}
-                  onClick={() => setEditando(c)}
-                >
-                  <Pencil />
-                </button>
+                {puedeCrear && (
+                  <button
+                    type="button"
+                    className="boton-icono"
+                    aria-label={tr('Cambiar {nombre}', { nombre: c.nombre })}
+                    title={tr('Cambiar')}
+                    onClick={() => setEditando(c)}
+                  >
+                    <Pencil />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="boton-icono"
@@ -204,13 +199,15 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
       ) : actual?.guardada ? (
         <p className="nota">
           {tr('Se usa la contraseña guardada.')}{' '}
-          <button
-            type="button"
-            className="enlace"
-            onClick={() => hacer(() => pedir('DELETE', `/conexiones/${actual.id}/contrasena`))}
-          >
-            {tr('Dejar de guardarla')}
-          </button>
+          {(puedeCrear || esDueno) && (
+            <button
+              type="button"
+              className="enlace"
+              onClick={() => hacer(() => pedir('DELETE', `/conexiones/${actual.id}/contrasena`))}
+            >
+              {tr('Dejar de guardarla')}
+            </button>
+          )}
         </p>
       ) : (
         <>
@@ -222,7 +219,7 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
             value={contrasena}
             onChange={(e) => setContrasena(e.target.value)}
           />
-          <GuardarContrasena valor={guardar} cambiar={setGuardar} />
+          {puedeCrear && <GuardarContrasena valor={guardar} cambiar={setGuardar} />}
         </>
       )}
       {fallo && (
@@ -234,10 +231,12 @@ export function ElegirConexion({ motor, diagrama, alLeer, cerrar }: Props) {
         <button type="submit" className="boton boton-principal" disabled={leyendo || !actual}>
           {leyendo ? tr('Leyendo la base…') : tr('Leer la base')}
         </button>
-        <button type="button" className="boton" onClick={() => setEditando('nueva')}>
-          <Plus />
-          {tr('Nueva conexión')}
-        </button>
+        {puedeCrear && (
+          <button type="button" className="boton" onClick={() => setEditando('nueva')}>
+            <Plus />
+            {tr('Nueva conexión')}
+          </button>
+        )}
       </div>
     </form>
   );

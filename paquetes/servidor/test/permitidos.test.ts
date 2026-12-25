@@ -18,13 +18,29 @@ const ir = (servidor: string, permitidos: string[], puerto = 5432) =>
   direccionPermitida(servidor, puerto, permitidos, buscar).catch((e) => e.estado);
 
 test('solo se conecta a los servidores de la lista', async () => {
-  expect(await ir('db.local', [])).toBe(403);
   expect(await ir('db.local', ['db.local'])).toBe('10.0.0.5');
   expect(await ir('DB.local.', ['db.LOCAL'])).toBe('10.0.0.5');
   expect(await ir('db.local', ['otra.local'])).toBe(403);
   expect(await ir('db.local', ['*.local'])).toBe('10.0.0.5');
   expect(await ir('publica.com', ['*.local'])).toBe(403);
   expect(await ir('local', ['*.local'])).toBe(403);
+});
+
+test('sin lista se conecta a cualquiera, menos a lo prohibido', async () => {
+  expect(await ir('db.local', [])).toBe('10.0.0.5');
+  expect(await ir('publica.com', [])).toBe('93.184.216.34');
+  expect(await ir('10.0.0.7', [])).toBe('10.0.0.7');
+  expect(await ir('mixta.com', [])).toBe('10.0.0.9');
+  expect(await ir('no-existe.local', [])).toBe(422);
+  for (const s of [
+    '169.254.169.254',
+    '::ffff:a9fe:a9fe',
+    'nube.local',
+    'mapeada.local',
+    '0.0.0.0',
+  ]) {
+    expect(await ir(s, []), s).toBe(403);
+  }
 });
 
 test('se permite por dirección, y por un puerto', async () => {
@@ -74,6 +90,8 @@ test('una entrada mal escrita no permite nada', () => {
     '1.2.3.4:70000',
     'db.local/8',
     '300.1.1.1',
+    'a@b',
+    'http://x',
   ]) {
     expect(leerEntrada(x), x).toBeNull();
   }

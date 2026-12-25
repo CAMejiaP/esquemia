@@ -131,6 +131,9 @@ async function comandoDirectorio(nombre: string | undefined) {
   console.log(
     tr('Administra: {resto}', { resto: persona.administra ? tr('sí, por su grupo') : tr('no') }),
   );
+  console.log(
+    tr('Conecta:    {resto}', { resto: persona.conecta ? tr('sí, por su grupo') : tr('no') }),
+  );
   console.log(`DN:         ${persona.dn}`);
 }
 

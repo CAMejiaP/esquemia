@@ -4,8 +4,8 @@ import { tr } from '@esquemia/nucleo';
 import { ErrorApi } from './errores.ts';
 
 /**
- * A qué servidores se puede conectar Esquemia. Sin esta lista, cualquier cuenta podría usarla para
- * asomarse a la red donde está instalada.
+ * A qué servidores se puede conectar Esquemia. Los elige quien puede crear conexiones, y además se
+ * pueden limitar con `SERVIDORES_PERMITIDOS`. Unas direcciones no se alcanzan nunca.
  */
 
 const familia = (ip: string) => (ip.includes(':') ? 'ipv6' : 'ipv4');
@@ -71,6 +71,7 @@ export function leerEntrada(texto: string): Entrada | null {
     return { puerto, direccion: (ip) => red.check(ip, familia(ip)) };
   }
   if (largo !== undefined || corchetes || v6 || /^[\d.]+$/.test(donde)) return null;
+  if (!/^(?:\*\.)?[\w-]+(?:\.[\w-]+)*\.?$/.test(donde)) return null;
   const nombre = sinPunto(donde);
   return {
     puerto,
@@ -86,6 +87,7 @@ const buscarEnDns = async (nombre: string) =>
 export async function direccionPermitida(
   servidor: string,
   puerto: number,
+  /** Vacía, no limita. */
   permitidos: string[],
   buscar = buscarEnDns,
 ): Promise<string> {
@@ -94,12 +96,12 @@ export async function direccionPermitida(
     .filter((e) => e !== null)
     .filter((e) => e.puerto === null || e.puerto === puerto);
   const nombre = sinPunto(servidor);
-  const porNombre = entradas.some((e) => e.nombre?.(nombre));
+  const porNombre = !permitidos.length || entradas.some((e) => e.nombre?.(nombre));
   const noPermitido = () =>
     new ErrorApi(
       403,
       tr(
-        'Quien administra Esquemia no ha permitido conectarse a {servidor}:{puerto}. Pídele que lo agregue a la lista de servidores.',
+        'Este Esquemia no permite conectarse a {servidor}:{puerto}. Pregúntale a quien lo administra.',
         { servidor, puerto },
       ),
     );

@@ -1,11 +1,6 @@
-import type {
-  Ajustes,
-  AjustesConexiones,
-  CuentaAdministrada,
-  EstadoAdministracion,
-} from '@esquemia/nucleo';
-import { tr } from '@esquemia/nucleo';
-import { KeyRound, ShieldMinus, ShieldPlus } from 'lucide-react';
+import type { Ajustes, CuentaAdministrada, EstadoAdministracion, Nivel } from '@esquemia/nucleo';
+import { type Frase, NIVELES, tr } from '@esquemia/nucleo';
+import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
@@ -16,10 +11,27 @@ import { fecha } from '../fecha.ts';
 import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 
+const NOMBRES: Record<Nivel, Frase> = {
+  usuario: 'Usuario',
+  conecta: 'Conecta bases',
+  administra: 'Administra',
+};
+
+const EXPLICACION: Record<Nivel, Frase> = {
+  usuario: 'Crea proyectos y diagramas, y usa las bases de los proyectos que puede editar.',
+  conecta: 'Además, crea y cambia las conexiones a bases en esos proyectos.',
+  administra:
+    'Además, maneja las cuentas y los ajustes. No entra a los proyectos de otras personas.',
+};
+
+const nivelDe = (c: CuentaAdministrada): Nivel =>
+  c.esAdministrador ? 'administra' : c.conectaBases ? 'conecta' : 'usuario';
+
 export function Administracion() {
   const { actualizar, hayDirectorio } = useSesion();
   const { datos, error, recargar } = useDatos<EstadoAdministracion>('/administracion');
   const [fallo, setFallo] = useState('');
+  const [cambio, setCambio] = useState<{ cuenta: CuentaAdministrada; nivel: Nivel } | null>(null);
   const [enlace, setEnlace] = useState<{ nombre: string; url: string } | null>(null);
 
   const hacer = async (accion: () => Promise<unknown>) => {
@@ -34,14 +46,6 @@ export function Administracion() {
 
   const cambiarAjuste = (cambio: Partial<Ajustes>) =>
     hacer(() => pedir('PUT', '/administracion/ajustes', { ...datos?.ajustes, ...cambio }));
-
-  const cambiarRol = (cuenta: CuentaAdministrada) =>
-    hacer(async () => {
-      await pedir('PATCH', `/administracion/cuentas/${cuenta.id}`, {
-        esAdministrador: !cuenta.esAdministrador,
-      });
-      await actualizar();
-    });
 
   const crearEnlace = (cuenta: CuentaAdministrada) =>
     hacer(async () => {
@@ -103,8 +107,6 @@ export function Administracion() {
         </label>
       </section>
 
-      <Conexiones />
-
       <section className="seccion">
         <h2>
           {tr('Cuentas')} <span className="cuenta-total">{datos.cuentas.length}</span>
@@ -114,6 +116,7 @@ export function Administracion() {
             <thead>
               <tr>
                 <th>{tr('Cuenta')}</th>
+                <th>{tr('Nivel')}</th>
                 <th>{tr('Proyectos')}</th>
                 <th>{tr('Desde')}</th>
                 <th>
@@ -129,13 +132,6 @@ export function Administracion() {
                       <Inicial nombre={c.nombre} />
                       <span>
                         <strong>{c.nombre}</strong>
-                        {c.esAdministrador && (
-                          <span className="insignia">
-                            {c.administraPorGrupo
-                              ? tr('Administra por su grupo')
-                              : tr('Administra')}
-                          </span>
-                        )}
                         {c.enDirectorio && <span className="insignia">{tr('Organización')}</span>}
                         {datos.hayServidorCorreo && !c.correoVerificado && (
                           <span className="insignia">{tr('Sin confirmar')}</span>
@@ -143,6 +139,23 @@ export function Administracion() {
                         <small>{c.correo}</small>
                       </span>
                     </div>
+                  </td>
+                  <td>
+                    <select
+                      aria-label={tr('Nivel de {nombre}', { nombre: c.nombre })}
+                      value={nivelDe(c)}
+                      disabled={c.administraPorGrupo}
+                      onChange={(e) => setCambio({ cuenta: c, nivel: e.target.value as Nivel })}
+                    >
+                      {NIVELES.map((n) => (
+                        <option key={n} value={n} disabled={c.conectaPorGrupo && n === 'usuario'}>
+                          {tr(NOMBRES[n])}
+                        </option>
+                      ))}
+                    </select>
+                    {(c.administraPorGrupo || c.conectaPorGrupo) && (
+                      <small>{tr('Por su grupo')}</small>
+                    )}
                   </td>
                   <td>{c.proyectos}</td>
                   <td>{fecha(c.fechaCreacion)}</td>
@@ -159,18 +172,6 @@ export function Administracion() {
                           {tr('Enlace de contraseña')}
                         </button>
                       )}
-                      {!c.administraPorGrupo && (
-                        <button
-                          type="button"
-                          className="boton boton-suave"
-                          onClick={() => cambiarRol(c)}
-                        >
-                          {c.esAdministrador ? <ShieldMinus /> : <ShieldPlus />}
-                          {c.esAdministrador
-                            ? tr('Quitar administración')
-                            : tr('Dar administración')}
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>
@@ -180,6 +181,28 @@ export function Administracion() {
         </div>
       </section>
 
+      <section className="seccion niveles">
+        <h2>{tr('Qué puede hacer cada nivel')}</h2>
+        <dl>
+          {NIVELES.map((n) => (
+            <div key={n}>
+              <dt>{tr(NOMBRES[n])}</dt>
+              <dd>{tr(EXPLICACION[n])}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {cambio && (
+        <CambiarNivel
+          {...cambio}
+          cerrar={() => setCambio(null)}
+          terminar={async () => {
+            setCambio(null);
+            await Promise.all([recargar(), actualizar()]);
+          }}
+        />
+      )}
       {enlace && (
         <Dialogo
           titulo={tr('Enlace para {nombre}', { nombre: enlace.nombre })}
@@ -207,74 +230,53 @@ export function Administracion() {
   );
 }
 
-/** A qué servidores se puede conectar Esquemia para leer una base. */
-function Conexiones() {
-  const { datos, error, recargar } = useDatos<AjustesConexiones>('/administracion/conexiones');
-  const [guardado, setGuardado] = useState(false);
-  if (error) return <ErrorCarga error={error} reintentar={recargar} />;
-  if (!datos) return null;
+interface PropsNivel {
+  cuenta: CuentaAdministrada;
+  nivel: Nivel;
+  cerrar: () => void;
+  terminar: () => Promise<void>;
+}
 
-  const guardar = async (cambio: Partial<AjustesConexiones>) => {
-    setGuardado(false);
-    await pedir('PUT', '/administracion/conexiones', { ...datos, ...cambio });
-    await recargar();
-  };
-
+function CambiarNivel({ cuenta, nivel, cerrar, terminar }: PropsNivel) {
+  const [borrar, setBorrar] = useState(false);
+  const { nombre, conexiones } = cuenta;
+  const conConexiones = nivel === 'usuario' && conexiones > 0;
   return (
-    <section className="seccion">
-      <h2>{tr('Bases reales')}</h2>
-      <label className="ajuste">
-        <span>
-          <strong>{tr('Permitir conectarse a bases de datos')}</strong>
-          <small>
-            {tr(
-              'Cada persona crea sus conexiones, y nadie más las ve. Esquemia solo lee cómo son las tablas.',
+    <Dialogo
+      titulo={tr('¿Pasar a {nombre} a «{nivel}»?', { nombre, nivel: tr(NOMBRES[nivel]) })}
+      cerrar={cerrar}
+    >
+      <p>
+        {nivel === 'usuario'
+          ? tr(
+              'Deja de poder crear conexiones y administrar. Sigue usando las bases de sus proyectos.',
+            )
+          : tr(
+              'Podrá hacer que Esquemia se conecte a cualquier servidor que alcance en tu red. Dáselo solo a alguien de confianza.',
             )}
-          </small>
-        </span>
-        <input
-          type="checkbox"
-          className="interruptor"
-          checked={datos.activas}
-          onChange={(e) => guardar({ activas: e.target.checked }).catch(recargar)}
-        />
-      </label>
-      {datos.activas && (
-        <Formulario
-          key={datos.servidores.join()}
-          boton={tr('Guardar servidores')}
-          enviar={async ({ servidores = '' }) => {
-            const lista = servidores.split(/[\n,]/).map((x) => x.trim());
-            await guardar({ servidores: lista.filter(Boolean) });
-            setGuardado(true);
-          }}
-        >
-          <label className="campo">
-            <strong>{tr('Servidores a los que se puede conectar')}</strong>
-            <textarea
-              name="servidores"
-              rows={4}
-              spellCheck={false}
-              placeholder={'db.local\n10.0.0.0/24\n*.interno.local:5432'}
-              defaultValue={datos.servidores.join('\n')}
-              onChange={() => setGuardado(false)}
-            />
-            <small>
-              {tr(
-                'Uno por línea: un nombre, una dirección o un rango, con su puerto si quieres. Si la lista está vacía, no se puede conectar a ninguno.',
-              )}{' '}
-              {tr(
-                'Si Esquemia corre en Docker, localhost es el contenedor y no tu servidor: usa el nombre o la dirección de la base.',
-              )}
-            </small>
+        {nivel === 'administra' && ` ${tr('También podrá manejar todas las cuentas.')}`}
+      </p>
+      <Formulario
+        boton={tr('Cambiar nivel')}
+        cancelar={cerrar}
+        enviar={async () => {
+          await pedir('PATCH', `/administracion/cuentas/${cuenta.id}`, {
+            nivel,
+            borrarConexiones: conConexiones && borrar,
+          });
+          await terminar();
+        }}
+      >
+        {conConexiones && (
+          <label className="opcion opcion-con-nota">
+            <input type="checkbox" checked={borrar} onChange={(e) => setBorrar(e.target.checked)} />
+            <span>
+              {tr('Borrar también las conexiones que creó ({n})', { n: conexiones })}
+              <small>{tr('Si no, se quedan en sus proyectos y siguen funcionando.')}</small>
+            </span>
           </label>
-          {guardado && (
-            <p className="exito" role="status">
-              {tr('Guardado')}
-            </p>
-          )}
-        </Formulario>
-      )}
-    </section>
+        )}
+      </Formulario>
+    </Dialogo>
   );
 }

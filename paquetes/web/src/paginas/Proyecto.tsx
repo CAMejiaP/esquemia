@@ -1,13 +1,4 @@
-import {
-  crearMiniatura,
-  type Frase,
-  MOTORES,
-  type Motor,
-  PLANTILLAS,
-  type Proyecto,
-  type ResumenDiagrama,
-  tr,
-} from '@esquemia/nucleo';
+import { type Proyecto, type ResumenDiagrama, tr } from '@esquemia/nucleo';
 import {
   ChevronRight,
   FolderOpen,
@@ -18,34 +9,26 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { EN_DEMO, pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { EtiquetaMotor } from '../componentes/EtiquetaMotor.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
-import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
 import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
 import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
+import { Bases } from './Bases.tsx';
 import { Compartir } from './Compartir.tsx';
+import { NuevoDiagrama } from './NuevoDiagrama.tsx';
 
 type Abierto =
-  | { tipo: 'editar' | 'borrar' | 'crear' | 'compartir' | 'salir' }
+  | { tipo: 'editar' | 'borrar' | 'compartir' | 'salir' }
+  | { tipo: 'crear'; conexion?: number }
   | { tipo: 'renombrar' | 'quitar'; diagrama: ResumenDiagrama };
-
-const DESCRIPCION: Record<Motor, Frase> = {
-  mysql: 'Tablas, relaciones y script .sql',
-  mariadb: 'Tablas, UUID, IP y script .sql',
-  postgresql: 'Tablas, listas, jsonb y script .sql',
-  sqlserver: 'Tablas, IDENTITY, índices con filtro y script .sql',
-  oracle: 'NUMBER, VARCHAR2, IDENTITY y script .sql',
-  sqlite: 'Una base en un solo archivo, y script .sql',
-  mongodb: 'Colecciones, validaciones y script para mongosh',
-};
 
 const cuantas = ({ motor, tablas: n }: ResumenDiagrama) => {
   const { una, varias } = palabras(motor);
@@ -57,7 +40,6 @@ export function PaginaProyecto() {
   const ruta = `/proyectos/${id}`;
   const { datos: proyecto, error, recargar } = useDatos<Proyecto>(ruta);
   const [abierto, setAbierto] = useState<Abierto | null>(null);
-  const [motor, setMotor] = useState<Motor>('mysql');
   const navegar = useNavigate();
   const usuario = useUsuario();
   const cerrar = () => setAbierto(null);
@@ -76,10 +58,7 @@ export function PaginaProyecto() {
     <button
       type="button"
       className="boton boton-principal"
-      onClick={() => {
-        setMotor('mysql');
-        setAbierto({ tipo: 'crear' });
-      }}
+      onClick={() => setAbierto({ tipo: 'crear' })}
     >
       <Plus />
       {tr('Nuevo diagrama')}
@@ -207,39 +186,15 @@ export function PaginaProyecto() {
         ))}
       </ul>
 
+      {!EN_DEMO && (
+        <Bases
+          proyecto={proyecto}
+          crearDiagrama={(conexion) => setAbierto({ tipo: 'crear', conexion })}
+        />
+      )}
+
       {abierto?.tipo === 'crear' && (
-        <Dialogo titulo={tr('Nuevo diagrama')} ancho cerrar={cerrar}>
-          <Formulario
-            boton={tr('Crear diagrama')}
-            cancelar={cerrar}
-            enviar={async (campos) => {
-              const { id } = await pedir<{ id: number }>('POST', `${ruta}/diagramas`, campos);
-              navegar(`/diagramas/${id}`);
-            }}
-          >
-            <Campo name="nombre" etiqueta={tr('Nombre')} placeholder={tr('Ventas')} autoFocus />
-            <fieldset className="motores">
-              <legend>
-                {tr('Motor')} <small>{tr('No se puede cambiar después')}</small>
-              </legend>
-              {MOTORES.map((m, i) => (
-                <label key={m.id}>
-                  <input
-                    type="radio"
-                    name="motor"
-                    value={m.id}
-                    defaultChecked={i === 0}
-                    onChange={() => setMotor(m.id)}
-                  />
-                  <IconoMotor motor={m.id} />
-                  <strong>{m.nombre}</strong>
-                </label>
-              ))}
-              <small aria-live="polite">{tr(DESCRIPCION[motor])}</small>
-            </fieldset>
-            <Plantillas key={motor} motor={motor} />
-          </Formulario>
-        </Dialogo>
+        <NuevoDiagrama proyecto={proyecto} conexion={abierto.conexion} cerrar={cerrar} />
       )}
       {abierto?.tipo === 'compartir' && <Compartir proyecto={proyecto} cerrar={terminar} />}
       {abierto?.tipo === 'salir' && (
@@ -336,32 +291,5 @@ export function PaginaProyecto() {
         </Dialogo>
       )}
     </>
-  );
-}
-
-function Plantillas({ motor }: { motor: Motor }) {
-  const opciones = useMemo(
-    () => [
-      { id: '', nombre: tr('En blanco'), descripcion: tr('Un lienzo vacío'), miniatura: null },
-      ...PLANTILLAS.filter((p) => p.motor === motor).map((p) => ({
-        ...p,
-        nombre: tr(p.nombre),
-        descripcion: tr(p.descripcion),
-        miniatura: crearMiniatura(p.crear()),
-      })),
-    ],
-    [motor],
-  );
-  return (
-    <fieldset className="plantillas">
-      <legend>{tr('Empezar con')}</legend>
-      {opciones.map((p) => (
-        <label key={p.id} title={p.descripcion}>
-          <input type="radio" name="plantilla" value={p.id} defaultChecked={!p.id} />
-          <Miniatura datos={p.miniatura} />
-          <span>{p.nombre}</span>
-        </label>
-      ))}
-    </fieldset>
   );
 }

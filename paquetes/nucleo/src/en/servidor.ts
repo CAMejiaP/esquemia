@@ -164,4 +164,11 @@ export const servidor = {
   'Ya hay una cuenta con ese correo.': 'There is already an account with that email.',
   'Entras con el usuario de tu organización. El correo y la contraseña se cambian allá.':
     "You sign in with your organization's user. The email and the password are changed there.",
+  'Conecta:    {resto}': 'Connects:   {resto}',
+  'SERVIDORES_PERMITIDOS: «{servidor}» no es un servidor, como db.ejemplo.com o 10.0.0.0/24.':
+    'SERVIDORES_PERMITIDOS: “{servidor}” is not a server, such as db.example.com or 10.0.0.0/24.',
+  'La lista de servidores de Administración ya no se usa: ahora elige quien puede crear conexiones. Para seguir limitándolos, pon SERVIDORES_PERMITIDOS={lista}':
+    'The server list in Administration is no longer used: whoever can create connections now chooses. To keep limiting them, set SERVIDORES_PERMITIDOS={lista}',
+  'Conecta bases por su grupo del directorio. Cámbialo allá.':
+    'They can connect databases through their directory group. Change it there.',
 };

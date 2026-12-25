@@ -14,6 +14,7 @@ export function crearEntorno({
   conCorreo = false,
   urlPublica = 'http://esquemia.test',
   directorio = null as Directorio | null,
+  servidoresPermitidos = [] as string[],
 } = {}) {
   const carpeta = mkdtempSync(join(tmpdir(), 'esquemia-'));
   const base = abrirBase(carpeta);
@@ -23,6 +24,7 @@ export function crearEntorno({
     llavero: new Llavero(carpeta),
     urlPublica,
     directorio,
+    servidoresPermitidos,
     enviar: conCorreo ? async (m) => correos.push(m) : null,
   });
 

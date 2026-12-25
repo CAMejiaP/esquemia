@@ -77,44 +77,32 @@ const contrasena = z.string().max(1000);
 export const conexionNueva = datosConexion.extend({ contrasena: contrasena.nullable() });
 export type ConexionNueva = z.infer<typeof conexionNueva>;
 
+/** Lo que ve quien solo puede ver el proyecto. */
+export interface ResumenConexion {
+  id: number;
+  nombre: string;
+  motor: MotorConConexion;
+}
+
 /** Lo que el servidor cuenta de una conexión: si hay contraseña guardada, y nunca cuál es. */
 export interface Conexion extends DatosConexion {
   id: number;
   guardada: boolean;
 }
 
-export interface ListaConexiones {
-  /** Quien administra tiene que activarlas, y decir a qué servidores. */
-  activas: boolean;
-  conexiones: Conexion[];
-}
+/** Las conexiones de un proyecto, y qué puede hacer con ellas quien pregunta. */
+export type ListaConexiones =
+  | { puede: 'ver'; conexiones: ResumenConexion[] }
+  | { puede: 'usar' | 'crear'; conexiones: Conexion[] };
 
 /** Sin contraseña usa la guardada. */
-export const pedidoLectura = z.object({
-  conexion: z.number().int(),
-  contrasena: contrasena.nullable(),
-});
+export const pedidoLectura = z.object({ contrasena: contrasena.nullable() });
 
-/** Una entrada de la lista de servidores permitidos: `db.local`, `*.local:5432` o `10.0.0.0/8`. */
-const PERMITIDO =
-  /^(?:(?:\*\.)?[a-z0-9_](?:[a-z0-9_-]*)(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\]|(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-f:]*:[0-9a-f:.]*(?:\/\d{1,3})?)(?::\d{1,5})?$/i;
-
-export const ajustesConexiones = z.object({
-  activas: z.boolean(),
-  servidores: z
-    .array(
-      z
-        .string()
-        .trim()
-        .max(300)
-        .regex(
-          PERMITIDO,
-          mensaje('Cada línea debe ser un servidor, como db.ejemplo.com o 10.0.0.0/24.'),
-        ),
-    )
-    .max(500),
+/** Pasa a un proyecto una conexión de cuando eran de cada persona. */
+export const mudanzaConexion = z.object({
+  proyecto: z.number().int(),
+  conContrasena: z.boolean(),
 });
-export type AjustesConexiones = z.infer<typeof ajustesConexiones>;
 
 /** Una colección como la describe MongoDB. */
 export interface ColeccionLeida {

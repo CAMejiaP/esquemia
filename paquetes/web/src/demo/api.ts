@@ -35,6 +35,7 @@ const SESION: EstadoSesion = {
     nombre: '',
     correo: '',
     esAdministrador: false,
+    conectaBases: false,
     conContrasena: false,
     enDirectorio: false,
   },

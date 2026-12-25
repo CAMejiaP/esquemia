@@ -41,14 +41,15 @@ cp .env.example .env
 docker compose up -d
 ```
 
-| Variable           | Para qué sirve                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `PUERTO_WEB`       | Puerto en el que se abre. Sin él, `127.0.0.1:3000`: solo desde el propio servidor. Con `3000`, desde toda la red          |
-| `URL_PUBLICA`      | Dirección con la que se entra, por ejemplo `https://esquemia.ejemplo.com`. Va en los enlaces                              |
-| `CONFIAR_PROXY`    | `si` cuando hay un proxy inverso que envía `X-Forwarded-For`. Sin proxy, déjalo vacío                                     |
-| `SMTP_URL`         | Servidor de correo, por ejemplo `smtps://usuario:clave@smtp.ejemplo.com`. También pide `URL_PUBLICA` y `CORREO_REMITENTE` |
-| `CORREO_REMITENTE` | Dirección desde la que salen los correos                                                                                  |
-| `IDIOMA`           | `en` para que los comandos y el registro del servidor salgan en inglés. En pantalla, cada quien ve el de su navegador     |
+| Variable                | Para qué sirve                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `PUERTO_WEB`            | Puerto en el que se abre. Sin él, `127.0.0.1:3000`: solo desde el propio servidor. Con `3000`, desde toda la red            |
+| `URL_PUBLICA`           | Dirección con la que se entra, por ejemplo `https://esquemia.ejemplo.com`. Va en los enlaces                                |
+| `CONFIAR_PROXY`         | `si` cuando hay un proxy inverso que envía `X-Forwarded-For`. Sin proxy, déjalo vacío                                       |
+| `SMTP_URL`              | Servidor de correo, por ejemplo `smtps://usuario:clave@smtp.ejemplo.com`. También pide `URL_PUBLICA` y `CORREO_REMITENTE`   |
+| `CORREO_REMITENTE`      | Dirección desde la que salen los correos                                                                                    |
+| `IDIOMA`                | `en` para que los comandos y el registro del servidor salgan en inglés. En pantalla, cada quien ve el de su navegador       |
+| `SERVIDORES_PERMITIDOS` | Los únicos servidores a los que se puede [conectar para leer una base](#conectarse-a-bases-que-ya-existen). Vacío no limita |
 
 Con `SMTP_URL`, Esquemia confirma los correos y envía los enlaces para recuperar contraseñas. Sin él, la persona administradora crea esos enlaces desde **Administración**, y al registrarse se puede saber si un correo ya tiene cuenta.
 
@@ -77,19 +78,20 @@ Cada cambio de Esquemia se prueba con Samba como Active Directory y con OpenLDAP
    docker compose exec esquemia esquemia directorio ana
    ```
 
-   Muestra su nombre, su correo y si administra, o el motivo por el que no se pudo.
+   Muestra su nombre, su correo y si administra o conecta bases, o el motivo por el que no se pudo.
 
-| Variable           | Para qué sirve                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `LDAP_URL`         | Servidor del directorio. Usa el nombre que aparece en su certificado, no la IP                                      |
-| `LDAP_TIPO`        | `ad`, que es lo normal, u `openldap`                                                                                |
-| `LDAP_BASE`        | Dónde buscar a las personas                                                                                         |
-| `LDAP_USUARIO`     | Cuenta con la que busca Esquemia. En OpenLDAP es su DN, como `cn=esquemia,dc=ejemplo,dc=com`                        |
-| `LDAP_CLAVE`       | Contraseña de esa cuenta                                                                                            |
-| `LDAP_GRUPO_ADMIN` | DN del grupo que administra Esquemia. En Active Directory también cuentan los grupos que están dentro               |
-| `LDAP_FILTRO`      | Condición para entrar, como `(memberOf=CN=Equipo,OU=Grupos,DC=ejemplo,DC=com)`. Sin ella entra toda la organización |
-| `LDAP_CA`          | Contenido del certificado de tu autoridad, si es interna. Puede ocupar varias líneas dentro de las comillas         |
-| `LDAP_SIN_CIFRAR`  | `si` para usar `ldap://` sin cifrar. Las contraseñas viajan a la vista: solo para pruebas                           |
+| Variable                | Para qué sirve                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `LDAP_URL`              | Servidor del directorio. Usa el nombre que aparece en su certificado, no la IP                                      |
+| `LDAP_TIPO`             | `ad`, que es lo normal, u `openldap`                                                                                |
+| `LDAP_BASE`             | Dónde buscar a las personas                                                                                         |
+| `LDAP_USUARIO`          | Cuenta con la que busca Esquemia. En OpenLDAP es su DN, como `cn=esquemia,dc=ejemplo,dc=com`                        |
+| `LDAP_CLAVE`            | Contraseña de esa cuenta                                                                                            |
+| `LDAP_GRUPO_ADMIN`      | DN del grupo que administra Esquemia. En Active Directory también cuentan los grupos que están dentro               |
+| `LDAP_GRUPO_CONEXIONES` | DN del grupo que puede [crear conexiones a bases](#conectarse-a-bases-que-ya-existen)                               |
+| `LDAP_FILTRO`           | Condición para entrar, como `(memberOf=CN=Equipo,OU=Grupos,DC=ejemplo,DC=com)`. Sin ella entra toda la organización |
+| `LDAP_CA`               | Contenido del certificado de tu autoridad, si es interna. Puede ocupar varias líneas dentro de las comillas         |
+| `LDAP_SIN_CIFRAR`       | `si` para usar `ldap://` sin cifrar. Las contraseñas viajan a la vista: solo para pruebas                           |
 
 Con `ldap://`, Esquemia cifra la conexión con StartTLS.
 
@@ -105,7 +107,7 @@ Cómo funciona:
 
 - **Cuentas:** se crean solas la primera vez que alguien entra, aunque el registro esté cerrado. Se entra con el usuario o con el correo. El correo sale del directorio; en Active Directory, si no hay, se usa el nombre principal (`ana@ejemplo.com`).
 - **Quien ya tenía cuenta** con el mismo correo entra con su contraseña de Esquemia y la une a su usuario en **Tu cuenta**.
-- **Administración:** el grupo da el rol al entrar y lo quita al salir de él. Quien lo recibió dentro de Esquemia lo conserva.
+- **Administración y conexiones:** cada grupo da su nivel al entrar y lo quita al salir de él. Quien lo recibió dentro de Esquemia lo conserva.
 - **Bajas:** cada hora se cierran las sesiones de quienes ya no están activos en el directorio, también si su cuenta de Active Directory venció. Si alguien unió una cuenta que tenía contraseña propia, esa contraseña sigue sirviendo.
 
 Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él necesitan un enlace de contraseña, que se crea en **Administración**.
@@ -114,22 +116,32 @@ Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él 
 
 Esquemia puede leer una base, dibujar su diagrama y, cuando lo cambies, escribir el script que lleva la base a como quedó. Solo mira la estructura: no lee los datos ni cambia la base. El script lo revisas y lo ejecutas tú.
 
-Las conexiones están apagadas. Para usarlas, actívalas en **Administración**, dentro de **Bases reales**, y escribe a qué servidores se puede conectar, uno por línea:
+Las conexiones son del proyecto. Se agregan en su sección **Bases**, al crear un diagrama o con el botón **Base real** de uno que ya tengas.
+
+Quien administra decide en **Administración** qué puede hacer cada cuenta:
+
+| Nivel         | Usa las bases de sus proyectos | Crea y cambia conexiones | Maneja las cuentas |
+| ------------- | ------------------------------ | ------------------------ | ------------------ |
+| Usuario       | Sí                             | No                       | No                 |
+| Conecta bases | Sí                             | Sí                       | No                 |
+| Administra    | Sí                             | Sí                       | Sí                 |
+
+Las cuentas nuevas empiezan como **Usuario**. Además cuenta el papel de cada quien en el proyecto: los editores y el dueño leen sus bases, y los lectores solo ven cómo se llaman. El dueño puede quitar cualquier conexión de su proyecto.
+
+Quien conecta bases puede hacer que Esquemia se conecte a cualquier servidor que alcance en tu red, así que dale ese nivel solo a alguien de confianza. Para limitar también a esas cuentas, escribe en `.env` los únicos servidores permitidos, separados por comas:
 
 ```
-db.ejemplo.com
-10.0.0.0/24
-*.interno.local:5432
+SERVIDORES_PERMITIDOS=db.ejemplo.com,10.0.0.0/24,*.interno.local:5432
 ```
-
-Después, cada persona agrega su conexión con el botón **Base real** de un diagrama. Nadie más la ve, tampoco en un proyecto compartido.
 
 - **Desde Docker**, `localhost` es el contenedor de Esquemia y no tu servidor. Si la base está en el mismo equipo, escribe su nombre o su dirección en la red, y revisa que acepte conexiones desde ahí.
 - **La cuenta de la base** no necesita permiso para leer datos. Al crear la conexión, Esquemia te muestra los comandos para hacer una que solo vea la estructura.
 - **El cifrado** está activado y comprueba el certificado. Si lo firmó tu organización, puedes pegar el suyo en la conexión.
-- **La contraseña** se escribe en cada lectura, o cada quien elige guardarla. Guardada, queda cifrada con una clave que Esquemia crea en `/datos/esquemia.clave`, fuera de la base de datos. Quien se lleve el servidor entero, con ese archivo, podría leerla.
+- **La contraseña** se guarda para el proyecto o la escribe cada persona en cada lectura: lo elige quien crea la conexión. Guardada, los demás leen la base sin verla. Queda cifrada con una clave que Esquemia crea en `/datos/esquemia.clave`, fuera de la base de datos. Quien se lleve el servidor entero, con ese archivo, podría leerla.
 - **En MongoDB**, escribe el nombre de uno de los servidores. Las direcciones `mongodb+srv://`, como las de Atlas, no se admiten.
 - **En SQLite** no hace falta nada de esto: se abre el archivo y se lee en el navegador, sin subirlo.
+
+Si vienes de la 1.4.0, tus conexiones salen en cada proyecto como **sin proyecto**: solo las ves tú, y desde ahí las pasas al que quieras. La lista de servidores de Administración ya no se usa. Si la necesitas, cópiala en `SERVIDORES_PERMITIDOS`: al arrancar, el registro del servidor la muestra una vez.
 
 Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en ella. Lo que borra datos va al final, comentado.
 
@@ -194,7 +206,7 @@ docker compose up -d
 
 La copia contiene los correos, los hashes de las contraseñas y todos los proyectos. Guárdala fuera del servidor y en un lugar privado, junto con tu `.env`.
 
-No incluye la clave con la que se cifran las contraseñas de las [conexiones](#conectarse-a-bases-que-ya-existen): al restaurarla en otro servidor, las conexiones siguen ahí y cada quien vuelve a escribir su contraseña. En cambio, la carpeta entera sí trae esa clave.
+No incluye la clave con la que se cifran las contraseñas de las [conexiones](#conectarse-a-bases-que-ya-existen): al restaurarla en otro servidor, las conexiones siguen ahí y hay que volver a escribir sus contraseñas. En cambio, la carpeta entera sí trae esa clave.
 
 Para sacar una cada noche a las 3 y conservar las de los últimos 30 días, crea la carpeta `copias` y agrega esto con `crontab -e`, cambiando la ruta por la tuya:
 

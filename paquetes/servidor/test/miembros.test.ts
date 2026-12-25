@@ -119,7 +119,7 @@ test('al borrar la cuenta se decide qué pasa con cada proyecto compartido', asy
   expect((await borrar()).estado).toBe(409);
   expect((await borrar([{ id, pasarA: 9999 }])).estado).toBe(409);
   // Ana es la única administradora y no puede irse sin nombrar a otra.
-  await ana('PATCH', `/api/administracion/cuentas/${deBeto}`, { esAdministrador: true });
+  await ana('PATCH', `/api/administracion/cuentas/${deBeto}`, { nivel: 'administra' });
   expect((await borrar()).estado).toBe(409);
   expect((await ana('GET', url)).estado).toBe(200);
 
@@ -130,7 +130,7 @@ test('al borrar la cuenta se decide qué pasa con cada proyecto compartido', asy
   expect((await caro('GET', url)).datos.rol).toBe('lector');
 
   const borrarBeto = { contrasena: CLAVE, proyectos: [{ id, pasarA: null }] };
-  await beto('PATCH', `/api/administracion/cuentas/${deCaro}`, { esAdministrador: true });
+  await beto('PATCH', `/api/administracion/cuentas/${deCaro}`, { nivel: 'administra' });
   expect((await beto('POST', '/api/cuenta/borrar', borrarBeto)).estado).toBe(204);
   expect((await caro('GET', '/api/proyectos')).datos).toEqual([]);
 });

@@ -99,12 +99,8 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
       const e = crearEntorno();
       try {
         const ana = await e.registrar('Ana', 'ana@x.com');
-        const servidores = [hostname === 'localhost' ? '127.0.0.0/8' : hostname];
-        await ana('PUT', '/api/administracion/conexiones', { activas: true, servidores });
-        const proyecto = await ana('POST', '/api/proyectos', { nombre: 'P', descripcion: '' });
-        const { id } = (
-          await ana('POST', `/api/proyectos/${proyecto.datos.id}/diagramas`, { nombre: 'D', motor })
-        ).datos;
+        const proyecto = (await ana('POST', '/api/proyectos', { nombre: 'P', descripcion: '' }))
+          .datos.id;
         const datos = {
           nombre: 'Prueba',
           motor,
@@ -120,9 +116,10 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
           contrasena: suya,
         };
         const leer = async (cambios: object) => {
-          const conexion = (await ana('POST', '/api/conexiones', { ...datos, ...cambios })).datos
-            .id;
-          return ana('POST', `/api/diagramas/${id}/leer-base`, { conexion, contrasena: null });
+          const { id } = (
+            await ana('POST', `/api/proyectos/${proyecto}/conexiones`, { ...datos, ...cambios })
+          ).datos;
+          return ana('POST', `/api/conexiones/${id}/leer`, { contrasena: null });
         };
         const bien = await leer({});
         expect(bien.estado, JSON.stringify(bien.datos)).toBe(200);
