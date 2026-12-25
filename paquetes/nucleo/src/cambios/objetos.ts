@@ -95,6 +95,12 @@ function devuelve(sql: string): string {
   return x.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+/** Si una función de PostgreSQL se puede reemplazar por otra sin quitarla. */
+function mismaFirma(viejo: string, nuevo: string): boolean {
+  const firma = (x: string) => parametrosPostgres(x).toLowerCase().replace(/\s+/g, ' ');
+  return firma(viejo) === firma(nuevo) && devuelve(viejo) === devuelve(nuevo);
+}
+
 /** `CREATE FUNCTION` pasa a `CREATE OR REPLACE FUNCTION`, si no lo decía. */
 function conReemplazo(motor: MotorSql, sql: string, como: string, soloRutinas = false): string {
   let texto = sql;
@@ -177,8 +183,7 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
     if (motor === 'sqlserver') return false;
     if (motor === 'oracle') return esMaterializada(viejo) || esMaterializada(sql);
     if (motor === 'postgresql' && (o.clase === 'funcion' || o.clase === 'procedimiento')) {
-      const firma = (x: string) => parametrosPostgres(x).toLowerCase().replace(/\s+/g, ' ');
-      return firma(viejo) !== firma(sql) || devuelve(viejo) !== devuelve(sql);
+      return !mismaFirma(viejo, sql);
     }
     return true;
   };
@@ -301,10 +306,17 @@ function estorban(
       vuelven.add(o.id);
       if (o.clase !== 'trigger') caidos.add(nombre(o.nombre));
     }
-    // Una vista que cambia se quita antes, y con ella las que la usan.
-    for (const { antes } of cmp.objetos.cambian) {
-      if (antes.clase === 'vista') caidos.add(nombre(antes.nombre));
-    }
+  }
+  // Lo que cambia se lleva a las que lo usan: en PostgreSQL si hay que quitarlo antes, y en SQL
+  // Server siempre, porque están atadas.
+  for (const { antes, despues } of cmp.objetos.cambian) {
+    if (antes.clase === 'trigger') continue;
+    const sigue =
+      dePostgres &&
+      antes.clase !== 'vista' &&
+      nombre(antes.nombre) === nombre(despues.nombre) &&
+      mismaFirma(sqlDeBase(antes), sqlDe(motor, cmp.despues, despues));
+    if (!sigue) caidos.add(nombre(antes.nombre));
   }
   for (let sigue = true; sigue; ) {
     sigue = false;

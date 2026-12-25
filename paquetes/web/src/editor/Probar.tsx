@@ -437,8 +437,8 @@ function Salida({ resultado: r, objeto: o, ir }: PropsSalida) {
           {tr('Funcionó, en {n} ms.', { n: r.milisegundos })}
         </p>
       )}
-      {r.avisos.map((x) => (
-        <p key={x} className="probar-aviso">
+      {r.avisos.map((x, i) => (
+        <p key={i} className="probar-aviso">
           <Lightbulb />
           <span>{x}</span>
         </p>

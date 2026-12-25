@@ -241,6 +241,33 @@ export function escritosAMano(motor: Exclude<Motor, 'mongodb'>): ContenidoDiagra
   return c;
 }
 
+/** Una vista que lee de otra, que usa una función. En SQL Server, atadas entre ellas. */
+export function enCadena(motor: Exclude<Motor, 'mongodb'>): ContenidoDiagrama {
+  let c = tienda(motor);
+  const FUNCIONES: Partial<Record<Motor, string>> = {
+    mysql: 'CREATE FUNCTION tasa(x INT) RETURNS INT DETERMINISTIC\nRETURN x * 2',
+    mariadb: 'CREATE FUNCTION tasa(x INT) RETURNS INT DETERMINISTIC\nRETURN x * 2',
+    postgresql: 'CREATE FUNCTION tasa(x int) RETURNS int LANGUAGE sql AS $$ SELECT x * 2 $$',
+    sqlserver:
+      'CREATE FUNCTION tasa(@x int) RETURNS int WITH SCHEMABINDING AS\nBEGIN\n  RETURN @x * 2;\nEND',
+    oracle: 'CREATE FUNCTION tasa(x NUMBER) RETURN NUMBER IS\nBEGIN\n  RETURN x * 2;\nEND',
+  };
+  const atada = motor === 'sqlserver' ? ' WITH SCHEMABINDING' : '';
+  const de = motor === 'sqlserver' ? 'dbo.' : '';
+  const tasa = FUNCIONES[motor];
+  const monto = tasa ? `${de}tasa(1)` : '2';
+  const vistas = {
+    arriba: `CREATE VIEW arriba${atada} AS\nSELECT id, monto FROM ${de}abajo`,
+    abajo: `CREATE VIEW abajo${atada} AS\nSELECT id, ${monto} AS monto FROM ${de}cliente`,
+  };
+  for (const [nombre, sql] of Object.entries(vistas)) {
+    c = crearObjeto(c, { clase: 'vista', nombre, sql, x: 0, y: 0 }, nombre);
+  }
+  return tasa
+    ? crearObjeto(c, { clase: 'funcion', nombre: 'tasa', sql: tasa, x: 0, y: 0 }, 'tasa')
+    : c;
+}
+
 /** Cambios de vistas y rutinas, solos y junto con los de sus tablas. */
 export function cambiosDeObjetos(
   motor: Exclude<Motor, 'mongodb'>,
@@ -292,7 +319,21 @@ export function cambiosDeObjetos(
       o.id === 'deudores' ? { ...o, nombre: 'con_deuda' } : o,
     ),
   };
+  const cadena = enCadena(motor);
+  const otraTasa = {
+    ...cadena,
+    objetos: cadena.objetos?.map((o) =>
+      o.id === 'tasa'
+        ? { ...o, sql: o.sql.replace(/\bint\b/gi, 'bigint').replace('* 2', '* 3') }
+        : o,
+    ),
+  };
   return {
+    'cambiar una vista que usa otra': [
+      cadena,
+      reemplazar(cadena, 'abajo', 'AS monto', 'AS monto, saldo'),
+    ],
+    ...(motor !== 'sqlite' && { 'cambiar una función que usa una vista': [cadena, otraTasa] }),
     'crear todo lo que sale de los esqueletos': [deEsqueletos, esqueletos],
     'quitar todos los esqueletos': [esqueletos, deEsqueletos],
     'crear lo escrito a mano': [{ ...mano, objetos: [] }, mano],
