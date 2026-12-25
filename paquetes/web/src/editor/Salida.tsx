@@ -44,6 +44,7 @@ const archivoDe = (motor: Motor) =>
 const CREAR: Partial<Record<Motor, Frase>> = {
   mysql: 'Crear también la base de datos',
   mariadb: 'Crear también la base de datos',
+  sqlserver: 'Crear también la base de datos',
   postgresql: 'Crear las tablas en su propio esquema',
   mongodb: 'Elegir la base en el script',
 };

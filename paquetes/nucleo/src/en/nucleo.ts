@@ -11,6 +11,33 @@ export const nucleo = {
   'La contraseña no es correcta.': 'The password is not correct.',
   'El enlace no es válido.': 'The link is not valid.',
   'El diagrama tiene referencias que no existen.': 'The diagram has references that do not exist.',
+  'Otra restricción o una tabla ya se llama {nombre}, y en {motor} no se pueden repetir.':
+    'Another constraint or a table is already called {nombre}, and {motor} does not allow repeats.',
+  'SET DEFAULT queda como {accion}, porque Esquemia no lo tiene.':
+    'SET DEFAULT becomes {accion}, because Esquemia does not have it.',
+  '{tabla}: {nombre} puede llegar a {bytes} bytes, y SQL Server rechaza las filas que pasen de {maximo}.':
+    '{tabla}: {nombre} can reach {bytes} bytes, and SQL Server rejects rows over {maximo}.',
+  '{tabla} no cabe en una fila de {maximo} bytes: usa nvarchar o varchar en vez de nchar o char.':
+    '{tabla} does not fit in a {maximo}-byte row: use nvarchar or varchar instead of nchar or char.',
+  '{origen} → {destino}: SQL Server no admite que un mismo cambio llegue a una tabla por dos caminos, ni que vuelva a la tabla donde empezó.':
+    '{origen} → {destino}: SQL Server does not allow a change to reach a table through two paths, or to come back to the table where it started.',
+  'Usar NO ACTION en esta relación': 'Use NO ACTION in this relationship',
+  '{tabla} empieza con #, y sería una tabla temporal.':
+    '{tabla} starts with #, so it would be a temporary table.',
+  'Quitar el #': 'Remove the #',
+  '{tabla}.{campo} se actualiza sola, y para eso la tabla necesita una clave primaria.':
+    '{tabla}.{campo} updates itself, and for that the table needs a primary key.',
+  '{tabla}.{campo}: como otra tabla apunta a él, SQL Server solo deja una fila sin valor.':
+    '{tabla}.{campo}: because another table points to it, SQL Server only allows one row without a value.',
+  'Hacerlo obligatorio': 'Make it required',
+  'datetime empieza en 1753': 'datetime starts in 1753',
+  'el tipo {escrito} no está en Esquemia, y queda como {queda}':
+    'the type {escrito} is not in Esquemia, so it becomes {queda}',
+  'su numeración empieza en 1, y no en IDENTITY({inicio})':
+    'its numbering starts at 1, not at IDENTITY({inicio})',
+  'sus campos quedan sin {nombre}': 'its fields lose {nombre}',
+  'sus campos únicos pasan a aceptar varias filas sin valor':
+    'its unique fields now accept several rows without a value',
   'Falta algo al final': 'Something is missing at the end',
   'Falta un nombre': 'A name is missing',
   'Falta un paréntesis': 'A parenthesis is missing',
@@ -75,8 +102,6 @@ export const nucleo = {
     '{nombre}: the condition {expresion} is disabled, so it is not imported.',
   'Falta REFERENCES': 'REFERENCES is missing',
   'sus claves foráneas dejan de ser DEFERRABLE': 'their foreign keys are no longer DEFERRABLE',
-  'SET DEFAULT queda como RESTRICT, porque Esquemia no lo tiene.':
-    'SET DEFAULT becomes RESTRICT, because Esquemia does not have it.',
   '{nombre} apunta a {destino}': '{nombre} points to {destino}',
   '{lugar}, que no está en el script. Esa relación no se importa.':
     '{lugar}, which is not in the script. That relationship is not imported.',
@@ -430,8 +455,6 @@ export const nucleo = {
     '{tabla}: the index {nombre} is named like a table.',
   '{tabla}: ya hay otro índice llamado {nombre}.':
     '{tabla}: there is already another index named {nombre}.',
-  'Hay más de una restricción llamada {nombre}, y en {motor} no se pueden repetir.':
-    'There is more than one constraint named {nombre}, and in {motor} they cannot repeat.',
   '{lugar}: en {motor}, un autoincremento debe ser toda la clave primaria.':
     '{lugar}: in {motor}, an auto-increment must be the whole primary key.',
   'Quitar el autoincremento': 'Remove the auto-increment',
@@ -449,7 +472,6 @@ export const nucleo = {
   'tablas virtuales': 'virtual tables',
   'no puede empezar con sqlite_, que es de SQLite':
     'cannot start with sqlite_, which belongs to SQLite',
-  'tiene símbolos que SQLite no admite': 'has symbols that SQLite does not accept',
   'UUID y red': 'UUID and network',
   'Booleano y UUID': 'Boolean and UUID',
   JSON: 'JSON',

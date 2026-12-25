@@ -11,7 +11,9 @@ const REGLAS: ReglasRevision = {
   comillas: 'todas',
   nombre: (nombre) => {
     if (/^sqlite_/i.test(nombre)) return tr('no puede empezar con sqlite_, que es de SQLite');
-    return nombre.includes('\0') ? tr('tiene símbolos que SQLite no admite') : null;
+    return nombre.includes('\0')
+      ? tr('tiene símbolos que {motor} no admite', { motor: 'SQLite' })
+      : null;
   },
   defecto: defectoSqlite,
   maximoCampos: 1000,

@@ -1,5 +1,6 @@
 import {
   type AccionFk,
+  accionesDe,
   type Campo,
   type ContenidoDiagrama,
   contenidoDiagrama,
@@ -19,12 +20,14 @@ import {
   nuevoCampo,
 } from '../operaciones.ts';
 import { tablasPuente } from '../operaciones-relacion.ts';
+import { recibeRelacion } from '../sqlserver.ts';
 import { admiteIndice, campoPostgres } from '../tipos-postgres.ts';
 import { Lector } from './lector.ts';
 import { ErrorLectura, type Lexico, sentencias } from './lexico.ts';
 import { dialectoMysql } from './mysql.ts';
 import { dialectoPostgres } from './postgres.ts';
 import { dialectoSqlite } from './sqlite.ts';
+import { dialectoSqlserver } from './sqlserver.ts';
 
 /**
  * Lee los CREATE TABLE, ALTER TABLE y CREATE INDEX de un script y los convierte en un diagrama.
@@ -74,6 +77,7 @@ const DIALECTOS: Partial<Record<Motor, () => Dialecto>> = {
   mysql: dialectoMysql,
   mariadb: () => dialectoMysql('mariadb'),
   sqlite: dialectoSqlite,
+  sqlserver: dialectoSqlserver,
   postgresql: dialectoPostgres,
 };
 
@@ -120,6 +124,7 @@ const MAXIMO = {
 const RUTINAS: Record<string, [Frase, Frase]> = {
   VIEW: ['vista', 'vistas'],
   TRIGGER: ['disparador', 'disparadores'],
+  PROC: ['procedimiento', 'procedimientos'],
   PROCEDURE: ['procedimiento', 'procedimientos'],
   FUNCTION: ['función', 'funciones'],
   PARTITION: ['partición', 'particiones'],
@@ -169,7 +174,8 @@ class Importador implements Mesa {
   }
 
   agrupar(mensaje: string, t: Tabla) {
-    this.grupos.set(mensaje, [...(this.grupos.get(mensaje) ?? []), t]);
+    const tablas = this.grupos.get(mensaje) ?? [];
+    if (!tablas.includes(t)) this.grupos.set(mensaje, [...tablas, t]);
   }
 
   buscar(nombre: string): Tabla | undefined {
@@ -201,7 +207,7 @@ class Importador implements Mesa {
   }
 
   importar(): Importacion {
-    const interesa = (p: string) => /^(CREATE|ALTER|DROP|RENAME|COMMENT)$/.test(p);
+    const interesa = (p: string) => /^(CREATE|ALTER|DROP|RENAME|COMMENT|EXEC|EXECUTE)$/.test(p);
     this.intentar(() => {
       for (const piezas of sentencias(this.script, this.dialecto.lexico, interesa)) {
         this.intentar(() => this.sentencia(new Lector(this.script, piezas)));
@@ -236,8 +242,12 @@ class Importador implements Mesa {
         if (base === 'SCHEMA' && nombre !== 'public') this.esquemas.add(nombre);
         return;
       }
+      if (this.c.motor === 'sqlserver' && base === 'SCHEMA') {
+        this.esquemas.add(nombre);
+        return;
+      }
       if (this.vacio) this.c.base = { ...opcionesBase(this.c), crear: true, nombre };
-      this.opciones(l);
+      if (this.c.motor !== 'sqlserver') this.opciones(l);
       return;
     }
     l.tomar('OR', 'REPLACE');
@@ -255,7 +265,10 @@ class Importador implements Mesa {
       return;
     }
     l.una('ONLINE', 'OFFLINE');
-    const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL');
+    if (l.palabra(1) === 'XML') l.tomar('PRIMARY');
+    const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL', 'XML');
+    l.una('CLUSTERED', 'NONCLUSTERED');
+    if (l.tomar('COLUMNSTORE')) return;
     if (l.tomar('INDEX')) {
       l.tomar('CONCURRENTLY');
       l.tomar('IF', 'NOT', 'EXISTS');
@@ -275,7 +288,7 @@ class Importador implements Mesa {
       if (tipo) {
         if (tipo === 'VIRTUAL') l.tomar('TABLE');
         l.tomar('IF', 'NOT', 'EXISTS');
-        this.contar(tipo, l.nombreTabla());
+        this.contar(tipo === 'PROC' ? 'PROCEDURE' : tipo, l.nombreTabla());
         return;
       }
       l.avanzar();
@@ -306,6 +319,11 @@ class Importador implements Mesa {
           : tr('{nombre} ya está en el diagrama, y no se cambia.', { nombre }),
         posicion,
       );
+      return;
+    }
+    if (nombre.startsWith('#') && this.c.motor === 'sqlserver') {
+      this.omitidas.add(this.clave(nombre));
+      this.avisar(tr('{nombre} es una tabla temporal, y no se importa.', { nombre }), posicion);
       return;
     }
     const cuerpo = l.esSigno('(') ? l.grupo() : null;
@@ -440,22 +458,31 @@ class Importador implements Mesa {
     if (despues.palabra() === 'OWNER') return;
     const t = this.tabla(l);
     if (!t) return;
-    for (const parte of l.partes()) this.intentar(() => this.cambio(parte, t), t.nombre);
+    // SQL Server dice así si comprueba las filas que ya están.
+    if (l.palabra(1) === 'CHECK' || l.palabra(1) === 'NOCHECK') l.tomar('WITH') && l.avanzar();
+    const agrega = this.c.motor === 'sqlserver' && l.palabra() === 'ADD';
+    for (const [i, parte] of l.partes().entries()) {
+      // Y ahí un solo ADD vale para todo lo que sigue.
+      this.intentar(() => (agrega && i ? this.agregar(parte, t) : this.cambio(parte, t)), t.nombre);
+    }
+  }
+
+  private agregar(l: Lector, t: Tabla) {
+    if (this.dialecto.restricciones.includes(l.palabra())) {
+      this.restriccion(l, t);
+      return;
+    }
+    if (l.tomar('PARTITION')) return;
+    l.tomar('COLUMN');
+    l.tomar('IF', 'NOT', 'EXISTS');
+    if (l.esSigno('(')) for (const parte of l.grupo().partes()) this.agregarCampo(parte, t);
+    else this.agregarCampo(l, t);
   }
 
   private cambio(l: Lector, t: Tabla) {
     const { posicion } = l;
-    if (l.tomar('ADD')) {
-      if (this.dialecto.restricciones.includes(l.palabra())) {
-        this.restriccion(l, t);
-        return;
-      }
-      if (l.tomar('PARTITION')) return;
-      l.tomar('COLUMN');
-      l.tomar('IF', 'NOT', 'EXISTS');
-      if (l.esSigno('(')) for (const parte of l.grupo().partes()) this.agregarCampo(parte, t);
-      else this.agregarCampo(l, t);
-    } else if (l.tomar('ATTACH', 'PARTITION')) {
+    if (l.tomar('ADD')) this.agregar(l, t);
+    else if (l.tomar('ATTACH', 'PARTITION')) {
       // pg_dump crea cada partición como una tabla más, y luego la une a la suya.
       const nombre = l.nombreTabla();
       const particion = this.buscar(nombre);
@@ -471,6 +498,7 @@ class Importador implements Mesa {
     } else if (l.tomar('DROP')) this.quitar(l, t);
     else if (l.tomar('ALTER')) {
       l.tomar('COLUMN');
+      const entero = l.copia();
       const campo = this.buscarCampo(t, l.nombre());
       if (!campo) return;
       if (l.tomar('SET', 'DEFAULT')) campo.porDefecto = this.dialecto.defecto(l, campo);
@@ -486,6 +514,12 @@ class Importador implements Mesa {
         Object.assign(campo, { tipo, parametros, valores, sinSigno, postgres });
         if (!postgres) delete campo.postgres;
       } else if (l.tomar('ADD')) this.dialecto.atributo(l, campo, t, this);
+      else if (this.c.motor === 'sqlserver') {
+        // Dice otra vez el tipo y si acepta NULL. Lo demás se queda como estaba.
+        const { porDefecto, autoincremento, comentario } = campo;
+        this.agregarCampo(entero, t, campo);
+        Object.assign(campo, { porDefecto, autoincremento, comentario });
+      }
     } else if (l.tomar('RENAME')) {
       const cual = l.una('COLUMN', 'INDEX', 'KEY', 'CONSTRAINT');
       if (!cual) {
@@ -650,7 +684,16 @@ class Importador implements Mesa {
         .partes()
         .map((p) => this.exigirCampo(p, t));
       this.foranea(l, t, campos, nombre);
-    } else if (l.tomar('CHECK')) this.condicion(l, t, nombre);
+    } else if (l.tomar('CHECK')) {
+      l.tomar('NOT', 'FOR', 'REPLICATION');
+      this.condicion(l, t, nombre);
+    } else if (l.tomar('DEFAULT')) {
+      // `ADD CONSTRAINT df DEFAULT 0 FOR campo`.
+      const valor = l.hasta(['FOR']);
+      l.tomar('FOR');
+      const id = this.exigirCampo(l, t);
+      for (const c of t.campos) if (c.id === id) c.porDefecto = this.dialecto.defecto(valor, c);
+    } else if (l.tomar('PERIOD')) this.agrupar(tr('no se importa que guarde su historial'), t);
     else if (l.tomar('NOT', 'NULL')) {
       const id = this.exigirCampo(l, t);
       for (const c of t.campos) if (c.id === id) c.nulo = false;
@@ -659,11 +702,15 @@ class Importador implements Mesa {
       this.agrupar(tr('no se importa lo que copia de {l} con LIKE', { l: l.nombreTabla() }), t);
     } else {
       const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL');
+      l.una('CLUSTERED', 'NONCLUSTERED');
       l.una('INDEX', 'KEY');
+      let unico = false;
       l.tomar('IF', 'NOT', 'EXISTS');
       l.tomar('NULLS', 'NOT', 'DISTINCT');
       if (!l.esSigno('(') && l.palabra() !== 'USING') nombre = l.nombre();
-      this.indice(l, t, nombre, especial);
+      if (l.una('UNIQUE') && !especial) unico = true;
+      l.una('CLUSTERED', 'NONCLUSTERED');
+      this.indice(l, t, nombre, unico ? 'UNIQUE' : especial);
     }
   }
 
@@ -712,7 +759,7 @@ class Importador implements Mesa {
       nombre: t.nombre,
       nombre2: nombre,
     }).trimEnd();
-    if (especial === 'FULLTEXT' || especial === 'SPATIAL') {
+    if (especial && especial !== 'UNIQUE') {
       this.avisar(tr('{lugar} es {especial}, y no se importa.', { lugar, especial }), posicion);
       return;
     }
@@ -737,7 +784,8 @@ class Importador implements Mesa {
     while (!l.fin) {
       if (l.tomar('INCLUDE')) this.agrupar(tr('sus índices no llevan los campos de INCLUDE'), t);
       else if (l.tomar('WHERE')) {
-        donde = this.expresion(l.expresion());
+        // Después SQL Server puede decir cómo lo guarda.
+        donde = this.expresion(l.hasta(['WITH', 'ON']).expresion());
         break;
       } else l.avanzar();
     }
@@ -803,7 +851,9 @@ class Importador implements Mesa {
     // MySQL y MariaDB numeran las que no tienen nombre: se deja que lo vuelvan a hacer.
     const automatico =
       this.clave(nombre).startsWith(`${this.clave(t.nombre)}_chk_`) ||
-      /^constraint_\d+$/i.test(nombre);
+      /^constraint_\d+$/i.test(nombre) ||
+      // Y SQL Server les pone uno distinto en cada base.
+      (this.c.motor === 'sqlserver' && /^CK__.*__[0-9A-F]{8}$/i.test(nombre));
     t.restricciones.push({ id: crearId(), nombre: automatico ? '' : nombre, expresion });
   }
 
@@ -849,8 +899,12 @@ class Importador implements Mesa {
     if (l.tomar('NO', 'ACTION')) return 'NO ACTION';
     if (l.tomar('SET', 'DEFAULT')) {
       if (l.esSigno('(')) l.grupo();
-      this.avisar(tr('SET DEFAULT queda como RESTRICT, porque Esquemia no lo tiene.'), l.posicion);
-      return 'RESTRICT';
+      const [accion = 'RESTRICT'] = accionesDe(this.c.motor).alBorrar;
+      this.avisar(
+        tr('SET DEFAULT queda como {accion}, porque Esquemia no lo tiene.', { accion }),
+        l.posicion,
+      );
+      return accion;
     }
     return l.una('CASCADE', 'RESTRICT') === 'CASCADE' ? 'CASCADE' : 'RESTRICT';
   }
@@ -906,6 +960,7 @@ class Importador implements Mesa {
     for (const t of this.c.tablas) {
       t.indices = t.indices.filter((i) => {
         if (!this.indicesNuevos.has(i.id)) return true;
+        if (this.c.motor === 'sqlserver' && i.unico) this.sinValor(t, i);
         const [unico, ...mas] = i.campos;
         const completo = !i.postgres;
         const campo = completo && !mas.length && i.unico && t.campos.find((c) => c.id === unico);
@@ -914,6 +969,24 @@ class Importador implements Mesa {
         return !campo && (i.unico || !completo || !deForaneas.has(i.campos.join()));
       });
     }
+  }
+
+  /** En SQL Server, un índice único puede dejar repetir las filas sin valor, o no. */
+  private sinValor(t: Tabla, i: Indice) {
+    const nulos = t.campos.filter((c) => i.campos.includes(c.id) && c.nulo && !c.pk);
+    if (!i.postgres) {
+      if (nulos.length && !recibeRelacion(this.c, t, i.campos)) {
+        this.agrupar(tr('sus campos únicos pasan a aceptar varias filas sin valor'), t);
+      }
+      return;
+    }
+    const partes = i.postgres.donde
+      .split(/\s+AND\s+/i)
+      .map((x) => this.clave(/^\(?\[?(.+?)\]?\s+IS\s+NOT\s+NULL\)?$/i.exec(x.trim())?.[1] ?? ''));
+    const mismos =
+      partes.length === nulos.length && nulos.every((c) => partes.includes(this.clave(c.nombre)));
+    // Así lo escribe Esquemia, y no hace falta decirlo.
+    if (mismos) delete i.postgres;
   }
 
   /** Lo que no cabe se quita y se avisa: que una parte sea muy larga no impide importar el resto. */
@@ -978,6 +1051,7 @@ class Importador implements Mesa {
   }
 
   private elegirIntercalacion() {
+    if (this.c.motor && this.c.motor !== 'mariadb') return;
     const veces = (x: string) => this.deTablas.get(x) ?? 0;
     const conocida = intercalacionesDe(this.c.motor)
       .filter(veces)
@@ -1009,9 +1083,10 @@ class Importador implements Mesa {
       this.avisar(`${nombres.join(', ')}${mas ? tr(' y {mas} más', { mas }) : ''}: ${mensaje}.`);
     }
     const [esquema, ...mas] = this.esquemas;
-    if (esquema && !mas.length && this.vacio) {
+    const enPostgres = this.c.motor === 'postgresql';
+    if (enPostgres && esquema && !mas.length && this.vacio) {
       this.c.base = { ...opcionesBase(this.c), crear: true, nombre: esquema };
-    } else if (mas.length) {
+    } else if (mas.length || (esquema && !enPostgres)) {
       this.avisar(
         tr('Las tablas de todos los esquemas quedan juntas: {valor}.', {
           valor: [...this.esquemas].join(', '),

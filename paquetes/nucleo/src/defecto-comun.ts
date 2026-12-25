@@ -10,7 +10,9 @@ export interface ReglasDefecto {
   fecha(valor: string): string;
   /** Si falta, el motor no tiene un tipo para eso. */
   hora?(valor: string): string;
-  momento(valor: string): string;
+  momento(valor: string, campo: Campo): string;
+  /** Cuántas letras cuenta el motor en un texto. */
+  largo?(valor: string): number;
   binario(hexadecimal: string): string;
   /** Lo que se puede escribir sin paréntesis, como `CURRENT_TIMESTAMP`, y en qué se convierte. */
   funciones: Partial<Record<Clase, { admite: RegExp; sql: string; nombre: string }>>;
@@ -35,22 +37,28 @@ function literal(campo: Campo, tipo: TipoComun, texto: string, r: ReglasDefecto)
     case 'decimal': {
       const [, enteros] = /^[+-]?(\d{1,1000})(?:\.\d{1,1000})?$/.exec(escrito) ?? [];
       if (!enteros) return { error: tr('debe ser un número') };
-      const [precision, escala = 0] = campo.parametros.split(',').map(Number);
+      const [precision, escala = 0] = (campo.parametros || tipo.porOmision || '')
+        .split(',')
+        .map(Number);
+      if (tipo.rango && BigInt(enteros) > tipo.rango[1]) return noCabe;
       return precision && enteros.replace(/^0+/, '').length > precision - escala
         ? noCabe
         : { sql: escrito.replace('+', '') };
     }
     case 'flotante':
-      return /^[+-]?\d+(\.\d+)?(e[+-]?\d{1,2})?$/i.test(escrito)
+      if (!/^[+-]?\d+(\.\d+)?(e[+-]?\d{1,2})?$/i.test(escrito)) {
+        return { error: tr('debe ser un número') };
+      }
+      return Number.isFinite(tipo.simple ? Math.fround(+escrito) : +escrito)
         ? { sql: escrito.replace(/^\+/, '') }
-        : { error: tr('debe ser un número') };
+        : noCabe;
     case 'booleano':
       if (/^(true|1)$/i.test(escrito)) return { sql: r.booleano.si };
       return /^(false|0)$/i.test(escrito)
         ? { sql: r.booleano.no }
         : { error: tr('debe ser TRUE o FALSE') };
     case 'texto':
-      return campo.parametros && [...texto].length > Number(campo.parametros)
+      return campo.parametros && (r.largo?.(texto) ?? [...texto].length) > Number(campo.parametros)
         ? noCabe
         : { sql: r.texto(texto) };
     case 'valores':
@@ -68,7 +76,7 @@ function literal(campo: Campo, tipo: TipoComun, texto: string, r: ReglasDefecto)
     case 'momento': {
       const [fecha = '', hora] = escrito.split(/[ T](.*)/s);
       return fechaValida(fecha) && (hora === undefined || HORA.test(hora))
-        ? { sql: r.momento(escrito) }
+        ? { sql: r.momento(escrito, campo) }
         : { error: tr('debe ser {funcion} o una fecha como 2026-01-31 08:30:00', { funcion }) };
     }
     case 'uuid':
@@ -84,8 +92,11 @@ function literal(campo: Campo, tipo: TipoComun, texto: string, r: ReglasDefecto)
       }
     case 'binario': {
       const [, hexadecimal] = /^(?:0x|\\x|x')?((?:[0-9a-f]{2})*)'?$/i.exec(escrito) ?? [];
-      return hexadecimal === undefined
-        ? { error: tr('debe ser una lista de bytes como 0x1f2e') }
+      if (hexadecimal === undefined) {
+        return { error: tr('debe ser una lista de bytes como 0x1f2e') };
+      }
+      return campo.parametros && hexadecimal.length / 2 > Number(campo.parametros)
+        ? noCabe
         : { sql: r.binario(hexadecimal) };
     }
   }

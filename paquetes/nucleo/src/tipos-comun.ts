@@ -34,8 +34,12 @@ export interface TipoComun {
   limites?: [number, number];
   /** Qué enteros caben. */
   rango?: [bigint, bigint];
-  /** No puede estar en una clave ni en un índice. */
-  sinIndice?: boolean;
+  /** Lo que usa el motor si no se escriben los parámetros. */
+  porOmision?: string;
+  /** Un número de precisión simple, que llega hasta 3.4e38. */
+  simple?: boolean;
+  /** No puede estar en una clave ni en un índice, siempre o cuando no lleva longitud. */
+  sinIndice?: boolean | 'sin largo';
 }
 
 /** Enteros con signo de tantos bits. */

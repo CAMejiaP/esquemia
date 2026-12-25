@@ -20,6 +20,8 @@ export interface Lexico {
   comillaTexto?: string;
   /** `\'` es una comilla dentro de un texto. */
   escapes: boolean;
+  /** Una barra al final de una línea une el texto con la siguiente. */
+  barraUneLineas?: boolean;
   /**
    * `#` también comenta, `--` solo lo hace si le sigue un espacio, y lo que hay entre `/*!` y el
    * cierre se ejecuta.
@@ -171,6 +173,7 @@ function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean):
       // `\%` y `\_` conservan la barra: solo importan al buscar con LIKE.
       valor = valor.replace(/\\([^%_])/gs, (_, x: string) => ESCAPES[x] ?? x);
     }
+    if (!esNombre && lexico.barraUneLineas) valor = valor.replace(/\\\r?\n/g, '');
     return { clase: esNombre ? 'nombre' : 'texto', valor, desde, hasta };
   }
   const numero = coincidir(NUMERO, s, desde);

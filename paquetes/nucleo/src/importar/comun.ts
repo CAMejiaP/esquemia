@@ -30,11 +30,18 @@ interface Lectura {
 }
 
 /** El valor escrito de una forma que `defectoComun` entienda igual. */
-function comoSeEscribe(texto: string, campo: Campo, { tipo, defecto }: Lectura): string {
+function comoSeEscribe(
+  texto: string,
+  prefijo: string,
+  campo: Campo,
+  { tipo, defecto }: Lectura,
+): string {
   const citado = `'${texto.replaceAll("'", "''")}'`;
   const ambiguo = !texto.trim() || /^(null|\(.*\)|N?'.*')$/is.test(texto.trim());
   if (ambiguo && tipo?.clase === 'texto') return citado;
-  return !ambiguo && 'sql' in defecto({ ...campo, porDefecto: texto }) ? texto : `(${citado})`;
+  return !ambiguo && 'sql' in defecto({ ...campo, porDefecto: texto })
+    ? texto
+    : `(${prefijo}${citado})`;
 }
 
 /** Las expresiones se dejan entre paréntesis, menos las que el editor conoce. */
@@ -56,7 +63,7 @@ export function leerDefectoComun(l: Lector, campo: Campo, lectura: Lectura): str
   if (l.fin && /^(N|DATE|TIMESTAMP)?$/.test(prefijo)) {
     const { clase, valor } = pieza;
     if ((clase === 'texto' || clase === 'nombre') && !signo) {
-      return comoSeEscribe(valor, campo, lectura);
+      return comoSeEscribe(valor, prefijo === 'N' ? 'N' : '', campo, lectura);
     }
     if (clase === 'numero') return `${signo}${valor.replace(/^\./, '0.')}`;
     if (/^null$/i.test(valor)) return null;

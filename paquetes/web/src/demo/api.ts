@@ -111,6 +111,7 @@ async function crearEjemplo(op: Operaciones) {
   const tiendas: [Motor, string, string][] = [
     ['mongodb', 'mongo-tienda', tr('Tienda en MongoDB')],
     ['sqlite', 'sqlite-tienda', tr('Tienda en SQLite')],
+    ['sqlserver', 'sqlserver-tienda', tr('Tienda en SQL Server')],
     ['postgresql', 'postgres-tienda', tr('Tienda en PostgreSQL')],
     ['mariadb', 'mariadb-tienda', tr('Tienda en MariaDB')],
     ['mysql', 'tienda', tr('Tienda en MySQL')],

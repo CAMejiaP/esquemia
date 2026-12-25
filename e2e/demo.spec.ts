@@ -22,6 +22,7 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
     'Tienda en MySQL',
     'Tienda en MariaDB',
     'Tienda en PostgreSQL',
+    'Tienda en SQL Server',
     'Tienda en SQLite',
     'Tienda en MongoDB',
   ]);

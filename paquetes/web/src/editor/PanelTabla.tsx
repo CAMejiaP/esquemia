@@ -44,6 +44,14 @@ const CALCULADOS: Partial<Record<Motor, Record<string, string[]>>> = {
     time: ['LOCALTIME'],
     uuid: ['gen_random_uuid()'],
   },
+  sqlserver: {
+    datetime2: [AHORA],
+    datetime: [AHORA],
+    datetimeoffset: ['SYSDATETIMEOFFSET()'],
+    date: ['GETDATE()'],
+    time: ['GETDATE()'],
+    uniqueidentifier: ['NEWID()'],
+  },
   sqlite: { DATETIME: [AHORA], DATE: ['CURRENT_DATE'], TIME: ['CURRENT_TIME'] },
 };
 
@@ -403,7 +411,7 @@ function Indices({ tabla: t }: { tabla: Tabla }) {
               cambio={(unico) => (c) => cambiarIndice(c, t.id, indice.id, { unico })}
             />
           )}
-          {(motor === 'postgresql' || motor === 'sqlite') && (
+          {['postgresql', 'sqlite', 'sqlserver'].includes(motor) && (
             <OpcionesIndice tablaId={t.id} indice={indice} />
           )}
           <button
@@ -437,7 +445,7 @@ const METODOS: Record<MetodoIndice, Frase> = {
   gist: 'GiST: rangos y puntos',
 };
 
-/** Lo que un índice tiene además en PostgreSQL y en SQLite. */
+/** Lo que un índice tiene además en PostgreSQL, SQLite y SQL Server. */
 function OpcionesIndice({ tablaId, indice }: { tablaId: string; indice: Indice }) {
   const { motor, aplicar, soloVer } = useEditor();
   const opciones = indicePostgres(indice);

@@ -1,5 +1,7 @@
 import {
+  type AccionFk,
   type Area,
+  accionesDe,
   type Campo,
   type ContenidoDiagrama,
   type Indice,
@@ -77,6 +79,11 @@ const INICIALES: Record<MotorSql, Iniciales> = {
     id: { tipo: 'bigint' },
     campo: { tipo: 'text' },
     momento: { tipo: 'timestamptz', porDefecto: 'now()' },
+  },
+  sqlserver: {
+    id: { tipo: 'bigint' },
+    campo: { tipo: 'nvarchar', parametros: '255' },
+    momento: { tipo: 'datetime2', parametros: '', porDefecto: 'CURRENT_TIMESTAMP' },
   },
   sqlite: {
     id: { tipo: 'INTEGER' },
@@ -198,6 +205,7 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
     });
   }
 
+  const acciones = accionesDe(entrada.motor);
   return {
     ...contenido,
     tablas: contenido.tablas.map((t, i) => {
@@ -208,9 +216,11 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
     }),
     relaciones: relaciones.map((r) => {
       const obligatoria = r.pares.some((p) => !campos.get(p.origen)?.nulo);
-      const sinNull = (accion: Relacion['alBorrar']) =>
-        obligatoria && accion === 'SET NULL' ? 'RESTRICT' : accion;
-      return { ...r, alBorrar: sinNull(r.alBorrar), alActualizar: sinNull(r.alActualizar) };
+      const admitida = (lado: 'alBorrar' | 'alActualizar') => {
+        const accion = obligatoria && r[lado] === 'SET NULL' ? 'RESTRICT' : r[lado];
+        return acciones[lado].includes(accion) ? accion : 'NO ACTION';
+      };
+      return { ...r, alBorrar: admitida('alBorrar'), alActualizar: admitida('alActualizar') };
     }),
   };
 }
@@ -445,9 +455,9 @@ export function agregarFechas(c: ContenidoDiagrama, tablaId: string) {
 
 // --- Índices ---
 
-/** En MySQL cada tabla tiene los suyos. En los demás chocan con otro índice o con una tabla. */
+/** En MySQL y SQL Server cada tabla tiene los suyos. En los demás chocan con otro índice o con una tabla. */
 export const nombresDeIndices = (c: ContenidoDiagrama, t: Tabla): string[] =>
-  c.motor && c.motor !== 'mariadb'
+  c.motor && !['mariadb', 'sqlserver'].includes(c.motor)
     ? c.tablas.flatMap((x) => [x.nombre, ...x.indices.map((i) => i.nombre)])
     : t.indices.map((i) => i.nombre);
 
@@ -534,6 +544,10 @@ function agregarFk(
   });
 }
 
+/** SQL Server rechaza dos cambios en cascada que se crucen, y una clave casi nunca cambia. */
+const alActualizar = (c: ContenidoDiagrama): AccionFk =>
+  c.motor === 'sqlserver' ? 'NO ACTION' : 'CASCADE';
+
 /** Relaciona dos tablas creando los campos necesarios, y la tabla intermedia si hace falta. */
 export function relacionarTablas(
   contenido: ContenidoDiagrama,
@@ -548,7 +562,7 @@ export function relacionarTablas(
       unoId,
       otraId,
       { nulo: false },
-      { alBorrar: 'RESTRICT', alActualizar: 'CASCADE' },
+      { alBorrar: 'RESTRICT', alActualizar: alActualizar(c) },
     );
     const relacion = c.relaciones.at(-1);
     return tipo === 'uno-uno' && relacion ? marcarUnica(c, relacion.id, true) : c;
@@ -578,7 +592,7 @@ export function relacionarTablas(
     ),
   };
   const clave = { pk: true, nulo: false };
-  const acciones = { alBorrar: 'CASCADE', alActualizar: 'CASCADE' } as const;
+  const acciones = { alBorrar: 'CASCADE', alActualizar: alActualizar(c) } as const;
   c = agregarFk(c, unoId, id, clave, acciones);
   return agregarFk(c, otraId, id, clave, acciones);
 }
@@ -617,7 +631,7 @@ export function relacionarCampos(
     destino: destino.tabla.id,
     pares: [{ origen: origen.campo.id, destino: destino.campo.id }],
     alBorrar: 'RESTRICT',
-    alActualizar: 'CASCADE',
+    alActualizar: alActualizar(c),
   };
   const libre = cambiarCampo(c, origen.tabla.id, origen.campo.id, { autoincremento: false });
   return normalizar({ ...libre, relaciones: [...libre.relaciones, relacion] });

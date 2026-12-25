@@ -548,6 +548,8 @@ export const web = {
   'Hacer lo mismo aquí': 'Do the same here',
   'Dejar el campo vacío': 'Leave the field empty',
   'Sin acción (en {motor}, igual que impedirlo)': 'No action (in {motor}, same as preventing it)',
+  'Tablas, IDENTITY, índices con filtro y script .sql':
+    'Tables, IDENTITY, filtered indexes and .sql script',
   'Una base en un solo archivo, y script .sql': 'A database in a single file, and .sql script',
   'Ejecútalo con {codigo}. SQLite solo cumple las relaciones si cada conexión empieza con {pragma}, y no comprueba el tipo ni el largo de lo que guardas.':
     'Run it with {codigo}. SQLite only enforces relationships if each connection starts with {pragma}, and it does not check the type or length of what you store.',

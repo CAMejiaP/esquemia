@@ -1,8 +1,9 @@
 import { defectoComun, expresionCerradaComun, type ReglasDefecto } from './defecto-comun.ts';
 import type { Campo, ContenidoDiagrama, Tabla } from './diagrama.ts';
+import { foraneaSql, indicesSql, listaDe } from './generar-comun.ts';
 import type { Defecto } from './mysql.ts';
 import { nombreLibre } from './operaciones.ts';
-import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
+import { campoPostgres } from './tipos-postgres.ts';
 import { TIPOS_SQLITE } from './tipos-sqlite.ts';
 
 /** Palabras que SQLite no acepta como nombre sin comillas, o que confunden a quien lee. */
@@ -26,7 +27,7 @@ export const nombreSqlite = (nombre: string) =>
     : `"${nombre.replaceAll('"', '""')}"`;
 
 const textoSql = (texto: string) => `'${texto.replaceAll('\0', '').replaceAll("'", "''")}'`;
-const lista = (nombres: string[]) => `(${nombres.map(nombreSqlite).join(', ')})`;
+const lista = (nombres: string[]) => listaDe(nombreSqlite, nombres);
 
 function tipoSql(c: Campo): string {
   // SQLite no conoce estos tipos: la comprobación la hace un CHECK.
@@ -104,53 +105,12 @@ function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
   }
   // SQLite no puede agregarlas después: van dentro, y no importa si la otra tabla aún no existe.
   for (const r of contenido.relaciones.filter((r) => r.origen === t.id)) {
-    const destino = contenido.tablas.find((x) => x.id === r.destino);
-    if (!destino) continue;
-    const campos = (de: Tabla, ids: string[]) =>
-      lista(ids.map((id) => de.campos.find((c) => c.id === id)?.nombre ?? ''));
-    const propios = campos(
-      t,
-      r.pares.map((p) => p.origen),
-    );
-    const ajenos = campos(
-      destino,
-      r.pares.map((p) => p.destino),
-    );
-    lineas.push(
-      `  FOREIGN KEY ${propios} REFERENCES ${nombreSqlite(destino.nombre)} ${ajenos}\n    ON DELETE ${r.alBorrar} ON UPDATE ${r.alActualizar}`,
-    );
+    const foranea = foraneaSql(contenido, r, nombreSqlite);
+    if (foranea)
+      lineas.push(`  ${foranea.sql}\n    ON DELETE ${r.alBorrar} ON UPDATE ${r.alActualizar}`);
   }
   const comentario = t.comentario && `${comentar(t.comentario)}\n`;
   return `${comentario}CREATE TABLE ${nombreSqlite(t.nombre)} (\n${lineas.join(',\n')}\n);`;
-}
-
-function indicesSql(contenido: ContenidoDiagrama, t: Tabla, usados: string[]): string[] {
-  const nombreDe = (id: string) => t.campos.find((c) => c.id === id)?.nombre ?? '';
-  const tabla = nombreSqlite(t.nombre);
-  const cubiertos = [
-    t.campos.filter((c) => c.pk).map((c) => c.id),
-    ...t.campos.filter((c) => c.unico).map((c) => [c.id]),
-  ];
-  const lineas = t.indices.map((i) => {
-    const donde = indicePostgres(i).donde.trim();
-    if (!donde) cubiertos.push(i.campos);
-    const parcial = donde && ` WHERE ${donde}`;
-    return `CREATE ${i.unico ? 'UNIQUE ' : ''}INDEX ${nombreSqlite(i.nombre)} ON ${tabla} ${lista(i.campos.map(nombreDe))}${parcial};`;
-  });
-  // SQLite no indexa las claves foráneas por su cuenta, y sin índice borrar en la otra tabla es lento.
-  for (const r of contenido.relaciones.filter((r) => r.origen === t.id)) {
-    const ids = [...new Set(r.pares.map((p) => p.origen))];
-    const cubierto = cubiertos.some((campos) => {
-      const primeros = campos.slice(0, ids.length);
-      return ids.every((id) => primeros.includes(id));
-    });
-    if (cubierto) continue;
-    const nombre = nombreLibre(['ix', t.nombre, ...ids.map(nombreDe)].join('_'), usados);
-    usados.push(nombre);
-    lineas.push(`CREATE INDEX ${nombreSqlite(nombre)} ON ${tabla} ${lista(ids.map(nombreDe))};`);
-    cubiertos.push(ids);
-  }
-  return lineas;
 }
 
 /** Un disparador por cada campo que guarda cuándo cambió su fila. */
@@ -177,7 +137,7 @@ export function generarSqlite(contenido: ContenidoDiagrama): string {
   const usados = tablas.flatMap((t) => [t.nombre, ...t.indices.map((i) => i.nombre)]);
   const partes = [
     ...tablas.map((t) => tablaSql(contenido, t)),
-    tablas.flatMap((t) => indicesSql(contenido, t, usados)).join('\n'),
+    tablas.flatMap((t) => indicesSql(contenido, t, usados, { nombrar: nombreSqlite })).join('\n'),
     ...tablas.flatMap((t) => disparadoresSql(t, usados)),
   ].filter(Boolean);
   // También se deshace la creación de tablas: o se crea todo, o nada.

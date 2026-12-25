@@ -1,0 +1,90 @@
+import type { ContenidoDiagrama, Relacion, Tabla } from './diagrama.ts';
+import { paresOrdenados } from './mysql.ts';
+import { nombreLibre } from './operaciones.ts';
+import { indicePostgres } from './tipos-postgres.ts';
+
+/** Lo que comparten los scripts de SQLite, SQL Server y Oracle. */
+
+export type Nombrar = (nombre: string) => string;
+
+export const listaDe = (nombrar: Nombrar, nombres: string[]) =>
+  `(${nombres.map(nombrar).join(', ')})`;
+
+const nombresDe = (t: Tabla, ids: string[]) =>
+  ids.map((id) => t.campos.find((c) => c.id === id)?.nombre ?? '');
+
+/** Los campos de una clave foránea y a qué apuntan, o nulo si la otra tabla no está. */
+export function foraneaSql(contenido: ContenidoDiagrama, r: Relacion, nombrar: Nombrar) {
+  const origen = contenido.tablas.find((t) => t.id === r.origen);
+  const destino = contenido.tablas.find((t) => t.id === r.destino);
+  if (!origen || !destino) return null;
+  const pares = paresOrdenados(r, destino);
+  const propios = pares.map((p) => p.origen);
+  const ajenos = pares.map((p) => p.destino);
+  const lista = (t: Tabla, ids: string[]) => listaDe(nombrar, nombresDe(t, ids));
+  return {
+    origen,
+    destino,
+    sql: `FOREIGN KEY ${lista(origen, propios)} REFERENCES ${nombrar(destino.nombre)} ${lista(destino, ajenos)}`,
+  };
+}
+
+export interface OpcionesIndices {
+  nombrar: Nombrar;
+  /** Largo máximo de un nombre, si el motor tiene uno. */
+  maximo?: number;
+  /** Condición con la que un índice único deja repetir las filas sin valor. */
+  sinNulos?(campos: string[]): string;
+}
+
+/** Recorta un nombre generado, y le deja sitio al número que evita repetirlo. */
+export const nombreGenerado = (base: string, usados: string[], maximo = Number.MAX_SAFE_INTEGER) =>
+  nombreLibre([...base].slice(0, maximo - 5).join(''), usados);
+
+/**
+ * Los índices de una tabla, y uno por cada clave foránea que no esté cubierta: estos motores no las
+ * indexan por su cuenta, y sin índice borrar en la otra tabla es lento.
+ */
+export function indicesSql(
+  contenido: ContenidoDiagrama,
+  t: Tabla,
+  usados: string[],
+  { nombrar, maximo, sinNulos }: OpcionesIndices,
+): string[] {
+  const crear = (nombre: string, campos: string[], unico: boolean, donde: string) =>
+    `CREATE ${unico ? 'UNIQUE ' : ''}INDEX ${nombrar(nombre)} ON ${nombrar(t.nombre)} ${listaDe(nombrar, nombresDe(t, campos))}${donde && ` WHERE ${donde}`};`;
+  const generar = (prefijo: string, campos: string[]) => {
+    const nombre = nombreGenerado(
+      [prefijo, t.nombre, ...nombresDe(t, campos)].join('_'),
+      usados,
+      maximo,
+    );
+    usados.push(nombre);
+    return nombre;
+  };
+  const cubiertos = [t.campos.filter((c) => c.pk).map((c) => c.id)];
+  const lineas: string[] = [];
+  for (const c of t.campos.filter((c) => c.unico)) {
+    cubiertos.push([c.id]);
+    const donde = sinNulos?.([c.id]);
+    if (donde) lineas.push(crear(generar('uq', [c.id]), [c.id], true, donde));
+  }
+  for (const i of t.indices) {
+    const donde = indicePostgres(i).donde.trim();
+    if (!donde) cubiertos.push(i.campos);
+    lineas.push(
+      crear(i.nombre, i.campos, i.unico, donde || ((i.unico && sinNulos?.(i.campos)) ?? '') || ''),
+    );
+  }
+  for (const r of contenido.relaciones.filter((r) => r.origen === t.id)) {
+    const ids = [...new Set(r.pares.map((p) => p.origen))];
+    const cubierto = cubiertos.some((campos) => {
+      const primeros = campos.slice(0, ids.length);
+      return ids.every((id) => primeros.includes(id));
+    });
+    if (cubierto) continue;
+    lineas.push(crear(generar('ix', ids), ids, false, ''));
+    cubiertos.push(ids);
+  }
+  return lineas;
+}

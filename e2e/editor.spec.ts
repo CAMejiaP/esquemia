@@ -726,6 +726,7 @@ test('importa un script de PostgreSQL con su enum y su referencia', async ({ pag
 const TIENDAS = [
   ['MariaDB', 'UUID', 'COLLATE utf8mb4_unicode_ci'],
   ['SQLite', 'JSON', 'json_valid(extra)'],
+  ['SQL Server', 'uniqueidentifier', 'uniqueidentifier NULL'],
 ] as const;
 
 for (const [motor, tipo, texto] of TIENDAS) {

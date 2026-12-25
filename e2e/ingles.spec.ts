@@ -24,7 +24,7 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
   await expect(page.getByRole('heading', { name: 'Store' })).toBeVisible();
   await enIngles(page);
 
-  for (const motor of ['MySQL', 'MariaDB', 'PostgreSQL', 'SQLite', 'MongoDB']) {
+  for (const motor of ['MySQL', 'MariaDB', 'PostgreSQL', 'SQL Server', 'SQLite', 'MongoDB']) {
     await page.getByRole('button', { name: 'New diagram' }).click();
     await page.getByRole('radio', { name: motor }).check();
     await enIngles(page);

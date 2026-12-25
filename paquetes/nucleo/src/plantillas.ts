@@ -1,3 +1,4 @@
+import { sinCascadasQueChocan } from './cascadas.ts';
 import {
   type Campo,
   type Color,
@@ -104,9 +105,26 @@ const EN_SQLITE: Record<string, Partial<Campo>> = {
   DECIMAL: { tipo: 'NUMERIC' },
 };
 
+const EN_SQLSERVER: Record<string, Partial<Campo>> = {
+  VARCHAR: { tipo: 'nvarchar' },
+  TEXT: { tipo: 'nvarchar' },
+  MEDIUMTEXT: { tipo: 'nvarchar' },
+  INT: { tipo: 'int' },
+  SMALLINT: { tipo: 'smallint' },
+  TINYINT: { tipo: 'tinyint' },
+  YEAR: { tipo: 'smallint' },
+  DECIMAL: { tipo: 'decimal' },
+  BOOLEAN: { tipo: 'bit' },
+  ENUM: { tipo: 'enum' },
+  DATE: { tipo: 'date' },
+  TIME: { tipo: 'time', parametros: '0' },
+  DATETIME: { tipo: 'datetime2' },
+};
+
 const EQUIVALENTES: Partial<Record<Motor, Record<string, Partial<Campo>>>> = {
   postgresql: EN_POSTGRES,
   sqlite: EN_SQLITE,
+  sqlserver: EN_SQLSERVER,
 };
 
 /** Los bocetos están escritos para MySQL. */
@@ -183,7 +201,7 @@ function dibujar(boceto: Boceto, motor: MotorSql = 'mysql'): ContenidoDiagrama {
     };
     for (const t of tablas) c = cambiarTabla(c, idDe(t), { color });
   }
-  return c;
+  return motor === 'sqlserver' ? sinCascadasQueChocan(c) : c;
 }
 
 const tienda: Boceto = {
@@ -538,5 +556,6 @@ export const PLANTILLAS: readonly Plantilla[] = [
   ...deMotor('mariadb', 'mariadb-'),
   ...deMotor('postgresql', 'postgres-'),
   ...deMotor('sqlite', 'sqlite-'),
+  ...deMotor('sqlserver', 'sqlserver-'),
   ...PLANTILLAS_MONGO,
 ];

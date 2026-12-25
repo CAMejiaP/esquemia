@@ -1,6 +1,6 @@
 import {
-  ACCIONES_FK,
   type AccionFk,
+  accionesDe,
   borrarRelacion,
   buscarTabla,
   type ContenidoDiagrama,
@@ -41,10 +41,15 @@ const EXPLICACION: Record<AccionFk, Frase> = {
   'NO ACTION': 'Sin acción (en {motor}, igual que impedirlo)',
 };
 
-const explicarAccion = (motor: Motor, accion: AccionFk) =>
-  (motor === 'postgresql' || motor === 'sqlite') && accion === 'NO ACTION'
-    ? tr('Impedirlo, pero se comprueba al final de la orden')
-    : tr(EXPLICACION[accion], { motor: nombreMotor(motor) });
+function explicarAccion(motor: Motor, accion: AccionFk) {
+  if (accion === 'NO ACTION') {
+    if (motor === 'sqlserver') return tr('Impedirlo');
+    if (motor === 'postgresql' || motor === 'sqlite') {
+      return tr('Impedirlo, pero se comprueba al final de la orden');
+    }
+  }
+  return tr(EXPLICACION[accion], { motor: nombreMotor(motor) });
+}
 
 const EN_SQL: Record<TipoRelacion, Frase> = {
   'uno-uno': 'Uno a uno',
@@ -141,7 +146,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
           aplicar((c) => cambiarAcciones(c, r.id, { [dato]: valor }));
         }}
       >
-        {ACCIONES_FK.map((a) => (
+        {accionesDe(motor)[dato].map((a) => (
           <option key={a} value={a} disabled={a === 'SET NULL' && !puedeSerOpcional(contenido, r)}>
             {a}: {explicarAccion(motor, a)}
           </option>

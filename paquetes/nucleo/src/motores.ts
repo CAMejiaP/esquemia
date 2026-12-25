@@ -8,13 +8,16 @@ import { revisarMongo } from './revision-mongo.ts';
 import { revisarMysql } from './revision-mysql.ts';
 import { revisarPostgres } from './revision-postgres.ts';
 import { revisarSqlite } from './revision-sqlite.ts';
+import { revisarSqlserver } from './revision-sqlserver.ts';
 import { generarSqlite } from './sqlite.ts';
+import { generarSqlserver } from './sqlserver.ts';
 
 const GENERAR = {
   mysql: generarMysql,
   mariadb: generarMysql,
   postgresql: generarPostgres,
   sqlite: generarSqlite,
+  sqlserver: generarSqlserver,
   mongodb: generarMongo,
 } as const satisfies Record<Motor, unknown>;
 
@@ -23,6 +26,7 @@ const REVISAR = {
   mariadb: revisarMysql,
   postgresql: revisarPostgres,
   sqlite: revisarSqlite,
+  sqlserver: revisarSqlserver,
   mongodb: revisarMongo,
 } as const satisfies Record<Motor, unknown>;
 

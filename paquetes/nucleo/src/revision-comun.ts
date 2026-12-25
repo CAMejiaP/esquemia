@@ -48,6 +48,8 @@ export interface ReglasRevision {
   indicesComoTablas?: boolean;
   /** Los nombres de las restricciones no se repiten en toda la base. */
   restriccionesEnTodaLaBase?: boolean;
+  /** Una restricción no puede llamarse como una tabla. */
+  restriccionesComoTablas?: boolean;
   /** Si el motor sabe crear la base en el script. */
   conBase?: boolean;
   /** Lo que solo pasa en este motor. */
@@ -184,11 +186,18 @@ export function revisarComun(contenido: ContenidoDiagrama, reglas: ReglasRevisio
 
   if (reglas.restriccionesEnTodaLaBase) {
     const checks = tablas.flatMap((t) => t.restricciones.map((r) => ({ t, r })));
-    for (const { t, r } of repetidos(checks, ({ r }) => minusculas(r.nombre))) {
+    const nombres = new Set(tablas.map((t) => minusculas(t.nombre)));
+    const comoTabla = checks.filter(
+      ({ r }) => reglas.restriccionesComoTablas && nombres.has(minusculas(r.nombre)),
+    );
+    for (const { t, r } of new Set([
+      ...repetidos(checks, ({ r }) => minusculas(r.nombre)),
+      ...comoTabla,
+    ])) {
       agregar({
         nivel: 'error',
         mensaje: tr(
-          'Hay más de una restricción llamada {nombre}, y en {motor} no se pueden repetir.',
+          'Otra restricción o una tabla ya se llama {nombre}, y en {motor} no se pueden repetir.',
           { nombre: r.nombre, motor: nombreMotor(reglas.motor) },
         ),
         tabla: t.id,
@@ -413,14 +422,14 @@ function revisarIndices(
     .filter((r) => r.origen === t.id)
     .map((r) => ({ nombre: tr('una clave foránea'), campos: r.pares.map((p) => p.origen) }));
 
+  const tipoDe = (c: Campo) => reglas.tipos.find((x) => x.nombre === c.tipo);
+  const sinIndice = (c: Campo) => {
+    const no = tipoDe(c)?.sinIndice;
+    return no === 'sin largo' ? !c.parametros : no;
+  };
   const avisados = new Set<string>();
   for (const { nombre, campos } of [...claves, ...indices, ...foraneas]) {
-    const malo = t.campos.find(
-      (c) =>
-        campos.includes(c.id) &&
-        reglas.tipos.find((x) => x.nombre === c.tipo)?.sinIndice &&
-        !avisados.has(c.id),
-    );
+    const malo = t.campos.find((c) => campos.includes(c.id) && sinIndice(c) && !avisados.has(c.id));
     if (malo) {
       avisados.add(malo.id);
       error(
@@ -430,7 +439,19 @@ function revisarIndices(
           tipo: malo.tipo,
           nombre2: nombre,
         }),
-        { campo: malo.id },
+        {
+          campo: malo.id,
+          ...(tipoDe(malo)?.inicial && {
+            arreglo: {
+              etiqueta: tr('Usar {tipo}({inicial})', {
+                tipo: malo.tipo,
+                inicial: tipoDe(malo)?.inicial,
+              }),
+              aplicar: (c) =>
+                cambiarCampo(c, t.id, malo.id, { parametros: tipoDe(malo)?.inicial ?? '' }),
+            },
+          }),
+        },
       );
     }
     if (campos.length > reglas.maximoCampos) {

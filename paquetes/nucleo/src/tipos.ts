@@ -3,6 +3,7 @@ import type { TipoComun } from './tipos-comun.ts';
 import { TIPOS_MARIADB, TIPOS_MYSQL, type TipoMysql } from './tipos-mysql.ts';
 import { TIPOS_POSTGRES, type TipoPostgres } from './tipos-postgres.ts';
 import { TIPOS_SQLITE } from './tipos-sqlite.ts';
+import { TIPOS_SQLSERVER } from './tipos-sqlserver.ts';
 
 export type MotorSql = Exclude<Motor, 'mongodb'>;
 export type TipoSql = TipoMysql | TipoPostgres | TipoComun;
@@ -12,6 +13,7 @@ const TIPOS: Record<MotorSql, readonly TipoSql[]> = {
   mariadb: TIPOS_MARIADB,
   postgresql: TIPOS_POSTGRES,
   sqlite: TIPOS_SQLITE,
+  sqlserver: TIPOS_SQLSERVER,
 };
 
 const porNombre = new Map(

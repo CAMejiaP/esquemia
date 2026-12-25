@@ -102,6 +102,44 @@ jobs:
           MONGOSH: docker exec ${{ job.services.mongo70.id }} mongosh --quiet,docker exec ${{ job.services.mongo80.id }} mongosh --quiet,docker exec ${{ job.services.mongo90.id }} mongosh --quiet
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
+  sqlserver:
+    # Aparte, porque cada servidor ocupa más de un giga de memoria.
+    runs-on: ubuntu-latest
+    services:
+      sqlserver2017:
+        image: mcr.microsoft.com/mssql/server:2017-latest
+        env: &sqlserver
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Esquemia_2026
+        ports: ["1417:1433"]
+        options: &listo_sqlserver --health-cmd "/opt/mssql-tools*/bin/sqlcmd -C -U sa -P Esquemia_2026 -Q 'SELECT 1'" --health-interval 5s --health-retries 30
+      sqlserver2019:
+        image: mcr.microsoft.com/mssql/server:2019-latest
+        env: *sqlserver
+        ports: ["1419:1433"]
+        options: *listo_sqlserver
+      sqlserver2022:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: *sqlserver
+        ports: ["1422:1433"]
+        options: *listo_sqlserver
+      sqlserver2025:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env: *sqlserver
+        ports: ["1425:1433"]
+        options: *listo_sqlserver
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run sqlserver
+        env:
+          SQLSERVER_URLS: mssql://sa:Esquemia_2026@127.0.0.1:1417,mssql://sa:Esquemia_2026@127.0.0.1:1419,mssql://sa:Esquemia_2026@127.0.0.1:1422,mssql://sa:Esquemia_2026@127.0.0.1:1425
   instalar:
     # La imagen se publica para los dos procesadores.
     strategy:

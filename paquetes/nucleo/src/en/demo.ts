@@ -11,6 +11,7 @@ export const demo = {
   'Tienda en MariaDB': 'Store in MariaDB',
   'Tienda en PostgreSQL': 'Store in PostgreSQL',
   'Tienda en SQLite': 'Store in SQLite',
+  'Tienda en SQL Server': 'Store in SQL Server',
   'Tienda en MongoDB': 'Store in MongoDB',
   'No queda espacio en este navegador. Borra algún diagrama y vuelve a intentarlo.':
     'This browser is out of space. Delete a diagram and try again.',
