@@ -7,7 +7,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 ![Editor de Esquemia con el diagrama de una tienda](docs/editor.png)
 
 - **Todo se dibuja:** creas tablas o colecciones y arrastras de un campo a otro para relacionarlos. La clave foránea, su tipo y su índice se crean solos. En MongoDB eliges entre guardar una referencia o embeber un documento en otro.
-- **Empieza con lo que ya tienes:** pegas o abres un script de MySQL y Esquemia dibuja sus tablas y relaciones. Lee las copias de mysqldump, phpMyAdmin y MySQL Workbench, y te dice qué no se importa.
+- **Empieza con lo que ya tienes:** pegas o abres un script de MySQL o PostgreSQL y Esquemia dibuja sus tablas y relaciones. Lee las copias de mysqldump, phpMyAdmin, MySQL Workbench y pg_dump, y te dice qué no se importa.
 - **Completo por motor:** claves, UNSIGNED, autoincremento, valores por defecto, CHECK e índices en MySQL; listas, `jsonb`, enums, esquemas e índices GIN, GiST y parciales en PostgreSQL; campos anidados, listas, validaciones e índices en MongoDB.
 - **Scripts probados:** se ejecutan en MySQL 8.4 y 9.7, PostgreSQL 15 y 19 y MongoDB 8.0 y 9.0 reales con cada cambio de Esquemia.
 - **Avisa antes de fallar:** la lista de problemas te lleva a lo que haría fallar el script.

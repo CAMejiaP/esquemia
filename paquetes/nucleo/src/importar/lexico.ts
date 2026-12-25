@@ -21,6 +21,11 @@ export interface Lexico {
    * cierre se ejecuta.
    */
   comentariosMysql: boolean;
+  /**
+   * Reglas de PostgreSQL y de psql: los nombres sin comillas pasan a minúsculas, hay textos
+   * `$$…$$` y `E'…'`, los comentarios se anidan, y COPY trae sus datos entre las sentencias.
+   */
+  psql: boolean;
 }
 
 export class ErrorLectura extends Error {
@@ -36,11 +41,26 @@ const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', Z:
 const PALABRA = /[\p{L}\p{N}_$@]+/uy;
 const NUMERO = /(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?![\p{L}\p{N}_$])/iuy;
 const PRIMERA = /[\p{L}_]+/uy;
+const DOLARES = /\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$/uy;
 const DELIMITADOR = /[ \t]+(\S+)[^\n]*/y;
 
 function coincidir(patron: RegExp, texto: string, i: number): string | null {
   patron.lastIndex = i;
   return patron.exec(texto)?.[0] ?? null;
+}
+
+function finComentario(s: string, inicio: number, anidados: boolean): number {
+  let i = inicio;
+  let nivel = 0;
+  do {
+    const fin = s.indexOf('*/', i + 2);
+    if (fin < 0) throw new ErrorLectura('Hay un comentario sin cerrar', inicio);
+    const otro = anidados ? s.indexOf('/*', i + 2) : -1;
+    const abre = otro >= 0 && otro < fin;
+    nivel += abre ? 1 : -1;
+    i = abre ? otro : fin;
+  } while (nivel >= 0);
+  return i + 2;
 }
 
 /** Posición después de los espacios y comentarios que haya en `i`. */
@@ -62,9 +82,7 @@ function saltarBlancos(s: string, i: number, lexico: Lexico): number {
         while (/\d/.test(s[i] ?? '')) i++;
         continue;
       }
-      const fin = s.indexOf('*/', i + 2);
-      if (fin < 0) throw new ErrorLectura('Hay un comentario sin cerrar', i);
-      i = fin + 2;
+      i = finComentario(s, i, lexico.psql);
       // El cierre de un comentario cuyo contenido sí se lee.
     } else if (lexico.comentariosMysql && s.startsWith('*/', i)) i += 2;
     else return i;
@@ -86,6 +104,17 @@ function finComillas(s: string, inicio: number, escapes: boolean): number {
 
 function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean): Pieza {
   const letra = s[desde] as string;
+  const dolares = lexico.psql && letra === '$' && coincidir(DOLARES, s, desde);
+  if (dolares) {
+    const inicio = desde + dolares.length;
+    const fin = s.indexOf(dolares, inicio);
+    if (fin < 0) throw new ErrorLectura(`Falta el ${dolares} que cierra`, desde);
+    const valor = conValor ? s.slice(inicio, fin) : '';
+    return { clase: 'texto', valor, desde, hasta: fin + dolares.length };
+  }
+  if (lexico.psql && /e/i.test(letra) && s[desde + 1] === "'") {
+    return { ...leerPieza(s, desde + 1, { ...lexico, escapes: true }, conValor), desde };
+  }
   const esNombre = letra === lexico.comillaNombre;
   if (esNombre || letra === "'" || letra === lexico.comillaTexto) {
     const escapes = !esNombre && lexico.escapes;
@@ -102,7 +131,7 @@ function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean):
   const valor = palabra ?? letra;
   return {
     clase: numero ? 'numero' : palabra ? 'palabra' : 'signo',
-    valor,
+    valor: lexico.psql && palabra ? valor.toLowerCase() : valor,
     desde,
     hasta: desde + valor.length,
   };
@@ -127,7 +156,14 @@ export function* sentencias(
       continue;
     }
     const primera = coincidir(PRIMERA, script, i)?.toUpperCase() ?? '';
-    if (primera === 'DELIMITER') {
+    if (lexico.psql && script[i] === '\\') {
+      // Una orden de psql ocupa su línea.
+      const fin = script.indexOf('\n', i);
+      if (fin < 0) return;
+      i = fin;
+      continue;
+    }
+    if (primera === 'DELIMITER' && lexico.comentariosMysql) {
       // Es una orden del cliente de MySQL: ocupa su línea y no termina en punto y coma.
       DELIMITADOR.lastIndex = i + primera.length;
       const orden = DELIMITADOR.exec(script);
@@ -142,6 +178,7 @@ export function* sentencias(
       if (fin >= 0) tope = fin;
     }
     const guardar = interesa(primera);
+    const inicio = i;
     const piezas: Pieza[] = [];
     while (i < tope) {
       const pieza = leerPieza(script, i, lexico, guardar);
@@ -150,6 +187,10 @@ export function* sentencias(
       i = saltarBlancos(script, pieza.hasta, lexico);
     }
     if (tope < script.length) i = Math.max(i, tope);
+    if (lexico.psql && primera === 'COPY' && /\sFROM\s+STDIN\b/i.test(script.slice(inicio, i))) {
+      const fin = script.indexOf('\n\\.', i);
+      i = fin < 0 ? script.length : fin + 3;
+    }
     if (piezas.length) yield piezas;
   }
 }
