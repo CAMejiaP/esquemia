@@ -1,6 +1,8 @@
 import type { Campo, ContenidoDiagrama, Tabla } from '../diagrama.ts';
+import { reglasCampo } from '../mongo.ts';
+import type { Motor } from '../motor.ts';
+import { opcionesColeccion } from '../operaciones-mongo.ts';
 import { guardadoOracle } from '../oracle.ts';
-import type { MotorSql } from '../tipos.ts';
 import {
   comentarioCanonico,
   defectoCanonico,
@@ -29,6 +31,8 @@ export interface CambioTabla {
   despues: Tabla;
   nombre: boolean;
   comentario: boolean;
+  /** En MongoDB, si admite otros campos y qué pasa con lo que no cumple. */
+  opciones: boolean;
   agregados: Campo[];
   quitados: Campo[];
   campos: CambioCampo[];
@@ -39,7 +43,7 @@ export interface CambioTabla {
 }
 
 export interface Comparacion {
-  motor: MotorSql;
+  motor: Motor;
   foto: FotoBase;
   despues: ContenidoDiagrama;
   nuevas: Tabla[];
@@ -47,37 +51,55 @@ export interface Comparacion {
   cambiadas: CambioTabla[];
 }
 
-export const motorDe = (c: ContenidoDiagrama): MotorSql => c.motor ?? 'mysql';
-
 /** Si dos nombres son el mismo para el motor. */
-export function mismoNombre(motor: MotorSql, a: string, b: string): boolean {
+export function mismoNombre(motor: Motor, a: string, b: string): boolean {
   return motor === 'oracle' ? guardadoOracle(a) === guardadoOracle(b) : a === b;
 }
 
-function compararCampo(motor: MotorSql, antes: Campo, despues: Campo): CambioCampo | null {
-  const cambio: CambioCampo = {
-    antes,
-    despues,
-    nombre: !mismoNombre(motor, antes.nombre, despues.nombre),
-    tipo: tipoCanonico(motor, antes) !== tipoCanonico(motor, despues),
-    nulo: antes.nulo !== despues.nulo,
-    // Al cambiar el tipo, el mismo valor se puede escribir de otra forma.
-    defecto:
-      defectoCanonico(motor, antes) !== defectoCanonico(motor, despues) ||
-      (tipoCanonico(motor, antes) !== tipoCanonico(motor, despues) &&
-        defectoDe(motor, antes) !== defectoDe(motor, despues)),
-    autoincremento: antes.autoincremento !== despues.autoincremento,
-    comentario:
-      guardaComentarios(motor) &&
-      comentarioCanonico(motor, antes.comentario) !== comentarioCanonico(motor, despues.comentario),
-  };
-  const { nombre, tipo, nulo, defecto, autoincremento, comentario } = cambio;
-  return nombre || tipo || nulo || defecto || autoincremento || comentario ? cambio : null;
+function compararCampo(
+  motor: Motor,
+  antes: Campo,
+  despues: Campo,
+  [vieja, nueva]: [Tabla, Tabla],
+): CambioCampo | null {
+  const comentario =
+    guardaComentarios(motor) &&
+    comentarioCanonico(motor, antes.comentario) !== comentarioCanonico(motor, despues.comentario);
+  const nombre = !mismoNombre(motor, antes.nombre, despues.nombre);
+  const cambio: CambioCampo =
+    motor === 'mongodb'
+      ? {
+          antes,
+          despues,
+          nombre: nombre || antes.mongo?.padre !== despues.mongo?.padre,
+          tipo: reglasCampo(vieja, antes) !== reglasCampo(nueva, despues),
+          nulo: antes.nulo !== despues.nulo,
+          // MongoDB no los guarda: van solo en el diagrama.
+          defecto: false,
+          autoincremento: false,
+          comentario,
+        }
+      : {
+          antes,
+          despues,
+          nombre,
+          tipo: tipoCanonico(motor, antes) !== tipoCanonico(motor, despues),
+          nulo: antes.nulo !== despues.nulo,
+          // Al cambiar el tipo, el mismo valor se puede escribir de otra forma.
+          defecto:
+            defectoCanonico(motor, antes) !== defectoCanonico(motor, despues) ||
+            (tipoCanonico(motor, antes) !== tipoCanonico(motor, despues) &&
+              defectoDe(motor, antes) !== defectoDe(motor, despues)),
+          autoincremento: antes.autoincremento !== despues.autoincremento,
+          comentario,
+        };
+  const { tipo, nulo, defecto, autoincremento } = cambio;
+  return cambio.nombre || tipo || nulo || defecto || autoincremento || comentario ? cambio : null;
 }
 
 /** Empareja las partes de una tabla: primero por su llave, y luego por lo que hacen. */
 function compararPiezas(
-  motor: MotorSql,
+  motor: Motor,
   antes: Pieza[],
   despues: Pieza[],
   faltan: Pieza[],
@@ -89,9 +111,9 @@ function compararPiezas(
   const nombreReal = (p: Pieza) => foto.reales.nombres[p.llave] ?? p.nombre;
   const igualar = (vieja: Pieza, nueva: Pieza) => {
     const real = nombreReal(vieja);
-    // Los índices cambian de nombre sin volver a crearse; una condición se quita y se pone.
+    // Los índices cambian de nombre sin volver a crearse, salvo en MongoDB. Una condición tampoco.
     const otro = nueva.nombre && real && !mismoNombre(motor, real, nueva.nombre);
-    if (otro && nueva.clase === 'check') return;
+    if (otro && (nueva.clase === 'check' || motor === 'mongodb')) return;
     if (otro) renombrar.push({ pieza: vieja, real, nombre: nueva.nombre });
     quitar.delete(vieja);
     poner.delete(nueva);
@@ -121,8 +143,7 @@ function compararPiezas(
   return { quitar: [...quitar], poner: [...poner], renombrar };
 }
 
-export function comparar(foto: FotoBase, despues: ContenidoDiagrama): Comparacion {
-  const motor = motorDe(despues);
+export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagrama): Comparacion {
   const { contenido: antes, reales } = foto;
   const viejas = new Map(antes.tablas.map((t) => [t.id, t]));
   const nuevas = new Map(despues.tablas.map((t) => [t.id, t]));
@@ -168,11 +189,14 @@ export function comparar(foto: FotoBase, despues: ContenidoDiagrama): Comparacio
       comentario:
         guardaComentarios(motor) &&
         comentarioCanonico(motor, vieja.comentario) !== comentarioCanonico(motor, nueva.comentario),
+      opciones:
+        motor === 'mongodb' &&
+        JSON.stringify(opcionesColeccion(vieja)) !== JSON.stringify(opcionesColeccion(nueva)),
       agregados: nueva.campos.filter((c) => !antesDe.has(c.id)),
       quitados: vieja.campos.filter((c) => !campos.has(c.id)),
       campos: vieja.campos.flatMap((c) => {
         const otro = campos.get(c.id);
-        const suyo = otro && compararCampo(motor, c, otro);
+        const suyo = otro && compararCampo(motor, c, otro, [vieja, nueva]);
         return suyo ? [suyo] : [];
       }),
       ...compararPiezas(motor, hay, piezasDe(motor, despues, nueva), faltan, foto),
@@ -180,6 +204,7 @@ export function comparar(foto: FotoBase, despues: ContenidoDiagrama): Comparacio
     const igual =
       !cambio.nombre &&
       !cambio.comentario &&
+      !cambio.opciones &&
       ![cambio.agregados, cambio.quitados, cambio.campos].some((x) => x.length) &&
       ![cambio.quitar, cambio.poner, cambio.renombrar].some((x) => x.length);
     return igual ? [] : [cambio];

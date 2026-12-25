@@ -362,7 +362,7 @@ function revisarIndices(
           }),
         );
     } else {
-      const propio = generados.find((x) => x.id === i.id);
+      const propio = generados.find((x) => x.llave === `in:${i.id}`);
       const igual = generados.find(
         (x) => x !== propio && propio && forma(x.claves) === forma(propio.claves),
       );

@@ -52,7 +52,9 @@ export async function leerMongo(
     const base = cliente.db(d.base);
     const vistas: string[] = [];
     const colecciones: ColeccionLeida[] = [];
-    const lista = await base.listCollections({}, { nameOnly: false }).toArray();
+    const lista = await base
+      .listCollections({}, { nameOnly: false, promoteLongs: false })
+      .toArray();
     limitarTablas(lista.length);
     let largo = 0;
     for (const c of lista.sort((a, b) => a.name.localeCompare(b.name))) {
@@ -68,7 +70,7 @@ export async function leerMongo(
         BSON.EJSON.stringify(
           {
             nombre: c.name,
-            opciones,
+            opciones: conLargos(opciones),
             indices: indices.map((i) => ({ ...i, key: [...claves(i.key)] })),
           },
           { relaxed: true },
@@ -82,6 +84,18 @@ export async function leerMongo(
   } finally {
     await cliente.close(true);
   }
+}
+
+/** Un entero de 64 bits que no cabe en un número de JavaScript se queda como texto. */
+function conLargos(x: unknown): unknown {
+  if (x instanceof BSON.Long) {
+    const n = x.toNumber();
+    return Number.isSafeInteger(n) ? n : { $numberLong: x.toString() };
+  }
+  if (Array.isArray(x)) return x.map(conLargos);
+  if (typeof x !== 'object' || x === null || '_bsontype' in x || x instanceof Date) return x;
+  if (x instanceof RegExp) return x;
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, conLargos(v)]));
 }
 
 /** El orden de los campos de un índice importa, y al pasar por JSON un nombre como `1` lo cambiaría. */

@@ -28,7 +28,7 @@ export function resumir({ motor, nuevas, borradas, cambiadas }: Comparacion): st
       ...t.campos.map(({ antes, despues, ...que }) => {
         const cuales = Object.entries(que).flatMap(([k, v]) => (v ? [k] : []));
         const ver = (c: typeof antes) =>
-          `${c.nombre} ${tipoCanonico(motor, c)} ${c.nulo} ${defectoDe(motor, c)} [${defectoCanonico(motor, c)}] ${c.comentario}`;
+          `${c.nombre} ${motor === 'mongodb' ? JSON.stringify(c.mongo) : `${tipoCanonico(motor, c)} ${defectoDe(motor, c)} [${defectoCanonico(motor, c)}]`} ${c.nulo} ${c.comentario}`;
         return `${t.antes.nombre} (${cuales}) ${ver(antes)} => ${ver(despues)}`;
       }),
       ...t.quitar.map((p) => `${t.antes.nombre} - ${p.llave} ${p.nombre} ${p.firma}`),
@@ -51,9 +51,8 @@ export function probarLectura(
         const diagrama = sinCrearBase(c);
         const foto = await leerFoto(motor, base, diagrama);
         expect(contenidoDiagrama.safeParse(foto.contenido).error).toBeUndefined();
-        if (motor === 'mongodb') return;
-        expect(resumir(comparar(foto, diagrama))).toEqual([]);
-        expect(sinCambios(comparar(foto, foto.contenido))).toBe(true);
+        expect(resumir(comparar(motor, foto, diagrama))).toEqual([]);
+        expect(sinCambios(comparar(motor, foto, foto.contenido))).toBe(true);
       });
     });
   });

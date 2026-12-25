@@ -176,8 +176,8 @@ function intervaloCanonico(texto: string): string {
   return resto.trim() ? texto.trim().toLowerCase() : `${meses} ${dias} ${segundos}`;
 }
 
-/** Quién guarda los comentarios de tablas y campos. SQLite no, y en MongoDB van en el validador. */
-export const guardaComentarios = (motor: Motor) => motor !== 'sqlite' && motor !== 'mongodb';
+/** Quién guarda los comentarios de tablas y campos. SQLite no. En MongoDB van en el validador. */
+export const guardaComentarios = (motor: Motor) => motor !== 'sqlite';
 
 /** En Oracle, un comentario de varias líneas puede quedar en una sola: ver `enLinea`. */
 export const comentarioCanonico = (motor: Motor, texto: string) =>

@@ -1,6 +1,7 @@
 export * from './cambios/alinear.ts';
 export * from './cambios/campos.ts';
 export * from './cambios/comparar.ts';
+export * from './cambios/diferencias.ts';
 export * from './cambios/foto.ts';
 export * from './cambios/leer.ts';
 export * from './cambios/leer-mongo.ts';

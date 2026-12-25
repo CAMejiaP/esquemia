@@ -1,0 +1,439 @@
+import type { Campo, ContenidoDiagrama, Indice, Relacion, Tabla } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
+import type { Motor } from '../motor.ts';
+import { normalizar } from '../operaciones.ts';
+import { rutaCampo } from '../tipos-mongo.ts';
+import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
+import { defectoDe, guardaComentarios, tipoDe } from './campos.ts';
+import { comparar } from './comparar.ts';
+import type { FotoBase } from './foto.ts';
+
+/** Lo que no es igual en la base y en el diagrama, para que la persona elija qué traer. */
+
+export type ClaseElemento = 'tabla' | 'campo' | 'indice' | 'condicion' | 'relacion';
+/** `base` y `diagrama`: solo está ahí. `distinta`: está en los dos y no es igual. */
+export type EstadoDiferencia = 'base' | 'diagrama' | 'distinta';
+
+export interface Diferencia {
+  /** La clase y el id: `campo:abc`. */
+  id: string;
+  clase: ClaseElemento;
+  estado: EstadoDiferencia;
+  tabla: string;
+  /** Cómo se llama su tabla. En las tablas, vacío. */
+  de: string;
+  nombre: string;
+  /** Cómo es, si solo está en un lado. */
+  detalle: string;
+  /** Qué cambia, si está en los dos. */
+  cambios: { que: string; base: string; diagrama: string }[];
+  /** Cambió en la base desde la última lectura, y el diagrama seguía igual: conviene traerlo. */
+  sugerida: boolean;
+  /** Cambió en los dos lados desde la última lectura. */
+  choca: boolean;
+}
+
+interface Hallazgo {
+  clase: ClaseElemento;
+  id: string;
+  estado: EstadoDiferencia;
+  tabla: string;
+}
+
+const idDe = (h: Pick<Hallazgo, 'clase' | 'id'>) => `${h.clase}:${h.id}`;
+
+const buscar = <T extends { id: string }>(lista: T[] | undefined, id: string) =>
+  lista?.find((x) => x.id === id);
+
+/** Junta por elemento lo que la comparación da por partes. */
+function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] {
+  const { nuevas, borradas, cambiadas } = comparar(motor, foto, d);
+  const lista = new Map<string, Hallazgo>();
+  const poner = (h: Hallazgo) => {
+    if (!lista.has(idDe(h))) lista.set(idDe(h), h);
+  };
+  for (const t of borradas) poner({ clase: 'tabla', id: t.id, estado: 'base', tabla: t.id });
+  for (const t of nuevas) poner({ clase: 'tabla', id: t.id, estado: 'diagrama', tabla: t.id });
+  for (const cambio of cambiadas) {
+    const tabla = cambio.antes.id;
+    const [antes, despues] = [cambio.antes, cambio.despues];
+    if (cambio.nombre || cambio.comentario || cambio.opciones) {
+      poner({ clase: 'tabla', id: tabla, estado: 'distinta', tabla });
+    }
+    for (const c of cambio.quitados) poner({ clase: 'campo', id: c.id, estado: 'base', tabla });
+    for (const c of cambio.agregados) {
+      poner({ clase: 'campo', id: c.id, estado: 'diagrama', tabla });
+    }
+    for (const c of cambio.campos) {
+      poner({ clase: 'campo', id: c.despues.id, estado: 'distinta', tabla });
+    }
+    const lugares = {
+      tabla: () => true,
+      campo: (t: Tabla, _: ContenidoDiagrama, id: string) => !!buscar(t.campos, id),
+      indice: (t: Tabla, _: ContenidoDiagrama, id: string) => !!buscar(t.indices, id),
+      condicion: (t: Tabla, _: ContenidoDiagrama, id: string) => !!buscar(t.restricciones, id),
+      relacion: (_: Tabla, c: ContenidoDiagrama, id: string) => !!buscar(c.relaciones, id),
+    };
+    const piezas = [...cambio.quitar, ...cambio.poner, ...cambio.renombrar.map((r) => r.pieza)];
+    for (const { elemento } of piezas) {
+      const esta = lugares[elemento.clase];
+      const enBase = esta(antes, foto.contenido, elemento.id);
+      const enDiagrama = esta(despues, d, elemento.id);
+      const estado = enBase && enDiagrama ? 'distinta' : enBase ? 'base' : 'diagrama';
+      poner({ ...elemento, estado, tabla });
+    }
+  }
+  return [...lista.values()];
+}
+
+export function diferencias(
+  motor: Motor,
+  foto: FotoBase,
+  diagrama: ContenidoDiagrama,
+  anterior: FotoBase | null = null,
+): Diferencia[] {
+  const enDiagrama = new Set(anterior ? hallar(motor, anterior, diagrama).map(idDe) : []);
+  const enBase = new Set(anterior ? hallar(motor, anterior, foto.contenido).map(idDe) : []);
+  const describir = descriptor(motor, foto.contenido, diagrama);
+  const orden = new Map(
+    [...diagrama.tablas, ...foto.contenido.tablas].map((t, i) => [t.id, i] as const).reverse(),
+  );
+  return hallar(motor, foto, diagrama)
+    .map((h) => {
+      const id = idDe(h);
+      return {
+        ...h,
+        id,
+        ...describir(h),
+        // Sin una lectura anterior no se sabe quién cambió: solo se propone lo que falta dibujar.
+        sugerida: anterior ? enBase.has(id) && !enDiagrama.has(id) : h.estado === 'base',
+        choca: enBase.has(id) && enDiagrama.has(id),
+      };
+    })
+    .sort((a, b) => (orden.get(a.tabla) ?? 0) - (orden.get(b.tabla) ?? 0));
+}
+
+function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDiagrama) {
+  const siNo = (x: boolean) => (x ? tr('sí') : tr('no'));
+  const nombres = (t: Tabla | undefined, ids: string[]) =>
+    ids.map((id) => buscar(t?.campos, id)?.nombre ?? '?').join(', ');
+
+  const deCampo = (t: Tabla, c: Campo): [string, string][] => {
+    const { lista } = campoPostgres(c);
+    const tipo =
+      motor === 'mongodb'
+        ? c.tipo + (c.mongo?.lista ? '[]' : '')
+        : motor === 'postgresql' && c.tipo === 'enum'
+          ? `enum(${c.valores.join(', ')})${lista ? '[]' : ''}`
+          : tipoDe(motor, c);
+    const m = c.mongo;
+    return [
+      [tr('nombre'), motor === 'mongodb' ? rutaCampo(t.campos, c) : c.nombre],
+      [tr('tipo'), tipo],
+      ...(motor !== 'postgresql' && c.valores.length && !tipo.includes("'")
+        ? ([[tr('valores'), c.valores.join(', ')]] as [string, string][])
+        : []),
+      [tr('obligatorio'), siNo(!c.nulo)],
+      [tr('no se repite'), siNo(c.unico)],
+      ...(motor === 'mongodb'
+        ? ([
+            [tr('acepta null'), siNo(!!m?.aceptaNull)],
+            [tr('mínimo'), m?.minimo ?? ''],
+            [tr('máximo'), m?.maximo ?? ''],
+            [tr('patrón'), m?.patron ?? ''],
+            [
+              tr('elementos'),
+              [m?.minElementos, m?.maxElementos].some(Boolean)
+                ? `${m?.minElementos || 0}–${m?.maxElementos || '∞'}`
+                : '',
+            ],
+            [tr('sin repetir elementos'), siNo(!!m?.sinRepetir)],
+          ] as [string, string][])
+        : ([
+            [tr('valor por defecto'), defectoDe(motor, c)],
+            [tr('se numera solo'), siNo(c.autoincremento)],
+            [tr('se actualiza solo'), siNo(campoPostgres(c).actualizar)],
+          ] as [string, string][])),
+      ...(guardaComentarios(motor)
+        ? ([[tr('comentario'), c.comentario]] as [string, string][])
+        : []),
+    ];
+  };
+
+  const deIndice = (t: Tabla, i: Indice): [string, string][] => {
+    const { metodo, donde } = indicePostgres(i);
+    const m = i.mongo;
+    return [
+      [tr('nombre'), i.nombre],
+      [tr('campos'), nombres(t, i.campos)],
+      [tr('no se repite'), siNo(i.unico)],
+      [tr('solo donde'), donde],
+      [tr('clase'), m?.texto ? tr('texto') : metodo === 'btree' ? '' : metodo.toUpperCase()],
+      [tr('de mayor a menor'), nombres(t, m?.descendentes ?? [])],
+      [tr('caduca'), m?.caduca ?? ''],
+      [tr('idioma'), m?.idioma ?? ''],
+    ];
+  };
+
+  const deRelacion = (c: ContenidoDiagrama, r: Relacion): [string, string][] => {
+    const [origen, destino] = [buscar(c.tablas, r.origen), buscar(c.tablas, r.destino)];
+    return [
+      [
+        tr('campos'),
+        `${nombres(
+          origen,
+          r.pares.map((p) => p.origen),
+        )} → ${destino?.nombre ?? '?'} (${nombres(
+          destino,
+          r.pares.map((p) => p.destino),
+        )})`,
+      ],
+      [tr('al borrar'), r.alBorrar],
+      [tr('al cambiar'), r.alActualizar],
+    ];
+  };
+
+  const deTabla = (t: Tabla): [string, string][] => [
+    [tr('nombre'), t.nombre],
+    ...(motor === 'mongodb'
+      ? ([
+          [tr('otros campos'), siNo(!t.mongo?.cerrada)],
+          [tr('lo que no cumple'), t.mongo?.accion === 'warn' ? tr('se guarda') : tr('se rechaza')],
+        ] as [string, string][])
+      : ([
+          [
+            tr('clave primaria'),
+            t.campos
+              .filter((c) => c.pk)
+              .map((c) => c.nombre)
+              .join(', '),
+          ],
+        ] as [string, string][])),
+    ...(guardaComentarios(motor) ? ([[tr('comentario'), t.comentario]] as [string, string][]) : []),
+  ];
+
+  /** Cómo es un elemento en uno de los lados: su nombre y lo que lleva. */
+  const ver = (
+    c: ContenidoDiagrama,
+    h: Hallazgo,
+  ): { nombre: string; partes: [string, string][] } => {
+    const t = buscar(c.tablas, h.tabla);
+    const nada = { nombre: '', partes: [] };
+    if (h.clase === 'relacion') {
+      const r = buscar(c.relaciones, h.id);
+      const partes = r ? deRelacion(c, r) : [];
+      return { nombre: partes[0]?.[1] ?? '', partes };
+    }
+    if (!t) return nada;
+    if (h.clase === 'tabla') return { nombre: t.nombre, partes: deTabla(t) };
+    if (h.clase === 'campo') {
+      const x = buscar(t.campos, h.id);
+      return x ? { nombre: rutaCampo(t.campos, x), partes: deCampo(t, x) } : nada;
+    }
+    if (h.clase === 'indice') {
+      const x = buscar(t.indices, h.id);
+      return x ? { nombre: x.nombre, partes: deIndice(t, x) } : nada;
+    }
+    const x = buscar(t.restricciones, h.id);
+    return x
+      ? {
+          nombre: x.nombre || x.expresion,
+          partes: [
+            [tr('nombre'), x.nombre],
+            [tr('condición'), x.expresion],
+          ],
+        }
+      : nada;
+  };
+
+  return (h: Hallazgo): Pick<Diferencia, 'de' | 'nombre' | 'detalle' | 'cambios'> => {
+    const [enBase, enDiagrama] = [ver(base, h), ver(diagrama, h)];
+    const t = buscar(diagrama.tablas, h.tabla) ?? buscar(base.tablas, h.tabla);
+    const solo = h.estado === 'base' ? enBase : enDiagrama;
+    const claves = [...new Set([...enBase.partes, ...enDiagrama.partes].map(([que]) => que))];
+    const valor = (partes: [string, string][], que: string) =>
+      partes.find(([k]) => k === que)?.[1] ?? '';
+    const cambios = claves
+      .map((que) => ({
+        que,
+        base: valor(enBase.partes, que),
+        diagrama: valor(enDiagrama.partes, que),
+      }))
+      .filter((x) => x.base !== x.diagrama);
+    return {
+      de: h.clase === 'tabla' ? '' : (t?.nombre ?? ''),
+      nombre: (h.estado === 'distinta' ? enDiagrama.nombre || enBase.nombre : solo.nombre) || '?',
+      detalle:
+        h.estado === 'distinta'
+          ? ''
+          : h.clase === 'tabla'
+            ? (buscar((h.estado === 'base' ? base : diagrama).tablas, h.id)?.campos ?? [])
+                .map((c) => c.nombre)
+                .slice(0, 12)
+                .join(', ')
+            : h.clase === 'campo' || h.clase === 'condicion'
+              ? (solo.partes[1]?.[1] ?? '')
+              : h.clase === 'indice'
+                ? nombres(
+                    buscar((h.estado === 'base' ? base : diagrama).tablas, h.tabla),
+                    buscar(
+                      buscar((h.estado === 'base' ? base : diagrama).tablas, h.tabla)?.indices,
+                      h.id,
+                    )?.campos ?? [],
+                  )
+                : '',
+      cambios: h.estado === 'distinta' ? cambios : [],
+    };
+  };
+}
+
+/** Pone un elemento de la base detrás del que tiene antes ahí, si está en el diagrama. */
+function insertar<T extends { id: string }>(lista: T[], x: T, orden: T[]): T[] {
+  const antes = orden
+    .slice(
+      0,
+      orden.findIndex((o) => o.id === x.id),
+    )
+    .reverse();
+  const vecino = antes.find((o) => lista.some((l) => l.id === o.id));
+  const donde = vecino ? lista.findIndex((l) => l.id === vecino.id) + 1 : 0;
+  return lista.toSpliced(donde, 0, x);
+}
+
+/** Deja en el diagrama lo elegido tal como está en la base. Dice qué tablas son nuevas. */
+export function traer(
+  motor: Motor,
+  foto: FotoBase,
+  diagrama: ContenidoDiagrama,
+  elegidas: Iterable<string>,
+): { contenido: ContenidoDiagrama; nuevas: string[] } {
+  const base = foto.contenido;
+  const elegidos = new Set(elegidas);
+  const hallazgos = hallar(motor, foto, diagrama);
+  const estados = new Map(hallazgos.map((h) => [idDe(h), h]));
+  const pedido = (clase: ClaseElemento, id: string, estado: EstadoDiferencia) =>
+    elegidos.has(`${clase}:${id}`) && estados.get(`${clase}:${id}`)?.estado === estado;
+  const llega = (clase: ClaseElemento, id: string) =>
+    pedido(clase, id, 'base') || pedido(clase, id, 'distinta');
+
+  // Un índice, una condición o una relación no llegan sin sus campos y sus tablas.
+  const exigir = (tabla: string, campos: string[]) => {
+    if (estados.get(`tabla:${tabla}`)?.estado === 'base') elegidos.add(`tabla:${tabla}`);
+    for (const id of campos) {
+      if (estados.get(`campo:${id}`)?.estado === 'base') elegidos.add(`campo:${id}`);
+    }
+  };
+  for (const r of base.relaciones) {
+    if (!llega('relacion', r.id)) continue;
+    exigir(
+      r.origen,
+      r.pares.map((p) => p.origen),
+    );
+    exigir(
+      r.destino,
+      r.pares.map((p) => p.destino),
+    );
+  }
+  for (const t of base.tablas) {
+    for (const i of t.indices) if (llega('indice', i.id)) exigir(t.id, i.campos);
+    // Un campo de MongoDB llega con los objetos donde está.
+    for (const c of t.campos.toReversed()) {
+      if (c.mongo?.padre && elegidos.has(`campo:${c.id}`)) exigir(t.id, [c.mongo.padre]);
+    }
+  }
+
+  const nuevas = base.tablas.filter((t) => pedido('tabla', t.id, 'base'));
+  const deBase = new Map(base.tablas.map((t) => [t.id, t]));
+  const tablas = diagrama.tablas.flatMap((t): Tabla[] => {
+    if (pedido('tabla', t.id, 'diagrama')) return [];
+    const suya = deBase.get(t.id);
+    return suya ? [traerTabla(t, suya)] : [t];
+  });
+
+  function traerTabla(t: Tabla, suya: Tabla): Tabla {
+    const cambiar = <T extends { id: string }>(
+      clase: ClaseElemento,
+      propias: T[],
+      otras: T[],
+      juntar: (propia: T, otra: T) => T,
+    ): T[] => {
+      let lista = propias
+        .filter((x) => !pedido(clase, x.id, 'diagrama'))
+        .map((x) => {
+          const otra = pedido(clase, x.id, 'distinta') && buscar(otras, x.id);
+          return otra ? juntar(x, otra) : x;
+        });
+      for (const x of otras) if (pedido(clase, x.id, 'base')) lista = insertar(lista, x, otras);
+      return lista;
+    };
+    const entera = pedido('tabla', t.id, 'distinta');
+    return {
+      ...t,
+      ...(entera && {
+        nombre: suya.nombre,
+        ...(guardaComentarios(motor) && { comentario: suya.comentario }),
+        ...(suya.mongo && { mongo: suya.mongo }),
+      }),
+      campos: cambiar('campo', t.campos, suya.campos, (propio, otro) => ({
+        ...otro,
+        pk: propio.pk,
+        // Lo que la base no guarda sigue como estaba en el diagrama.
+        ...(!guardaComentarios(motor) && { comentario: propio.comentario }),
+        ...(motor === 'mongodb' && { porDefecto: propio.porDefecto }),
+      })).map((c) => {
+        const otro = entera && buscar(suya.campos, c.id);
+        return otro ? { ...c, pk: otro.pk, nulo: otro.pk ? false : c.nulo } : c;
+      }),
+      indices: cambiar('indice', t.indices, suya.indices, (_, otro) => otro),
+      restricciones: cambiar('condicion', t.restricciones, suya.restricciones, (_, otra) => otra),
+    };
+  }
+
+  const deTablaNueva = new Set(nuevas.map((t) => t.id));
+  const hay = new Set([...tablas, ...nuevas].map((t) => t.id));
+  const propias = new Set(diagrama.relaciones.map((r) => r.id));
+  const relaciones = [
+    ...diagrama.relaciones
+      .filter((r) => !pedido('relacion', r.id, 'diagrama'))
+      .map((r) => (pedido('relacion', r.id, 'distinta') && buscar(base.relaciones, r.id)) || r),
+    ...base.relaciones.filter(
+      (r) =>
+        !propias.has(r.id) &&
+        (pedido('relacion', r.id, 'base') || deTablaNueva.has(r.origen)) &&
+        hay.has(r.origen) &&
+        hay.has(r.destino),
+    ),
+  ];
+  const contenido = normalizar({
+    ...diagrama,
+    tablas: [...tablas, ...nuevas],
+    relaciones,
+  });
+  // Un índice que se quedó sin alguno de sus campos ya no sería el mismo.
+  const conCampos = new Map(
+    contenido.tablas.map((t) => [t.id, new Set(t.campos.map((c) => c.id))]),
+  );
+  return {
+    contenido: {
+      ...contenido,
+      tablas: contenido.tablas.map((t) => {
+        const cojos = new Set(
+          deBase
+            .get(t.id)
+            ?.indices.filter(
+              (i) => llega('indice', i.id) && !i.campos.every((c) => conCampos.get(t.id)?.has(c)),
+            )
+            .map((i) => i.id),
+        );
+        return cojos.size ? { ...t, indices: t.indices.filter((i) => !cojos.has(i.id)) } : t;
+      }),
+    },
+    nuevas: nuevas.map((t) => t.id),
+  };
+}
+
+/**
+ * Todo lo que hay en la base, sin nada de lo que solo está en el diagrama: para empezar uno nuevo.
+ */
+export const traerTodo = (motor: Motor, foto: FotoBase, diagrama: ContenidoDiagrama) =>
+  traer(motor, foto, diagrama, hallar(motor, foto, diagrama).map(idDe));

@@ -89,6 +89,12 @@ function esquemaObjeto(t: Tabla, padre: string | null): Record<string, Valor> {
   };
 }
 
+/** Lo que se le exige a un campo, sin su descripción ni lo que tenga dentro: así se compara. */
+export const reglasCampo = (t: Tabla, c: Campo): string =>
+  escribirValor(
+    esquemaCampo({ ...t, campos: [] }, { ...c, comentario: '', valores: [...c.valores].sort() }),
+  );
+
 function esquemaCampo(t: Tabla, c: Campo): Record<string, Valor> {
   const m = c.mongo;
   const conNull = (tipo: string, nulo: boolean | undefined): Record<string, Valor> =>
@@ -124,8 +130,8 @@ function esquemaCampo(t: Tabla, c: Campo): Record<string, Valor> {
 export interface IndiceMongo {
   claves: Record<string, 1 | -1 | 'text'>;
   opciones: Record<string, Valor>;
-  /** El que dibujó la persona; los demás salen de campos únicos y referencias. */
-  id?: string;
+  /** De dónde sale: `in:` y el id del índice que se dibujó, `uq:` y un campo, o `ix:` y una referencia. */
+  llave: string;
 }
 
 /** Todos los índices de una colección, sin repetir los que ya cubre otro. */
@@ -149,6 +155,7 @@ export function indicesMongo(contenido: ContenidoDiagrama, t: Tabla): IndiceMong
     .filter((c) => c.unico)
     .map((c): IndiceMongo => {
       return {
+        llave: `uq:${c.id}`,
         claves: { [ruta(c.id)]: 1 },
         opciones: {
           name: nombrar(`uq_${t.nombre}_${ruta(c.id)}`),
@@ -177,6 +184,7 @@ export function indicesMongo(contenido: ContenidoDiagrama, t: Tabla): IndiceMong
     )
       continue;
     lista.push({
+      llave: `ix:${r.id}`,
       claves: { [clave]: 1 },
       opciones: { name: nombrar(`ix_${t.nombre}_${clave}`) },
     });
@@ -189,7 +197,7 @@ function indicePropio(i: Indice, ruta: (id: string) => string, disperso: boolean
   const sentido = (id: string) => (texto ? 'text' : descendentes.includes(id) ? -1 : 1);
   const segundos = cantidad(caduca) ?? (/^\d{10}$/.test(caduca) ? Number(caduca) : null);
   return {
-    id: i.id,
+    llave: `in:${i.id}`,
     claves: Object.fromEntries(i.campos.map((id) => [ruta(id), sentido(id)])),
     opciones: {
       name: i.nombre,
@@ -215,7 +223,8 @@ function porDefecto(t: Tabla): string[] {
     : [];
 }
 
-function coleccionMongo(contenido: ContenidoDiagrama, t: Tabla): string {
+/** Las reglas que cumple cada documento de una colección. */
+export function validadorMongo(t: Tabla): Record<string, Valor> {
   const { accion } = opcionesColeccion(t);
   const esquema = {
     bsonType: 'object',
@@ -224,6 +233,10 @@ function coleccionMongo(contenido: ContenidoDiagrama, t: Tabla): string {
   };
   const opciones: Record<string, Valor> = { validator: { $jsonSchema: esquema } };
   if (accion === 'warn') opciones.validationAction = accion;
+  return opciones;
+}
+
+export function coleccionMongo(contenido: ContenidoDiagrama, t: Tabla): string {
   const nombre = escribirTexto(t.nombre);
   const indices = indicesMongo(contenido, t).map(
     (i) =>
@@ -231,7 +244,7 @@ function coleccionMongo(contenido: ContenidoDiagrama, t: Tabla): string {
   );
   return [
     ...porDefecto(t),
-    `db.createCollection(${nombre}, ${escribirValor(opciones)});`,
+    `db.createCollection(${nombre}, ${escribirValor(validadorMongo(t))});`,
     ...indices,
   ].join('\n');
 }

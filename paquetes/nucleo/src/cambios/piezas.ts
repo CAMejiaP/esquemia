@@ -1,5 +1,7 @@
 import type { ContenidoDiagrama, Relacion, Tabla } from '../diagrama.ts';
+import { indicesMongo } from '../mongo.ts';
 import type { Motor } from '../motor.ts';
+import { opcionesIndice } from '../operaciones-mongo.ts';
 import { recibeRelacion } from '../sqlserver.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
 import { clavesDe, opcionesDe } from './campos.ts';
@@ -70,6 +72,7 @@ export function piezasDe(
   t: Tabla,
   { renombrar }: OpcionesPiezas = {},
 ): Pieza[] {
+  if (motor === 'mongodb') return piezasMongo(c, t);
   const piezas: Pieza[] = [];
   const poner = (
     prefijo: string,
@@ -159,6 +162,32 @@ export function piezasDe(
   }
   return piezas;
 }
+
+const ELEMENTO = { uq: 'campo', in: 'indice', ix: 'relacion' } as const;
+
+/** De una colección, sus índices: lo demás está en el validador. */
+function piezasMongo(c: ContenidoDiagrama, t: Tabla): Pieza[] {
+  return indicesMongo(c, t).map(({ llave, claves, opciones: { name, ...opciones } }) => {
+    const [prefijo = '', id = ''] = llave.split(':');
+    const suyo = t.indices.find((i) => i.id === id);
+    const campos = suyo ? suyo.campos : [prefijo === 'ix' ? origenDe(c, id) : id];
+    // En uno de texto no importa el orden.
+    const enOrden = suyo && opcionesIndice(suyo).texto ? [...campos].sort() : campos;
+    return {
+      llave,
+      clase: opciones.unique ? 'unico' : 'indice',
+      tabla: t.id,
+      // Por id y no por nombre: si solo cambia el nombre del campo, se ve en el campo.
+      firma: juntar(enOrden, Object.values(claves), Object.entries(opciones).sort()),
+      nombre: suyo?.nombre ?? '',
+      campos,
+      elemento: { clase: ELEMENTO[prefijo as keyof typeof ELEMENTO], id },
+    };
+  });
+}
+
+const origenDe = (c: ContenidoDiagrama, relacion: string) =>
+  c.relaciones.find((r) => r.id === relacion)?.pares[0]?.origen ?? '';
 
 /** Las partes que de verdad están en la base: el índice de una relación puede faltar. */
 export function piezasReales(piezas: Pieza[], reales: Reales): { hay: Pieza[]; faltan: Pieza[] } {
