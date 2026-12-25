@@ -165,12 +165,12 @@ COMPOSE_PROFILES=mysql,mongodb
 CLAVE_DE_PRUEBAS=the password you got
 ```
 
-Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn them off, take them out of the list and run `docker compose up -d --remove-orphans`.
+Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn one off, take it out of the list, run `docker compose up -d` again and then `docker compose rm -sf pruebas-mysql`, with its name.
 
 - **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
 - **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
 - **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.
-- **The password** is set the first time each engine is turned on. To change it, delete its volume first, which holds nothing of yours: `docker compose down` and `docker volume rm esquemia_pruebas-mysql`.
+- **The password** is set the first time each engine is turned on. To change it, turn the engine off and delete its volume, which holds nothing of yours: `docker volume rm esquemia_pruebas-mysql`.
 - **SQL Server** only starts if you accept [its license](https://go.microsoft.com/fwlink/?linkid=857698) with `ACCEPT_EULA=Y` in `.env`. The Express edition is used.
 - **Oracle** uses the free [gvenzl/oracle-free](https://github.com/gvenzl/oci-oracle-free) image.
 - **Processors:** SQL Server only has an image for `amd64`. MongoDB needs AVX, and MySQL 8.4 an `x86-64-v2` processor: computers from before 2011 usually cannot run them.

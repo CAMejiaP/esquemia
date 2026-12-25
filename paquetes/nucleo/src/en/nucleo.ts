@@ -170,6 +170,8 @@ export const nucleo = {
     'The tables of all the schemas are put together: {valor}.',
   'Lo que el diagrama no guarda, no se importa: {cuantas}.':
     'What the diagram does not store is not imported: {cuantas}.',
+  'Con esta cuenta no se sabe si la base tiene funciones, procedimientos o triggers. Si los tiene, importa un script de la base para traerlos.':
+    'With this account there is no way to know whether the database has functions, procedures or triggers. If it does, import a script of the database to bring them in.',
   'La cuenta no puede ver cómo está hecho lo siguiente: {cuantas}. Para traerlo, importa un script de la base.':
     'The account cannot see how the following is made: {cuantas}. To bring it, import a script of the database.',
   '{que}: el script no trae DELIMITER y se corta antes de terminar, así que no se importa.':

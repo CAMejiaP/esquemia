@@ -191,7 +191,24 @@ export function probarCuenta(motor: MotorConConexion, direcciones: string[], c: 
             cifrado: motor === 'mysql' ? ('sin verificar' as const) : ('no' as const),
           };
           try {
-            expect(await base.leer(datos)).toEqual(completa);
+            const suyas = await base.leer(datos);
+            const deMysql = /^(mysql|mariadb)$/.test(motor);
+            if (c.objetos?.length && deMysql) {
+              // Sin permiso para ver cómo están hechos, de los objetos queda el nombre y se avisa.
+              const [toda, parcial] = [completa, suyas].map((x) =>
+                fotoDe(motor, x, '', diagramaVacio(motor)),
+              );
+              const nombres = (f: typeof toda) => f?.contenido.tablas.map((t) => t.nombre);
+              expect(nombres(parcial)).toEqual(nombres(toda));
+              const avisos = parcial?.avisos.map((x) => x.mensaje).join('\n');
+              const leidos = parcial?.contenido.objetos?.map((o) => o.nombre) ?? [];
+              for (const o of c.objetos.filter((x) => !leidos.includes(x.nombre))) {
+                // De las vistas dice cuántas son; de lo demás, que no se sabe.
+                expect(avisos).toMatch(
+                  o.clase === 'vista' ? /\d+ vistas?/ : /no se sabe si la base tiene funciones/,
+                );
+              }
+            } else expect(suyas).toEqual({ ...completa, ...(deMysql && { sinRutinas: true }) });
             const [tabla] = diagrama.tablas;
             if (motor !== 'mongodb' && tabla) {
               const sql = `SELECT * FROM ${NOMBRAR[motor](tabla.nombre)}`;

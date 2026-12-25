@@ -15,3 +15,4 @@ probarConexion('mongodb', direcciones);
 
 const [[, tienda] = []] = plantillasDe('mongodb');
 if (tienda) probarCuenta('mongodb', direcciones, tienda);
+probarCuenta('mongodb', direcciones, vistasMongo());

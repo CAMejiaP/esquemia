@@ -78,16 +78,20 @@ export class Laboratorio {
     this.#vivas.add(nombre);
     let taller: Taller | undefined;
     let preparado: Promise<Puesto> | undefined;
-    const limpiar = async () => {
+    const borrar = async () => {
       // Si se cortó antes, la conexión que llegue tarde tampoco se queda abierta.
       await preparado?.then((x) => x.soltar()).catch(() => {});
+      await taller?.borrar(nombre);
+    };
+    const limpiar = async () => {
       try {
-        await taller?.borrar(nombre);
+        // Un motor que dejó de contestar no puede ocupar su lugar para siempre.
+        await conLimite(borrar(), SEGUNDOS_DE_PREPARAR, new AbortController().signal);
       } catch (e) {
         // La siguiente prueba vuelve a intentarlo.
         this.#opciones.alFallar?.(e);
       } finally {
-        await taller?.cerrar().catch(() => {});
+        taller?.cerrar().catch(() => {});
         this.#vivas.delete(nombre);
       }
     };

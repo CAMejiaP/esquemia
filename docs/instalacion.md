@@ -165,12 +165,12 @@ COMPOSE_PROFILES=mysql,mongodb
 CLAVE_DE_PRUEBAS=la clave que salió
 ```
 
-Después ejecuta `docker compose up -d`. La primera vez tardan un momento en estar listos. Para apagarlos, quítalos de la lista y ejecuta `docker compose up -d --remove-orphans`.
+Después ejecuta `docker compose up -d`. La primera vez tardan un momento en estar listos. Para apagar uno, quítalo de la lista, ejecuta otra vez `docker compose up -d` y después `docker compose rm -sf pruebas-mysql`, con su nombre.
 
 - **Prueban** el dueño del proyecto y los editores. Los lectores ven el código, pero no lo ejecutan.
 - **Cada prueba** tiene su propia base y su propia cuenta, que no llega a ninguna otra, y las dos se borran al terminar. Lo que tarde más de 10 segundos se corta.
 - **Nunca se usan tus bases.** Las conexiones de tus proyectos no sirven para probar, y los contenedores de prueba están en una red sin salida y sin puertos publicados. Si Esquemia encuentra en ellos una base que no creó, no prueba ahí.
-- **La clave** se fija la primera vez que se enciende cada motor. Para cambiarla, borra antes su volumen, que no guarda nada tuyo: `docker compose down` y `docker volume rm esquemia_pruebas-mysql`.
+- **La clave** se fija la primera vez que se enciende cada motor. Para cambiarla, apaga el motor y borra su volumen, que no guarda nada tuyo: `docker volume rm esquemia_pruebas-mysql`.
 - **SQL Server** solo arranca si aceptas [su licencia](https://go.microsoft.com/fwlink/?linkid=857698) con `ACCEPT_EULA=Y` en `.env`. Se usa la edición Express.
 - **Oracle** usa la imagen gratuita de [gvenzl/oracle-free](https://github.com/gvenzl/oci-oracle-free).
 - **Procesadores:** SQL Server solo tiene imagen para `amd64`. MongoDB necesita AVX, y MySQL 8.4 un procesador `x86-64-v2`: los equipos de antes de 2011 no suelen poder con ellos.

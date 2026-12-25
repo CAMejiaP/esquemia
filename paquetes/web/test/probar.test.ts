@@ -231,3 +231,10 @@ test('las filas que cambia la persona mandan, y una mala no detiene la prueba', 
     expect.stringContaining('La fila 3 de cliente no se puso: duplicate key'),
   ]);
 });
+
+test('lo que se escribe para probar puede usar otras tablas del diagrama', async () => {
+  const c = con('sqlite', 'vista', 'v', 'CREATE VIEW v AS SELECT 1 AS uno');
+  const llamada = 'DELETE FROM pedido WHERE id = 1; SELECT count(*) AS n FROM Cliente';
+  const r = await probar('sqlite', c, objetoDe(c, 'v'), { datos: [], llamada });
+  expect(r).toMatchObject({ tablas: [{ filas: [['3']] }], cambios: [{ tabla: 'pedido' }] });
+});

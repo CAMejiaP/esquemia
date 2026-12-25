@@ -88,6 +88,13 @@ export async function leerMysql(
        UNION ALL SELECT 'EVENT', EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ?`,
       [d.base, d.base, d.base],
     );
+    const permisos = (await consultar('SHOW GRANTS')).map((x) => Object.values(x).join());
+    const puede = (cual: RegExp) => permisos.some((x) => /^GRANT ALL\b/.test(x) || cual.test(x));
+    const hay = (cual: RegExp) => otros.some((x) => cual.test(x.tipo ?? ''));
+    const sinRutinas =
+      (!hay(/^(FUNCTION|PROCEDURE)$/) &&
+        !puede(/\b(EXECUTE|SHOW_ROUTINE|SHOW CREATE ROUTINE)\b/)) ||
+      (!hay(/^TRIGGER$/) && !puede(/\bTRIGGER\b/));
     // Ver cómo está hecha una vista o un trigger pide permisos que no se le piden a la cuenta: si no
     // los tiene, queda solo el nombre.
     const sinPermiso = () => [] as Record<string, string>[];
@@ -116,6 +123,7 @@ export async function leerMysql(
       base: d.base,
       esquema: '',
       tablasEnMinusculas: Number(ajustes?.minusculas) === 1,
+      ...(sinRutinas && { sinRutinas }),
       sinCondiciones: d.motor === 'mysql' && anteriorA(ajustes?.version ?? '', [8, 0, 16]),
     };
   } finally {

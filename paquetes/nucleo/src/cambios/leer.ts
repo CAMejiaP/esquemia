@@ -24,16 +24,27 @@ export function fotoDe(
   const foto: FotoBase = {
     contenido,
     reales,
-    avisos: lectura.sinCondiciones
-      ? [
-          ...avisos,
-          {
-            mensaje: tr(
-              'Esta versión de MySQL acepta las condiciones (CHECK), pero no las guarda: no se comparan.',
-            ),
-          },
-        ]
-      : avisos,
+    avisos: [
+      ...avisos,
+      ...(lectura.sinCondiciones
+        ? [
+            {
+              mensaje: tr(
+                'Esta versión de MySQL acepta las condiciones (CHECK), pero no las guarda: no se comparan.',
+              ),
+            },
+          ]
+        : []),
+      ...(lectura.sinRutinas
+        ? [
+            {
+              mensaje: tr(
+                'Con esta cuenta no se sabe si la base tiene funciones, procedimientos o triggers. Si los tiene, importa un script de la base para traerlos.',
+              ),
+            },
+          ]
+        : []),
+    ],
     origen,
     base: lectura.base,
     esquema: lectura.esquema,

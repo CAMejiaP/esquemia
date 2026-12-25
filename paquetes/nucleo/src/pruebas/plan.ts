@@ -122,6 +122,8 @@ export function necesarios(
   motor: Motor,
   c: ContenidoDiagrama,
   o: Objeto,
+  /** Lo que se ejecuta para probarlo, que puede nombrar otras tablas y otros objetos. */
+  llamada = o.prueba?.llamada ?? '',
 ): { tablas: Tabla[]; objetos: Objeto[]; dinamico: boolean } {
   const objetos = c.objetos ?? [];
   const porNombre = Map.groupBy(objetos, (x) => x.nombre.toLowerCase());
@@ -158,6 +160,11 @@ export function necesarios(
     }
   };
   agregar(o);
+  if (llamada && motor !== 'mongodb') {
+    const nombrados = nombresEn(llamada);
+    for (const t of c.tablas) if (nombrados.has(t.nombre.toLowerCase())) agregarTabla(t.id);
+    for (const n of nombrados) porNombre.get(n)?.forEach(agregar);
+  }
   // Si arma consultas al ejecutarse, puede usar cualquiera.
   if (dinamico) for (const t of c.tablas) agregarTabla(t.id);
   return {
@@ -187,7 +194,7 @@ export function planear(
   o: Objeto,
   prueba: Prueba | undefined = o.prueba,
 ): PlanPrueba {
-  const { tablas, objetos } = necesarios(motor, c, o);
+  const { tablas, objetos } = necesarios(motor, c, o, prueba?.llamada);
   const nombrar = NOMBRAR[motor];
   const ejemplos = new Ejemplos(motor, c, prueba);
   const avisos: string[] = [];

@@ -74,13 +74,16 @@ async function abrir(d: DestinoPrueba, nombre: string, clave: string): Promise<P
   await new Promise<void>((listo, falla) => {
     conexion.connect((e) => (e ? falla(e) : listo()));
   });
-  conexion.on('error', () => {});
+  // Si el motor se cae, el driver lo dice en la conexión y no en la consulta.
+  let alCaer: (e: Error) => void = () => {};
+  conexion.on('error', (e) => alCaer(e));
   let avisos: string[] = [];
 
   const enviar = (sql: string) =>
     new Promise<{ columnas: string[]; filas: unknown[][]; total: number }[]>((listo, falla) => {
       const tablas: { columnas: string[]; filas: unknown[][]; total: number }[] = [];
       let leidas = 0;
+      alCaer = falla;
       const consulta = conexion.query({ sql, rowsAsArray: true });
       consulta.on('error', falla);
       consulta.on('fields', (campos) => {
