@@ -8,6 +8,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 - [Configurar](#configurar)
 - [Entrar con Active Directory u OpenLDAP](#entrar-con-active-directory-u-openldap)
 - [Conectarse a bases que ya existen](#conectarse-a-bases-que-ya-existen)
+- [Aprobar los cambios antes de que lleguen](#aprobar-los-cambios-antes-de-que-lleguen)
 - [Probar en otros motores](#probar-en-otros-motores)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
 - [Actualizar](#actualizar)
@@ -158,6 +159,22 @@ Viene apagado. Lo activa quien puede conectar bases, porque el servidor se conec
 ### Antes de ejecutar los cambios
 
 Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en ella. Lo que borra datos va al final, comentado.
+
+## Aprobar los cambios antes de que lleguen
+
+En el editor, **Proponer** abre una copia del diagrama. Cambias lo que quieras y, con **Pedir revisión**, dices qué cambia y quién lo revisa. Esa persona ve los cambios marcados en el diagrama y el script que habría que ejecutar, los comenta y elige:
+
+- **Aprobar:** los cambios pasan al diagrama, y en el historial queda una versión con el título de la propuesta. La base real no cambia: ejecutas el script tú.
+- **Pedir cambios:** la propuesta vuelve a quien la hizo, con el comentario.
+
+Todas están en **Propuestas**, en la página del proyecto, y ahí se ve cuáles te tocan. Con `SMTP_URL` llega además un correo a quien tiene que revisar o corregir.
+
+- **Quién aprueba:** el dueño del proyecto y los editores a quienes elija **Editor, y aprueba** en **Compartir**. Basta con uno. Los lectores ven y comentan. Solo el dueño puede aprobar lo suyo, y queda anotado que nadie más lo revisó.
+- **Exigirla en un diagrama:** el dueño la activa con el escudo que está junto al nombre. Desde ahí nadie cambia sus tablas directamente, tampoco al importar, al traer algo de la base real o al volver a una versión anterior. Mover, colorear, agrupar y anotar sigue siendo libre. Viene apagada.
+- **Si dos cambian lo mismo**, la propuesta lo dice, y quien la hizo elige con qué quedarse antes de que se apruebe.
+- **Cuándo llegó a la base:** al leer la base real después de aprobar, la propuesta pasa a «Ya está en la base», o avisa que falta ejecutar el script.
+
+El script de una propuesta sin aprobar lo dice en su primera línea.
 
 ## Probar en otros motores
 
