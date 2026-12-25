@@ -494,8 +494,9 @@ kbd {
   padding: 0.35rem;
 }
 
-.herramientas {
+.editor .herramientas {
   display: flex;
+  flex-wrap: nowrap;
   gap: 0.15rem;
   max-width: calc(100% - 1rem);
   padding: 0.3rem;
@@ -1673,8 +1674,22 @@ kbd {
     display: none;
   }
 
+  /* Si no cabe todo, se desplaza, y el script queda siempre a la vista. */
   .editor-acciones {
+    flex: 0 1 auto;
     gap: 0;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .editor-acciones > * {
+    flex: none;
+  }
+
+  .editor-acciones .boton-principal {
+    position: sticky;
+    right: 0;
   }
 
   .editor-lienzo {
@@ -1737,11 +1752,16 @@ kbd {
     margin-block: 0.5rem;
   }
 
+  .editor .editor-pista {
+    top: 4rem;
+    width: max-content;
+  }
+
   .herramientas .boton {
     gap: 0.1rem;
     flex-direction: column;
-    padding: 0.3rem 0.6rem;
-    font-size: 0.8rem;
+    padding: 0.3rem 0.35rem;
+    font-size: 0.76rem;
   }
 }
 
