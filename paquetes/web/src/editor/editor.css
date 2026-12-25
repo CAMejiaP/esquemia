@@ -78,6 +78,10 @@
   margin-left: auto;
 }
 
+.editor-deslizable {
+  display: contents;
+}
+
 .editor-acciones .boton-principal {
   margin-left: 0.5rem;
   padding: 0.4rem 0.9rem;
@@ -1673,22 +1677,23 @@ kbd {
     display: none;
   }
 
-  /* Si no cabe todo, se desplaza, y el script queda siempre a la vista. */
   .editor-acciones {
     flex: 0 1 auto;
     gap: 0;
+    min-width: 0;
+  }
+
+  /* Si no cabe todo, se desplaza. El script queda fuera, siempre a la vista. */
+  .editor-deslizable {
+    display: flex;
+    align-items: center;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  .editor-acciones > * {
+  :is(.editor-acciones, .editor-deslizable) > :is(.boton, .boton-icono) {
     flex: none;
-  }
-
-  .editor-acciones .boton-principal {
-    position: sticky;
-    right: 0;
   }
 
   /* Todo cabe en 360 píxeles de ancho, si no hay más gente. */

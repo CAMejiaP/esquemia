@@ -492,96 +492,98 @@ function Contenido({ diagrama, recargar }: Props) {
           )}
           <AquiAhora gente={gente} />
           <div className="editor-acciones">
-            {!soloVer && (
-              <>
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Deshacer')}
-                  title={tr('Deshacer (Ctrl+Z)')}
-                  disabled={!documento.puedeDeshacer}
-                  onClick={deshacer}
-                >
-                  <Undo2 />
-                </button>
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Rehacer')}
-                  title={tr('Rehacer (Ctrl+Mayús+Z)')}
-                  disabled={!documento.puedeRehacer}
-                  onClick={rehacer}
-                >
-                  <Redo2 />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="boton-icono"
-              aria-label={tr('Historial')}
-              title={tr('Historial de versiones')}
-              onClick={() => setConHistorial(true)}
-            >
-              <History />
-            </button>
-            <span className="separador" />
-            <button
-              type="button"
-              className="boton boton-suave"
-              aria-label={tr('Problemas ({n})', { n: pendientes })}
-              aria-pressed={vista === 'problemas'}
-              data-nivel={errores ? 'error' : pendientes ? 'consejo' : 'bien'}
-              onClick={() => setVista(vista === 'problemas' ? null : 'problemas')}
-            >
-              {errores ? (
-                <CircleAlert />
-              ) : problemas.length ? (
-                <TriangleAlert />
-              ) : pendientes ? (
-                <Lightbulb />
-              ) : (
-                <CircleCheck />
+            <div className="editor-deslizable">
+              {!soloVer && (
+                <>
+                  <button
+                    type="button"
+                    className="boton-icono"
+                    aria-label={tr('Deshacer')}
+                    title={tr('Deshacer (Ctrl+Z)')}
+                    disabled={!documento.puedeDeshacer}
+                    onClick={deshacer}
+                  >
+                    <Undo2 />
+                  </button>
+                  <button
+                    type="button"
+                    className="boton-icono"
+                    aria-label={tr('Rehacer')}
+                    title={tr('Rehacer (Ctrl+Mayús+Z)')}
+                    disabled={!documento.puedeRehacer}
+                    onClick={rehacer}
+                  >
+                    <Redo2 />
+                  </button>
+                </>
               )}
-              <span className="solo-ancho">{tr('Problemas')}</span>
-              {pendientes > 0 && <b>{pendientes}</b>}
-            </button>
-            {!soloVer && (
+              <button
+                type="button"
+                className="boton-icono"
+                aria-label={tr('Historial')}
+                title={tr('Historial de versiones')}
+                onClick={() => setConHistorial(true)}
+              >
+                <History />
+              </button>
+              <span className="separador" />
               <button
                 type="button"
                 className="boton boton-suave"
-                aria-label={tr('Base real')}
-                title={tr('Leer una base que ya existe y compararla')}
-                onClick={() => setLeyendo(true)}
+                aria-label={tr('Problemas ({n})', { n: pendientes })}
+                aria-pressed={vista === 'problemas'}
+                data-nivel={errores ? 'error' : pendientes ? 'consejo' : 'bien'}
+                onClick={() => setVista(vista === 'problemas' ? null : 'problemas')}
               >
-                <IconoMotor motor={motor} />
-                <span className="solo-ancho">{tr('Base real')}</span>
-                {enRevision.aviso && <b title={avisoLargo(enRevision.aviso)}>!</b>}
+                {errores ? (
+                  <CircleAlert />
+                ) : problemas.length ? (
+                  <TriangleAlert />
+                ) : pendientes ? (
+                  <Lightbulb />
+                ) : (
+                  <CircleCheck />
+                )}
+                <span className="solo-ancho">{tr('Problemas')}</span>
+                {pendientes > 0 && <b>{pendientes}</b>}
               </button>
-            )}
-            {!soloVer && seImporta(motor) && (
+              {!soloVer && (
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  aria-label={tr('Base real')}
+                  title={tr('Leer una base que ya existe y compararla')}
+                  onClick={() => setLeyendo(true)}
+                >
+                  <IconoMotor motor={motor} />
+                  <span className="solo-ancho">{tr('Base real')}</span>
+                  {enRevision.aviso && <b title={avisoLargo(enRevision.aviso)}>!</b>}
+                </button>
+              )}
+              {!soloVer && seImporta(motor) && (
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  aria-label={tr('Importar')}
+                  title={tr('Dibujar las tablas de un script SQL')}
+                  onClick={() => setImportando(true)}
+                >
+                  <FileInput />
+                  <span className="solo-ancho">{tr('Importar')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="boton boton-suave"
-                aria-label={tr('Importar')}
-                title={tr('Dibujar las tablas de un script SQL')}
-                onClick={() => setImportando(true)}
+                aria-label={tr('Imagen')}
+                title={tr('Descargar el diagrama como imagen')}
+                disabled={vacio}
+                onClick={() => setConImagen(true)}
               >
-                <FileInput />
-                <span className="solo-ancho">{tr('Importar')}</span>
+                <ImageDown />
+                <span className="solo-ancho">{tr('Imagen')}</span>
               </button>
-            )}
-            <button
-              type="button"
-              className="boton boton-suave"
-              aria-label={tr('Imagen')}
-              title={tr('Descargar el diagrama como imagen')}
-              disabled={vacio}
-              onClick={() => setConImagen(true)}
-            >
-              <ImageDown />
-              <span className="solo-ancho">{tr('Imagen')}</span>
-            </button>
+            </div>
             <button
               type="button"
               className="boton boton-principal"
