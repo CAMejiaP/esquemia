@@ -51,9 +51,10 @@ jobs:
     steps: *pasos
   # Copia a Docker Hub la misma imagen ya publicada. Sin la variable DOCKERHUB_USUARIO no se ejecuta,
   # y si falla, la de ghcr.io queda publicada igual.
+  # Sin etiqueta solo comprueba que la clave sirva.
   docker-hub:
     needs: publicar
-    if: vars.DOCKERHUB_USUARIO != ''
+    if: ${{ !cancelled() && vars.DOCKERHUB_USUARIO != '' && (github.ref_type != 'tag' || needs.publicar.result == 'success') }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -63,6 +64,7 @@ jobs:
           username: ${{ vars.DOCKERHUB_USUARIO }}
           password: ${{ secrets.DOCKERHUB_CLAVE }}
       - name: Copiar la imagen
+        if: github.ref_type == 'tag'
         env:
           DESTINO: docker.io/${{ vars.DOCKERHUB_USUARIO }}/esquemia
           ETIQUETAS: ${{ needs.publicar.outputs.etiquetas }}
