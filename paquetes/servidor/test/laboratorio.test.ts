@@ -21,7 +21,8 @@ BEGIN
   SIGNAL SQLSTATE '01000' SET MESSAGE_TEXT = 'listo';
 END`,
     dice: ['Warning: listo'],
-    mala: { sql: 'CREATE VIEW v AS\nSELECT 1\nFORM cliente', linea: 3 },
+    // MySQL 5.7 no cuenta el salto de línea que va justo después de AS.
+    mala: { sql: 'CREATE VIEW v AS SELECT 1\nFORM cliente', linea: 2 },
     falla: {
       sql: "CREATE PROCEDURE x()\nBEGIN\n  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no se puede';\nEND",
       mensaje: /^no se puede$/,

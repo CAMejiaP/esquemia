@@ -81,7 +81,8 @@ export class Laboratorio {
     }
     // Del azar y sin nada de quien prueba: así tampoco dice de quién es.
     const nombre = `${PREFIJO}${randomBytes(6).toString('hex')}`;
-    const clave = `Aa1_${randomBytes(18).toString('hex')}`;
+    // Oracle 18c y 21c no aceptan más de 30 letras.
+    const clave = `Aa1_${randomBytes(13).toString('hex')}`;
     await this.#tomarTurno(nombre, señal);
     let taller: Taller | undefined;
     let preparado: Promise<Puesto> | undefined;

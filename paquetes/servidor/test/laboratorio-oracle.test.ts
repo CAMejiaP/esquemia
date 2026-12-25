@@ -21,7 +21,7 @@ END;`,
     linea: 5,
   },
   ciclo: 'CREATE PROCEDURE x AS\nBEGIN\n  LOOP NULL; END LOOP;\nEND;',
-  muchas: 'SELECT a.object_name FROM all_objects a, all_objects b',
+  muchas: 'SELECT LEVEL FROM dual CONNECT BY LEVEL < 10000000',
   prohibido: [
     'SELECT * FROM dba_users',
     'CREATE USER x IDENTIFIED BY "Abc_12345"',
