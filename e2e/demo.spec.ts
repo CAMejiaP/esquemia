@@ -69,6 +69,7 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
 
 test('la demo tiene historial y se pone al día entre pestañas', async ({ page, context }) => {
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
   await expect(tabla(page, 'producto')).toBeVisible();
   const otra = await context.newPage();
@@ -114,6 +115,7 @@ test('la demo se usa en inglés', async ({ browser }) => {
   await expect(page.getByRole('button', { name: 'New diagram' })).toBeVisible();
   await enIngles(page);
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Sample project' }).click();
   await page.getByRole('link', { name: 'Store in MySQL' }).click();
   await expect(page.getByRole('status')).toHaveText('Saved in this browser');
   await enIngles(page);
@@ -125,6 +127,7 @@ test('la demo se usa en inglés', async ({ browser }) => {
 
 test('la demo dice qué pasa cuando el navegador no la deja guardar', async ({ page, context }) => {
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
   await guardado(page);
   // Lo que hace un navegador lleno: cancela la transacción a la mitad.
@@ -182,6 +185,7 @@ test('la demo lee un archivo de SQLite, y lo recuerda', async ({ page }) => {
 
   // Sin servidor no hay a quién conectarse, y se dice qué hacer.
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
   await page.getByRole('button', { name: 'Base real' }).click();
   await page.getByRole('button', { name: 'Importar un script' }).click();
@@ -219,4 +223,33 @@ test('la demo conserva lo que se guardó con la versión anterior', async ({ pag
   await page.goto(DEMO);
   await expect(page.getByRole('link', { name: 'De antes' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toHaveCount(0);
+});
+
+test('la demo prueba un trigger de PostgreSQL y uno de SQLite', async ({ page }) => {
+  test.setTimeout(90_000);
+  const casos = {
+    PostgreSQL: `CREATE FUNCTION subir() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.precio := 99;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER al_crear BEFORE INSERT ON producto FOR EACH ROW EXECUTE FUNCTION subir();`,
+    SQLite: `CREATE TRIGGER al_crear AFTER INSERT ON producto BEGIN
+  UPDATE producto SET precio = 99 WHERE id = NEW.id;
+END;`,
+  };
+  for (const [motor, sql] of Object.entries(casos)) {
+    await page.goto(DEMO);
+    await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
+    await page.getByRole('link', { name: `Tienda en ${motor}` }).click();
+    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Script SQL' }).fill(sql);
+    await page.getByRole('dialog').getByRole('button', { name: 'Importar', exact: true }).click();
+    await page.getByRole('button', { name: 'al_crear', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Probar' }).click();
+    const panel = page.getByRole('region', { name: 'Probar' });
+    await panel.getByRole('button', { name: 'Ejecutar' }).click();
+    await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
+    await expect(panel.locator('[data-marca="nueva"]')).toContainText('99');
+  }
 });

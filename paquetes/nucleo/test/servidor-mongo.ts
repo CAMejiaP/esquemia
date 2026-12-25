@@ -11,6 +11,8 @@ export async function interpretar(db: Db, codigo: string) {
       pendientes.push(() => base.command({ createUser: user, ...resto })),
     dropRole: (nombre: string) => pendientes.push(() => base.command({ dropRole: nombre })),
     dropUser: (nombre: string) => pendientes.push(() => base.command({ dropUser: nombre })),
+    createView: (n: string, de: string, pasos: object[]) =>
+      pendientes.push(() => base.createCollection(n, { viewOn: de, pipeline: pasos })),
     runCommand: (orden: object) => pendientes.push(() => base.command(orden)),
     getCollection: (n: string) => ({
       renameCollection: (a: string) => pendientes.push(() => base.collection(n).rename(a)),

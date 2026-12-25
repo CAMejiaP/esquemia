@@ -17,6 +17,7 @@ import {
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { momento } from '../fecha.ts';
 import { trNodos } from '../idioma.tsx';
 import { palabras, useEditor } from './contexto.ts';
@@ -133,7 +134,10 @@ function Script({ nombre, problemas, ver, lectura, modo, elegirModo }: Omit<Prop
   return (
     <>
       <header>
-        <h2>{titulo(motor)}</h2>
+        <h2 className="con-logo">
+          <IconoMotor motor={motor} />
+          {titulo(motor)}
+        </h2>
         {foto && (
           <fieldset className="modos">
             <legend className="oculto">{tr('Qué hace el script')}</legend>
@@ -344,14 +348,16 @@ function Versiones() {
 }
 
 function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
-  const { contenido, soloVer, aplicar, ir } = useEditor();
+  const { contenido, soloVer, aplicar, ir, abrirObjeto } = useEditor();
 
-  const llevar = (p: Problema) =>
+  const llevar = (p: Problema) => {
+    if (p.objeto) return abrirObjeto(p.objeto, p.linea);
     ir({
       nodos: p.tabla ? [p.tabla] : [],
       relacion: p.relacion ?? null,
       campo: p.campo ?? null,
     });
+  };
 
   return (
     <>
@@ -369,14 +375,14 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
       ) : (
         <ul className="problemas">
           {problemas.map((p) => (
-            <li key={`${p.tabla ?? p.relacion}:${p.mensaje}`}>
+            <li key={`${p.tabla ?? p.relacion ?? p.objeto}:${p.mensaje}`}>
               <span className="nivel" data-nivel={p.nivel}>
                 {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
                 {p.nivel === 'error' ? tr('Error') : tr('Consejo')}
               </span>
               <span>{p.mensaje}</span>
               <span className="acciones">
-                {(p.relacion || (p.tabla && buscarTabla(contenido, p.tabla))) && (
+                {(p.relacion || p.objeto || (p.tabla && buscarTabla(contenido, p.tabla))) && (
                   <button type="button" className="boton" onClick={() => llevar(p)}>
                     {tr('Ir')}
                   </button>

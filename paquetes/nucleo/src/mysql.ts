@@ -8,6 +8,7 @@ import {
   type Tabla,
 } from './diagrama.ts';
 import { tr } from './idioma.ts';
+import { objetosSql } from './objetos.ts';
 import { nombreLibre, sinAcentos } from './operaciones.ts';
 import { tipoMysql } from './tipos-mysql.ts';
 
@@ -327,5 +328,6 @@ export function generarMysql(contenido: ContenidoDiagrama): string {
       `ALTER TABLE ${nombreMysql(origen.nombre)}\n  ADD CONSTRAINT ${nombreMysql(nombre)} FOREIGN KEY ${propios}\n  REFERENCES ${nombreMysql(destino.nombre)} ${ajenos} ON DELETE ${r.alBorrar} ON UPDATE ${r.alActualizar};`,
     );
   }
+  partes.push(...objetosSql(contenido.motor ?? 'mysql', contenido));
   return partes.length ? `${partes.join('\n\n')}\n` : '';
 }

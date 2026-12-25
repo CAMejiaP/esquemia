@@ -1,4 +1,5 @@
 import { tr } from '@esquemia/nucleo';
+import { sacarListaVieja } from './ajustes.ts';
 import { crearApp } from './app.ts';
 import { abrirBase, borrarVencidos } from './base.ts';
 import { leerConfig } from './config.ts';
@@ -7,6 +8,7 @@ import { repasarCuentas } from './cuentas-directorio.ts';
 import { crearDirectorio } from './directorio.ts';
 import { idiomaDelProceso } from './idioma.ts';
 import { Llavero } from './llavero.ts';
+import { Laboratorio } from './pruebas/laboratorio.ts';
 import { DIA, HORA, MINUTO } from './seguridad.ts';
 
 // La base lleva correos y sesiones: solo la lee quien ejecuta el servidor.
@@ -21,6 +23,10 @@ const app = crearApp({
   enviar: config.smtp ? crearEnvio(config.smtp) : null,
   directorio,
   urlPublica: config.urlPublica,
+  servidoresPermitidos: config.servidoresPermitidos,
+  laboratorio: new Laboratorio(config.pruebas, {
+    alFallar: (error) => app.log.warn(error, tr('Falló un motor de pruebas')),
+  }),
   fastify: {
     logger: true,
     // Solo se cree la última dirección de X-Forwarded-For, que es la que agrega el proxy: las
@@ -30,6 +36,15 @@ const app = crearApp({
   },
 });
 
+const listaVieja = await sacarListaVieja(base);
+if (listaVieja.length && !config.servidoresPermitidos.length) {
+  app.log.warn(
+    tr(
+      'La lista de servidores de Administración ya no se usa: ahora elige quien puede crear conexiones. Para seguir limitándolos, pon SERVIDORES_PERMITIDOS={lista}',
+      { lista: listaVieja.join(',') },
+    ),
+  );
+}
 await borrarVencidos(base);
 const limpieza = setInterval(() => {
   borrarVencidos(base).catch((error) => app.log.error(error, tr('No se pudo limpiar la base')));

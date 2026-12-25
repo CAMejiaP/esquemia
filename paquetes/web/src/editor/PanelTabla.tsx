@@ -28,6 +28,7 @@ import { useEditor } from './contexto.ts';
 import { Casilla, Texto } from './controles.tsx';
 import { Identidad } from './Identidad.tsx';
 import { RelacionesDe } from './RelacionesDe.tsx';
+import { UsadaEn } from './UsadaEn.tsx';
 
 const AHORA = 'CURRENT_TIMESTAMP';
 
@@ -132,6 +133,7 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
       </section>
 
       <RelacionesDe tabla={t} />
+      <UsadaEn tabla={t} />
 
       <details>
         <summary>{tr('Índices ({n})', { n: t.indices.length })}</summary>

@@ -1,0 +1,227 @@
+import { tr } from './idioma.ts';
+import { ErrorLectura } from './importar/lexico.ts';
+import { Codigo, type Valor } from './mongo.ts';
+
+/**
+ * Los pasos de una vista de MongoDB, escritos como en mongosh. Se leen como datos y nunca se
+ * ejecutan: así un script compartido no puede traer código de otra persona.
+ */
+
+/** Lo que se puede escribir como `ObjectId("…")`, y qué admite adentro. */
+const LITERALES: Record<string, RegExp> = {
+  ObjectId: /^"[0-9a-f]{24}"$/i,
+  ISODate: /^"\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?"$/,
+  NumberLong: /^(?:"[+-]?\d{1,19}"|[+-]?\d{1,15})$/,
+  NumberInt: /^"?[+-]?\d{1,10}"?$/,
+  NumberDecimal: /^"[+-]?(?:\d+(?:\.\d+)?(?:E[+-]?\d+)?|Infinity|NaN)"$/i,
+};
+
+const NIVELES = 60;
+const PALABRA = /[A-Za-z_$][\w$]*/y;
+const NUMERO = /-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?![\w$])/iy;
+const LITERAL = /\(\s*("[^"\n]*"|'[^'\n]*'|[+-]?\d+)\s*\)/y;
+const BINARIO = /BinData\(\s*(\d{1,3})\s*,\s*["']([A-Za-z0-9+/]*={0,2})["']\s*\)/y;
+const PATRON = /\/((?:[^/\\\n\r[]|\\[^\n\r]|\[(?:[^\]\\\n\r]|\\[^\n\r])*\])+)\/([imsu]*)(?![\w$])/y;
+const BLANCO = /(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/y;
+const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v' };
+
+function esPatron(cuerpo: string, opciones: string): boolean {
+  try {
+    return !!new RegExp(cuerpo, opciones);
+  } catch {
+    return false;
+  }
+}
+
+export function leerValorMongo(texto: string): Valor {
+  let i = 0;
+  const fallar = (mensaje: string): never => {
+    throw new ErrorLectura(mensaje, i);
+  };
+  const coincidir = (patron: RegExp) => {
+    patron.lastIndex = i;
+    const m = patron.exec(texto);
+    if (m) i += m[0].length;
+    return m;
+  };
+  const saltar = () => coincidir(BLANCO);
+
+  const cadena = (): string => {
+    const comilla = texto[i++];
+    let valor = '';
+    for (;;) {
+      const letra = texto[i++];
+      if (letra === undefined || letra === '\n') {
+        i--;
+        return fallar(tr('Hay una comilla sin cerrar'));
+      }
+      if (letra === comilla) return valor;
+      if (letra !== '\\') {
+        valor += letra;
+        continue;
+      }
+      const marca = texto[i++] ?? '';
+      const [, codigo] = /^u([0-9a-f]{4})/i.exec(texto.slice(i - 1, i + 4)) ?? [];
+      if (codigo) {
+        i += 4;
+        valor += String.fromCharCode(Number.parseInt(codigo, 16));
+      } else valor += ESCAPES[marca] ?? marca;
+    }
+  };
+
+  /** Lee lo que hay hasta el cierre, separado por comas. Admite una de más al final. */
+  const separados = (cierre: string, leer: () => void) => {
+    i++;
+    for (;;) {
+      saltar();
+      if (texto[i] === cierre) {
+        i++;
+        return;
+      }
+      leer();
+      saltar();
+      if (texto[i] === ',') i++;
+      else if (texto[i] !== cierre) fallar(tr('Falta una coma o {cierre}', { cierre }));
+    }
+  };
+
+  const valor = (nivel: number): Valor => {
+    saltar();
+    const letra = texto[i];
+    if (letra === undefined) return fallar(tr('Falta algo al final'));
+    if (nivel > NIVELES) return fallar(tr('Hay demasiados niveles, uno dentro de otro'));
+    if (letra === '"' || letra === "'") return cadena();
+    if (letra === '[') {
+      const lista: Valor[] = [];
+      separados(']', () => lista.push(valor(nivel + 1)));
+      return lista;
+    }
+    if (letra === '{') {
+      const datos: [string, Valor][] = [];
+      separados('}', () => {
+        const clave =
+          texto[i] === '"' || texto[i] === "'"
+            ? cadena()
+            : (coincidir(PALABRA)?.[0] ?? coincidir(/\d+/y)?.[0]);
+        if (clave === undefined) return fallar(tr('Falta el nombre de un dato'));
+        saltar();
+        if (texto[i] !== ':') fallar(tr('Faltan dos puntos después de {clave}', { clave }));
+        i++;
+        datos.push([clave, valor(nivel + 1)]);
+      });
+      return Object.fromEntries(datos);
+    }
+    const numero = coincidir(NUMERO)?.[0];
+    if (numero) return new Codigo(numero);
+    const inicio = i;
+    const [patron, cuerpo = '', opciones = ''] = coincidir(PATRON) ?? [];
+    if (patron && esPatron(cuerpo, opciones)) return new Codigo(patron);
+    i = inicio;
+    const [binario, clase, datos] = coincidir(BINARIO) ?? [];
+    if (binario && Number(clase) < 256) return new Codigo(`BinData(${clase}, "${datos}")`);
+    i = inicio;
+    const palabra = coincidir(PALABRA)?.[0];
+    if (palabra === 'true' || palabra === 'false') return palabra === 'true';
+    if (palabra === 'null') return new Codigo('null');
+    if (palabra && Object.hasOwn(LITERALES, palabra)) {
+      const dentro = coincidir(LITERAL)?.[1]?.replaceAll("'", '"');
+      if (dentro && LITERALES[palabra]?.test(dentro)) return new Codigo(`${palabra}(${dentro})`);
+    }
+    i = inicio;
+    return fallar(
+      palabra
+        ? tr('No se admite {palabra}: solo van datos, no código', { palabra })
+        : tr('No se esperaba {letra}', { letra }),
+    );
+  };
+
+  const leido = valor(0);
+  saltar();
+  if (i < texto.length) fallar(tr('Sobra algo al final'));
+  return leido;
+}
+
+export type Paso = { [clave: string]: Valor };
+
+export const esObjeto = (x: Valor): x is Paso =>
+  typeof x === 'object' && !Array.isArray(x) && !(x instanceof Codigo);
+
+export function leerTuberia(texto: string): Paso[] {
+  const leido = leerValorMongo(texto);
+  if (!Array.isArray(leido)) {
+    throw new ErrorLectura(tr('Los pasos van en una lista, entre corchetes'), 0);
+  }
+  return leido.map((x) => {
+    const claves = esObjeto(x) ? Object.keys(x) : [];
+    if (claves.length !== 1 || !claves[0]?.startsWith('$')) {
+      throw new ErrorLectura(tr('Cada paso lleva una sola operación, como { $match: { … } }'), 0);
+    }
+    return x as Paso;
+  });
+}
+
+const CON_TIPO: Record<string, string> = {
+  $oid: 'ObjectId',
+  $date: 'ISODate',
+  $numberLong: 'NumberLong',
+  $numberInt: 'NumberInt',
+  $numberDecimal: 'NumberDecimal',
+};
+
+const TIPO_DE = Object.fromEntries(Object.entries(CON_TIPO).map(([k, v]) => [v, k]));
+
+/** Lo contrario de `desdeJson`: un valor como JSON, para el driver. */
+export function aJson(x: Valor): unknown {
+  if (Array.isArray(x)) return x.map(aJson);
+  if (!(x instanceof Codigo)) {
+    return typeof x === 'object'
+      ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, aJson(v)]))
+      : x;
+  }
+  if (x.texto === 'null') return null;
+  const [, tipo = '', dentro = ''] = /^(\w+)\("?([^"]*)"?\)$/.exec(x.texto) ?? [];
+  const clave = TIPO_DE[tipo];
+  if (clave) return { [clave]: dentro };
+  const [, clase = '', base64 = ''] = /^BinData\((\d+), "([^"]*)"\)$/.exec(x.texto) ?? [];
+  if (clase) {
+    return { $binary: { base64, subType: Number(clase).toString(16).padStart(2, '0') } };
+  }
+  const [, pattern, options = ''] = /^\/(.*)\/([a-z]*)$/s.exec(x.texto) ?? [];
+  if (pattern !== undefined) return { $regularExpression: { pattern, options } };
+  // `1.0` es un número con decimales aunque no los tenga.
+  return /[.e]/i.test(x.texto) ? { $numberDouble: String(Number(x.texto)) } : Number(x.texto);
+}
+
+/** Un valor que llegó como JSON, con sus tipos propios aparte: `{"$numberLong": "5"}`. */
+export function desdeJson(x: unknown): Valor {
+  if (x === null) return new Codigo('null');
+  if (typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean') return x;
+  if (Array.isArray(x)) return x.map(desdeJson);
+  const datos = Object.entries(x as object);
+  const [clave = '', dentro] = datos[0] ?? [];
+  const tipo = datos.length === 1 && CON_TIPO[clave];
+  if (tipo) {
+    const escrito = JSON.stringify(dentro);
+    if (LITERALES[tipo]?.test(escrito)) return new Codigo(`${tipo}(${escrito})`);
+  }
+  if (datos.length === 1 && clave === '$regularExpression') {
+    const { pattern = '', options = '' } = dentro as { pattern?: string; options?: string };
+    // Una barra suelta cerraría el patrón antes de tiempo.
+    const cuerpo = pattern.replace(/\\[\s\S]|\//g, (m) => (m === '/' ? '\\/' : m));
+    const leido = leerValorMongo(`/${cuerpo}/${options}`);
+    if (leido instanceof Codigo) return leido;
+  }
+  if (tipo || SIN_ESCRIBIR.has(clave)) throw new ErrorLectura(tr('Falta algo al final'), 0);
+  return Object.fromEntries(datos.map(([k, v]) => [k, desdeJson(v)]));
+}
+
+/** Tipos que en una vista casi no se usan, y que el editor no admite. */
+const SIN_ESCRIBIR = new Set([
+  '$binary',
+  '$timestamp',
+  '$minKey',
+  '$maxKey',
+  '$code',
+  '$symbol',
+  '$dbPointer',
+]);

@@ -204,7 +204,7 @@ COMMIT;`,
     'Track: el índice i2 usa una expresión, y no se importa.',
     'Track: sus campos quedan sin COLLATE NOCASE.',
     'Track: sus índices con DESC quedan en el orden normal.',
-    'El diagrama solo guarda tablas. No se importa: 1 tabla virtual, 1 disparador, 1 vista.',
+    'Lo que el diagrama no guarda, no se importa: 1 tabla virtual.',
   ]);
 });
 

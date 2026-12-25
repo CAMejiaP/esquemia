@@ -2,6 +2,7 @@
 export const NOMBRES = new Map(
   Object.entries({
     tabla: 'new_table',
+    ejemplo: 'example',
     coleccion: 'collection',
     campo: 'field',
     texto: 'body',
@@ -42,6 +43,11 @@ export const NOMBRES = new Map(
     metodo: 'method',
     monto: 'amount',
     cantidad: 'quantity',
+    vista: 'view',
+    total: 'total',
+    promedio: 'average',
+    minimo: 'minimum',
+    maximo: 'maximum',
     fecha: 'date',
     fecha_creacion: 'created_at',
     fecha_modificacion: 'updated_at',

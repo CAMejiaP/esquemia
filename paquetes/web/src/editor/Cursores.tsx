@@ -1,4 +1,4 @@
-import { buscarTabla, cajaTabla, type Persona, tr } from '@esquemia/nucleo';
+import { cajaDe, type Persona, tr } from '@esquemia/nucleo';
 import { useViewport, ViewportPortal } from '@xyflow/react';
 import { useSyncExternalStore } from 'react';
 import { Inicial } from '../componentes/Inicial.tsx';
@@ -67,10 +67,7 @@ function Elegidos({ persona: p }: { persona: Persona }) {
   const { contenido, gente } = useEditor();
   const arrastre = useSyncExternalStore(gente.escuchar, gente.arrastre);
   return p.elegidos.map((id) => {
-    const tabla = buscarTabla(contenido, id);
-    const caja = tabla
-      ? cajaTabla(tabla)
-      : (contenido.areas?.find((a) => a.id === id) ?? contenido.notas?.find((n) => n.id === id));
+    const caja = cajaDe(contenido, id);
     if (!caja) return null;
     const { x, y } = arrastre[id] ?? caja;
     return (

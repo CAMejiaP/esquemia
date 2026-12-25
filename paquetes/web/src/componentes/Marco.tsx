@@ -11,7 +11,7 @@ import { Inicial } from './Inicial.tsx';
 import { Marca } from './Marca.tsx';
 
 /** La licencia pide ofrecer el código a quien usa Esquemia. Si la modificas, enlaza el tuyo. */
-const CODIGO = 'https://github.com/CAMejiaP/esquemia';
+export const CODIGO = 'https://github.com/CAMejiaP/esquemia';
 
 export function PieDePagina() {
   return (
@@ -19,6 +19,9 @@ export function PieDePagina() {
       <span>Esquemia {paquete.version}</span>
       <a href={CODIGO} target="_blank" rel="noreferrer">
         {tr('Código abierto, AGPL-3.0')}
+      </a>
+      <a href={`${CODIGO}#${tr('marcas')}`} target="_blank" rel="noreferrer">
+        {tr('Las marcas son de sus dueños')}
       </a>
       <SelectorIdioma />
     </footer>

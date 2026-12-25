@@ -5,17 +5,29 @@ import type { Directorio, Persona } from './directorio.ts';
 import { ErrorApi } from './errores.ts';
 
 /**
- * El grupo da el rol de administración y solo quita el que dio: quien lo recibió en Esquemia lo
- * conserva aunque no esté en el grupo.
+ * Los grupos dan su nivel y solo quitan el que dieron: quien lo recibió en Esquemia lo conserva
+ * aunque no esté en el grupo.
  */
-async function aplicarRol(base: Base, usuarioId: number, administra: boolean) {
+async function aplicarNivel(
+  base: Base,
+  usuarioId: number,
+  { administra, conecta }: Pick<Persona, 'administra' | 'conecta'>,
+) {
   await base
     .updateTable('usuario')
     .set({ es_administrador: administra ? 1 : 0, ldap_administra: administra ? 1 : 0 })
     .where('id', '=', usuarioId)
     .where(administra ? 'es_administrador' : 'ldap_administra', '=', administra ? 0 : 1)
     .execute();
+  await base
+    .updateTable('usuario')
+    .set({ conecta_bases: conecta ? 1 : 0, ldap_conecta: conecta ? 1 : 0 })
+    .where('id', '=', usuarioId)
+    .where(conecta ? 'conecta_bases' : 'ldap_conecta', '=', conecta ? 0 : 1)
+    .execute();
 }
+
+const NINGUNO = { administra: false, conecta: false };
 
 /** Devuelve la cuenta de quien ya demostró ser esa persona, y la crea la primera vez. */
 export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: boolean) {
@@ -64,6 +76,7 @@ export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: bo
         const enUso =
           delCorreo.correo_verificado ||
           delCorreo.es_administrador ||
+          delCorreo.conecta_bases ||
           delCorreo.ldap_id !== null ||
           (await tieneProyectos(tx, delCorreo.id));
         if (!seVerifica || enUso) {
@@ -96,7 +109,7 @@ export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: bo
       id = nueva.id;
     }
 
-    await aplicarRol(tx, id as number, persona.administra);
+    await aplicarNivel(tx, id as number, persona);
     return tx
       .selectFrom('usuario')
       .selectAll()
@@ -122,7 +135,7 @@ export function unirADirectorio(base: Base, usuarioId: number, persona: Persona)
       .set({ ldap_id: persona.id })
       .where('id', '=', usuarioId)
       .execute();
-    await aplicarRol(tx, usuarioId, persona.administra);
+    await aplicarNivel(tx, usuarioId, persona);
   });
 }
 
@@ -139,7 +152,7 @@ export async function repasarCuentas(base: Base, directorio: Directorio) {
     .execute();
   for (const { id, ldap_id, hash_contrasena } of cuentas) {
     const persona = await directorio.buscarPorId(ldap_id as string);
-    await aplicarRol(base, id, persona?.administra ?? false);
+    await aplicarNivel(base, id, persona ?? NINGUNO);
     if (!persona && hash_contrasena === null) {
       await base.deleteFrom('sesion').where('usuario_id', '=', id).execute();
     }

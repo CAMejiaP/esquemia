@@ -18,6 +18,7 @@ const openldap: ConfigLdap = {
   tipo: 'openldap',
   usuario: 'uid=servicio,dc=prueba,dc=test',
   grupoAdmin: 'cn=Admins de Esquemia,dc=prueba,dc=test',
+  grupoConexiones: 'cn=Admins de Esquemia,dc=prueba,dc=test',
   sinCifrar: true,
 };
 const ad: ConfigLdap = {
@@ -26,6 +27,7 @@ const ad: ConfigLdap = {
   tipo: 'ad',
   usuario: 'servicio@prueba.test',
   grupoAdmin: 'CN=Admins de Esquemia,CN=Users,DC=prueba,DC=test',
+  grupoConexiones: 'CN=Admins de Esquemia,CN=Users,DC=prueba,DC=test',
 };
 
 describe.skipIf(!AD_URL)('Active Directory', () => {
@@ -51,6 +53,7 @@ describe.skipIf(!AD_URL)('Active Directory', () => {
       correo: 'ana@prueba.test',
       // Está en un grupo que está dentro del que da el rol.
       administra: true,
+      conecta: true,
     });
     expect(ana?.id).toMatch(/^[0-9a-f]{32}$/);
     for (const nombre of ['ANA', 'ana@prueba.test', 'PRUEBA\\ana']) {
@@ -67,6 +70,7 @@ describe.skipIf(!AD_URL)('Active Directory', () => {
     expect(await crearDirectorio(ad).buscar('beto')).toMatchObject({
       correo: 'beto@prueba.test',
       administra: false,
+      conecta: false,
     });
   });
 
@@ -105,6 +109,7 @@ describe.skipIf(!OPENLDAP_URL)('OpenLDAP', () => {
       nombre: 'Ana Nunez (TI)',
       correo: 'ana@prueba.test',
       administra: true,
+      conecta: true,
     });
     expect(await directorio.buscar('ana@prueba.test')).toEqual(ana);
     expect(await directorio.buscarPorId(ana?.id ?? '')).toEqual(ana);
@@ -139,6 +144,7 @@ test('la configuración del directorio avisa de lo que falta o está mal', () =>
     tipo: 'ad',
     clave: ' con espacios ',
     grupoAdmin: null,
+    grupoConexiones: null,
     sinCifrar: false,
   });
   expect(() => leerConfig({ ...completa, LDAP_CLAVE: '' })).toThrow('LDAP_CLAVE');

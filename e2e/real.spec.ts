@@ -20,7 +20,7 @@ async function nuevoDiagrama(page: Page, motor: string) {
   await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
   await page.getByLabel('Nombre').fill('Ventas');
   await page.getByRole('radio', { name: motor }).check();
-  await page.getByRole('radio', { name: 'En blanco' }).check();
+  await page.getByRole('radio', { name: 'En blanco', exact: true }).check();
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
   await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
 }
@@ -59,8 +59,7 @@ test('de un archivo de SQLite al script de cambios, y de vuelta', async ({ page 
   };
   await page.getByRole('button', { name: 'Leer una base que ya existe' }).click();
   await page.getByLabel('Archivo de la base').setInputFiles(archivo);
-  await expect(dialogo(page)).toContainText('tienda.db tiene 2 tablas y 1 relación');
-  await expect(dialogo(page)).toContainText('1 vista');
+  await expect(dialogo(page)).toContainText('tienda.db tiene 2 tablas, 1 relación, 1 vista');
   await page.getByRole('button', { name: 'Dibujarla' }).click();
   await expect(nodo(page, 'pedido')).toBeVisible();
 
@@ -71,8 +70,6 @@ test('de un archivo de SQLite al script de cambios, y de vuelta', async ({ page 
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Solo los cambios' })).toBeChecked();
   await expect(script(page)).toContainText('credito');
-  await page.getByText('que revisar antes de ejecutarlo').click();
-  await expect(page.locator('.advertencias')).toContainText('ver');
   await page.getByRole('radio', { name: 'Crear todo' }).check();
   await expect(script(page)).toContainText('CREATE TABLE');
   await page.getByRole('radio', { name: 'Solo los cambios' }).check();
@@ -127,41 +124,32 @@ test('de un archivo de SQLite al script de cambios, y de vuelta', async ({ page 
   await expect(page.getByRole('radio', { name: 'Solo los cambios' })).toHaveCount(0);
 });
 
-test('las conexiones se activan, se guardan sin contar la contraseña y se borran', async ({
-  page,
-}) => {
+/** La llena sin cifrar y con un puerto donde nadie contesta. */
+async function llenarConexion(page: Page) {
+  await page.getByLabel('Servidor', { exact: true }).fill('127.0.0.1');
+  await page.getByLabel('Puerto').fill('1');
+  await page.getByLabel('Base', { exact: true }).fill('tienda');
+  await page.getByLabel('Usuario').fill('esquemia');
+  await page.getByLabel('Contraseña', { exact: true }).fill(SECRETO);
+  await page.getByLabel('Cifrado').selectOption('Sin cifrar');
+}
+
+test('las conexiones se guardan sin contar la contraseña y se borran', async ({ page }) => {
   const respuestas: string[] = [];
   page.on('response', async (r) => {
     if (r.url().includes('/api/')) respuestas.push(await r.text().catch(() => ''));
   });
   await entrarComoAdministrador(page);
   await nuevoDiagrama(page, 'PostgreSQL');
-  const diagrama = page.url();
-  await page.getByRole('button', { name: 'Base real' }).click();
-  await page.getByRole('link', { name: 'Ir a Administración' }).click();
-  await page.getByText('Permitir conectarse a bases de datos').click();
-  await page.getByLabel(/Servidores a los que/).fill('no es un servidor');
-  await page.getByRole('button', { name: 'Guardar servidores' }).click();
-  await expect(page.getByRole('alert')).toContainText('Cada línea debe ser un servidor');
-  await page.getByLabel(/Servidores a los que/).fill('127.0.0.1:1');
-  await page.getByRole('button', { name: 'Guardar servidores' }).click();
-  await expect(page.getByRole('status')).toHaveText('Guardado');
-
-  await page.goto(diagrama);
   await page.getByRole('button', { name: 'Base real' }).click();
   await cabe(page);
   await page.getByRole('button', { name: 'Conectar y leer' }).click();
   await expect(page.getByLabel('Servidor', { exact: true })).toHaveAccessibleDescription(
     /nombre o la dirección/,
   );
-  await page.getByLabel('Servidor', { exact: true }).fill('127.0.0.1');
-  await page.getByLabel('Puerto').fill('1');
-  await page.getByLabel('Base', { exact: true }).fill('tienda');
-  await page.getByLabel('Usuario').fill('esquemia');
-  await page.getByLabel('Contraseña', { exact: true }).fill(SECRETO);
+  await llenarConexion(page);
   await page.getByText('Crear una cuenta que solo vea la estructura').click();
   await expect(dialogo(page)).toContainText('CREATE ROLE esquemia LOGIN');
-  await page.getByLabel('Cifrado').selectOption('Sin cifrar');
   await page.getByRole('button', { name: 'Conectar y leer' }).click();
   await expect(page.getByRole('alert')).toContainText('marca que lo aceptas');
   await page.getByLabel('Acepto que la contraseña').check();
@@ -174,23 +162,102 @@ test('las conexiones se activan, se guardan sin contar la contraseña y se borra
   await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue('');
   await page.getByLabel('Contraseña', { exact: true }).fill(SECRETO);
   await page.getByRole('checkbox', { name: /Guardar la contraseña/ }).check();
-  await expect(dialogo(page)).toContainText('Quien se lleve ese servidor entero');
+  await expect(dialogo(page)).toContainText('quien se lleve el servidor entero');
   await page.getByRole('button', { name: 'Leer la base' }).click();
   await expect(page.getByRole('alert')).toContainText('no responde');
   await expect(dialogo(page)).toContainText('Se usa la contraseña guardada.');
   await page.getByRole('button', { name: 'Dejar de guardarla' }).click();
   await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible();
 
-  // Un destino que nadie permitió no se toca.
-  await page.getByRole('button', { name: 'Cambiar tienda (127.0.0.1)' }).click();
-  await page.getByLabel('Puerto').fill('2');
+  // Los datos secretos de una nube no se alcanzan nunca.
+  await page.getByRole('button', { name: 'Cambiar tienda' }).click();
+  await page.getByLabel('Servidor', { exact: true }).fill('169.254.169.254');
   await page.getByRole('button', { name: 'Guardar y leer' }).click();
-  await expect(page.getByRole('alert')).toContainText('no ha permitido conectarse');
+  await expect(page.getByRole('alert')).toContainText('no permite conectarse');
 
-  await page.getByRole('button', { name: 'Borrar tienda (127.0.0.1)' }).click();
+  await page.getByRole('button', { name: 'Borrar tienda' }).click();
   await page.getByRole('button', { name: 'Borrar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Conectar y leer' })).toBeVisible();
   expect(respuestas.join('\n')).not.toContain(SECRETO);
+});
+
+test('cada quien usa las bases del proyecto según su nivel y su papel', async ({
+  page,
+  browser,
+}) => {
+  await entrarComoAdministrador(page);
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Bodega');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+
+  await page.getByRole('link', { name: 'Bases' }).click();
+  // Se guarda aunque no conteste, y se corrige en el mismo diálogo.
+  await page.getByRole('button', { name: 'Nueva conexión' }).click();
+  await cabe(page);
+  await page.getByLabel('Motor').selectOption('PostgreSQL');
+  await llenarConexion(page);
+  await page.getByLabel('Acepto que la contraseña').check();
+  await page.getByRole('checkbox', { name: /Guardar la contraseña/ }).check();
+  await page.getByRole('button', { name: 'Guardar y probar' }).click();
+  await expect(page.getByRole('alert')).toContainText('La conexión quedó guardada');
+  await page.keyboard.press('Escape');
+  const bases = (p: Page) => p.getByRole('region', { name: 'Bases' });
+  await expect(bases(page).getByRole('listitem')).toHaveCount(1);
+
+  const contexto = await browser.newContext({
+    extraHTTPHeaders: { 'x-forwarded-for': '10.9.0.1' },
+  });
+  const irene = await contexto.newPage();
+  await irene.goto('/registro');
+  await irene.getByLabel('Nombre').fill('Irene');
+  await irene.getByLabel('Correo').fill('irene@x.com');
+  await irene.getByLabel('Contraseña').fill(CLAVE);
+  await irene.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(irene.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Compartir' }).click();
+  await page.getByLabel('Correo de su cuenta').fill('irene@x.com');
+  await dialogo(page).getByRole('button', { name: 'Compartir' }).click();
+  await expect(dialogo(page)).toContainText('irene@x.com');
+  await page.keyboard.press('Escape');
+
+  // Como usuaria, la usa pero no la cambia ni crea otras.
+  await irene.reload();
+  await irene.getByRole('link', { name: 'Bodega' }).click();
+  await irene.getByRole('link', { name: 'Bases 1' }).click();
+  await expect(bases(irene)).toContainText('esquemia@127.0.0.1:1/tienda');
+  await expect(bases(irene).getByRole('button')).toHaveCount(1);
+  await bases(irene).getByRole('button', { name: 'Crear un diagrama desde tienda' }).click();
+  await expect(dialogo(irene)).toContainText('Se usa la contraseña guardada.');
+  await expect(dialogo(irene).getByRole('button', { name: 'Nueva conexión' })).toHaveCount(0);
+  await irene.getByRole('button', { name: 'Leer la base' }).click();
+  await expect(irene.getByRole('alert')).toContainText('no responde');
+
+  // Con el nivel de conectar, crea y cambia. Al quitárselo se avisa de las que creó.
+  await page.goto('/administracion');
+  await page.getByLabel('Nivel de Irene').selectOption('Conecta bases');
+  await expect(dialogo(page)).toContainText('Dáselo solo a alguien de confianza');
+  await page.getByRole('button', { name: 'Cambiar nivel' }).click();
+  await expect(page.getByLabel('Nivel de Irene')).toHaveValue('conecta');
+  await irene.reload();
+  await bases(irene).getByRole('button', { name: 'Nueva conexión' }).click();
+  await llenarConexion(irene);
+  await irene.getByLabel('Nombre para reconocerla').fill('la de Irene');
+  await irene.getByLabel('Contraseña', { exact: true }).fill('');
+  await irene.getByLabel('Acepto que la contraseña').check();
+  await irene.getByRole('button', { name: 'Guardar y probar' }).click();
+  await expect(bases(irene).getByRole('listitem')).toHaveCount(2);
+  await expect(bases(irene)).toContainText('Pide la contraseña');
+
+  await page.reload();
+  await page.getByLabel('Nivel de Irene').selectOption('Usuario');
+  await page.getByRole('checkbox', { name: /Borrar/ }).check();
+  await page.getByRole('button', { name: 'Cambiar nivel' }).click();
+  await expect(page.getByLabel('Nivel de Irene')).toHaveValue('usuario');
+  await irene.reload();
+  await expect(bases(irene).getByRole('listitem')).toHaveCount(1);
+  await expect(bases(irene).getByRole('button', { name: 'Nueva conexión' })).toHaveCount(0);
+  await contexto.close();
 });
 
 test('un script importado también sirve para sacar los cambios', async ({ page }) => {

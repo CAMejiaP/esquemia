@@ -140,7 +140,7 @@ CREATE TABLE \`b\` (
   expect(avisos.map((a) => a.mensaje)).toEqual([
     'El script usa utf8mb4_bin. En el diagrama todo queda con utf8mb4_uca1400_ai_ci, que puedes cambiar en Script, Opciones de la base.',
     'a: no se importa que guarde su historial.',
-    'El diagrama solo guarda tablas. No se importa: 1 secuencia.',
+    'Lo que el diagrama no guarda, no se importa: 1 secuencia.',
   ]);
 });
 

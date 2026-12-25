@@ -1,8 +1,12 @@
-import type { ColeccionLeida } from '../conexion.ts';
-import type { Campo, ContenidoDiagrama, Indice, Tabla } from '../diagrama.ts';
+import type { ColeccionLeida, VistaLeida } from '../conexion.ts';
+import type { Campo, ContenidoDiagrama, Indice, Objeto, Tabla } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
+import { ErrorLectura } from '../importar/lexico.ts';
+import { sinTexto } from '../importar/objetos.ts';
+import { escribirValor } from '../mongo.ts';
 import { crearId, normalizar, nuevoCampo } from '../operaciones.ts';
 import { antepasados, SIN_LIMITES, tipoMongo } from '../tipos-mongo.ts';
+import { desdeJson, leerTuberia } from '../tuberia.ts';
 import { type AvisoImportacion, type Reales, sinReales } from './foto.ts';
 
 /**
@@ -48,10 +52,10 @@ function tiposDe(e: Esquema): { tipos: string[]; conNull: boolean } {
 
 export function leerMongo(
   colecciones: ColeccionLeida[],
-  vistas: string[] = [],
+  vistas: VistaLeida[] = [],
 ): { contenido: ContenidoDiagrama; reales: Reales; avisos: AvisoImportacion[] } {
   const reales = sinReales();
-  reales.ocupados.push(...vistas);
+  reales.ocupados.push(...vistas.map((v) => v.nombre));
   const avisos = new Set<string>();
 
   const leerColeccion = (coleccion: ColeccionLeida): Tabla => {
@@ -279,15 +283,22 @@ export function leerMongo(
   };
 
   const tablas = colecciones.map(leerColeccion);
-  if (vistas.length) {
-    avisos.add(
-      tr('El diagrama solo guarda tablas. No se importa: {cuantas}.', {
-        cuantas: `${vistas.length} ${vistas.length === 1 ? tr('vista') : tr('vistas')}`,
-      }),
-    );
+  const objetos: Objeto[] = [];
+  const perdidas = new Set<string>();
+  for (const { nombre, coleccion, pasos } of vistas) {
+    const origen = tablas.find((t) => t.nombre === coleccion)?.id;
+    const sql = origen ? pasosEscritos(pasos) : '';
+    if (origen && sql) {
+      objetos.push({ id: crearId(), clase: 'vista', nombre, sql, coleccion: origen, x: 0, y: 0 });
+    } else perdidas.add(nombre);
   }
+  if (perdidas.size) avisos.add(sinTexto(new Map([['vista', perdidas]])));
   return {
-    contenido: normalizar({ tablas, relaciones: [] }),
+    contenido: normalizar({
+      tablas,
+      relaciones: [],
+      ...(objetos.length && { objetos: objetos.slice(0, 1000) }),
+    }),
     reales,
     avisos: [...avisos].map((mensaje) => ({ mensaje })),
   };
@@ -298,4 +309,16 @@ function enOrden(campos: Campo[]): Campo[] {
   const recorrer = (padre: string | null): Campo[] =>
     campos.filter((c) => (c.mongo?.padre ?? null) === padre).flatMap((c) => [c, ...recorrer(c.id)]);
   return recorrer(null);
+}
+
+/** Los pasos de una vista como se escriben en el editor, o vacío si llevan algo que no admite. */
+function pasosEscritos(pasos: unknown[]): string {
+  try {
+    const escrito = escribirValor(desdeJson(pasos));
+    leerTuberia(escrito);
+    return escrito.length > 200_000 ? '' : escrito;
+  } catch (e) {
+    if (e instanceof ErrorLectura) return '';
+    throw e;
+  }
 }

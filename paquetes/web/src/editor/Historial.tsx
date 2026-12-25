@@ -1,5 +1,5 @@
 import type { ContenidoDiagrama, ResumenVersion } from '@esquemia/nucleo';
-import { tr } from '@esquemia/nucleo';
+import { esVacio, tr } from '@esquemia/nucleo';
 import { ReactFlowProvider } from '@xyflow/react';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pedir } from '../api.ts';
@@ -161,9 +161,10 @@ const SIN_GENTE = new Gente();
 
 /** El mismo lienzo del editor, sin poder cambiar nada. */
 function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
-  const { motor } = useEditor();
+  const { id, motor } = useEditor();
   const editor = useMemo(
     (): TipoEditor => ({
+      id,
       motor,
       soloVer: true,
       vistaPrevia: true,
@@ -178,6 +179,7 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
       crearTablaEn: nada,
       ir: nada,
       editar: nada,
+      abrirObjeto: nada,
       conPanel: false,
       crearArea: nada,
       crearTablaEnArea: nada,
@@ -185,9 +187,9 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
       embeber: nada,
       avisar: nada,
     }),
-    [motor, contenido],
+    [id, motor, contenido],
   );
-  if (!contenido.tablas.length && !contenido.areas?.length && !contenido.notas?.length) {
+  if (esVacio(contenido)) {
     return <p className="nota">{tr('Esta versión está vacía.')}</p>;
   }
   return (

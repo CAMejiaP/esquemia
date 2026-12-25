@@ -345,19 +345,14 @@ textarea {
   text-decoration: underline;
 }
 
-.subencabezado {
-  align-items: center;
-  padding-top: 1rem;
-  border-top: 1px solid var(--borde);
-}
-
 .titulo-proyecto {
+  position: relative;
   display: flex;
   gap: 0.6rem;
   align-items: center;
 }
 
-.titulo-proyecto .lucide {
+.titulo-proyecto > .lucide {
   flex: none;
   width: 1.7rem;
   height: 1.7rem;
@@ -573,14 +568,138 @@ textarea {
   box-shadow: var(--sombra);
 }
 
-.carpetas {
-  row-gap: 1.9rem;
-  margin-top: 0.7rem;
+/* --- Listas por páginas --- */
+
+.barra-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.barra-lista > select {
+  width: auto;
+}
+
+.barra-lista > .boton-principal {
+  margin-left: auto;
+}
+
+.busqueda {
+  position: relative;
+  flex: 0 1 28rem;
+  min-width: min(14rem, 100%);
+}
+
+.busqueda .lucide {
+  position: absolute;
+  top: 50%;
+  left: 0.7rem;
+  color: var(--tenue);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.busqueda input[type="search"] {
+  padding-left: 2.3rem;
+}
+
+.vistas {
+  display: flex;
+  border: 1px solid var(--borde-control);
+  border-radius: 7px;
+}
+
+.vistas .boton-icono[aria-pressed="true"],
+.paginador [aria-current="page"] {
+  color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.filtro-motores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filtro-motores button {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  height: 2.3rem;
+  padding: 0 0.8rem;
+  font-size: 0.93rem;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 2rem;
+  cursor: pointer;
+}
+
+.filtro-motores button:hover {
+  border-color: var(--borde-control);
+}
+
+.filtro-motores [aria-pressed="true"] {
+  color: var(--acento);
+  font-weight: 600;
+  background: var(--acento-suave);
+  border-color: var(--acento);
+}
+
+.paginas {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.paginas > ul {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paginador {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  align-items: center;
+  color: var(--tenue);
+  font-size: 0.93rem;
+}
+
+.paginador > :first-child {
+  margin-right: auto;
+}
+
+.paginador .boton-icono {
+  width: auto;
+  min-width: 2.1rem;
+  padding: 0 0.4rem;
+}
+
+.sin-resultados {
+  padding: 3rem 1rem;
+  color: var(--tenue);
+  text-align: center;
+}
+
+/* Los altos son los de MEDIDAS, en cada página. */
+.paginas > .carpetas {
+  row-gap: 1rem;
+  padding-top: 0.6rem;
 }
 
 /* Un proyecto parece una carpeta; un diagrama, una hoja con su dibujo. */
 .carpeta {
-  grid-template: auto auto 1fr / minmax(0, 1fr);
+  grid-template: none;
+  align-content: space-between;
+  height: 6.2rem;
+  padding: 0.6rem 0.9rem;
   overflow: visible;
   border-top-left-radius: 0;
 }
@@ -590,118 +709,316 @@ textarea {
   position: absolute;
   bottom: 100%;
   left: -1px;
-  width: 6.5rem;
-  height: 0.7rem;
+  width: 5.5rem;
+  height: 0.55rem;
   background: var(--hoja);
   border: solid;
   border-color: inherit;
   border-width: 1px 1px 0;
-  border-radius: 7px 7px 0 0;
+  border-radius: 6px 6px 0 0;
 }
 
-.carpeta .tarjeta-texto {
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 0.6rem;
+.carpeta-nombre {
+  display: flex;
+  gap: 0.5rem;
   align-items: center;
-  padding-bottom: 0.6rem;
+  min-width: 0;
 }
 
-.carpeta .tarjeta-texto .lucide {
-  width: 1.35rem;
-  height: 1.35rem;
+:is(.carpeta-nombre, .renglon, .otros-proyectos a) > .lucide {
+  width: 1.2rem;
+  height: 1.2rem;
   color: var(--clave);
 }
 
-.carpeta .tarjeta-texto p {
-  grid-column: 2;
+:is(.carpeta-nombre, .renglon) > a {
+  overflow: hidden;
+  color: var(--tinta);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.carpeta > ul {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  margin: 0 0.5rem;
-  padding: 0;
-  list-style: none;
+:is(.carpeta-nombre, .renglon) > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
 }
 
-.carpeta > ul a {
+:is(.carpeta-nombre, .renglon) > a:focus-visible {
+  outline: none;
+}
+
+:is(.carpeta-nombre, .renglon) > a:focus-visible::after {
+  outline: 2px solid var(--acento);
+  outline-offset: -2px;
+}
+
+:is(.carpeta, .renglon) small {
   display: flex;
   gap: 0.6rem;
-  align-items: center;
-  padding: 0.4rem 0.5rem;
-  color: var(--tinta);
-  text-decoration: none;
-  border-radius: 6px;
-}
-
-.carpeta > ul a:hover {
-  background: var(--realce);
-}
-
-.carpeta > ul span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.carpeta > ul .lucide {
+.coincidencia a {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paginas > .renglones {
+  gap: 0.5rem 0.8rem;
+}
+
+.renglon {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  height: 2.7rem;
+  padding: 0 0.8rem;
+}
+
+.renglon > small {
+  flex: 0 1 auto;
+}
+
+.renglon .motores-usados {
   flex: none;
-  width: 1rem;
-  color: var(--tenue);
+  margin-left: auto;
 }
 
-.carpeta .motor {
+.renglon .icono-motor {
+  height: 1.3rem;
+}
+
+.motores-usados {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  min-height: 1.5rem;
+}
+
+.icono-motor {
+  display: inline-grid;
   flex: none;
-  margin: 0 0 0 auto;
+  place-items: center;
+  height: 1.5rem;
 }
 
-.carpeta > small {
-  align-self: end;
-  padding: 0.5rem 1rem 0.9rem;
+.icono-motor svg {
+  display: block;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
 }
 
-.motor {
-  margin-right: 0.5rem;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.8rem;
-  font-weight: 550;
-  border-radius: 4px;
+/* Es una palabra: con el alto de los demás no se leería. */
+.icono-motor[data-motor="oracle"] svg {
+  height: 34%;
+  aspect-ratio: 128 / 24;
 }
 
 [data-motor="mysql"] {
-  color: light-dark(#1b5285, #9accf5);
-  background: light-dark(#e4eff9, #1d3347);
+  color: light-dark(#00618a, #fff);
 }
 
 [data-motor="mariadb"] {
-  color: light-dark(#7a4a16, #f0c08a);
-  background: light-dark(#f8ecdf, #40301d);
-}
-
-[data-motor="postgresql"] {
-  color: light-dark(#4c3d8f, #c3b8f5);
-  background: light-dark(#edeaf9, #2d2748);
-}
-
-[data-motor="sqlite"] {
-  color: light-dark(#0b5c63, #8ad6dc);
-  background: light-dark(#e0f2f4, #15383b);
+  color: light-dark(#003545, #fff);
 }
 
 [data-motor="sqlserver"] {
   color: light-dark(#a11d2d, #ffb0b4);
-  background: light-dark(#fdeaec, #45191f);
-}
-
-[data-motor="oracle"] {
-  color: light-dark(#8a3b12, #ffb68f);
-  background: light-dark(#fdece2, #43200f);
 }
 
 [data-motor="mongodb"] {
-  color: light-dark(#2a611b, #a5da92);
-  background: light-dark(#e7f3e3, #223a1c);
+  color: light-dark(#00684a, #00ed64);
+}
+
+.con-icono-motor {
+  display: grid;
+  grid-template-columns: 2.8rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+  justify-items: center;
+}
+
+.con-logo {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tarjeta-diagrama {
+  grid-template: 5.5rem 1fr / auto minmax(0, 1fr) auto;
+  align-items: center;
+  height: 9.2rem;
+}
+
+.tarjeta-diagrama .miniatura {
+  height: 100%;
+}
+
+.tarjeta-diagrama > .icono-motor {
+  height: 2rem;
+  margin-left: 0.8rem;
+}
+
+.tarjeta-diagrama > .icono-motor[data-motor="oracle"] {
+  width: 3.2rem;
+}
+
+.tarjeta-diagrama .tarjeta-texto {
+  gap: 0;
+  padding: 0 0.7rem;
+}
+
+.tarjeta-diagrama .tarjeta-texto > *,
+.base-texto > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tarjeta-diagrama .tarjeta-acciones {
+  align-self: center;
+  padding: 0 0.4rem 0 0;
+}
+
+.base {
+  grid-template: auto auto / auto minmax(0, 1fr);
+  gap: 0 0.8rem;
+  align-content: space-between;
+  align-items: center;
+  height: 7.4rem;
+  padding: 0.5rem 0.5rem 0.3rem 0.9rem;
+}
+
+.base > .icono-motor {
+  height: 2.3rem;
+}
+
+.base > .icono-motor[data-motor="oracle"] {
+  width: 3.8rem;
+}
+
+.base-texto {
+  display: grid;
+  min-width: 0;
+}
+
+.base > .acciones {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.base .boton-suave {
+  margin: 0 auto 0 -0.6rem;
+  color: var(--acento);
+}
+
+.bases-sueltas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seccion-bases {
+  display: grid;
+  gap: 1rem;
+}
+
+.pestanas {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.pestanas a {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  color: var(--tenue);
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: 7px;
+}
+
+.pestanas a:hover {
+  background: var(--realce);
+}
+
+.pestanas [aria-current] {
+  color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.cambiar-proyecto {
+  flex: none;
+}
+
+.otros-proyectos {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  display: grid;
+  gap: 0.5rem;
+  width: min(25rem, calc(100vw - 2rem));
+  padding: 0.7rem;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  outline: none;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 30%);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.otros-proyectos ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.otros-proyectos a {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.5rem;
+  color: var(--tinta);
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.otros-proyectos a:hover {
+  background: var(--realce);
+}
+
+.otros-proyectos a > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.otros-proyectos .motores-usados {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Lo que va por páginas aprovecha mejor la ventana. */
+.contenido:has(.paginas) {
+  gap: 0.85rem;
+  max-width: 85rem;
+  min-height: calc(100vh - 7.2rem);
+  padding-block: 0.9rem 0;
 }
 
 .vacio {
@@ -883,6 +1200,11 @@ textarea {
   overflow-x: auto;
 }
 
+/* En un teléfono la tabla se desliza: el nivel no se encoge hasta no leerse. */
+td select {
+  min-width: 10rem;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -912,6 +1234,30 @@ td .acciones {
   justify-content: end;
 }
 
+td select + small {
+  display: block;
+}
+
+.niveles dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.niveles div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+}
+
+.niveles dt {
+  font-weight: 500;
+}
+
+.niveles dd {
+  margin: 0;
+  color: var(--tenue);
+}
+
 /* --- Compartir --- */
 
 .compartido {
@@ -924,10 +1270,6 @@ td .acciones {
   flex: none;
   width: 1rem;
   height: 1rem;
-}
-
-.carpeta > small .compartido {
-  margin-top: 0.2rem;
 }
 
 .invitar {
@@ -1179,6 +1521,116 @@ a.boton {
   align-items: center;
 }
 
+.nota {
+  color: var(--tenue);
+  font-size: 0.93rem;
+}
+
+/* --- Conexiones a bases reales --- */
+
+.dos-columnas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.8rem 1.25rem;
+  align-items: start;
+}
+
+.con-puerto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
+  gap: 0.75rem;
+}
+
+.opcion-con-nota {
+  align-items: start;
+}
+
+.opcion-con-nota small {
+  display: block;
+}
+
+/* Lo largo se desplaza dentro, sin ensanchar el diálogo. */
+.desplegable {
+  min-width: 0;
+}
+
+.desplegable summary {
+  cursor: pointer;
+}
+
+.desplegable pre {
+  margin: 0.5rem 0 0;
+  padding: 0.7rem 0.9rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.desplegable textarea {
+  font-family: var(--codigo);
+  font-size: 0.85rem;
+}
+
+.conexiones {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.conexiones legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+}
+
+.conexion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+  min-height: 3.4rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.conexion:has(:checked) {
+  border-color: var(--acento);
+}
+
+.conexion small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.confirmar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.confirmar span {
+  flex: 1;
+}
+
+.conexion:has(.icono-motor):has(input) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.origen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* --- Elegir motor y plantilla --- */
 
 .motores,
@@ -1247,15 +1699,6 @@ a.boton {
   opacity: 0;
 }
 
-.icono-motor {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: 6px;
-}
-
 .plantillas {
   grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr));
 }
@@ -1269,6 +1712,13 @@ a.boton {
 
 .plantillas .miniatura {
   height: 4.75rem;
+}
+
+/* Con la opción de partir de una base también cabe en una pantalla baja. */
+@media (max-height: 45rem) {
+  .plantillas .miniatura {
+    height: 3.4rem;
+  }
 }
 
 .plantillas span {
@@ -1352,6 +1802,14 @@ dialog > .boton-icono {
 }
 
 @media (width < 50rem) {
+  .busqueda {
+    flex: 1 1 100%;
+  }
+
+  .filtro-motores .icono-motor + span {
+    display: none;
+  }
+
   .invitar {
     grid-template-columns: minmax(0, 1fr);
   }

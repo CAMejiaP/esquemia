@@ -1,4 +1,4 @@
-import { type ContenidoDiagrama, rutaCampo, tr } from '@esquemia/nucleo';
+import { type ContenidoDiagrama, nombreClase, rutaCampo, tr } from '@esquemia/nucleo';
 import { useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { palabras, type Seleccion, useEditor } from './contexto.ts';
@@ -28,6 +28,9 @@ function buscar(c: ContenidoDiagrama, texto: string, tabla: string): Resultado[]
     ...(c.areas ?? [])
       .filter((a) => coincide(a.nombre))
       .map((a) => nodo(a.id, a.nombre, tr('Área'))),
+    ...(c.objetos ?? [])
+      .filter((o) => coincide(o.nombre))
+      .map((o) => nodo(o.id, o.nombre, nombreClase(o.clase))),
   ];
   if (buscado) {
     for (const t of c.tablas) {

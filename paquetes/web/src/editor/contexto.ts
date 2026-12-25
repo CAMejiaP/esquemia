@@ -5,7 +5,7 @@ import type { Cambio } from './documento.ts';
 import type { Gente } from './gente.ts';
 
 export interface Seleccion {
-  /** Tablas, áreas y notas. */
+  /** Tablas, áreas, notas y vistas. */
   nodos: string[];
   relacion: string | null;
   /** Campo de la tabla seleccionada cuyos atributos están desplegados. */
@@ -15,6 +15,8 @@ export interface Seleccion {
 export const NADA: Seleccion = { nodos: [], relacion: null };
 
 export interface Editor {
+  /** El id del diagrama. */
+  id: number;
   motor: Motor;
   /** El lienzo se recorre, pero tampoco se elige nada. */
   vistaPrevia?: boolean;
@@ -35,6 +37,8 @@ export interface Editor {
   ir: (seleccion: Seleccion) => void;
   /** Selecciona algo para escribir en ello: abre el panel si es una tabla. */
   editar: (id: string) => void;
+  /** Muestra lo que hace una vista, una función, un procedimiento o un trigger. */
+  abrirObjeto: (id: string, linea?: number) => void;
   /** Si el panel de la izquierda está a la vista. */
   conPanel: boolean;
   /** Rodea lo elegido, o queda en un sitio libre. */

@@ -9,8 +9,9 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 ![Esquemia editor with the diagram of a store](docs/editor-en.png)
 
 - **Everything is drawn:** create tables or collections and drag from one field to another to connect them. The foreign key, its type and its index are created for you. In MongoDB you choose between storing a reference and embedding one document in another.
-- **Start from what you already have:** paste or open the SQL script of any of the engines and Esquemia draws its tables and relationships. It reads what mysqldump, phpMyAdmin, MySQL Workbench, pg_dump, SQL Server Management Studio, SQL Developer and SQLite's `.dump` write, and tells you what is not imported.
+- **Start from what you already have:** paste or open the SQL script of any of the engines and Esquemia draws its tables, relationships, views and routines. It reads what mysqldump, phpMyAdmin, MySQL Workbench, pg_dump, SQL Server Management Studio, SQL Developer and SQLite's `.dump` write, and tells you what is not imported.
 - **Change a real database without touching it:** Esquemia connects to read its structure, draws the diagram and, once you edit it, gives you the script with the changes (`ALTER TABLE`) for you to review and run. In SQLite you just open the file.
+- **Views, functions, procedures and triggers:** build a view by choosing tables and fields, or write the code with help. Esquemia tells you what each one uses and what would break when you change a table. Try them on a throwaway database with made-up rows: you see what they return, what they changed, or the line that failed.
 - **Complete for each engine:** keys, UNSIGNED, auto-increment, default values, CHECK and indexes in MySQL; arrays, `jsonb`, enums, schemas, and GIN, GiST and partial indexes in PostgreSQL; the types and rules of MariaDB, SQL Server, Oracle and SQLite; nested fields, arrays, validation and indexes in MongoDB.
 - **Tested scripts:** with every change to Esquemia, the ones that create the database and the ones that modify it run on real databases, from MySQL 5.7 to 9.7, MariaDB 10.6 to 12.3, PostgreSQL 14 to 19, SQL Server 2017 to 2025, Oracle 18c to 26ai, SQLite, and MongoDB 7.0 to 9.0. You do not choose a version: the script uses what all of them understand, and tells you if something needs a newer one.
 - **Warns you before it fails:** the problem list takes you to whatever would make the script fail.
@@ -40,6 +41,10 @@ Read [CONTRIBUTING.en.md](CONTRIBUTING.en.md) to set up the project and send cha
 ## Support
 
 Esquemia is free. If it is useful to you, you can [donate on Ko-fi](https://ko-fi.com/esquemia).
+
+## Trademarks
+
+The engine logos only say which database is meant. MySQL and Oracle are trademarks of Oracle Corporation; MongoDB® is a registered trademark of MongoDB, Inc.; PostgreSQL and its elephant, of the PostgreSQL Community Association of Canada; MariaDB, of MariaDB; SQLite, of Hipp, Wyrick & Company; and Microsoft SQL Server, of Microsoft. None of them endorses or sponsors Esquemia, and Esquemia's license does not cover their logos. The files come from [Devicon](https://devicon.dev) (MIT) and `@leafygreen-ui/logo` (Apache-2.0); the SQL Server icon is our own.
 
 ## License
 

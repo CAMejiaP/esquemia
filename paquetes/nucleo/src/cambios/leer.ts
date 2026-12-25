@@ -24,16 +24,27 @@ export function fotoDe(
   const foto: FotoBase = {
     contenido,
     reales,
-    avisos: lectura.sinCondiciones
-      ? [
-          ...avisos,
-          {
-            mensaje: tr(
-              'Esta versión de MySQL acepta las condiciones (CHECK), pero no las guarda: no se comparan.',
-            ),
-          },
-        ]
-      : avisos,
+    avisos: [
+      ...avisos,
+      ...(lectura.sinCondiciones
+        ? [
+            {
+              mensaje: tr(
+                'Esta versión de MySQL acepta las condiciones (CHECK), pero no las guarda: no se comparan.',
+              ),
+            },
+          ]
+        : []),
+      ...(lectura.sinRutinas
+        ? [
+            {
+              mensaje: tr(
+                'Con esta cuenta no se sabe si la base tiene funciones, procedimientos o triggers. Si los tiene, importa un script de la base para traerlos.',
+              ),
+            },
+          ]
+        : []),
+    ],
     origen,
     base: lectura.base,
     esquema: lectura.esquema,
@@ -53,7 +64,11 @@ function leerSqlite(piezas: PiezaSqlite[]) {
     .sort((a, b) => ORDEN.indexOf(a.type) - ORDEN.indexOf(b.type));
   const script = propias.map((p) => `${p.sql};`).join('\n');
   const { contenido, reales, avisos } = importarSql('sqlite', script, diagramaVacio('sqlite'));
-  const nombres = new Set(Object.values(reales.nombres).map((x) => x.toLowerCase()));
+  const nombres = new Set(
+    [...Object.values(reales.nombres), ...(contenido.objetos ?? []).map((o) => o.nombre)].map((x) =>
+      x.toLowerCase(),
+    ),
+  );
   const tablas = new Map(contenido.tablas.map((t) => [t.nombre.toLowerCase(), t.id]));
   for (const { type, name, tbl_name, sql } of propias) {
     const id = tablas.get(tbl_name.toLowerCase());

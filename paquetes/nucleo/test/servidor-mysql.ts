@@ -1,13 +1,19 @@
 import { createConnection } from 'mysql2/promise';
 import { type ContenidoDiagrama, generarMysql } from '../src/index.ts';
 
+/** El script partido como lo hace el cliente de MySQL: DELIMITER es una orden suya, no del servidor. */
+export const trozosMysql = (script: string): string[] =>
+  script
+    .split(/^DELIMITER (?!;)(\S+)\n([\s\S]*?)\1\nDELIMITER ;$/m)
+    .filter((x, i) => i % 3 !== 1 && x.trim());
+
 /** Crea las tablas en una base nueva, que borra al terminar. Devuelve cuántas quedaron. */
 export async function ejecutar(direccion: string, c: ContenidoDiagrama): Promise<number> {
   const conexion = await createConnection({ uri: direccion, multipleStatements: true });
   const base = `esquemia_${crypto.randomUUID().replaceAll('-', '')}`;
   try {
     await conexion.query(`CREATE DATABASE ${base}; USE ${base}`);
-    await conexion.query(generarMysql(c));
+    for (const trozo of trozosMysql(generarMysql(c))) await conexion.query(trozo);
     const [filas] = await conexion.query('SHOW FULL TABLES');
     return (filas as unknown[]).length;
   } finally {
@@ -25,7 +31,7 @@ export async function consultar(direccion: string, c: ContenidoDiagrama, consult
   const base = `esquemia_${crypto.randomUUID().replaceAll('-', '')}`;
   try {
     await conexion.query(`CREATE DATABASE ${base}; USE ${base}`);
-    await conexion.query(generarMysql(c));
+    for (const trozo of trozosMysql(generarMysql(c))) await conexion.query(trozo);
     const [filas] = await conexion.query(consulta);
     return filas as Record<string, unknown>[];
   } finally {

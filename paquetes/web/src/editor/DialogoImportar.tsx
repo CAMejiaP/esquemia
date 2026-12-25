@@ -1,5 +1,6 @@
 import {
   diagramaVacio,
+  esVacio,
   type FotoBase,
   fotoDe,
   importarSql,
@@ -9,6 +10,7 @@ import {
 import { FileUp, X } from 'lucide-react';
 import { type DragEvent, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
+import { contarClases, enLienzo } from './clases.ts';
 import { useEditor } from './contexto.ts';
 import { colocarNuevas } from './ordenar.ts';
 
@@ -50,9 +52,13 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
         : null,
     [diferido, motor, contenido, reemplazar],
   );
-  const hayAlgo = !!(leido?.nuevas.length || leido?.cambiadas || leido?.relaciones);
-  const conContenido =
-    !!contenido.tablas.length || !!contenido.areas?.length || !!contenido.notas?.length;
+  const hayAlgo = !!(
+    leido?.nuevas.length ||
+    leido?.cambiadas ||
+    leido?.relaciones ||
+    leido?.objetos.length
+  );
+  const conContenido = !esVacio(contenido);
 
   const abrir = async (elegido: File | undefined) => {
     if (!elegido) return;
@@ -82,7 +88,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
 
   const importar = async () => {
     if (!leido || !hayAlgo) return;
-    const nuevo = colocarNuevas(leido.contenido, leido.nuevas);
+    const nuevo = colocarNuevas(leido.contenido, [...leido.nuevas, ...leido.objetos]);
     if (esLaReal) {
       try {
         await guardarFoto(
@@ -94,7 +100,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
       }
     }
     aplicar(() => nuevo);
-    alImportar(leido.nuevas);
+    alImportar(enLienzo(nuevo, [...leido.nuevas, ...leido.objetos]));
     cerrar();
   };
 
@@ -102,6 +108,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
     leido.nuevas.length && contar(leido.nuevas.length, tr('tabla nueva'), tr('tablas nuevas')),
     leido.cambiadas && contar(leido.cambiadas, tr('tabla cambiada'), tr('tablas cambiadas')),
     leido.relaciones && contar(leido.relaciones, tr('relación'), tr('relaciones')),
+    ...contarClases((leido.contenido.objetos ?? []).filter((o) => leido.objetos.includes(o.id))),
   ];
 
   return (
@@ -191,7 +198,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
             ) : leido.avisos.length ? (
               tr('No hay nada que dibujar.')
             ) : (
-              tr('No encontré ningún CREATE TABLE en este script.')
+              tr('No encontré nada que dibujar en este script.')
             ))}
         </p>
         {!!leido?.avisos.length && (

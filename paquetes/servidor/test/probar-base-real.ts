@@ -41,8 +41,14 @@ export function direccionesDe(variable: string): string[] {
 }
 
 /** Lo que cambia, en pocas letras: así se entiende por qué falla una prueba. */
-export function resumir({ motor, nuevas, borradas, cambiadas }: Comparacion): string[] {
+export function resumir({ motor, nuevas, borradas, cambiadas, objetos }: Comparacion): string[] {
   return [
+    ...objetos.nuevos.map((o) => `+ ${o.clase} ${o.nombre}`),
+    ...objetos.sobran.map((o) => `- ${o.clase} ${o.nombre}`),
+    ...objetos.ilegibles.map((o) => `? ${o.clase} ${o.nombre}`),
+    ...objetos.cambian.map(
+      ({ antes, despues }) => `${antes.clase} ${antes.nombre}:\n${antes.sql}\n=>\n${despues.sql}`,
+    ),
     ...nuevas.map((t) => `+ ${t.nombre}`),
     ...borradas.map((t) => `- ${t.nombre}`),
     ...cambiadas.flatMap((t) => [
@@ -99,12 +105,8 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
       const e = crearEntorno();
       try {
         const ana = await e.registrar('Ana', 'ana@x.com');
-        const servidores = [hostname === 'localhost' ? '127.0.0.0/8' : hostname];
-        await ana('PUT', '/api/administracion/conexiones', { activas: true, servidores });
-        const proyecto = await ana('POST', '/api/proyectos', { nombre: 'P', descripcion: '' });
-        const { id } = (
-          await ana('POST', `/api/proyectos/${proyecto.datos.id}/diagramas`, { nombre: 'D', motor })
-        ).datos;
+        const proyecto = (await ana('POST', '/api/proyectos', { nombre: 'P', descripcion: '' }))
+          .datos.id;
         const datos = {
           nombre: 'Prueba',
           motor,
@@ -120,9 +122,10 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
           contrasena: suya,
         };
         const leer = async (cambios: object) => {
-          const conexion = (await ana('POST', '/api/conexiones', { ...datos, ...cambios })).datos
-            .id;
-          return ana('POST', `/api/diagramas/${id}/leer-base`, { conexion, contrasena: null });
+          const { id } = (
+            await ana('POST', `/api/proyectos/${proyecto}/conexiones`, { ...datos, ...cambios })
+          ).datos;
+          return ana('POST', `/api/conexiones/${id}/leer`, { contrasena: null });
         };
         const bien = await leer({});
         expect(bien.estado, JSON.stringify(bien.datos)).toBe(200);
@@ -188,7 +191,24 @@ export function probarCuenta(motor: MotorConConexion, direcciones: string[], c: 
             cifrado: motor === 'mysql' ? ('sin verificar' as const) : ('no' as const),
           };
           try {
-            expect(await base.leer(datos)).toEqual(completa);
+            const suyas = await base.leer(datos);
+            const deMysql = /^(mysql|mariadb)$/.test(motor);
+            if (c.objetos?.length && deMysql) {
+              // Sin permiso para ver cómo están hechos, de los objetos queda el nombre y se avisa.
+              const [toda, parcial] = [completa, suyas].map((x) =>
+                fotoDe(motor, x, '', diagramaVacio(motor)),
+              );
+              const nombres = (f: typeof toda) => f?.contenido.tablas.map((t) => t.nombre);
+              expect(nombres(parcial)).toEqual(nombres(toda));
+              const avisos = parcial?.avisos.map((x) => x.mensaje).join('\n');
+              const leidos = parcial?.contenido.objetos?.map((o) => o.nombre) ?? [];
+              for (const o of c.objetos.filter((x) => !leidos.includes(x.nombre))) {
+                // De las vistas dice cuántas son; de lo demás, que no se sabe.
+                expect(avisos).toMatch(
+                  o.clase === 'vista' ? /\d+ vistas?/ : /no se sabe si la base tiene funciones/,
+                );
+              }
+            } else expect(suyas).toEqual({ ...completa, ...(deMysql && { sinRutinas: true }) });
             const [tabla] = diagrama.tablas;
             if (motor !== 'mongodb' && tabla) {
               const sql = `SELECT * FROM ${NOMBRAR[motor](tabla.nombre)}`;

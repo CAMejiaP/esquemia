@@ -155,6 +155,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
   }
 
   const partes = [
+    ...plan.objetos.quitar,
     ...porTabla(plan.foraneasQuitar).map(([t, suyas]) =>
       enUna(
         t,
@@ -185,7 +186,10 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     );
   }
 
+  partes.push(...plan.objetos.poner);
+
   const borrar = [
+    ...plan.objetos.borrar,
     ...plan.tablas.flatMap(({ cambio: c }) =>
       c.quitados.length
         ? [

@@ -176,6 +176,76 @@ export const INTERCALACION_INICIAL = INTERCALACIONES.mysql[0];
 export const intercalacionesDe = (motor?: Motor): readonly [Intercalacion, ...Intercalacion[]] =>
   motor === 'mariadb' ? INTERCALACIONES.mariadb : INTERCALACIONES.mysql;
 
+export const CLASES_OBJETO = ['vista', 'funcion', 'procedimiento', 'trigger'] as const;
+export type ClaseObjeto = (typeof CLASES_OBJETO)[number];
+
+export const RESUMENES = ['contar', 'sumar', 'promedio', 'minimo', 'maximo'] as const;
+export type Resumen = (typeof RESUMENES)[number];
+
+/** Una vista hecha con el ratón: su consulta se escribe sola y sigue a las tablas si cambian. */
+const armado = z.object({
+  /** De la que sale cada fila. */
+  tabla: id,
+  /** Las demás tablas, cada una por una relación con otra que ya está. */
+  uniones: z
+    .array(
+      z.object({
+        /** El de la relación. */
+        id,
+        /** Conserva las filas que no tienen pareja en la tabla que se suma. */
+        todas: z.boolean(),
+      }),
+    )
+    .max(50),
+  campos: z
+    .array(
+      z.object({
+        id,
+        campo: id,
+        /** Cómo se llama en la vista. Vacío si conserva su nombre. */
+        alias: nombre,
+        resumen: z.enum(RESUMENES).nullable(),
+      }),
+    )
+    .max(1000),
+  donde: z.string().max(2000),
+});
+
+/** Cómo se prueba un objeto en una base de usar y tirar. */
+const prueba = z.object({
+  /** Las filas de ejemplo que la persona cambió. Las demás tablas llevan las que inventa Esquemia. */
+  datos: z
+    .array(
+      z.object({
+        tabla: id,
+        /** Por el id de cada campo. Lo que falta lo pone la base, y `null` es NULL. */
+        filas: z.array(z.record(id, z.string().max(10_000).nullable())).max(50),
+        /** MongoDB: los documentos, escritos como en mongosh. */
+        documentos: z.string().max(100_000).optional(),
+      }),
+    )
+    .max(100),
+  /** Lo que se ejecuta para probarlo. */
+  llamada: z.string().max(20_000),
+});
+
+/** Lo que la base sabe hacer además de guardar: vistas, funciones, procedimientos y triggers. */
+const objeto = z.object({
+  id,
+  clase: z.enum(CLASES_OBJETO),
+  /** En los motores SQL también está en `sql`, y se cambian a la vez. */
+  nombre,
+  /** La sentencia que lo crea. En MongoDB, los pasos de la vista. Vacía si está armada. */
+  sql: z.string().max(200_000),
+  /** MongoDB: la colección de la que lee la vista. */
+  coleccion: id.nullable().optional(),
+  armado: armado.optional(),
+  prueba: prueba.optional(),
+  /** Dónde se dibuja. Solo las vistas están en el lienzo. */
+  x: z.number(),
+  y: z.number(),
+});
+
 /** Opciones de la base que no se dibujan. */
 const base = z.object({
   /** Empieza el script con CREATE DATABASE, o con CREATE SCHEMA en PostgreSQL. */
@@ -193,13 +263,14 @@ export const formaDiagrama = z.object({
   base: base.optional(),
   areas: z.array(area).max(500).optional(),
   notas: z.array(nota).max(1000).optional(),
+  objetos: z.array(objeto).max(1000).optional(),
 });
 
 export const contenidoDiagrama = formaDiagrama.refine(
-  ({ tablas, relaciones, areas = [], notas = [] }) => {
+  ({ tablas, relaciones, areas = [], notas = [], objetos = [] }) => {
     const ids = [
       ...tablas.flatMap((t) => [t.id, ...t.campos.map((c) => c.id)]),
-      ...[...areas, ...notas].map((x) => x.id),
+      ...[...areas, ...notas, ...objetos].map((x) => x.id),
     ];
     if (new Set(ids).size !== ids.length) return false;
     // Un campo anidado va después del objeto que lo contiene: así tampoco puede haber ciclos.
@@ -236,6 +307,9 @@ export type Restriccion = z.infer<typeof restriccion>;
 export type Area = z.infer<typeof area>;
 export type Nota = z.infer<typeof nota>;
 export type Relacion = z.infer<typeof relacion>;
+export type Objeto = z.infer<typeof objeto>;
+export type Armado = z.infer<typeof armado>;
+export type Prueba = z.infer<typeof prueba>;
 
 export const diagramaVacio = (motor?: Motor): ContenidoDiagrama => ({
   ...(MOTORES_GUARDADOS.some((m) => m === motor) && {

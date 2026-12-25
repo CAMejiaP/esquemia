@@ -1,4 +1,5 @@
-import type { Tabla } from './diagrama.ts';
+import type { ContenidoDiagrama, Objeto, Tabla } from './diagrama.ts';
+import { columnasDe, vistasDe } from './vistas.ts';
 
 /** Medidas de una tabla dibujada. El editor, el orden automático y la imagen usan las mismas. */
 export const ANCHO_TABLA = 240;
@@ -18,6 +19,28 @@ export const cajaTabla = (t: Tabla): Caja => ({
   ancho: ANCHO_TABLA,
   alto: ALTO_TITULO + t.campos.length * ALTO_CAMPO,
 });
+
+/** Una vista muestra sus columnas o, si está escrita a mano, una línea que lo dice. */
+export const cajaVista = (c: ContenidoDiagrama, o: Objeto): Caja => ({
+  x: o.x,
+  y: o.y,
+  ancho: ANCHO_TABLA,
+  alto: ALTO_TITULO + Math.max(o.armado ? columnasDe(c, o.armado).length : 1, 1) * ALTO_CAMPO,
+});
+
+/** Todo lo que se dibuja encima de las áreas. */
+export const cajasDe = (c: ContenidoDiagrama): (Caja & { id: string })[] => [
+  ...c.tablas.map((t) => ({ id: t.id, ...cajaTabla(t) })),
+  ...(c.notas ?? []),
+  ...vistasDe(c).map((o) => ({ id: o.id, ...cajaVista(c, o) })),
+];
+
+export const cajaDe = (c: ContenidoDiagrama, id: string): Caja | undefined =>
+  c.areas?.find((a) => a.id === id) ?? cajasDe(c).find((x) => x.id === id);
+
+/** Un diagrama en el que todavía no hay nada. */
+export const esVacio = (c: ContenidoDiagrama) =>
+  ![c.tablas, c.areas, c.notas, c.objetos].some((x) => x?.length);
 
 export const seTocan = (a: Caja, b: Caja) =>
   a.x < b.x + b.ancho && b.x < a.x + a.ancho && a.y < b.y + b.alto && b.y < a.y + a.alto;

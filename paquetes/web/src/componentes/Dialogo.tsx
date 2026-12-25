@@ -1,6 +1,6 @@
 import { tr } from '@esquemia/nucleo';
 import { X } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 
 interface Props {
   titulo: string;
@@ -13,7 +13,8 @@ interface Props {
 export function Dialogo({ titulo, cerrar, ancho, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Se abre antes de que corran los efectos de lo que lleva dentro, que pueden pedir el foco.
+  useLayoutEffect(() => {
     const dialogo = ref.current;
     dialogo?.showModal();
     return () => dialogo?.close();

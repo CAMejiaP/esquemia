@@ -87,6 +87,8 @@ export interface ResumenProyecto {
   miembros: number;
   /** Del último que cambió al más antiguo. */
   diagramas: Pick<ResumenDiagrama, 'id' | 'nombre' | 'motor'>[];
+  /** Sus conexiones, sin decir a qué servidor van. */
+  bases: { nombre: string; motor: Motor }[];
 }
 
 export interface Proyecto extends Omit<ResumenProyecto, 'diagramas'> {

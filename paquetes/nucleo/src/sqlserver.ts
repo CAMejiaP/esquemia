@@ -3,6 +3,7 @@ import { type Campo, type ContenidoDiagrama, opcionesBase, type Tabla } from './
 import { enUnRenglon, foraneaSql, indicesSql, listaDe, nombreGenerado } from './generar-comun.ts';
 import { tr } from './idioma.ts';
 import type { Defecto } from './mysql.ts';
+import { objetosSql } from './objetos.ts';
 import { campoPostgres } from './tipos-postgres.ts';
 import { largoLista, TIPOS_SQLSERVER } from './tipos-sqlserver.ts';
 
@@ -256,10 +257,14 @@ export function generarSqlserver(contenido: ContenidoDiagrama): string {
     const nombre = nombreSqlserver(base.nombre);
     lotes.push(`CREATE DATABASE ${nombre};`, `USE ${nombre};`);
   }
-  if (!tablas.length) return lotes.map((x) => `${x}\nGO\n`).join('\n');
+  const objetos = objetosSql('sqlserver', contenido);
+  if (!tablas.length && !objetos.length) return lotes.map((x) => `${x}\nGO\n`).join('\n');
 
   // Las tablas, las restricciones y los disparadores comparten los nombres.
-  const usados = tablas.flatMap((t) => [t.nombre, ...t.restricciones.map((r) => r.nombre)]);
+  const usados = [
+    ...tablas.flatMap((t) => [t.nombre, ...t.restricciones.map((r) => r.nombre)]),
+    ...(contenido.objetos ?? []).map((o) => o.nombre),
+  ];
   const foraneas = contenido.relaciones.flatMap((r) => {
     const f = foraneaSql(contenido, r, nombreSqlserver);
     if (!f) return [];
@@ -295,8 +300,9 @@ export function generarSqlserver(contenido: ContenidoDiagrama): string {
     'SET QUOTED_IDENTIFIER ON;',
     // También se deshace la creación de tablas: o se crea todo, o nada.
     `SET XACT_ABORT ON;\nBEGIN TRANSACTION;\n\n${partes.join('\n\n')}\n\nCOMMIT;`,
-    // Cada disparador tiene que ir solo en su lote.
+    // Cada disparador, vista o rutina tiene que ir solo en su lote.
     ...tablas.flatMap((t) => disparadoresSqlserver(t, usados)),
+    ...objetos,
   );
   return lotes.map((x) => `${x}\nGO\n`).join('\n');
 }

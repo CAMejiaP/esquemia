@@ -17,6 +17,7 @@ import {
   seTocan,
 } from '../src/index.ts';
 import { taller } from './casos-comunes.ts';
+import { conEsqueletos } from './casos-objetos.ts';
 import { actualizar, DATOS, INVALIDOS, texto, VALIDOS } from './casos-oracle.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
 import { sentenciasOracle, servidorOracle } from './servidor-oracle.ts';
@@ -325,7 +326,7 @@ CREATE VIEW v AS SELECT 1 AS uno FROM dual;`,
     'EMP: su numeración empieza en 1, y no en 100.',
     'EMP: sus campos quedan sin COLLATE USING_NLS_COMP.',
     'EMP: sus índices con DESC quedan en el orden normal.',
-    'El diagrama solo guarda tablas. No se importa: 1 secuencia, 1 disparador, 1 paquete, 1 vista.',
+    'Lo que el diagrama no guarda, no se importa: 1 secuencia, 1 paquete.',
   ]);
 });
 
@@ -348,6 +349,22 @@ const direcciones = (process.env.ORACLE_URLS ?? '').split(',').filter(Boolean);
 
 describe.skipIf(!direcciones.length).each(direcciones)('en %s', (direccion) => {
   const ejecutar = servidorOracle(direccion);
+  test('crea y usa vistas, funciones, procedimientos y disparadores', async () => {
+    const script = `${generarOracle(conEsqueletos('oracle'))}
+INSERT INTO cliente (saldo) VALUES (1);
+INSERT INTO cliente (saldo) VALUES (2);
+INSERT INTO pedido (cliente_id, "total final") VALUES (1, 5);
+INSERT INTO pedido (cliente_id, "total final") VALUES (1, 7);
+BEGIN
+  "mi procedimiento"(1, 2);
+END;
+/`;
+    expect(await ejecutar(script, 'SELECT * FROM resumen_cliente ORDER BY 1')).toMatchObject([
+      { CANTIDAD_TOTAL: 2, TOTAL_TOTAL: 12, MAXIMO_TOTAL: 7 },
+      { CANTIDAD_TOTAL: 0, TOTAL_TOTAL: null, MAXIMO_TOTAL: null },
+    ]);
+  }, 60_000);
+
   const contar = 'SELECT COUNT(*) AS n FROM user_tables';
 
   test.each([...Object.entries(VALIDOS), ...plantillas])(

@@ -10,7 +10,9 @@ export function sentenciasOracle(script: string): string[] {
   let actual: string[] = [];
   for (const linea of script.split('\n')) {
     if (!actual.length && (!linea.trim() || /^(SET |--)/.test(linea))) continue;
-    const plsql = /^(CREATE OR REPLACE TRIGGER|BEGIN)/.test(actual[0] ?? linea);
+    const plsql = /^(CREATE (OR REPLACE )?(TRIGGER|FUNCTION|PROCEDURE)|BEGIN)/.test(
+      actual[0] ?? linea,
+    );
     const barra = /^\s*\/\s*$/.test(linea);
     if (!barra) actual.push(linea);
     if (!barra && (plsql || !/;\s*$/.test(linea))) continue;
@@ -25,6 +27,10 @@ export function sentenciasOracle(script: string): string[] {
 const LIMPIAR = `BEGIN
   FOR t IN (SELECT table_name AS n FROM user_tables) LOOP
     EXECUTE IMMEDIATE 'DROP TABLE "' || t.n || '" CASCADE CONSTRAINTS PURGE';
+  END LOOP;
+  FOR o IN (SELECT object_type AS t, object_name AS n FROM user_objects
+    WHERE object_type IN ('VIEW', 'FUNCTION', 'PROCEDURE')) LOOP
+    EXECUTE IMMEDIATE 'DROP ' || o.t || ' "' || o.n || '"';
   END LOOP;
 END;`;
 

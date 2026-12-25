@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Frase, mensaje } from './idioma.ts';
+import type { Motor } from './motor.ts';
 
 const texto = (falta: Frase, maximo: number) =>
   z
@@ -68,7 +69,14 @@ export const ajustes = z.object({
   registroAbierto: z.boolean(),
   verificarCorreo: z.boolean(),
 });
-export const rol = z.object({ esAdministrador: z.boolean() });
+/** Lo que puede hacer una cuenta en toda la instalación, de menos a más. */
+export const NIVELES = ['usuario', 'conecta', 'administra'] as const;
+export type Nivel = (typeof NIVELES)[number];
+export const cambioNivel = z.object({
+  nivel: z.enum(NIVELES),
+  /** Al dejar de conectar bases, borra también las conexiones que creó. */
+  borrarConexiones: z.boolean().default(false),
+});
 
 export type Ajustes = z.infer<typeof ajustes>;
 
@@ -77,6 +85,8 @@ export interface Usuario {
   nombre: string;
   correo: string;
   esAdministrador: boolean;
+  /** Puede crear conexiones a bases reales. Quien administra siempre puede. */
+  conectaBases: boolean;
   /** Falso si solo entra con la contraseña de su organización. */
   conContrasena: boolean;
   /** Verdadero si puede entrar con el usuario de su organización. */
@@ -89,6 +99,8 @@ export interface EstadoSesion {
   hayCuentas: boolean;
   hayServidorCorreo: boolean;
   hayDirectorio: boolean;
+  /** En cuáles se pueden probar los objetos, además de los que corren en el navegador. */
+  motoresDePrueba: Motor[];
 }
 
 export interface CuentaAdministrada extends Usuario {
@@ -97,6 +109,9 @@ export interface CuentaAdministrada extends Usuario {
   proyectos: number;
   /** El rol viene del directorio, así que no se cambia en Esquemia. */
   administraPorGrupo: boolean;
+  conectaPorGrupo: boolean;
+  /** Las conexiones que creó. */
+  conexiones: number;
 }
 
 export interface EstadoAdministracion {

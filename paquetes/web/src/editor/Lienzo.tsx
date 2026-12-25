@@ -1,17 +1,20 @@
 import {
   buscarTabla,
   type Caja,
-  cajaTabla,
+  cajasDe,
   clavesForaneas,
+  columnasDe,
   conectarCampos,
   contiene,
   esObligatoria,
   esUnica,
+  esVacio,
   ladosRelacion,
   moverNodos,
   tablasPuente,
   tipoRelacion,
   tr,
+  vistasDe,
 } from '@esquemia/nucleo';
 import {
   Background,
@@ -31,15 +34,16 @@ import { NodoArea, type NodoAreaTipo, NodoNota, type NodoNotaTipo } from './Ador
 import { AristaRelacion, type AristaTipo } from './AristaRelacion.tsx';
 import { NADA, palabras, useEditor } from './contexto.ts';
 import { CONECTOR_TABLA, NodoTabla, type NodoTablaTipo } from './NodoTabla.tsx';
+import { NodoVista, type NodoVistaTipo } from './NodoVista.tsx';
 
 type Punto = { x: number; y: number };
 
-type NodoLienzo = NodoTablaTipo | NodoAreaTipo | NodoNotaTipo;
+type NodoLienzo = NodoTablaTipo | NodoAreaTipo | NodoNotaTipo | NodoVistaTipo;
 
 /** Con menos tablas, el mapa solo estorba. */
 const TABLAS_CON_MAPA = 8;
 
-const NODOS = { tabla: NodoTabla, area: NodoArea, nota: NodoNota };
+const NODOS = { tabla: NodoTabla, area: NodoArea, nota: NodoNota, vista: NodoVista };
 const ARISTAS = { relacion: AristaRelacion };
 const etiquetas = () => {
   const ayuda = tr(
@@ -87,7 +91,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
   const [conectando, setConectando] = useState(false);
   const [medidas, setMedidas] = useState<Record<string, { width: number; height: number }>>({});
 
-  const [ajustarAlAbrir] = useState(contenido.tablas.length > 0);
+  const [ajustarAlAbrir] = useState(!esVacio(contenido));
 
   const foraneas = useMemo(() => clavesForaneas(contenido), [contenido]);
 
@@ -110,6 +114,13 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       ariaLabel: `${palabras(motor).Una} ${tabla.nombre}`,
     }),
   );
+  const columnas = useMemo(
+    () =>
+      new Map(
+        vistasDe(contenido).map((o) => [o.id, o.armado ? columnasDe(contenido, o.armado) : null]),
+      ),
+    [contenido],
+  );
   const nodos: NodoLienzo[] = [
     ...(contenido.areas ?? []).map(
       (area): NodoAreaTipo => ({
@@ -129,6 +140,14 @@ export function Lienzo({ children }: { children?: ReactNode }) {
         type: 'nota',
         data: { nota },
         ariaLabel: tr('Nota'),
+      }),
+    ),
+    ...vistasDe(contenido).map(
+      (vista): NodoVistaTipo => ({
+        ...comun(vista),
+        type: 'vista',
+        data: { nombre: vista.nombre, columnas: columnas.get(vista.id) ?? null },
+        ariaLabel: tr('Vista {nombre}', { nombre: vista.nombre }),
       }),
     ),
   ];
@@ -166,10 +185,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
   /** Un área se lleva lo que tiene encima, salvo lo que ya se mueve por su cuenta. */
   const conContenido = (posiciones: Record<string, Punto>) => {
     const todas = { ...posiciones };
-    const elementos = [
-      ...contenido.tablas.map((t) => ({ id: t.id, ...cajaTabla(t) })),
-      ...(contenido.notas ?? []),
-    ];
+    const elementos = cajasDe(contenido);
     for (const area of contenido.areas ?? []) {
       const punto = posiciones[area.id];
       if (!punto) continue;
@@ -214,10 +230,12 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     if (Object.keys(movidas).length) {
       setArrastre({});
       aplicar((c) => {
-        const cambia = [...c.tablas, ...(c.areas ?? []), ...(c.notas ?? [])].some((x) => {
-          const p = movidas[x.id];
-          return p && (p.x !== x.x || p.y !== x.y);
-        });
+        const cambia = [...c.tablas, ...(c.areas ?? []), ...(c.notas ?? []), ...vistasDe(c)].some(
+          (x) => {
+            const p = movidas[x.id];
+            return p && (p.x !== x.x || p.y !== x.y);
+          },
+        );
         return cambia ? moverNodos(c, movidas) : c;
       });
     }

@@ -5,11 +5,13 @@ import {
   emparejar,
   type FotoBase,
   type Frase,
+  nombreClase,
   tr,
   traer,
   traerTodo,
 } from '@esquemia/nucleo';
 import { useMemo, useState } from 'react';
+import { contarClases, enLienzo } from './clases.ts';
 import { palabras, useEditor } from './contexto.ts';
 import { colocarNuevas } from './ordenar.ts';
 
@@ -39,6 +41,7 @@ const CLASES: Record<Diferencia['clase'], Frase> = {
   indice: 'índice',
   condicion: 'condición',
   relacion: 'relación',
+  objeto: 'vista',
 };
 
 interface Props {
@@ -63,8 +66,9 @@ export function Comparar({ leida, anterior, guardar, terminar }: Props) {
   const [fallo, setFallo] = useState('');
   const marcada = (d: Diferencia) => marcas[d.id] ?? d.sugerida;
   const elegidas = lista.filter(marcada);
-  const vacio = !contenido.tablas.length;
-  const [tablas, relaciones] = [foto.contenido.tablas.length, foto.contenido.relaciones.length];
+  const vacio = !contenido.tablas.length && !contenido.objetos?.length;
+  const { objetos = [], ...enBase } = foto.contenido;
+  const [tablas, relaciones] = [enBase.tablas.length, enBase.relaciones.length];
 
   const acabar = async (trae: boolean) => {
     setOcupado(true);
@@ -87,7 +91,8 @@ export function Comparar({ leida, anterior, guardar, terminar }: Props) {
               c,
               elegidas.map((d) => d.id),
             );
-      nuevas = traido(contenido).nuevas;
+      const final = traido(contenido);
+      nuevas = enLienzo(final.contenido, final.nuevas);
       aplicar((c) => {
         const { contenido, nuevas } = traido(c);
         return colocarNuevas(contenido, nuevas);
@@ -120,12 +125,13 @@ export function Comparar({ leida, anterior, guardar, terminar }: Props) {
     </p>
   );
   const palabra = palabras(motor);
+  const dibujable = vacio && tablas + objetos.length > 0;
 
   if (vacio || !lista.length) {
     return (
       <>
         <p role="status">
-          {!tablas
+          {!tablas && !objetos.length
             ? tr('La base {origen} no tiene {varias}.', {
                 origen: foto.origen,
                 varias: palabra.varias,
@@ -137,9 +143,10 @@ export function Comparar({ leida, anterior, guardar, terminar }: Props) {
                     `${tablas} ${tablas === 1 ? palabra.una : palabra.varias}`,
                     relaciones &&
                       `${relaciones} ${relaciones === 1 ? tr('relación') : tr('relaciones')}`,
+                    ...contarClases(objetos),
                   ]
                     .filter(Boolean)
-                    .join(tr(' y ')),
+                    .join(', '),
                 })
               : tr('La base {origen} es igual al diagrama.', { origen: foto.origen })}
         </p>
@@ -150,9 +157,9 @@ export function Comparar({ leida, anterior, guardar, terminar }: Props) {
             type="button"
             className="boton boton-principal"
             disabled={ocupado}
-            onClick={() => acabar(vacio && tablas > 0)}
+            onClick={() => acabar(dibujable)}
           >
-            {vacio && tablas > 0 ? tr('Dibujarla') : tr('Listo')}
+            {dibujable ? tr('Dibujarla') : tr('Listo')}
           </button>
         </div>
       </>
@@ -271,6 +278,9 @@ function Grupo({ titulo, ayuda, suyas, marcada, marcar, parejas, emparejar }: Pr
   );
 }
 
+/** El texto de una vista o de una función no cabe en una línea. */
+const esCorto = (c: Diferencia['cambios'][number]) => !/\n|.{120}/.test(c.base + c.diagrama);
+
 interface PropsFila {
   d: Diferencia;
   marcada: boolean;
@@ -286,7 +296,9 @@ function Fila({ d, marcada, marcar, parejas, emparejar }: PropsFila) {
       ? palabras(motor).una
       : d.clase === 'relacion'
         ? palabras(motor).union
-        : tr(CLASES[d.clase]);
+        : d.objeto
+          ? nombreClase(d.objeto).toLowerCase()
+          : tr(CLASES[d.clase]);
   return (
     <li className="diferencia">
       <label>
@@ -299,7 +311,7 @@ function Fila({ d, marcada, marcar, parejas, emparejar }: PropsFila) {
               {d.choca ? tr('Cambió en los dos lados') : tr('Cambió en la base')}
             </span>
           )}
-          {d.cambios.map((c) => (
+          {d.cambios.filter(esCorto).map((c) => (
             <span key={c.que} className="diferencia-cambio">
               {c.que}: <code>{c.base || '—'}</code> {tr('en la base')},{' '}
               <code>{c.diagrama || '—'}</code> {tr('en el diagrama')}
@@ -307,6 +319,17 @@ function Fila({ d, marcada, marcar, parejas, emparejar }: PropsFila) {
           ))}
         </span>
       </label>
+      {d.cambios
+        .filter((c) => !esCorto(c))
+        .map((c) => (
+          <details key={c.que} className="desplegable diferencia-textos">
+            <summary>{tr('Ver los dos textos')}</summary>
+            <small>{tr('En la base')}</small>
+            <pre>{c.base}</pre>
+            <small>{tr('En el diagrama')}</small>
+            <pre>{c.diagrama}</pre>
+          </details>
+        ))}
       {parejas.length > 0 && (
         <select
           aria-label={tr('Qué es {nombre}', { nombre: d.nombre })}

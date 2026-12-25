@@ -8,19 +8,25 @@ import {
   borrarNodos,
   borrarRelacion,
   buscarTabla,
-  type Caja,
   type ContenidoDiagrama,
+  cajaDe,
+  cajasDe,
   cajaTabla,
+  cajaVista,
   cambiarAdorno,
   cambiarTabla,
   crearArea,
   crearColeccion,
   crearId,
   crearNota,
+  crearObjeto,
   crearTabla,
   type Diagrama,
   envolver,
+  esVacio,
   type Frase,
+  type Objeto,
+  perdidos,
   relacionar,
   revisar,
   seImporta,
@@ -30,13 +36,13 @@ import {
 } from '@esquemia/nucleo';
 import { Panel, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import {
+  Braces,
   CircleAlert,
   CircleCheck,
   CloudCheck,
   CloudOff,
   CloudUpload,
   CodeXml,
-  Database,
   Eye,
   FileInput,
   History,
@@ -54,7 +60,10 @@ import {
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EN_DEMO } from '../api.ts';
+import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Marca } from '../componentes/Marca.tsx';
+import { marcaMotor } from '../componentes/marcaMotor.ts';
+import { olvidarLectura, verLectura } from '../conexiones/lectura.ts';
 import { BaseReal } from './BaseReal.tsx';
 import { Buscador } from './Buscador.tsx';
 import { Comienzo } from './Comienzo.tsx';
@@ -68,8 +77,10 @@ import {
 } from './contexto.ts';
 import { DialogoImagen } from './DialogoImagen.tsx';
 import { DialogoImportar } from './DialogoImportar.tsx';
+import { DialogoObjeto } from './DialogoObjeto.tsx';
 import { Estructura } from './Estructura.tsx';
 import { Historial } from './Historial.tsx';
+import { NuevoObjeto } from './NuevoObjeto.tsx';
 import { ordenar } from './ordenar.ts';
 import './editor.css';
 import { Lienzo } from './Lienzo.tsx';
@@ -112,12 +123,6 @@ const escribiendo = (evento: KeyboardEvent) =>
     'input:not([type="checkbox"], [type="radio"]), select, textarea',
   );
 
-function cajaDe(c: ContenidoDiagrama, id: string): Caja | undefined {
-  const tabla = buscarTabla(c, id);
-  if (tabla) return cajaTabla(tabla);
-  return c.areas?.find((a) => a.id === id) ?? c.notas?.find((n) => n.id === id);
-}
-
 function Contenido({ diagrama, recargar }: Props) {
   const { motor } = diagrama;
   const palabra = palabras(motor);
@@ -130,7 +135,24 @@ function Contenido({ diagrama, recargar }: Props) {
   });
   const { contenido } = documento;
   const { terminarFusion, deshacer, rehacer } = doc;
-  const aplicar = soloVer ? NO_APLICAR : doc.aplicar;
+  /** Avisa si lo que se quitó todavía lo usa una vista, una función, un procedimiento o un trigger. */
+  const aplicarYAvisar = useCallback<TipoEditor['aplicar']>(
+    (cambio, fusion) => {
+      const antes = doc.estado().contenido;
+      doc.aplicar(cambio, fusion);
+      const quitado = perdidos(motor, antes, doc.estado().contenido);
+      if (!quitado.length) return;
+      const objetos = new Set(quitado.flatMap((x) => x.objetos.map((o) => o.nombre)));
+      const mensaje = tr('{cual} todavía se usa en {objetos}. Corrígelo ahí o deshaz el cambio.', {
+        cual: quitado.map((x) => x.nombre).join(', '),
+        objetos: [...objetos].join(', '),
+      });
+      // Después de lo que el mismo clic selecciona, que quita el aviso anterior.
+      queueMicrotask(() => setAviso(mensaje));
+    },
+    [doc, motor],
+  );
+  const aplicar = soloVer ? NO_APLICAR : aplicarYAvisar;
   const [elegido, setElegido] = useState<Seleccion>(NADA);
   const [nueva, setNueva] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista | null>(null);
@@ -141,10 +163,17 @@ function Contenido({ diagrama, recargar }: Props) {
   const [conImagen, setConImagen] = useState(false);
   const [conHistorial, setConHistorial] = useState(false);
   const [importando, setImportando] = useState(false);
-  const [leyendo, setLeyendo] = useState(false);
+  const [recien] = useState(() => verLectura(diagrama.id));
+  const [leyendo, setLeyendo] = useState(!!recien);
+  useEffect(() => {
+    olvidarLectura(diagrama.id);
+  }, [diagrama.id]);
   const lectura = useFoto(diagrama.id);
   const [modo, setModo] = useState<ModoScript>('todo');
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
+  const [abierto, setAbierto] = useState<{ id: string; linea?: number } | null>(null);
+  const [creando, setCreando] = useState(false);
+  const objeto = contenido.objetos?.find((o) => o.id === abierto?.id);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
   const lienzo = useRef<HTMLDivElement>(null);
@@ -172,7 +201,15 @@ function Contenido({ diagrama, recargar }: Props) {
     setElegido(s);
   }, []);
 
+  const abrirObjeto = (id: string, linea?: number) => {
+    // Quien viene de una tabla o de un aviso vuelve a donde estaba.
+    if (linea) setAviso('');
+    else seleccionar({ nodos: [id], relacion: null });
+    setAbierto({ id, ...(linea && { linea }) });
+  };
+
   const editar = (id: string, tabla = !!buscarTabla(contenido, id)) => {
+    if (contenido.objetos?.some((o) => o.id === id)) return abrirObjeto(id);
     seleccionar({ nodos: [id], relacion: null });
     if (!soloVer) setNueva(id);
     if (tabla) setConPanel(true);
@@ -213,8 +250,7 @@ function Contenido({ diagrama, recargar }: Props) {
     });
     const x = Math.round(centro.x - ancho / 2);
     const y = Math.round(centro.y - alto / 2);
-    const { areas = [], notas = [], tablas } = contenido;
-    const ocupado = [...tablas.map(cajaTabla), ...notas, ...(sobreAreas ? [] : areas)];
+    const ocupado = [...cajasDe(contenido), ...(sobreAreas ? [] : (contenido.areas ?? []))];
     const libre = (p: { x: number; y: number }) =>
       !ocupado.some((o) =>
         seTocan(o, { x: p.x - 20, y: p.y - 20, ancho: ancho + 40, alto: alto + 40 }),
@@ -261,6 +297,15 @@ function Contenido({ diagrama, recargar }: Props) {
     editar(id);
   };
 
+  const crearObjetoNuevo = (o: Omit<Objeto, 'x' | 'y'>) => {
+    // Lo que no es una vista no se dibuja, y su sitio da igual.
+    const alto = o.clase === 'vista' ? cajaVista(contenido, { ...o, x: 0, y: 0 }).alto : 0;
+    const sitio = alto ? sitioLibre(ANCHO_TABLA, alto, true) : { x: 0, y: 0 };
+    aplicar((c) => crearObjeto(c, { ...o, ...sitio }, o.id));
+    setCreando(false);
+    abrirObjeto(o.id);
+  };
+
   const ordenarTodo = () => {
     aplicar(ordenar);
     fitView({ maxZoom: 1, padding: '10%' });
@@ -288,6 +333,11 @@ function Contenido({ diagrama, recargar }: Props) {
   };
 
   const ir = (s: Seleccion) => {
+    const [solo] = s.nodos;
+    // Una función no está en el lienzo.
+    if (solo && contenido.objetos?.some((o) => o.id === solo && o.clase !== 'vista')) {
+      return abrirObjeto(solo);
+    }
     seleccionar(s);
     const relacion = contenido.relaciones.find((r) => r.id === s.relacion);
     const ids = relacion ? [relacion.origen, relacion.destino] : s.nodos;
@@ -359,9 +409,10 @@ function Contenido({ diagrama, recargar }: Props) {
     return () => window.removeEventListener('keydown', escuchar);
   }, []);
 
-  const vacio = !contenido.tablas.length && !contenido.areas?.length && !contenido.notas?.length;
+  const vacio = esVacio(contenido);
 
   const editor: TipoEditor = {
+    id: diagrama.id,
     motor,
     contenido,
     soloVer,
@@ -375,6 +426,7 @@ function Contenido({ diagrama, recargar }: Props) {
     crearTablaEn,
     ir,
     editar,
+    abrirObjeto,
     conPanel,
     crearArea: crearAreaNueva,
     crearTablaEnArea,
@@ -412,6 +464,7 @@ function Contenido({ diagrama, recargar }: Props) {
             </Link>
             <span aria-hidden="true">/</span>
             <h1>{diagrama.nombre}</h1>
+            <IconoMotor motor={motor} conNombre={marcaMotor(motor)} />
           </div>
           {soloVer ? (
             <span className="editor-estado" title={tr('Quien es dueño del proyecto te dejó verlo')}>
@@ -480,7 +533,7 @@ function Contenido({ diagrama, recargar }: Props) {
                 title={tr('Leer una base que ya existe y compararla')}
                 onClick={() => setLeyendo(true)}
               >
-                <Database />
+                <IconoMotor motor={motor} />
                 <span className="solo-ancho">{tr('Base real')}</span>
               </button>
             )}
@@ -562,6 +615,19 @@ function Contenido({ diagrama, recargar }: Props) {
                 <button
                   type="button"
                   className="boton boton-suave"
+                  title={
+                    motor === 'mongodb'
+                      ? tr('Una consulta guardada con su nombre')
+                      : tr('Vistas, funciones, procedimientos y triggers')
+                  }
+                  onClick={() => setCreando(true)}
+                >
+                  <Braces />
+                  {motor === 'mongodb' ? tr('Nueva vista') : tr('Nuevo objeto')}
+                </button>
+                <button
+                  type="button"
+                  className="boton boton-suave"
                   title={tr('Agrupa a la vista las {varias} que elijas', {
                     varias: palabra.varias,
                   })}
@@ -635,7 +701,8 @@ function Contenido({ diagrama, recargar }: Props) {
       )}
       {leyendo && (
         <BaseReal
-          diagrama={diagrama.id}
+          diagrama={diagrama}
+          recien={contenido.tablas.length ? null : recien}
           lectura={lectura}
           cerrar={() => setLeyendo(false)}
           importar={() => {
@@ -650,6 +717,16 @@ function Contenido({ diagrama, recargar }: Props) {
               tr('Listo. En Script, «Solo los cambios» lleva la base a como dejes el diagrama.'),
             );
           }}
+        />
+      )}
+      {creando && <NuevoObjeto cerrar={() => setCreando(false)} crear={crearObjetoNuevo} />}
+      {objeto && (
+        <DialogoObjeto
+          key={objeto.id}
+          objeto={objeto}
+          linea={abierto?.linea}
+          problemas={problemas.filter((p) => p.objeto === objeto.id)}
+          cerrar={() => setAbierto(null)}
         />
       )}
       {conImagen && <DialogoImagen nombre={diagrama.nombre} cerrar={() => setConImagen(false)} />}

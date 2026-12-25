@@ -4,6 +4,7 @@ import { guardadoOracle } from '../oracle.ts';
 import { opcionesDe } from './campos.ts';
 import { expresionCanonica } from './expresion.ts';
 import type { FotoBase, Reales } from './foto.ts';
+import { mismoObjeto } from './huella.ts';
 
 /**
  * Lo que se lee de una base llega con ids nuevos. Para comparar hace falta que cada tabla y cada
@@ -80,6 +81,13 @@ export function cambiarIds(foto: FotoBase, ids: Map<string, string>): FotoBase {
         destino: de(r.destino),
         pares: r.pares.map((p) => ({ origen: de(p.origen), destino: de(p.destino) })),
       })),
+      ...(contenido.objetos && {
+        objetos: contenido.objetos.map((o) => ({
+          ...o,
+          id: de(o.id),
+          ...(o.coleccion && { coleccion: de(o.coleccion) }),
+        })),
+      }),
     },
   };
 }
@@ -207,7 +215,32 @@ export function alinear(
     );
     for (const r of foto.contenido.relaciones) usar(r.id, porPares.get(paresDe(r)));
   }
-  return cambiarIds(foto, ids);
+  const conIds = cambiarIds(foto, ids);
+  const deObjetos = new Map<string, string>();
+  const enUso = new Set((diagrama.objetos ?? []).map((o) => o.id));
+  const vigentesDe = anterior && {
+    ...anterior,
+    objetos: anterior.objetos?.filter((o) => enUso.has(o.id)),
+  };
+  // Puede haber varios con el mismo nombre: primero los que son iguales, después los demás.
+  for (const otro of [vigentesDe, diagrama, anterior]) {
+    for (const igual of [true, false]) {
+      for (const o of conIds.contenido.objetos ?? []) {
+        if (deObjetos.has(o.id)) continue;
+        const suyo = otro?.objetos?.find(
+          (x) =>
+            x.clase === o.clase &&
+            clave(x.nombre) === clave(o.nombre) &&
+            !usados.has(x.id) &&
+            (!igual || mismoObjeto(motor, [conIds.contenido, o], [otro as ContenidoDiagrama, x])),
+        );
+        if (!suyo) continue;
+        deObjetos.set(o.id, suyo.id);
+        usados.add(suyo.id);
+      }
+    }
+  }
+  return deObjetos.size ? cambiarIds(conIds, deObjetos) : conIds;
 }
 
 /**

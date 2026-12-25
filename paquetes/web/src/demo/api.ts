@@ -35,6 +35,7 @@ const SESION: EstadoSesion = {
     nombre: '',
     correo: '',
     esAdministrador: false,
+    conectaBases: false,
     conContrasena: false,
     enDirectorio: false,
   },
@@ -42,6 +43,7 @@ const SESION: EstadoSesion = {
   hayCuentas: true,
   hayServidorCorreo: false,
   hayDirectorio: false,
+  motoresDePrueba: [],
 };
 
 interface Esquema<T> {
@@ -80,6 +82,8 @@ const resumen = ({ id, nombre, descripcion, fecha }: FilaProyecto) => ({
   nombre,
   descripcion,
   fechaModificacion: fecha,
+  // Sin servidor no hay conexiones.
+  bases: [],
   ...PROPIO,
 });
 

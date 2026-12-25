@@ -1,11 +1,38 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { crearTienda } from './ayuda-sqlite.ts';
 import { enIngles } from './ingles.ts';
 
 test.use({ actionTimeout: 6000, locale: 'en-US', viewport: { width: 1440, height: 900 } });
 
+/** Crea un objeto de cada clase, lo abre y lo prueba. */
+async function objetosEnIngles(page: Page, motor: string) {
+  const dialogo = page.getByRole('dialog');
+  const nuevo = page.getByRole('button', { name: motor === 'MongoDB' ? 'New view' : 'New object' });
+  await nuevo.click();
+  const clases = dialogo.getByRole('radio');
+  const cuantas = await clases.count();
+  for (let i = 0; i < Math.max(cuantas, 1); i++) {
+    if (i) await nuevo.click();
+    if (cuantas) await clases.nth(i).check();
+    const parametro = dialogo.getByRole('button', { name: 'Add parameter' });
+    if (await parametro.isVisible()) await parametro.click();
+    await enIngles(page);
+    await dialogo.getByRole('button', { name: 'Create' }).click();
+    await expect(dialogo.getByRole('button', { name: 'Try it' })).toBeVisible();
+    await enIngles(page);
+    await dialogo.getByRole('button', { name: 'Try it' }).click();
+    const panel = dialogo.getByRole('region', { name: 'Try it' });
+    if (motor === 'PostgreSQL' || motor === 'SQLite') {
+      await panel.getByRole('button', { name: 'Run' }).click();
+      await expect(panel).toContainText('It worked', { timeout: 30_000 });
+    } else await expect(panel).toContainText('How to turn it on');
+    await enIngles(page);
+    await page.keyboard.press('Escape');
+  }
+}
+
 test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await page.goto('/registro');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await enIngles(page);
@@ -80,6 +107,7 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
     await page.getByRole('button', { name: 'Arrange' }).click();
     await page.keyboard.press('Control+z');
     await enIngles(page);
+    await objetosEnIngles(page, motor);
     await page.getByRole('button', { name: 'Real database' }).click();
     await expect(page.getByRole('dialog')).toContainText('Esquemia only looks');
     if (motor === 'SQLite') {
@@ -98,6 +126,13 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
   // Los estilos del editor, que ya se cargaron, no tocan los de esta página.
   await expect(page.getByRole('heading', { name: 'Store' })).toBeVisible();
   expect((await page.locator('header').boundingBox())?.width).toBe(1440);
+  await enIngles(page);
+  await page.getByRole('button', { name: 'Go to another project' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search projects' })).toBeFocused();
+  await enIngles(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Databases' }).click();
+  await expect(page.getByText('This project has no connected databases')).toBeVisible();
   await enIngles(page);
   await page.getByRole('button', { name: 'Share' }).click();
   await enIngles(page);

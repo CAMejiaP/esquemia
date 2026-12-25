@@ -68,7 +68,7 @@ export async function leerPostgres(
       `SELECT c.relname AS tabla, CASE WHEN c.relispartition THEN 'parte' ELSE c.relkind::text END AS clase,
          pg_catalog.obj_description(c.oid, 'pg_class') AS comentario
        FROM pg_catalog.pg_class c ${deEsquema}
-       WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') ORDER BY c.oid`,
+       WHERE c.relkind IN ('r', 'p', 'f') ORDER BY c.oid`,
     );
     const propias = tablas.filter((t) => t.clase === 'r' || t.clase === 'p');
     limitarTablas(propias.length);
@@ -127,17 +127,29 @@ export async function leerPostgres(
     );
     const funciones = await consultar<{ nombre: string; clase: string; definicion: string | null }>(
       `SELECT p.proname AS nombre, p.prokind::text AS clase,
-         CASE WHEN p.prorettype = 'pg_catalog.trigger'::regtype AND p.prokind = 'f'
-           THEN pg_catalog.pg_get_functiondef(p.oid) END AS definicion
+         CASE WHEN p.prokind <> 'a' THEN pg_catalog.pg_get_functiondef(p.oid) END AS definicion
        FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = $1 AND NOT EXISTS (
          SELECT 1 FROM pg_catalog.pg_depend x WHERE x.objid = p.oid AND x.deptype = 'e')
        ORDER BY p.oid`,
     );
     const disparadores = await consultar<{ definicion: string }>(
-      `SELECT pg_catalog.pg_get_triggerdef(g.oid) AS definicion
+      `SELECT pg_catalog.pg_get_triggerdef(g.oid, true) AS definicion
        FROM pg_catalog.pg_trigger g JOIN pg_catalog.pg_class c ON c.oid = g.tgrelid
-       ${deTabla} AND NOT g.tgisinternal ORDER BY g.oid`,
+       ${deEsquema} WHERE c.relkind IN ('r', 'p', 'v') AND NOT c.relispartition
+         AND NOT g.tgisinternal ORDER BY g.oid`,
+    );
+    const vistas = await consultar<{
+      nombre: string;
+      guardada: boolean;
+      definicion: string | null;
+    }>(
+      `SELECT c.relname AS nombre, c.relkind = 'm' AS guardada,
+         pg_catalog.pg_get_viewdef(c.oid, true) AS definicion
+       FROM pg_catalog.pg_class c ${deEsquema}
+       WHERE c.relkind IN ('v', 'm') AND NOT EXISTS (
+         SELECT 1 FROM pg_catalog.pg_depend x WHERE x.objid = c.oid AND x.deptype = 'e')
+       ORDER BY c.oid`,
     );
 
     const redactor = new Redactor();
@@ -173,13 +185,18 @@ export async function leerPostgres(
       redactor.poner(
         f.definicion
           ? `${f.definicion.trimEnd()};`
-          : `CREATE ${f.clase === 'p' ? 'PROCEDURE' : 'FUNCTION'} ${citar(f.nombre)}() AS '';`,
+          : `CREATE ${f.clase === 'p' ? 'PROCEDURE' : 'FUNCTION'} ${citar(f.nombre)};`,
+      );
+    }
+    for (const v of vistas) {
+      const consulta = v.definicion?.trim().replace(/;$/, '');
+      redactor.poner(
+        `CREATE ${v.guardada ? 'MATERIALIZED ' : ''}VIEW ${citar(v.nombre)}${consulta ? ` AS\n${consulta}` : ''};`,
       );
     }
     redactor.poner(...disparadores.map((x) => `${x.definicion};`));
     for (const t of tablas) {
       if (t.clase === 'parte') redactor.poner(`CREATE TABLE ${citar(t.tabla)} PARTITION OF x;`);
-      if (/^[vm]$/.test(t.clase)) redactor.poner(`CREATE VIEW ${citar(t.tabla)} AS SELECT 1;`);
       if (!/^[rp]$/.test(t.clase)) continue;
       if (t.comentario) {
         redactor.poner(`COMMENT ON TABLE ${citar(t.tabla)} IS ${texto(t.comentario)};`);

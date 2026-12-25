@@ -103,7 +103,7 @@ function finComentario(s: string, inicio: number, anidados: boolean): number {
 }
 
 /** Posición después de los espacios y comentarios que haya en `i`. */
-function saltarBlancos(s: string, i: number, lexico: Lexico): number {
+export function saltarBlancos(s: string, i: number, lexico: Lexico): number {
   for (;;) {
     const letra = s[i];
     if (letra === undefined) return i;
@@ -252,6 +252,8 @@ export function* sentencias(
     const rutina = !!lexico.rutina && coincidir(lexico.rutina, script, i) !== null;
     let nivel = 0;
     let anterior = '';
+    /** Bloques y CASE abiertos dentro de la rutina: cada uno tiene su propio END. */
+    let abiertos = 0;
     while (i < tope) {
       if (lexico.separador && i > inicio) {
         if (finSeparador(script, i, lexico) >= 0) break;
@@ -264,13 +266,22 @@ export function* sentencias(
         if (otra) break;
       }
       const pieza = leerPieza(script, i, lexico, guardar);
+      if (pieza.hasta > tope && pieza.clase === 'palabra') {
+        // `END$$`: el delimitador va antes que la palabra, aunque `$` pueda ser parte de un nombre.
+        pieza.hasta = tope;
+        pieza.valor = pieza.valor.slice(0, tope - pieza.desde);
+      }
       if (delimitador === ';' && pieza.valor === ';' && pieza.clase === 'signo') {
         // Una rutina sigue hasta su separador o, si el motor no tiene uno, hasta su END.
-        if (!rutina || (!lexico.separador && /^end$/i.test(anterior))) break;
+        if (!rutina || (!lexico.separador && /^end$/i.test(anterior) && abiertos <= 0)) break;
       }
       if (pieza.clase === 'signo')
         nivel += Number(pieza.valor === '(') - Number(pieza.valor === ')');
-      anterior = script.slice(pieza.desde, Math.min(pieza.hasta, pieza.desde + 4));
+      anterior = script.slice(pieza.desde, Math.min(pieza.hasta, pieza.desde + 6));
+      if (rutina && pieza.clase === 'palabra') {
+        if (/^(?:case|begin)$/i.test(anterior)) abiertos++;
+        else if (/^end$/i.test(anterior)) abiertos--;
+      }
       if (guardar) piezas.push(pieza);
       i = saltarBlancos(script, pieza.hasta, lexico);
     }

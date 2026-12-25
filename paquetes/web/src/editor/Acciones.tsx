@@ -5,6 +5,7 @@ import {
   buscarTabla,
   cambiarAdorno,
   type Nota,
+  type Objeto,
   type Tabla,
   tr,
 } from '@esquemia/nucleo';
@@ -26,6 +27,8 @@ export function Acciones() {
   const tabla = buscarTabla(contenido, id);
   // Con el panel a la vista, la tabla ya está abierta ahí.
   if (tabla) return conPanel ? null : <BarraTabla tabla={tabla} />;
+  const vista = contenido.objetos?.find((o) => o.id === id);
+  if (vista) return <BarraVista vista={vista} />;
   const area = contenido.areas?.find((a) => a.id === id);
   if (area) return <BarraArea key={id} area={area} />;
   const nota = contenido.notas?.find((n) => n.id === id);
@@ -57,6 +60,19 @@ function BarraTabla({ tabla }: { tabla: Tabla }) {
         {tr('Editar')}
       </button>
       <Borrar ids={[tabla.id]} etiqueta={tr('Borrar {una}', { una })} />
+    </Flotante>
+  );
+}
+
+function BarraVista({ vista }: { vista: Objeto }) {
+  const { abrirObjeto } = useEditor();
+  return (
+    <Flotante x={vista.x + ANCHO_TABLA / 2} y={vista.y} className="barra" etiqueta={tr('Vista')}>
+      <button type="button" className="boton boton-suave" onClick={() => abrirObjeto(vista.id)}>
+        <Pencil />
+        {tr('Editar')}
+      </button>
+      <Borrar ids={[vista.id]} etiqueta={tr('Borrar {una}', { una: tr('Vista').toLowerCase() })} />
     </Flotante>
   );
 }

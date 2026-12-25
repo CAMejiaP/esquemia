@@ -8,6 +8,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 - [Configure](#configure)
 - [Sign in with Active Directory or OpenLDAP](#sign-in-with-active-directory-or-openldap)
 - [Connect to existing databases](#connect-to-existing-databases)
+- [Testing on other engines](#testing-on-other-engines)
 - [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
 - [Update](#update)
 - [Backups](#backups)
@@ -41,14 +42,15 @@ cp .env.example .env
 docker compose up -d
 ```
 
-| Variable           | What it is for                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `PUERTO_WEB`       | Port where it opens. Without it, `127.0.0.1:3000`: only from the server itself. With `3000`, from the whole network      |
-| `URL_PUBLICA`      | Address people use to open it, for example `https://esquemia.example.com`. It is used in links                           |
-| `CONFIAR_PROXY`    | `yes` when there is a reverse proxy that sends `X-Forwarded-For`. Without a proxy, leave it empty                        |
-| `SMTP_URL`         | Mail server, for example `smtps://user:password@smtp.example.com`. It also requires `URL_PUBLICA` and `CORREO_REMITENTE` |
-| `CORREO_REMITENTE` | Address the emails are sent from                                                                                         |
-| `IDIOMA`           | `en` for the server's commands and logs to be in English. Without it, Spanish. Each person's screen uses their browser's |
+| Variable                | What it is for                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `PUERTO_WEB`            | Port where it opens. Without it, `127.0.0.1:3000`: only from the server itself. With `3000`, from the whole network      |
+| `URL_PUBLICA`           | Address people use to open it, for example `https://esquemia.example.com`. It is used in links                           |
+| `CONFIAR_PROXY`         | `yes` when there is a reverse proxy that sends `X-Forwarded-For`. Without a proxy, leave it empty                        |
+| `SMTP_URL`              | Mail server, for example `smtps://user:password@smtp.example.com`. It also requires `URL_PUBLICA` and `CORREO_REMITENTE` |
+| `CORREO_REMITENTE`      | Address the emails are sent from                                                                                         |
+| `IDIOMA`                | `en` for the server's commands and logs to be in English. Without it, Spanish. Each person's screen uses their browser's |
+| `SERVIDORES_PERMITIDOS` | The only servers Esquemia can [connect to for reading a database](#connect-to-existing-databases). Empty means no limit  |
 
 With `SMTP_URL`, Esquemia confirms email addresses and sends the links to recover passwords. Without it, the admin creates those links in **Administration**, and signing up reveals whether an email already has an account.
 
@@ -77,19 +79,20 @@ Every change to Esquemia is tested with Samba as Active Directory and with OpenL
    docker compose exec esquemia esquemia directory ana
    ```
 
-   It shows their name, their email and whether they are an admin, or the reason it did not work.
+   It shows their name, their email and whether they are an admin or can connect databases, or the reason it did not work.
 
-| Variable           | What it is for                                                                                                         |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `LDAP_URL`         | Directory server. Use the name that appears in its certificate, not the IP                                             |
-| `LDAP_TIPO`        | Type of directory: `ad`, the usual one, or `openldap`                                                                  |
-| `LDAP_BASE`        | Where to look for people                                                                                               |
-| `LDAP_USUARIO`     | Account Esquemia searches with. In OpenLDAP it is its DN, such as `cn=esquemia,dc=example,dc=com`                      |
-| `LDAP_CLAVE`       | Password of that account                                                                                               |
-| `LDAP_GRUPO_ADMIN` | DN of the group that administers Esquemia. In Active Directory, groups nested inside it also count                     |
-| `LDAP_FILTRO`      | Condition to sign in, such as `(memberOf=CN=Team,OU=Groups,DC=example,DC=com)`. Without it, the whole organization can |
-| `LDAP_CA`          | Content of your authority's certificate, if it is internal. It can take several lines inside the quotes                |
-| `LDAP_SIN_CIFRAR`  | `yes` to use `ldap://` without encryption. Passwords travel in plain sight: only for testing                           |
+| Variable                | What it is for                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `LDAP_URL`              | Directory server. Use the name that appears in its certificate, not the IP                                             |
+| `LDAP_TIPO`             | Type of directory: `ad`, the usual one, or `openldap`                                                                  |
+| `LDAP_BASE`             | Where to look for people                                                                                               |
+| `LDAP_USUARIO`          | Account Esquemia searches with. In OpenLDAP it is its DN, such as `cn=esquemia,dc=example,dc=com`                      |
+| `LDAP_CLAVE`            | Password of that account                                                                                               |
+| `LDAP_GRUPO_ADMIN`      | DN of the group that administers Esquemia. In Active Directory, groups nested inside it also count                     |
+| `LDAP_GRUPO_CONEXIONES` | DN of the group that can [create database connections](#connect-to-existing-databases)                                 |
+| `LDAP_FILTRO`           | Condition to sign in, such as `(memberOf=CN=Team,OU=Groups,DC=example,DC=com)`. Without it, the whole organization can |
+| `LDAP_CA`               | Content of your authority's certificate, if it is internal. It can take several lines inside the quotes                |
+| `LDAP_SIN_CIFRAR`       | `yes` to use `ldap://` without encryption. Passwords travel in plain sight: only for testing                           |
 
 With `ldap://`, Esquemia encrypts the connection with StartTLS.
 
@@ -105,7 +108,7 @@ How it works:
 
 - **Accounts:** they are created the first time someone signs in, even if sign-up is closed. People sign in with their user or their email. The email comes from the directory; in Active Directory, if there is none, the user principal name is used (`ana@example.com`).
 - **People who already had an account** with the same email sign in with their Esquemia password and link it to their user in **Your account**.
-- **Administration:** the group grants the role at sign-in and removes it when the person leaves the group. People who received it inside Esquemia keep it.
+- **Administration and connections:** each group grants its level at sign-in and removes it when the person leaves the group. People who received it inside Esquemia keep it.
 - **Departures:** every hour, the sessions of people who are no longer active in the directory are closed, also when their Active Directory account expired. If someone linked an account that had its own password, that password still works.
 
 If you stop using the directory, delete `LDAP_URL`. People who only signed in with it need a password link, which is created in **Administration**.
@@ -114,24 +117,63 @@ If you stop using the directory, delete `LDAP_URL`. People who only signed in wi
 
 Esquemia can read a database, draw its diagram and, once you change it, write the script that takes the database to the new design. It only looks at the structure: it does not read the data or change the database. You review the script and run it yourself.
 
-Connections are turned off. To use them, turn them on in **Administration**, under **Real databases**, and write which servers it can connect to, one per line:
+Connections belong to the project. Add them in its **Databases** tab, when you create a diagram, or with the **Real database** button of one you already have.
+
+The admin decides in **Administration** what each account can do:
+
+| Level              | Uses the databases of their projects | Creates and changes connections | Manages accounts |
+| ------------------ | ------------------------------------ | ------------------------------- | ---------------- |
+| User               | Yes                                  | No                              | No               |
+| Connects databases | Yes                                  | Yes                             | No               |
+| Admin              | Yes                                  | Yes                             | Yes              |
+
+New accounts start as **User**. Each person's role in the project also counts: editors and the owner read its databases, and viewers only see their names. The owner can remove any connection from their project.
+
+People who connect databases can make Esquemia connect to any server it reaches on your network, so give that level only to someone you trust. To limit those accounts too, write in `.env` the only allowed servers, separated by commas:
 
 ```
-db.example.com
-10.0.0.0/24
-*.internal.local:5432
+SERVIDORES_PERMITIDOS=db.example.com,10.0.0.0/24,*.internal.local:5432
 ```
-
-After that, each person adds their connection with the **Real database** button of a diagram. Nobody else sees it, not even in a shared project.
 
 - **From Docker**, `localhost` is the Esquemia container and not your server. If the database is on the same machine, write its name or its network address, and check that it accepts connections from there.
 - **The database account** does not need permission to read data. When you create the connection, Esquemia shows you the commands to make one that only sees the structure.
 - **Encryption** is on and checks the certificate. If your organization signed it, you can paste its certificate in the connection.
-- **The password** is typed for each reading, or each person can choose to save it. When saved, it is encrypted with a key that Esquemia creates in `/datos/esquemia.clave`, outside the database. Anyone who takes the whole server, including that file, could read it.
+- **The password** is saved for the project or typed by each person for each reading: whoever creates the connection chooses. When saved, the others read the database without seeing it. It is encrypted with a key that Esquemia creates in `/datos/esquemia.clave`, outside the database. Anyone who takes the whole server, including that file, could read it.
 - **In MongoDB**, write the name of one of the servers. `mongodb+srv://` addresses, like those of Atlas, are not supported.
 - **In SQLite** none of this is needed: you open the file and it is read in the browser, without uploading it.
 
+If you come from 1.4.0, your connections appear in each project as **without a project**: only you see them, and from there you move them to the one you want. The server list in Administration is no longer used. If you need it, copy it to `SERVIDORES_PERMITIDOS`: the server log shows it once at startup.
+
 Before you run a change script, make a copy of the database and try it there. Anything that deletes data is at the end, commented out.
+
+## Testing on other engines
+
+Views, functions, procedures and triggers can be tried from the editor, on a throwaway database with made-up data. PostgreSQL and SQLite run in the browser and need nothing. The others run in separate containers, which you turn on only if you want them:
+
+| Engine     | Name        | Memory, roughly | Limit  |
+| ---------- | ----------- | --------------- | ------ |
+| MySQL      | `mysql`     | 250 MB          | 1 GB   |
+| MariaDB    | `mariadb`   | 100 MB          | 512 MB |
+| SQL Server | `sqlserver` | 800 MB          | 2 GB   |
+| MongoDB    | `mongodb`   | 400 MB          | 1 GB   |
+| Oracle     | `oracle`    | 2 to 4 GB       | 5 GB   |
+
+Create a password with `openssl rand -hex 24` and write the ones you want in `.env`, separated by commas:
+
+```
+COMPOSE_PROFILES=mysql,mongodb
+CLAVE_DE_PRUEBAS=the password you got
+```
+
+Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn one off, take it out of the list, run `docker compose up -d` again and then `docker compose rm -sf pruebas-mysql`, with its name.
+
+- **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
+- **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
+- **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.
+- **The password** is set the first time each engine is turned on. To change it, turn the engine off and delete its volume, which holds nothing of yours: `docker volume rm esquemia_pruebas-mysql`.
+- **SQL Server** only starts if you accept [its license](https://go.microsoft.com/fwlink/?linkid=857698) with `ACCEPT_EULA=Y` in `.env`. The Express edition is used.
+- **Oracle** uses the free [gvenzl/oracle-free](https://github.com/gvenzl/oci-oracle-free) image.
+- **Processors:** SQL Server only has an image for `amd64`. MongoDB needs AVX, and MySQL 8.4 an `x86-64-v2` processor: computers from before 2011 usually cannot run them.
 
 ## Open it to other machines over HTTPS
 
@@ -194,7 +236,7 @@ docker compose up -d
 
 The backup contains the emails, the password hashes and all the projects. Keep it off the server and somewhere private, together with your `.env`.
 
-It does not include the key that encrypts the passwords of the [connections](#connect-to-existing-databases): after you restore it on another server, the connections are still there and each person types their password again. The whole folder does include that key.
+It does not include the key that encrypts the passwords of the [connections](#connect-to-existing-databases): after you restore it on another server, the connections are still there and their passwords have to be typed again. The whole folder does include that key.
 
 To make one every night at 3 and keep the last 30 days, create the `backups` folder and add this with `crontab -e`, changing the path to yours:
 

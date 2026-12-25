@@ -1,21 +1,8 @@
-import {
-  type AjustesConexiones,
-  ajustes,
-  ajustesConexiones,
-  type EstadoAdministracion,
-  rol,
-  tr,
-} from '@esquemia/nucleo';
+import { ajustes, cambioNivel, type EstadoAdministracion, tr } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
-import {
-  guardarAjustes,
-  guardarAjustesConexiones,
-  leerAjustes,
-  leerAjustesConexiones,
-} from '../ajustes.ts';
+import { guardarAjustes, leerAjustes } from '../ajustes.ts';
 import { type Contexto, idDe } from '../app.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
-import { leerEntrada } from '../permitidos.ts';
 import { DIA } from '../seguridad.ts';
 import { aUsuario } from '../sesiones.ts';
 import { emitirToken } from '../tokens.ts';
@@ -36,6 +23,13 @@ export function rutasAdministracion(
           .select((p) => p.fn.countAll<number>().as('n'))
           .as('proyectos'),
       )
+      .select((e) =>
+        e
+          .selectFrom('conexion')
+          .whereRef('conexion.usuario_id', '=', 'usuario.id')
+          .select((c) => c.fn.countAll<number>().as('n'))
+          .as('conexiones'),
+      )
       .orderBy('id')
       .execute();
     return {
@@ -45,6 +39,8 @@ export function rutasAdministracion(
         fechaCreacion: f.fecha_creacion,
         proyectos: f.proyectos ?? 0,
         administraPorGrupo: directorio !== null && f.ldap_administra === 1,
+        conectaPorGrupo: directorio !== null && f.ldap_conecta === 1,
+        conexiones: f.conexiones ?? 0,
       })),
       ajustes: await leerAjustes(base),
       hayServidorCorreo: enviar !== null,
@@ -57,52 +53,41 @@ export function rutasAdministracion(
     return respuesta.code(204).send();
   });
 
-  app.get('/api/administracion/conexiones', async (peticion): Promise<AjustesConexiones> => {
-    await sesiones.exigirAdministrador(peticion);
-    return leerAjustesConexiones(base);
-  });
-
-  app.put('/api/administracion/conexiones', async (peticion, respuesta) => {
-    await sesiones.exigirAdministrador(peticion);
-    const nuevos = leer(ajustesConexiones, peticion.body);
-    const mala = nuevos.servidores.find((s) => !leerEntrada(s));
-    if (mala) {
-      throw new ErrorApi(
-        400,
-        tr('«{servidor}» no es un servidor, como db.ejemplo.com o 10.0.0.0/24.', {
-          servidor: mala,
-        }),
-        'servidores',
-      );
-    }
-    await guardarAjustesConexiones(base, nuevos);
-    return respuesta.code(204).send();
-  });
-
   app.patch('/api/administracion/cuentas/:id', async (peticion, respuesta) => {
     await sesiones.exigirAdministrador(peticion);
     const id = idDe(peticion);
-    const { esAdministrador } = leer(rol, peticion.body);
+    const { nivel, borrarConexiones } = leer(cambioNivel, peticion.body);
     await base.transaction().execute(async (tx) => {
       const cuenta = await tx
         .selectFrom('usuario')
-        .select('ldap_administra')
+        .select(['ldap_administra', 'ldap_conecta'])
         .where('id', '=', id)
         .executeTakeFirst();
       if (!cuenta) throw noEncontrado();
       if (directorio && cuenta.ldap_administra) {
         throw new ErrorApi(409, tr('Administra por su grupo del directorio. Cámbialo allá.'));
       }
+      if (directorio && cuenta.ldap_conecta && nivel === 'usuario') {
+        throw new ErrorApi(409, tr('Conecta bases por su grupo del directorio. Cámbialo allá.'));
+      }
       await tx
         .updateTable('usuario')
-        .set({ es_administrador: esAdministrador ? 1 : 0, ldap_administra: 0 })
+        .set({
+          es_administrador: nivel === 'administra' ? 1 : 0,
+          ldap_administra: 0,
+          conecta_bases: nivel === 'conecta' || (directorio && cuenta.ldap_conecta) ? 1 : 0,
+          ...(!directorio && { ldap_conecta: 0 }),
+        })
         .where('id', '=', id)
         .execute();
+      if (nivel === 'usuario' && borrarConexiones) {
+        await tx.deleteFrom('conexion').where('usuario_id', '=', id).execute();
+      }
       const queda = await tx
         .selectFrom('usuario')
         .select('id')
         .where('es_administrador', '=', 1)
-        // Las que administran por su grupo no cuentan: el directorio puede quitarles el rol.
+        // Las que administran por su grupo no cuentan: el directorio puede quitarles el nivel.
         .where('ldap_administra', '=', 0)
         .limit(1)
         .executeTakeFirst();

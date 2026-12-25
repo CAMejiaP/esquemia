@@ -168,8 +168,19 @@ export const nucleo = {
     'These default values need PostgreSQL 18 or later: {campos}.',
   'Las tablas de todos los esquemas quedan juntas: {valor}.':
     'The tables of all the schemas are put together: {valor}.',
-  'El diagrama solo guarda tablas. No se importa: {cuantas}.':
-    'The diagram only stores tables. Not imported: {cuantas}.',
+  'Lo que el diagrama no guarda, no se importa: {cuantas}.':
+    'What the diagram does not store is not imported: {cuantas}.',
+  'Con esta cuenta no se sabe si la base tiene funciones, procedimientos o triggers. Si los tiene, importa un script de la base para traerlos.':
+    'With this account there is no way to know whether the database has functions, procedures or triggers. If it does, import a script of the database to bring them in.',
+  'La cuenta no puede ver cómo está hecho lo siguiente: {cuantas}. Para traerlo, importa un script de la base.':
+    'The account cannot see how the following is made: {cuantas}. To bring it, import a script of the database.',
+  '{que}: el script no trae DELIMITER y se corta antes de terminar, así que no se importa.':
+    '{que}: the script has no DELIMITER and is cut before the end, so it is not imported.',
+  '{que}: es demasiado largo, y no se importa.': '{que}: it is too long, and is not imported.',
+  '{que} ya está en el diagrama, y no se cambia.':
+    '{que} is already in the diagram, and is not changed.',
+  'Un diagrama admite {maximo} vistas, funciones, procedimientos y triggers: no caben todos.':
+    'A diagram allows {maximo} views, functions, procedures and triggers: they do not all fit.',
   '{nombre}.{cNombre} pasa de {tipoSql} a {tipoSql2}, como el campo al que apunta.':
     '{nombre}.{cNombre} changes from {tipoSql} to {tipoSql2}, like the field it points to.',
   'El script pasa de lo que admite un diagrama: 1000 tablas, 1000 campos por tabla y 5000 relaciones.':
@@ -442,6 +453,8 @@ export const nucleo = {
   vista: 'view',
   vistas: 'views',
   disparador: 'trigger',
+  trigger: 'trigger',
+  triggers: 'triggers',
   disparadores: 'triggers',
   procedimiento: 'procedure',
   procedimientos: 'procedures',

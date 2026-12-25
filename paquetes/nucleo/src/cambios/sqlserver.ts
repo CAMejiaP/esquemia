@@ -284,6 +284,7 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     `EXEC sp_rename ${textoSqlserver(de)}, ${textoSqlserver(a)}${clase && `, N'${clase}'`};`;
   const conEsquema = (nombre: string) => `${nombreSqlserver(esquema)}.${nombreSqlserver(nombre)}`;
   const partes = [
+    lineas(plan.objetos.quitar),
     lineas([
       ...plan.foraneasQuitar.map((x) => quitarPieza(antesDe(x.pieza.tabla), x)),
       ...plan.tablas.flatMap(({ cambio: { antes }, quitar, cambian }) => [
@@ -356,7 +357,9 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     ]),
   ].filter(Boolean);
 
+  const objetos = plan.objetos.poner.map((x) => `${x}\nGO`);
   const borrar = [
+    ...plan.objetos.borrar,
     ...plan.tablas.flatMap((p) => {
       const sobran = plan.sobrantes(p);
       const { antes, despues, quitados } = p.cambio;
@@ -384,18 +387,19 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
   ];
   const base = opcionesBase(foto.contenido);
   const cual = foto.base || (base.crear ? base.nombre : '');
-  const hay = partes.length > 0 || borrar.length > 0;
+  const hay = partes.length > 0 || objetos.length > 0 || borrar.length > 0;
   const declarar = busca ? ['DECLARE @orden nvarchar(max);'] : [];
   return {
     script: plan.escribir(
-      partes.length
+      partes.length || objetos.length
         ? [
             // Los índices con condición los necesitan así, y algunos programas los traen de otra forma.
             'SET ANSI_NULLS, ANSI_PADDING, ANSI_WARNINGS, ARITHABORT, CONCAT_NULL_YIELDS_NULL, QUOTED_IDENTIFIER ON;\nGO',
-            'SET XACT_ABORT ON;\nBEGIN TRANSACTION;',
-            ...declarar,
-            ...partes,
-            'COMMIT;\nGO',
+            ...(partes.length
+              ? ['SET XACT_ABORT ON;\nBEGIN TRANSACTION;', ...declarar, ...partes, 'COMMIT;\nGO']
+              : []),
+            // Cada uno va solo en su lote.
+            ...objetos,
           ]
         : [],
       borrar.some((x) => x.includes('@orden')) ? [...declarar, ...borrar] : borrar,
