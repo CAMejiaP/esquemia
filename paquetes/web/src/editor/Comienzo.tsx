@@ -1,5 +1,5 @@
 import { crearMiniatura, PLANTILLAS, tr } from '@esquemia/nucleo';
-import { FileInput, Plus } from 'lucide-react';
+import { Database, FileInput, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Miniatura } from '../componentes/Miniatura.tsx';
 import { palabras, useEditor } from './contexto.ts';
@@ -8,11 +8,13 @@ interface Props {
   crear: () => void;
   /** No está si todavía no se pueden leer scripts de este motor. */
   importar: (() => void) | undefined;
+  /** No está en la demo, que no se puede conectar a nada. */
+  leer: (() => void) | undefined;
   alUsar: () => void;
 }
 
 /** Lo que se ve en un diagrama vacío: cómo empezar, sin tener que adivinarlo. */
-export function Comienzo({ crear, importar, alUsar }: Props) {
+export function Comienzo({ crear, importar, leer, alUsar }: Props) {
   const { motor, aplicar } = useEditor();
   const palabra = palabras(motor);
   const ejemplos = useMemo(
@@ -40,6 +42,12 @@ export function Comienzo({ crear, importar, alUsar }: Props) {
           <button type="button" className="boton" onClick={importar}>
             <FileInput />
             {tr('Importar un script SQL')}
+          </button>
+        )}
+        {leer && (
+          <button type="button" className="boton" onClick={leer}>
+            <Database />
+            {tr('Leer una base que ya existe')}
           </button>
         )}
       </div>

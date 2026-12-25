@@ -12,6 +12,8 @@ import {
   type EstadoSesion,
   envioCambio,
   estaVacio,
+  type FotoBase,
+  fotoBase,
   type Motor,
   PLANTILLAS,
   type Proyecto,
@@ -124,6 +126,7 @@ async function crearEjemplo(op: Operaciones) {
 
 async function borrarDiagrama(op: Operaciones, id: number) {
   for (const v of await op.de('version', id)) await op.borrar('version', v.id);
+  await op.borrar('foto', id);
   await op.borrar('diagrama', id);
 }
 
@@ -247,6 +250,21 @@ const RUTAS: Record<string, Accion> = {
     return desde === diagrama.revision
       ? { cambios: [{ revision, envio, parche: cambio }] }
       : { revision, contenido };
+  },
+
+  'GET /diagramas/:id/foto': async (op, [id = 0]): Promise<{ foto: FotoBase | null }> => {
+    existe(await op.leer('diagrama', id));
+    return { foto: (await op.leer('foto', id))?.foto ?? null };
+  },
+
+  'PUT /diagramas/:id/foto': async (op, [id = 0], datos) => {
+    existe(await op.leer('diagrama', id));
+    await op.guardar('foto', { id, foto: leer(fotoBase, datos) });
+  },
+
+  'DELETE /diagramas/:id/foto': async (op, [id = 0]) => {
+    existe(await op.leer('diagrama', id));
+    await op.borrar('foto', id);
   },
 
   'GET /diagramas/:id/versiones': async (op, [id = 0]): Promise<ResumenVersion[]> => {

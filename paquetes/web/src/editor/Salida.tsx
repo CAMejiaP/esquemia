@@ -3,6 +3,7 @@ import {
   type ContenidoDiagrama,
   cambiarBase,
   type Frase,
+  generarCambios,
   generarScript,
   type Intercalacion,
   intercalacionesDe,
@@ -15,14 +16,18 @@ import {
   versionesMinimas,
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { momento } from '../fecha.ts';
 import { trNodos } from '../idioma.tsx';
 import { palabras, useEditor } from './contexto.ts';
 import { Casilla, Texto } from './controles.tsx';
 import { descargar } from './descargar.ts';
 import { resaltar } from './resaltar.tsx';
+import type { Lectura } from './useFoto.ts';
 
 export type Vista = 'script' | 'problemas';
+/** Crear la base entera, o cambiar la que ya se leyó. */
+export type ModoScript = 'todo' | 'cambios';
 
 const DESCRIPCION: Record<Intercalacion, Frase> = {
   utf8mb4_0900_ai_ci: 'No distingue mayúsculas ni acentos',
@@ -64,18 +69,17 @@ interface Props {
   vista: Vista;
   problemas: Problema[];
   ver: (vista: Vista | null) => void;
+  lectura: Lectura;
+  modo: ModoScript;
+  elegirModo: (modo: ModoScript) => void;
 }
 
 /** Panel inferior con el script o la lista de problemas. */
-export function Salida({ nombre, vista, problemas, ver }: Props) {
+export function Salida({ vista, ...props }: Props) {
   const { motor } = useEditor();
   return (
     <section className="salida" aria-label={vista === 'script' ? titulo(motor) : tr('Problemas')}>
-      {vista === 'script' ? (
-        <Script nombre={nombre} problemas={problemas} ver={ver} />
-      ) : (
-        <Problemas problemas={problemas} ver={ver} />
-      )}
+      {vista === 'script' ? <Script {...props} /> : <Problemas {...props} />}
     </section>
   );
 }
@@ -101,12 +105,24 @@ async function copiar(texto: string, elemento: HTMLElement | null) {
   getSelection()?.removeAllRanges();
 }
 
-function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
+function Script({ nombre, problemas, ver, lectura, modo, elegirModo }: Omit<Props, 'vista'>) {
   const { motor, contenido, soloVer, aplicar } = useEditor();
   const { extension, tipo } = archivoDe(motor);
   const crear = CREAR[motor];
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
-  const script = useMemo(() => generarScript(motor, diferido), [motor, diferido]);
+  const { foto, cargar } = lectura;
+  useEffect(() => {
+    cargar().catch(() => {});
+  }, [cargar]);
+  const deCambios = modo === 'cambios' && !!foto;
+  const generar = (c: ContenidoDiagrama) =>
+    deCambios
+      ? generarCambios(motor, foto, c)
+      : { script: generarScript(motor, c), advertencias: [] };
+  const { script, advertencias } = useMemo(
+    () => generar(diferido),
+    [motor, diferido, foto, deCambios],
+  );
   const pintado = useMemo(() => resaltar(script, motor), [script, motor]);
   const [resultado, setResultado] = useState('');
   const codigo = useRef<HTMLElement>(null);
@@ -118,6 +134,22 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
     <>
       <header>
         <h2>{titulo(motor)}</h2>
+        {foto && (
+          <fieldset className="modos">
+            <legend className="oculto">{tr('Qué hace el script')}</legend>
+            {(['todo', 'cambios'] as const).map((x) => (
+              <label key={x}>
+                <input
+                  type="radio"
+                  name="modo-script"
+                  checked={modo === x}
+                  onChange={() => elegirModo(x)}
+                />
+                {x === 'todo' ? tr('Crear todo') : tr('Solo los cambios')}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <span role="status" className="exito">
           {resultado}
         </span>
@@ -128,7 +160,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
             disabled={bloqueado}
             onClick={async () => {
               try {
-                await copiar(generarScript(motor, contenido), codigo.current);
+                await copiar(generar(contenido).script, codigo.current);
                 setResultado(tr('Copiado'));
               } catch {
                 setResultado(tr('No se pudo copiar. Selecciona el texto y cópialo.'));
@@ -144,8 +176,8 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
             className="boton boton-principal"
             disabled={bloqueado}
             onClick={() => {
-              const archivo = new Blob([generarScript(motor, contenido)], { type: tipo });
-              descargar(archivo, nombre, extension);
+              const archivo = new Blob([generar(contenido).script], { type: tipo });
+              descargar(archivo, deCambios ? `${nombre} ${tr('cambios')}` : nombre, extension);
             }}
           >
             <Download />
@@ -164,7 +196,32 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           </button>
         </p>
       )}
-      {crear && (
+      {deCambios && (
+        <p className="nota">
+          {tr(
+            'Lleva {origen}, leída el {fecha}, a como está el diagrama. Esquemia no lo ejecuta: revísalo y ejecútalo tú.',
+            { origen: foto.origen, fecha: momento(foto.fecha) },
+          )}
+        </p>
+      )}
+      {advertencias.length > 0 && (
+        <details>
+          <summary>
+            {advertencias.length === 1
+              ? tr('Una cosa que revisar antes de ejecutarlo')
+              : tr('{n} cosas que revisar antes de ejecutarlo', { n: advertencias.length })}
+          </summary>
+          <ul className="advertencias">
+            {advertencias.map((a) => (
+              <li key={a.mensaje}>
+                {a.mensaje}
+                {a.consulta && <code>{a.consulta}</code>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {crear && !deCambios && (
         <details>
           <summary>{tr('Opciones de la base')}</summary>
           <div className="salida-opciones">
@@ -218,14 +275,14 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           </div>
         </details>
       )}
-      {motor === 'mongodb' && script && (
+      {motor === 'mongodb' && script && !deCambios && (
         <p className="nota">
           {trNodos('Ejecútalo con {codigo}', {
             codigo: <code>{tr('mongosh "mongodb://servidor/base" archivo.js')}</code>,
           })}
         </p>
       )}
-      {motor === 'postgresql' && script && (
+      {motor === 'postgresql' && script && !deCambios && (
         <p className="nota">
           {trNodos(
             'Ejecútalo con {codigo}. Se crea todo o nada: si algo falla, la base queda como estaba.',
@@ -233,7 +290,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           )}
         </p>
       )}
-      {motor === 'sqlite' && script && (
+      {motor === 'sqlite' && script && !deCambios && (
         <p className="nota">
           {trNodos(
             'Ejecútalo con {codigo}. SQLite solo cumple las relaciones si cada conexión empieza con {pragma}, y no comprueba el tipo ni el largo de lo que guardas.',
@@ -244,7 +301,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           )}
         </p>
       )}
-      {motor === 'oracle' && script && (
+      {motor === 'oracle' && script && !deCambios && (
         <p className="nota">
           {trNodos(
             'Ejecútalo con {codigo}, conectado con el usuario que tendrá las tablas. Si algo falla, Oracle no deshace las que ya creó.',
@@ -258,6 +315,13 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
         <pre tabIndex={0}>
           <code ref={codigo}>{pintado}</code>
         </pre>
+      ) : deCambios ? (
+        !errores && (
+          <p className="todo-bien">
+            <CircleCheck />
+            {tr('La base ya es igual al diagrama: no hay nada que cambiar.')}
+          </p>
+        )
       ) : (
         <p className="nota">
           {tr('Crea una {una} y aquí verás su script.', { una: palabras(motor).una })}

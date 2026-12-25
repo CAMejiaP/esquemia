@@ -166,4 +166,122 @@ export const baseReal = {
   'Ese archivo no es una base de SQLite, o está cifrado.':
     'That file is not a SQLite database, or it is encrypted.',
   'una-contraseña-larga': 'a-long-password',
+  'Abre el archivo de tu base. Se lee aquí, en tu navegador: no se sube.':
+    'Open your database file. It is read here, in your browser: it is not uploaded.',
+  'Acepto que la contraseña y lo que se lea viajen sin cifrar por la red.':
+    'I accept that the password and whatever is read travel unencrypted over the network.',
+  'Alguien en medio de la red podría hacerse pasar por tu servidor sin que se note.':
+    'Someone in the middle of the network could pose as your server without you noticing.',
+  'Archivo de la base': 'Database file',
+  'Así, lo que cambies después en el diagrama sale en un script de cambios.':
+    'That way, whatever you change in the diagram later comes out as a change script.',
+  'Base de la cuenta': 'Account’s database',
+  'Base real': 'Real database',
+  Base: 'Database',
+  'Bases reales': 'Real databases',
+  'Cada persona crea sus conexiones, y nadie más las ve. Esquemia solo lee cómo son las tablas.':
+    'Each person creates their own connections, and nobody else sees them. Esquemia only reads what the tables look like.',
+  'Cambiar {nombre}': 'Change {nombre}',
+  Cambiar: 'Change',
+  'Cambió en la base': 'Changed in the database',
+  'Cambió en los dos lados': 'Changed on both sides',
+  Cifrado: 'Encryption',
+  'Cifrar sin comprobar el certificado': 'Encrypt without checking the certificate',
+  'Cifrar y comprobar el certificado': 'Encrypt and check the certificate',
+  'Compara {origen} con el diagrama. La base no cambia, elijas lo que elijas.':
+    'Compares {origen} with the diagram. The database does not change, whatever you choose.',
+  'Comparar con esa lectura': 'Compare with that reading',
+  'Con ella, Esquemia no puede leer ni cambiar tus datos. Quien administra {motor} ejecuta esto, con otra contraseña:':
+    'With it, Esquemia cannot read or change your data. Your {motor} administrator runs this, with another password:',
+  'Conectar y leer': 'Connect and read',
+  'Crear todo': 'Create everything',
+  'Crear una cuenta que solo vea la estructura': 'Create an account that only sees the structure',
+  'Dejar de guardarla': 'Stop saving it',
+  'Dejar el diagrama como está': 'Leave the diagram as it is',
+  Dibujarla: 'Draw it',
+  'El certificado lo firmó mi organización': 'My organization signed the certificate',
+  'Es la base que ya tengo': 'This is the database I already have',
+  'Es otra cosa': 'Something else',
+  'Es {nombre} con otro nombre': 'It is {nombre} under another name',
+  Esquema: 'Schema',
+  'Esquemia solo mira cómo es la base: nunca la cambia ni lee lo que guarda. Después te da un script con los cambios, para que lo ejecutes tú.':
+    'Esquemia only looks at the structure of the database: it never changes it or reads what it stores. Then it gives you a script with the changes, for you to run.',
+  'Esta base guarda lo último en otro archivo, que termina en -wal. Si está ahí al lado, cierra los programas que la usan y vuelve a abrirla: puede faltar algo.':
+    'This database keeps its latest changes in another file, ending in -wal. If it is there next to it, close the programs that use it and open it again: something may be missing.',
+  'Guardar la contraseña': 'Save the password',
+  'Guardar servidores': 'Save servers',
+  'Guardar y leer': 'Save and read',
+  'Importar un script': 'Import a script',
+  'Ir a Administración': 'Go to Administration',
+  'La base y el diagrama': 'The database and the diagram',
+  'La base ya es igual al diagrama: no hay nada que cambiar.':
+    'The database already matches the diagram: there is nothing to change.',
+  'La base {origen} es igual al diagrama.': 'The database {origen} matches the diagram.',
+  'La base {origen} no tiene {varias}.': 'The database {origen} has no {varias}.',
+  'La base {origen} tiene {cuantas}.': 'The database {origen} has {cuantas}.',
+  'La demo no tiene servidor, así que no puede conectarse a {motor}. En tu propia instalación sí.':
+    'The demo has no server, so it cannot connect to {motor}. Your own installation can.',
+  'La demo no tiene servidor, así que no puede conectarse a {motor}. Importa el script de tu base y marca «Es la base que ya tengo»: también sirve para sacar los cambios.':
+    'The demo has no server, so it cannot connect to {motor}. Import your database’s script and check “This is the database I already have”: it also works for getting the changes.',
+  'La que está guardada': 'The saved one',
+  'Las conexiones están apagadas. Actívalas y di a qué servidores se puede conectar Esquemia.':
+    'Connections are turned off. Turn them on and say which servers Esquemia can connect to.',
+  'Las conexiones están apagadas. Pídele a quien administra Esquemia que las active.':
+    'Connections are turned off. Ask your Esquemia administrator to turn them on.',
+  'Leer la base': 'Read the database',
+  'Leer una base que ya existe y compararla': 'Read an existing database and compare it',
+  'Leer una base que ya existe': 'Read an existing database',
+  'Leyendo la base…': 'Reading the database…',
+  'Listo. En Script, «Solo los cambios» lleva la base a como dejes el diagrama.':
+    'Done. Under Script, “Only the changes” takes the database to however you leave the diagram.',
+  'Lleva {origen}, leída el {fecha}, a como está el diagrama. Esquemia no lo ejecuta: revísalo y ejecútalo tú.':
+    'Takes {origen}, read on {fecha}, to how the diagram is. Esquemia does not run it: review it and run it yourself.',
+  'Nombre para reconocerla': 'Name to recognize it',
+  'Nueva conexión': 'New connection',
+  Olvidarla: 'Forget it',
+  Opcional: 'Optional',
+  'Para conectarte sin cifrar, marca que lo aceptas.':
+    'To connect without encryption, check that you accept it.',
+  'Pega aquí, en formato PEM, el certificado de quien firmó el del servidor.':
+    'Paste here, in PEM format, the certificate of whoever signed the server’s.',
+  'Permitir conectarse a bases de datos': 'Allow connecting to databases',
+  Puerto: 'Port',
+  'Queda cifrada en el servidor de Esquemia. Quien se lleve ese servidor entero podría leerla.':
+    'It is stored encrypted on the Esquemia server. Anyone who takes that whole server could read it.',
+  'Qué es {nombre}': 'What {nombre} is',
+  'Qué hace el script': 'What the script does',
+  'Se leyó por última vez {origen}, el {fecha}.': '{origen} was last read on {fecha}.',
+  'Se usa la contraseña guardada.': 'The saved password is used.',
+  Servicio: 'Service',
+  Servidor: 'Server',
+  'Servidores a los que se puede conectar': 'Servers it can connect to',
+  'Si Esquemia corre en Docker, localhost es el contenedor y no tu servidor: usa el nombre o la dirección de la base.':
+    'If Esquemia runs in Docker, localhost is the container and not your server: use the database’s name or address.',
+  'Si no, la escribes cada vez que leas la base.':
+    'If not, you type it each time you read the database.',
+  'Sin cifrar': 'Not encrypted',
+  'Solo los cambios': 'Only the changes',
+  'Traer lo marcado ({n})': 'Bring what is checked ({n})',
+  'Tus conexiones de {motor}': 'Your {motor} connections',
+  'Un aviso sobre lo que se leyó': 'One notice about what was read',
+  'Una cosa que revisar antes de ejecutarlo': 'One thing to check before running it',
+  'Uno por línea: un nombre, una dirección o un rango, con su puerto si quieres. Si la lista está vacía, no se puede conectar a ninguno.':
+    'One per line: a name, an address or a range, with its port if you like. If the list is empty, it cannot connect to any.',
+  Usuario: 'User',
+  cambios: 'changes',
+  'el de la cuenta': 'the account’s own',
+  'el script': 'the script',
+  'en el diagrama': 'in the diagram',
+  'en la base': 'in the database',
+  '{n} avisos sobre lo que se leyó': '{n} notices about what was read',
+  '{n} cosas que revisar antes de ejecutarlo': '{n} things to check before running it',
+  'Está en la base y no en el diagrama': 'In the database and not in the diagram',
+  'Lo que marques se dibuja.': 'What you check is drawn.',
+  'No es igual en los dos lados': 'Different on each side',
+  'Lo que marques queda en el diagrama como está en la base.':
+    'What you check ends up in the diagram as it is in the database.',
+  'Está en el diagrama y no en la base': 'In the diagram and not in the database',
+  'Lo que marques se quita del diagrama.': 'What you check is removed from the diagram.',
+  campo: 'field',
+  índice: 'index',
 } as const;

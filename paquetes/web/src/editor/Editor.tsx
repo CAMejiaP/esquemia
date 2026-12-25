@@ -36,6 +36,7 @@ import {
   CloudOff,
   CloudUpload,
   CodeXml,
+  Database,
   Eye,
   FileInput,
   History,
@@ -54,6 +55,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Link } from 'react-router';
 import { EN_DEMO } from '../api.ts';
 import { Marca } from '../componentes/Marca.tsx';
+import { BaseReal } from './BaseReal.tsx';
 import { Buscador } from './Buscador.tsx';
 import { Comienzo } from './Comienzo.tsx';
 import { AquiAhora, Cursores } from './Cursores.tsx';
@@ -71,8 +73,9 @@ import { Historial } from './Historial.tsx';
 import { ordenar } from './ordenar.ts';
 import './editor.css';
 import { Lienzo } from './Lienzo.tsx';
-import { Salida, type Vista } from './Salida.tsx';
+import { type ModoScript, Salida, type Vista } from './Salida.tsx';
 import { type EstadoGuardado, useEnVivo } from './useEnVivo.ts';
+import { useFoto } from './useFoto.ts';
 
 interface Props {
   diagrama: Diagrama;
@@ -138,6 +141,9 @@ function Contenido({ diagrama, recargar }: Props) {
   const [conImagen, setConImagen] = useState(false);
   const [conHistorial, setConHistorial] = useState(false);
   const [importando, setImportando] = useState(false);
+  const [leyendo, setLeyendo] = useState(false);
+  const lectura = useFoto(diagrama.id);
+  const [modo, setModo] = useState<ModoScript>('todo');
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
@@ -267,6 +273,18 @@ function Contenido({ diagrama, recargar }: Props) {
     setConHistorial(false);
     setAviso(tr('Volviste a la versión «{cual}». Lo que tenías sigue en el historial.', { cual }));
     trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }));
+  };
+
+  /** Enseña las tablas recién dibujadas, o todo si no hay ninguna nueva. */
+  const mostrarNuevas = (ids: string[]) => {
+    seleccionar(NADA);
+    trasPintar(() =>
+      fitView({
+        ...(ids.length && { nodes: ids.map((id) => ({ id })) }),
+        maxZoom: 1,
+        padding: '10%',
+      }),
+    );
   };
 
   const ir = (s: Seleccion) => {
@@ -454,6 +472,18 @@ function Contenido({ diagrama, recargar }: Props) {
               <span className="solo-ancho">{tr('Problemas')}</span>
               {problemas.length > 0 && <b>{problemas.length}</b>}
             </button>
+            {!soloVer && (
+              <button
+                type="button"
+                className="boton boton-suave"
+                aria-label={tr('Base real')}
+                title={tr('Leer una base que ya existe y compararla')}
+                onClick={() => setLeyendo(true)}
+              >
+                <Database />
+                <span className="solo-ancho">{tr('Base real')}</span>
+              </button>
+            )}
             {!soloVer && seImporta(motor) && (
               <button
                 type="button"
@@ -567,12 +597,21 @@ function Contenido({ diagrama, recargar }: Props) {
             <Comienzo
               crear={crearTablaAlCentro}
               importar={seImporta(motor) ? () => setImportando(true) : undefined}
+              leer={EN_DEMO && motor !== 'sqlite' ? undefined : () => setLeyendo(true)}
               alUsar={() => trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }))}
             />
           )}
         </div>
         {vista && (
-          <Salida nombre={diagrama.nombre} vista={vista} problemas={problemas} ver={setVista} />
+          <Salida
+            nombre={diagrama.nombre}
+            vista={vista}
+            problemas={problemas}
+            ver={setVista}
+            lectura={lectura}
+            modo={modo}
+            elegirModo={setModo}
+          />
         )}
         {conHistorial && (
           <Historial
@@ -587,14 +626,28 @@ function Contenido({ diagrama, recargar }: Props) {
       {importando && (
         <DialogoImportar
           cerrar={() => setImportando(false)}
-          alImportar={(ids) => {
-            seleccionar(NADA);
-            trasPintar(() =>
-              fitView({
-                ...(ids.length && { nodes: ids.map((id) => ({ id })) }),
-                maxZoom: 1,
-                padding: '10%',
-              }),
+          guardarFoto={async (foto) => {
+            await lectura.guardar(foto);
+            setModo('cambios');
+          }}
+          alImportar={mostrarNuevas}
+        />
+      )}
+      {leyendo && (
+        <BaseReal
+          diagrama={diagrama.id}
+          lectura={lectura}
+          cerrar={() => setLeyendo(false)}
+          importar={() => {
+            setLeyendo(false);
+            setImportando(true);
+          }}
+          terminar={(nuevas, trajo) => {
+            setLeyendo(false);
+            setModo('cambios');
+            if (trajo) mostrarNuevas(nuevas);
+            setAviso(
+              tr('Listo. En Script, «Solo los cambios» lleva la base a como dejes el diagrama.'),
             );
           }}
         />

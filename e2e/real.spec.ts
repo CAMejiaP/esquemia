@@ -1,0 +1,213 @@
+import { readFileSync } from 'node:fs';
+import { expect, type Page, test } from '@playwright/test';
+import { consultar, crearTienda, ejecutar } from './ayuda-sqlite.ts';
+
+const CLAVE = 'una clave larga';
+const SECRETO = 'contraseña-de-la-base-7';
+
+test.use({ actionTimeout: 6000, viewport: { width: 1280, height: 605 } });
+
+const nodo = (page: Page, nombre: string) =>
+  page.getByRole('group', { name: `Tabla ${nombre}`, exact: true });
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
+const dialogo = (page: Page) => page.getByRole('dialog');
+const script = (page: Page) => page.locator('.salida pre');
+
+async function nuevoDiagrama(page: Page, motor: string) {
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill(`Con ${motor}`);
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByLabel('Nombre').fill('Ventas');
+  await page.getByRole('radio', { name: motor }).check();
+  await page.getByRole('radio', { name: 'En blanco' }).check();
+  await page.getByRole('button', { name: 'Crear diagrama' }).click();
+  await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
+}
+
+/** La primera cuenta de la instalación administra. Otras pruebas pudieron crearla antes. */
+async function entrarComoAdministrador(page: Page) {
+  await page.goto('/registro');
+  await page.waitForLoadState('networkidle');
+  if (await page.getByText('será la administradora').isVisible()) {
+    await page.getByLabel('Nombre').fill('Luis');
+    await page.getByLabel('Correo').fill('luis@x.com');
+    await page.getByLabel('Contraseña').fill(CLAVE);
+    await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  } else {
+    await page.goto('/entrar');
+    await page.getByLabel('Correo').fill('luis@x.com');
+    await page.getByLabel('Contraseña').fill(CLAVE);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
+}
+
+const cabe = async (page: Page) => {
+  const caja = await dialogo(page).boundingBox();
+  expect(caja?.y).toBeGreaterThanOrEqual(0);
+  expect((caja?.y ?? 0) + (caja?.height ?? 0)).toBeLessThanOrEqual(605);
+};
+
+test('de un archivo de SQLite al script de cambios, y de vuelta', async ({ page }) => {
+  await entrarComoAdministrador(page);
+  await nuevoDiagrama(page, 'SQLite');
+  const archivo = crearTienda();
+  const abrir = async () => {
+    await page.getByRole('button', { name: 'Base real' }).click();
+    await page.getByLabel('Archivo de la base').setInputFiles(archivo);
+  };
+  await page.getByRole('button', { name: 'Leer una base que ya existe' }).click();
+  await page.getByLabel('Archivo de la base').setInputFiles(archivo);
+  await expect(dialogo(page)).toContainText('tienda.db tiene 2 tablas y 1 relación');
+  await expect(dialogo(page)).toContainText('1 vista');
+  await page.getByRole('button', { name: 'Dibujarla' }).click();
+  await expect(nodo(page, 'pedido')).toBeVisible();
+
+  // Al cambiar un nombre, la condición lo sigue.
+  await nodo(page, 'cliente').click({ position: { x: 60, y: 12 } });
+  await panel(page).getByLabel('Nombre del campo').nth(2).fill('credito');
+  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Solo los cambios' })).toBeChecked();
+  await expect(script(page)).toContainText('credito');
+  await page.getByText('que revisar antes de ejecutarlo').click();
+  await expect(page.locator('.advertencias')).toContainText('ver');
+  await page.getByRole('radio', { name: 'Crear todo' }).check();
+  await expect(script(page)).toContainText('CREATE TABLE');
+  await page.getByRole('radio', { name: 'Solo los cambios' }).check();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Descargar/ }).click();
+  const bajado = await descarga;
+  expect(bajado.suggestedFilename()).toBe('Ventas-cambios.sql');
+  ejecutar(archivo, readFileSync(await bajado.path(), 'utf8'));
+  expect(consultar(archivo, 'SELECT id, nombre, credito FROM cliente')).toEqual([
+    { id: 1, nombre: 'Ana', credito: 10 },
+  ]);
+
+  // La base ya quedó como el diagrama.
+  await abrir();
+  await expect(dialogo(page)).toContainText('es igual al diagrama');
+  await page.getByRole('button', { name: 'Listo' }).click();
+  await expect(page.locator('.salida')).toContainText('no hay nada que cambiar');
+
+  // Alguien cambia la base por su cuenta: se elige qué traer, y qué era lo mismo.
+  ejecutar(
+    archivo,
+    `ALTER TABLE cliente ADD telefono TEXT; ALTER TABLE cliente RENAME COLUMN nombre TO nombre_completo;
+     CREATE TABLE marca (id INTEGER PRIMARY KEY);`,
+  );
+  await abrir();
+  await cabe(page);
+  await page
+    .getByLabel('Qué es nombre_completo')
+    .selectOption({ label: 'Es nombre con otro nombre' });
+  await expect(page.getByLabel('Qué es nombre_completo')).toHaveCount(0);
+  await page.getByRole('checkbox', { name: /tabla marca/ }).uncheck();
+  await page.getByRole('button', { name: 'Traer lo marcado (2)' }).click();
+  await expect(nodo(page, 'cliente')).toContainText('telefono');
+  await expect(nodo(page, 'cliente')).toContainText('nombre_completo');
+  await expect(nodo(page, 'marca')).toHaveCount(0);
+  // Lo que no se trajo se propone borrar, sin activarlo.
+  await expect(script(page)).toContainText('-- DROP TABLE marca');
+  await page.reload();
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await page.getByRole('radio', { name: 'Solo los cambios' }).check();
+  await expect(script(page)).toContainText('-- DROP TABLE marca');
+
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await page.getByLabel('Archivo de la base').setInputFiles({
+    name: 'foto.db',
+    mimeType: '',
+    buffer: Buffer.from('esto no es una base'.repeat(20)),
+  });
+  await expect(page.getByRole('alert')).toContainText('no es una base de SQLite');
+  await page.getByRole('button', { name: 'Olvidarla' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('radio', { name: 'Solo los cambios' })).toHaveCount(0);
+});
+
+test('las conexiones se activan, se guardan sin contar la contraseña y se borran', async ({
+  page,
+}) => {
+  const respuestas: string[] = [];
+  page.on('response', async (r) => {
+    if (r.url().includes('/api/')) respuestas.push(await r.text().catch(() => ''));
+  });
+  await entrarComoAdministrador(page);
+  await nuevoDiagrama(page, 'PostgreSQL');
+  const diagrama = page.url();
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await page.getByRole('link', { name: 'Ir a Administración' }).click();
+  await page.getByText('Permitir conectarse a bases de datos').click();
+  await page.getByLabel(/Servidores a los que/).fill('no es un servidor');
+  await page.getByRole('button', { name: 'Guardar servidores' }).click();
+  await expect(page.getByRole('alert')).toContainText('Cada línea debe ser un servidor');
+  await page.getByLabel(/Servidores a los que/).fill('127.0.0.1:1');
+  await page.getByRole('button', { name: 'Guardar servidores' }).click();
+  await expect(page.getByRole('status')).toHaveText('Guardado');
+
+  await page.goto(diagrama);
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await cabe(page);
+  await page.getByRole('button', { name: 'Conectar y leer' }).click();
+  await expect(page.getByLabel('Servidor', { exact: true })).toHaveAccessibleDescription(
+    /nombre o la dirección/,
+  );
+  await page.getByLabel('Servidor', { exact: true }).fill('127.0.0.1');
+  await page.getByLabel('Puerto').fill('1');
+  await page.getByLabel('Base', { exact: true }).fill('tienda');
+  await page.getByLabel('Usuario').fill('esquemia');
+  await page.getByLabel('Contraseña', { exact: true }).fill(SECRETO);
+  await page.getByText('Crear una cuenta que solo vea la estructura').click();
+  await expect(dialogo(page)).toContainText('CREATE ROLE esquemia LOGIN');
+  await page.getByLabel('Cifrado').selectOption('Sin cifrar');
+  await page.getByRole('button', { name: 'Conectar y leer' }).click();
+  await expect(page.getByRole('alert')).toContainText('marca que lo aceptas');
+  await page.getByLabel('Acepto que la contraseña').check();
+  await page.getByRole('button', { name: 'Conectar y leer' }).click();
+  await expect(page.getByRole('alert')).toContainText('127.0.0.1:1 no responde');
+
+  // No se marcó guardarla: solo dura lo que el diálogo. Marcada, se queda.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue('');
+  await page.getByLabel('Contraseña', { exact: true }).fill(SECRETO);
+  await page.getByRole('checkbox', { name: /Guardar la contraseña/ }).check();
+  await expect(dialogo(page)).toContainText('Quien se lleve ese servidor entero');
+  await page.getByRole('button', { name: 'Leer la base' }).click();
+  await expect(page.getByRole('alert')).toContainText('no responde');
+  await expect(dialogo(page)).toContainText('Se usa la contraseña guardada.');
+  await page.getByRole('button', { name: 'Dejar de guardarla' }).click();
+  await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible();
+
+  // Un destino que nadie permitió no se toca.
+  await page.getByRole('button', { name: 'Cambiar tienda (127.0.0.1)' }).click();
+  await page.getByLabel('Puerto').fill('2');
+  await page.getByRole('button', { name: 'Guardar y leer' }).click();
+  await expect(page.getByRole('alert')).toContainText('no ha permitido conectarse');
+
+  await page.getByRole('button', { name: 'Borrar tienda (127.0.0.1)' }).click();
+  await page.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Conectar y leer' })).toBeVisible();
+  expect(respuestas.join('\n')).not.toContain(SECRETO);
+});
+
+test('un script importado también sirve para sacar los cambios', async ({ page }) => {
+  await entrarComoAdministrador(page);
+  await nuevoDiagrama(page, 'MySQL');
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Script SQL' })
+    .fill('CREATE TABLE t (id INT PRIMARY KEY, precio INT, CONSTRAINT ck CHECK (precio > 0));');
+  await page.getByRole('checkbox', { name: /Es la base que ya tengo/ }).check();
+  await cabe(page);
+  await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
+  await nodo(page, 't').click({ position: { x: 60, y: 12 } });
+  await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
+  await page.keyboard.type('nuevo');
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await expect(script(page)).toContainText('ALTER TABLE `t`');
+  await expect(script(page)).toContainText('ADD COLUMN `nuevo`');
+  await expect(script(page)).not.toContainText('CREATE TABLE');
+});
