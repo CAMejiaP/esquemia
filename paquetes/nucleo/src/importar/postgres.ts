@@ -1,4 +1,5 @@
 import type { Campo } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
 import { defectoPostgres } from '../postgres.ts';
 import { campoPostgres, tipoPostgres } from '../tipos-postgres.ts';
 import type { Lector } from './lector.ts';
@@ -147,12 +148,12 @@ export function dialectoPostgres(): Dialecto {
     if (tipo === 'timestamp' && conZona) tipo = 'timestamptz';
     if (escrito === 'float' && parametros && Number(parametros) <= 24) tipo = 'real';
     if (tipo === 'timetz' || (tipo === 'time' && conZona)) {
-      avisar('Esquemia no tiene horas con zona, y queda como time');
+      avisar(tr('Esquemia no tiene horas con zona, y queda como time'));
       tipo = 'time';
     }
     const conocido = tipoPostgres(tipo);
     if (!conocido || tipo === 'enum') {
-      avisar(`el tipo ${escrito} no está en Esquemia, y queda como text`);
+      avisar(tr('el tipo {escrito} no está en Esquemia, y queda como text', { escrito }));
       return { tipo: 'text', ...lista() };
     }
     return {
@@ -179,8 +180,15 @@ export function dialectoPostgres(): Dialecto {
     l.tomar('AS');
     const tipo = leerTipo(l, (mensaje) => mesa.avisar(`${nombre}: ${mensaje}.`, posicion));
     propios.set(nombre, tipo);
-    const resto = l.fin ? '' : ', sin sus condiciones';
-    mesa.avisar(`Los campos del dominio ${nombre} quedan como ${tipo.tipo}${resto}.`, posicion);
+    const resto = l.fin ? '' : tr(', sin sus condiciones');
+    mesa.avisar(
+      tr('Los campos del dominio {nombre} quedan como {tipo}{resto}.', {
+        nombre,
+        tipo: tipo.tipo,
+        resto,
+      }),
+      posicion,
+    );
   };
 
   const crearFuncion = (l: Lector): boolean => {
@@ -244,7 +252,8 @@ export function dialectoPostgres(): Dialecto {
         campo.autoincremento = true;
       } else if (l.tomar('COLLATE')) {
         const nombre = l.nombreTabla();
-        if (nombre !== 'default') mesa.agrupar(`sus campos quedan sin COLLATE ${nombre}`, t);
+        if (nombre !== 'default')
+          mesa.agrupar(tr('sus campos quedan sin COLLATE {nombre}', { nombre }), t);
       } else if (l.una('STORAGE', 'COMPRESSION', 'INITIALLY')) l.avanzar();
       else if (l.tomar('WITH')) l.grupo();
       else if (l.tomar('USING', 'INDEX', 'TABLESPACE')) l.nombre();

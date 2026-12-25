@@ -1,10 +1,11 @@
-import { CONTRASENA_MINIMA, type ProyectoCompartido } from '@esquemia/nucleo';
+import { CONTRASENA_MINIMA, type Frase, type ProyectoCompartido, tr } from '@esquemia/nucleo';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { SelectorIdioma, trNodos } from '../idioma.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { guardarTema, leerTema, type Tema } from '../tema.ts';
 import { useDatos } from '../useDatos.ts';
@@ -13,7 +14,7 @@ const TEMAS = [
   { id: 'sistema', nombre: 'Automático', Icono: Monitor },
   { id: 'claro', nombre: 'Claro', Icono: Sun },
   { id: 'oscuro', nombre: 'Oscuro', Icono: Moon },
-] as const satisfies { id: Tema; nombre: string; Icono: typeof Sun }[];
+] as const satisfies { id: Tema; nombre: Frase; Icono: typeof Sun }[];
 
 function Seccion(props: { titulo: string; detalle: ReactNode; children: ReactNode }) {
   return (
@@ -43,11 +44,11 @@ export function Perfil() {
 
   return (
     <>
-      <h1>Tu cuenta</h1>
+      <h1>{tr('Tu cuenta')}</h1>
 
-      <Seccion titulo="Apariencia" detalle="Se guarda en este navegador.">
+      <Seccion titulo={tr('Apariencia')} detalle={tr('Se guarda en este navegador.')}>
         <fieldset className="segmentos">
-          <legend className="oculto">Tema</legend>
+          <legend className="oculto">{tr('Tema')}</legend>
           {TEMAS.map(({ id, nombre, Icono }) => (
             <label key={id}>
               <input
@@ -60,24 +61,28 @@ export function Perfil() {
                 }}
               />
               <Icono />
-              {nombre}
+              {tr(nombre)}
             </label>
           ))}
         </fieldset>
+        <SelectorIdioma />
       </Seccion>
 
-      <Seccion titulo="Nombre" detalle="Así apareces en Esquemia. Se puede repetir entre cuentas.">
+      <Seccion
+        titulo={tr('Nombre')}
+        detalle={tr('Así apareces en Esquemia. Se puede repetir entre cuentas.')}
+      >
         <Formulario
-          boton="Guardar nombre"
+          boton={tr('Guardar nombre')}
           enviar={async (campos) => {
             await pedir('PATCH', '/cuenta', campos);
             await actualizar();
-            avisar('nombre', 'Nombre guardado.');
+            avisar('nombre', tr('Nombre guardado.'));
           }}
         >
           <Campo
             name="nombre"
-            etiqueta="Nombre"
+            etiqueta={tr('Nombre')}
             defaultValue={usuario.nombre}
             autoComplete="name"
           />
@@ -88,15 +93,13 @@ export function Perfil() {
       {usuario.conContrasena ? (
         <>
           <Seccion
-            titulo="Correo"
-            detalle={
-              <>
-                Entras con <strong>{usuario.correo}</strong>.
-              </>
-            }
+            titulo={tr('Correo')}
+            detalle={trNodos('Entras con {destacado}.', {
+              destacado: <strong>{usuario.correo}</strong>,
+            })}
           >
             <Formulario
-              boton="Cambiar correo"
+              boton={tr('Cambiar correo')}
               limpiar
               enviar={async (campos) => {
                 const r = await pedir<{ porConfirmar: boolean }>('POST', '/cuenta/correo', campos);
@@ -104,15 +107,22 @@ export function Perfil() {
                 avisar(
                   'correo',
                   r.porConfirmar
-                    ? `Te enviamos un enlace a ${campos.correo}. El cambio se hace cuando lo abras.`
-                    : 'Correo cambiado.',
+                    ? tr('Te enviamos un enlace a {correo}. El cambio se hace cuando lo abras.', {
+                        correo: campos.correo,
+                      })
+                    : tr('Correo cambiado.'),
                 );
               }}
             >
-              <Campo name="correo" etiqueta="Correo nuevo" type="email" autoComplete="email" />
+              <Campo
+                name="correo"
+                etiqueta={tr('Correo nuevo')}
+                type="email"
+                autoComplete="email"
+              />
               <Campo
                 name="contrasena"
-                etiqueta="Tu contraseña"
+                etiqueta={tr('Tu contraseña')}
                 type="password"
                 autoComplete="current-password"
               />
@@ -120,27 +130,30 @@ export function Perfil() {
             {aviso('correo')}
           </Seccion>
 
-          <Seccion titulo="Contraseña" detalle="Al cambiarla se cierran tus otras sesiones.">
+          <Seccion
+            titulo={tr('Contraseña')}
+            detalle={tr('Al cambiarla se cierran tus otras sesiones.')}
+          >
             <Formulario
-              boton="Cambiar contraseña"
+              boton={tr('Cambiar contraseña')}
               limpiar
               enviar={async (campos) => {
                 await pedir('POST', '/cuenta/contrasena', campos);
-                avisar('contrasena', 'Contraseña cambiada. Cerramos tus otras sesiones.');
+                avisar('contrasena', tr('Contraseña cambiada. Cerramos tus otras sesiones.'));
               }}
             >
               <Campo
                 name="actual"
-                etiqueta="Contraseña actual"
+                etiqueta={tr('Contraseña actual')}
                 type="password"
                 autoComplete="current-password"
               />
               <Campo
                 name="nueva"
-                etiqueta="Contraseña nueva"
+                etiqueta={tr('Contraseña nueva')}
                 type="password"
                 autoComplete="new-password"
-                ayuda={`Al menos ${CONTRASENA_MINIMA} caracteres.`}
+                ayuda={tr('Al menos {minimo} caracteres.', { minimo: CONTRASENA_MINIMA })}
               />
             </Formulario>
             {aviso('contrasena')}
@@ -148,37 +161,39 @@ export function Perfil() {
 
           {hayDirectorio && (
             <Seccion
-              titulo="Usuario de tu organización"
+              titulo={tr('Usuario de tu organización')}
               detalle={
                 usuario.enDirectorio
-                  ? 'Tu cuenta ya está unida: entras con ese usuario o con tu contraseña de Esquemia. Aquí puedes unirla a otro.'
-                  : 'Une tu cuenta para entrar también con ese usuario.'
+                  ? tr(
+                      'Tu cuenta ya está unida: entras con ese usuario o con tu contraseña de Esquemia. Aquí puedes unirla a otro.',
+                    )
+                  : tr('Une tu cuenta para entrar también con ese usuario.')
               }
             >
               <Formulario
-                boton="Unir mi cuenta"
+                boton={tr('Unir mi cuenta')}
                 limpiar
                 enviar={async (campos) => {
                   await pedir('POST', '/cuenta/directorio', campos);
                   await actualizar();
-                  avisar('directorio', 'Cuenta unida. Ya puedes entrar con ese usuario.');
+                  avisar('directorio', tr('Cuenta unida. Ya puedes entrar con ese usuario.'));
                 }}
               >
                 <Campo
                   name="usuario"
-                  etiqueta="Usuario de tu organización"
+                  etiqueta={tr('Usuario de tu organización')}
                   autoCapitalize="none"
                   autoComplete="off"
                 />
                 <Campo
                   name="contrasenaDirectorio"
-                  etiqueta="Contraseña de tu organización"
+                  etiqueta={tr('Contraseña de tu organización')}
                   type="password"
                   autoComplete="off"
                 />
                 <Campo
                   name="contrasena"
-                  etiqueta="Tu contraseña de Esquemia"
+                  etiqueta={tr('Tu contraseña de Esquemia')}
                   type="password"
                   autoComplete="current-password"
                 />
@@ -189,19 +204,19 @@ export function Perfil() {
         </>
       ) : (
         <Seccion
-          titulo="Correo y contraseña"
-          detalle="Entras con el usuario de tu organización, así que se cambian allá."
+          titulo={tr('Correo y contraseña')}
+          detalle={tr('Entras con el usuario de tu organización, así que se cambian allá.')}
         >
           <p>{usuario.correo}</p>
         </Seccion>
       )}
 
       <Seccion
-        titulo="Sesiones"
-        detalle="Sal de Esquemia en todos los dispositivos, incluido este."
+        titulo={tr('Sesiones')}
+        detalle={tr('Sal de Esquemia en todos los dispositivos, incluido este.')}
       >
         <Formulario
-          boton="Cerrar todas las sesiones"
+          boton={tr('Cerrar todas las sesiones')}
           enviar={async () => {
             await pedir('DELETE', '/sesiones');
             await actualizar();
@@ -210,11 +225,13 @@ export function Perfil() {
       </Seccion>
 
       <Seccion
-        titulo="Borrar la cuenta"
-        detalle="Se borran tu cuenta, tus proyectos y tus diagramas. Lo que compartes se lo puedes dejar a otra persona."
+        titulo={tr('Borrar la cuenta')}
+        detalle={tr(
+          'Se borran tu cuenta, tus proyectos y tus diagramas. Lo que compartes se lo puedes dejar a otra persona.',
+        )}
       >
         <button type="button" className="boton boton-peligro" onClick={() => setBorrando(true)}>
-          Borrar mi cuenta
+          {tr('Borrar mi cuenta')}
         </button>
       </Seccion>
 
@@ -228,14 +245,14 @@ function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
   const { datos, error, recargar } = useDatos<ProyectoCompartido[]>('/cuenta/compartidos');
   if (!datos && !error) return null;
   return (
-    <Dialogo titulo="¿Borrar tu cuenta?" cerrar={cerrar}>
+    <Dialogo titulo={tr('¿Borrar tu cuenta?')} cerrar={cerrar}>
       {error ? (
         <ErrorCarga error={error} reintentar={recargar} />
       ) : (
         <>
-          <p>No se puede deshacer. Escribe tu contraseña para continuar.</p>
+          <p>{tr('No se puede deshacer. Escribe tu contraseña para continuar.')}</p>
           <Formulario
-            boton="Borrar mi cuenta"
+            boton={tr('Borrar mi cuenta')}
             peligro
             cancelar={cerrar}
             enviar={async ({ contrasena, ...elegidos }) => {
@@ -255,7 +272,7 @@ function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
           >
             {!!datos?.length && (
               <fieldset className="heredar">
-                <legend>¿Quién se queda con lo que compartes?</legend>
+                <legend>{tr('¿Quién se queda con lo que compartes?')}</legend>
                 {datos.map((p) => (
                   <label key={p.id} className="campo">
                     <span>{p.nombre}</span>
@@ -265,7 +282,7 @@ function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
                           {m.nombre} ({m.correo})
                         </option>
                       ))}
-                      <option value="">Nadie: borrarlo</option>
+                      <option value="">{tr('Nadie: borrarlo')}</option>
                     </select>
                   </label>
                 ))}
@@ -273,7 +290,7 @@ function BorrarCuenta({ cerrar }: { cerrar: () => void }) {
             )}
             <Campo
               name="contrasena"
-              etiqueta="Tu contraseña"
+              etiqueta={tr('Tu contraseña')}
               type="password"
               autoComplete="current-password"
               autoFocus

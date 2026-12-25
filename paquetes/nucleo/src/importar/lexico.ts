@@ -1,3 +1,4 @@
+import { tr } from '../idioma.ts';
 /** Parte un script SQL en sentencias, y cada sentencia en piezas. */
 
 export interface Pieza {
@@ -54,7 +55,7 @@ function finComentario(s: string, inicio: number, anidados: boolean): number {
   let nivel = 0;
   do {
     const fin = s.indexOf('*/', i + 2);
-    if (fin < 0) throw new ErrorLectura('Hay un comentario sin cerrar', inicio);
+    if (fin < 0) throw new ErrorLectura(tr('Hay un comentario sin cerrar'), inicio);
     const otro = anidados ? s.indexOf('/*', i + 2) : -1;
     const abre = otro >= 0 && otro < fin;
     nivel += abre ? 1 : -1;
@@ -99,7 +100,7 @@ function finComillas(s: string, inicio: number, escapes: boolean): number {
       i++;
     }
   }
-  throw new ErrorLectura('Hay una comilla sin cerrar', inicio);
+  throw new ErrorLectura(tr('Hay una comilla sin cerrar'), inicio);
 }
 
 function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean): Pieza {
@@ -108,7 +109,7 @@ function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean):
   if (dolares) {
     const inicio = desde + dolares.length;
     const fin = s.indexOf(dolares, inicio);
-    if (fin < 0) throw new ErrorLectura(`Falta el ${dolares} que cierra`, desde);
+    if (fin < 0) throw new ErrorLectura(tr('Falta el {dolares} que cierra', { dolares }), desde);
     const valor = conValor ? s.slice(inicio, fin) : '';
     return { clase: 'texto', valor, desde, hasta: fin + dolares.length };
   }

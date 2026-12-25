@@ -1,3 +1,5 @@
+import { idiomaActual, tr } from '@esquemia/nucleo';
+
 /** Versión de prueba: funciona entera en el navegador, sin servidor ni cuentas. */
 export const EN_DEMO = import.meta.env.MODE === 'demo';
 
@@ -23,13 +25,14 @@ export async function pedir<T = void>(metodo: Metodo, ruta: string, datos?: unkn
   try {
     respuesta = await fetch(`/api${ruta}`, {
       method: metodo,
-      ...(datos !== undefined && {
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(datos),
-      }),
+      headers: {
+        'accept-language': idiomaActual(),
+        ...(datos !== undefined && { 'content-type': 'application/json' }),
+      },
+      ...(datos !== undefined && { body: JSON.stringify(datos) }),
     });
   } catch {
-    throw new ErrorPeticion(0, 'No hay conexión con el servidor. Vuelve a intentarlo.');
+    throw new ErrorPeticion(0, tr('No hay conexión con el servidor. Vuelve a intentarlo.'));
   }
   const texto = await respuesta.text();
   let cuerpo: unknown;
@@ -38,12 +41,16 @@ export async function pedir<T = void>(metodo: Metodo, ruta: string, datos?: unkn
   } catch {
     throw new ErrorPeticion(
       respuesta.status,
-      'El servidor no respondió bien. Vuelve a intentarlo.',
+      tr('El servidor no respondió bien. Vuelve a intentarlo.'),
     );
   }
   if (!respuesta.ok) {
     const { error, campo } = (cuerpo ?? {}) as { error?: string; campo?: string };
-    throw new ErrorPeticion(respuesta.status, error ?? 'Algo falló. Vuelve a intentarlo.', campo);
+    throw new ErrorPeticion(
+      respuesta.status,
+      error ?? tr('Algo falló. Vuelve a intentarlo.'),
+      campo,
+    );
   }
   return cuerpo as T;
 }

@@ -146,3 +146,13 @@ test('un comando desconocido muestra la ayuda', () => {
   expect(r.codigo).toBe(1);
   expect(r.error).toContain('Uso: esquemia');
 });
+
+test('los comandos también se escriben en inglés, y contestan en inglés', () => {
+  expect(ejecutar(['otro']).error).toContain('In English: esquemia backup');
+  expect(ejecutar(['link', 'nadie@x.com'])).toMatchObject({
+    codigo: 1,
+    error: 'There is no account with that email.\n',
+  });
+  const r = spawnSync('node', [COMANDOS, 'otro'], { env: { ...entorno(), IDIOMA: 'en' } });
+  expect(r.stderr.toString()).toContain('Usage: esquemia');
+});

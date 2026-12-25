@@ -1,4 +1,5 @@
 import { type ContenidoDiagrama, contenidoDiagrama, formaDiagrama } from './diagrama.ts';
+import { tr } from './idioma.ts';
 import { normalizar } from './operaciones.ts';
 import { aplicarParche, type Parche } from './parche.ts';
 
@@ -11,10 +12,10 @@ export function aplicarCambio(
   const forma = formaDiagrama.safeParse(aplicarParche(actual, parche));
   const mezclado = forma.success ? contenidoDiagrama.safeParse(normalizar(forma.data)) : forma;
   if (!mezclado.success) {
-    return { motivo: mezclado.error.issues[0]?.message ?? 'Ese cambio no se puede aplicar.' };
+    return { motivo: mezclado.error.issues[0]?.message ?? tr('Ese cambio no se puede aplicar.') };
   }
   if (mezclado.data.motor !== actual.motor) {
-    return { motivo: 'El motor de un diagrama no se puede cambiar.' };
+    return { motivo: tr('El motor de un diagrama no se puede cambiar.') };
   }
   return { contenido: mezclado.data };
 }

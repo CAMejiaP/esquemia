@@ -1,4 +1,4 @@
-import { COLORES, type Color } from '@esquemia/nucleo';
+import { COLORES, type Color, tr } from '@esquemia/nucleo';
 import { type FocusEvent, useId } from 'react';
 import { useEditor } from './contexto.ts';
 import type { Cambio } from './documento.ts';
@@ -105,7 +105,7 @@ export function Colores({ nombre, valor, cambio }: PropsColores) {
   const { aplicar } = useEditor();
   return (
     <fieldset className="colores">
-      <legend className="oculto">Color</legend>
+      <legend className="oculto">{tr('Color')}</legend>
       {COLORES.map((color) => (
         <label key={color} data-color={color} title={color}>
           <input

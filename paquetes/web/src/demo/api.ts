@@ -19,6 +19,7 @@ import {
   type ResumenProyecto,
   type ResumenVersion,
   seJuntaCon,
+  tr,
 } from '@esquemia/nucleo';
 import { ErrorPeticion, type Metodo } from '../api.ts';
 import { enTransaccion, type FilaDiagrama, type FilaProyecto, type Operaciones } from './base.ts';
@@ -53,11 +54,15 @@ function leer<T>(esquema: Esquema<T>, datos: unknown): T {
   const r = esquema.safeParse(datos ?? {});
   if (r.success) return r.data;
   const [problema] = r.error.issues;
-  throw new ErrorPeticion(400, problema?.message ?? 'Datos no válidos.', problema?.path.join('.'));
+  throw new ErrorPeticion(
+    400,
+    problema?.message ?? tr('Datos no válidos.'),
+    problema?.path.join('.'),
+  );
 }
 
 function existe<T>(fila: T | undefined): T {
-  if (!fila) throw new ErrorPeticion(404, 'No encontrado.');
+  if (!fila) throw new ErrorPeticion(404, tr('No encontrado.'));
   return fila;
 }
 
@@ -98,15 +103,15 @@ async function crearDiagrama(
 /** En la primera visita ya hay algo que abrir: la misma tienda en cada motor. */
 async function crearEjemplo(op: Operaciones) {
   const proyecto = await op.crear('proyecto', {
-    nombre: 'Proyecto de ejemplo',
-    descripcion: 'La misma tienda en los tres motores. Cámbiala o bórrala sin miedo.',
+    nombre: tr('Proyecto de ejemplo'),
+    descripcion: tr('La misma tienda en los tres motores. Cámbiala o bórrala sin miedo.'),
     fecha: ahora(),
   });
   // El último que se crea queda primero.
   const tiendas: [Motor, string, string][] = [
-    ['mongodb', 'mongo-tienda', 'Tienda en MongoDB'],
-    ['postgresql', 'postgres-tienda', 'Tienda en PostgreSQL'],
-    ['mysql', 'tienda', 'Tienda en MySQL'],
+    ['mongodb', 'mongo-tienda', tr('Tienda en MongoDB')],
+    ['postgresql', 'postgres-tienda', tr('Tienda en PostgreSQL')],
+    ['mysql', 'tienda', tr('Tienda en MySQL')],
   ];
   for (const [motor, plantilla, nombre] of tiendas) {
     await crearDiagrama(op, { proyecto, nombre, motor, plantilla });

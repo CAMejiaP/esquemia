@@ -1,4 +1,5 @@
 import { type Campo, type Color, type ContenidoDiagrama, diagramaVacio } from './diagrama.ts';
+import { type Frase, tr, trNombre } from './idioma.ts';
 import {
   buscarTabla,
   cambiarCampo,
@@ -11,9 +12,11 @@ import {
   agregarCampoMongo,
   agregarIndiceMongo,
   crearColeccion,
+  idiomaIndice,
   relacionarColecciones,
   type TipoReferencia,
 } from './operaciones-mongo.ts';
+import type { Plantilla } from './plantillas.ts';
 import { rutaCampo } from './tipos-mongo.ts';
 
 type Mongo = Partial<NonNullable<Campo['mongo']>>;
@@ -29,7 +32,7 @@ interface CampoBoceto {
 interface Boceto {
   colecciones: Record<string, { en: [number, number]; campos: CampoBoceto[] }>;
   indices?: { en: string; campos: string[]; descendentes?: string[]; texto?: boolean }[];
-  areas: { nombre: string; color: Color; caja: [number, number, number, number]; con: string[] }[];
+  areas: { nombre: Frase; color: Color; caja: [number, number, number, number]; con: string[] }[];
 }
 
 type Datos = CampoBoceto['datos'];
@@ -70,14 +73,18 @@ function dibujar(boceto: Boceto): ContenidoDiagrama {
   for (const [nombre, { en }] of Object.entries(boceto.colecciones)) {
     const id = crearId();
     ids[nombre] = id;
-    c = cambiarTabla(crearColeccion(c, ...en, id), id, { nombre });
+    c = cambiarTabla(crearColeccion(c, ...en, id), id, { nombre: trNombre(nombre) });
   }
 
   const agregar = (coleccion: string, padre: string | null, campos: CampoBoceto[]) => {
     const id = idDe(coleccion);
     for (const { nombre, datos, dentro, hacia } of campos) {
       const antes = new Set(buscarTabla(c, id)?.campos.map((x) => x.id));
-      c = agregarCampoMongo(c, id, padre, { ...datos, nombre });
+      c = agregarCampoMongo(c, id, padre, {
+        ...datos,
+        nombre: trNombre(nombre),
+        ...(datos.valores && { valores: datos.valores.map(trNombre) }),
+      });
       const nuevo = buscarTabla(c, id)?.campos.find((x) => !antes.has(x.id));
       if (!nuevo) continue;
       if (dentro) agregar(coleccion, nuevo.id, dentro);
@@ -95,18 +102,26 @@ function dibujar(boceto: Boceto): ContenidoDiagrama {
     const indice = t?.indices.at(-1);
     if (!t || !indice) continue;
     const deRuta = (rutas: string[]) =>
-      rutas.flatMap((r) => t.campos.find((x) => rutaCampo(t.campos, x) === r)?.id ?? []);
+      rutas.flatMap((r) => t.campos.find((x) => rutaCampo(t.campos, x) === trNombre(r))?.id ?? []);
     c = cambiarIndice(c, id, indice.id, {
-      nombre: `ix_${i.en}_${i.campos.join('_')}`,
+      nombre: `ix_${[i.en, ...i.campos].map(trNombre).join('_')}`,
       campos: deRuta(i.campos),
-      mongo: { descendentes: deRuta(i.descendentes ?? []), texto: !!i.texto, caduca: '' },
+      mongo: {
+        descendentes: deRuta(i.descendentes ?? []),
+        texto: !!i.texto,
+        ...(i.texto && { idioma: idiomaIndice() }),
+        caduca: '',
+      },
     });
   }
   for (const { nombre, color, caja, con } of boceto.areas) {
     const [x, y, ancho, alto] = caja;
     const id = crearId();
     c = crearArea(c, { x, y, ancho, alto }, id);
-    c = { ...c, areas: c.areas?.map((a) => (a.id === id ? { ...a, nombre, color } : a)) };
+    c = {
+      ...c,
+      areas: c.areas?.map((a) => (a.id === id ? { ...a, nombre: tr(nombre), color } : a)),
+    };
     for (const t of con) c = cambiarTabla(c, idDe(t), { color });
   }
   return c;
@@ -281,24 +296,24 @@ const citas: Boceto = {
   ],
 };
 
-export const PLANTILLAS_MONGO = [
+export const PLANTILLAS_MONGO: readonly Plantilla[] = [
   {
     id: 'mongo-tienda',
-    motor: 'mongodb' as const,
+    motor: 'mongodb',
     nombre: 'Tienda en línea',
     descripcion: 'Pedidos con sus productos dentro, y catálogo aparte',
     crear: () => dibujar(tienda),
   },
   {
     id: 'mongo-blog',
-    motor: 'mongodb' as const,
+    motor: 'mongodb',
     nombre: 'Blog',
     descripcion: 'Artículos con etiquetas, y comentarios',
     crear: () => dibujar(blog),
   },
   {
     id: 'mongo-citas',
-    motor: 'mongodb' as const,
+    motor: 'mongodb',
     nombre: 'Agenda de citas',
     descripcion: 'Citas, y profesionales con sus horarios dentro',
     crear: () => dibujar(citas),

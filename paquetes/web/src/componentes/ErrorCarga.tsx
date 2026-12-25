@@ -1,3 +1,4 @@
+import { tr } from '@esquemia/nucleo';
 import { RotateCw } from 'lucide-react';
 
 export function ErrorCarga({ error, reintentar }: { error: Error; reintentar: () => void }) {
@@ -6,7 +7,7 @@ export function ErrorCarga({ error, reintentar }: { error: Error; reintentar: ()
       <p>{error.message}</p>
       <button type="button" className="boton" onClick={reintentar}>
         <RotateCw />
-        Reintentar
+        {tr('Reintentar')}
       </button>
     </div>
   );

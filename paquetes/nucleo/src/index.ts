@@ -3,6 +3,7 @@ export * from './diagrama.ts';
 export * from './en-vivo.ts';
 export * from './geometria.ts';
 export * from './guardado.ts';
+export * from './idioma.ts';
 export * from './importar/sql.ts';
 export * from './miniatura.ts';
 export * from './mongo.ts';

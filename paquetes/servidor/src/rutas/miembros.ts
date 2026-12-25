@@ -1,4 +1,4 @@
-import { cambioMiembro, invitacion, type Miembro } from '@esquemia/nucleo';
+import { cambioMiembro, invitacion, type Miembro, tr } from '@esquemia/nucleo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { exigirProyecto } from '../acceso.ts';
 import { leerAjustes } from '../ajustes.ts';
@@ -36,11 +36,11 @@ export function rutasMiembros(
     const proyecto = await exigirProyecto(base, idDe(peticion), usuario.id, 'dueno');
     const { correo, rol } = leer(invitacion, peticion.body);
     if (correo === usuario.correo) {
-      throw new ErrorApi(400, 'Ese es tu correo: el proyecto ya es tuyo.', 'correo');
+      throw new ErrorApi(400, tr('Ese es tu correo: el proyecto ya es tuyo.'), 'correo');
     }
     // La respuesta dice si un correo tiene cuenta: el límite impide probar una lista.
     if (!limitador.intentar(`${usuario.id}`, 30, HORA)) {
-      throw new ErrorApi(429, 'Demasiadas invitaciones. Espera un rato y vuelve a probar.');
+      throw new ErrorApi(429, tr('Demasiadas invitaciones. Espera un rato y vuelve a probar.'));
     }
     const cuenta = await base
       .selectFrom('usuario')
@@ -52,7 +52,7 @@ export function rutasMiembros(
     if (!cuenta || (seVerifica && !cuenta.correo_verificado)) {
       throw new ErrorApi(
         404,
-        'Nadie tiene cuenta aquí con ese correo. Pídele que cree una y vuelve a intentarlo.',
+        tr('Nadie tiene cuenta aquí con ese correo. Pídele que cree una y vuelve a intentarlo.'),
         'correo',
       );
     }
@@ -67,19 +67,25 @@ export function rutasMiembros(
       .onConflict((c) => c.doNothing())
       .executeTakeFirst();
     if (!numInsertedOrUpdatedRows) {
-      throw new ErrorApi(409, 'Ya está en este proyecto.', 'correo');
+      throw new ErrorApi(409, tr('Ya está en este proyecto.'), 'correo');
     }
     enviar?.({
       para: correo,
-      asunto: 'Compartieron un proyecto contigo en Esquemia',
+      asunto: tr('Compartieron un proyecto contigo en Esquemia'),
       texto: [
-        `${usuario.nombre} (${usuario.correo}) te dio acceso al proyecto «${proyecto.nombre}», ${
-          rol === 'editor' ? 'y puedes editar sus diagramas' : 'para que veas sus diagramas'
-        }.`,
-        `Ábrelo aquí: ${urlPublica}/proyectos/${proyecto.id}`,
-        'Si no te interesa, puedes salir del proyecto desde esa misma página.',
+        tr('{nombre} ({correo}) te dio acceso al proyecto «{proyectoNombre}», {resto}.', {
+          nombre: usuario.nombre,
+          correo: usuario.correo,
+          proyectoNombre: proyecto.nombre,
+          resto:
+            rol === 'editor'
+              ? tr('y puedes editar sus diagramas')
+              : tr('para que veas sus diagramas'),
+        }),
+        tr('Ábrelo aquí: {urlPublica}/proyectos/{id}', { urlPublica, id: proyecto.id }),
+        tr('Si no te interesa, puedes salir del proyecto desde esa misma página.'),
       ].join('\n\n'),
-    }).catch((error) => app.log.error(error, 'No se pudo enviar un correo'));
+    }).catch((error) => app.log.error(error, tr('No se pudo enviar un correo')));
     return respuesta.code(201).send({ id: cuenta.id });
   });
 

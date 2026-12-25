@@ -1,4 +1,4 @@
-import { ajustes, type EstadoAdministracion, rol } from '@esquemia/nucleo';
+import { ajustes, type EstadoAdministracion, rol, tr } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
 import { guardarAjustes, leerAjustes } from '../ajustes.ts';
 import { type Contexto, idDe } from '../app.ts';
@@ -56,7 +56,7 @@ export function rutasAdministracion(
         .executeTakeFirst();
       if (!cuenta) throw noEncontrado();
       if (directorio && cuenta.ldap_administra) {
-        throw new ErrorApi(409, 'Administra por su grupo del directorio. Cámbialo allá.');
+        throw new ErrorApi(409, tr('Administra por su grupo del directorio. Cámbialo allá.'));
       }
       await tx
         .updateTable('usuario')
@@ -74,7 +74,7 @@ export function rutasAdministracion(
       if (!queda) {
         throw new ErrorApi(
           409,
-          'Debe quedar al menos una cuenta administradora que no dependa del directorio.',
+          tr('Debe quedar al menos una cuenta administradora que no dependa del directorio.'),
         );
       }
     });
@@ -92,7 +92,7 @@ export function rutasAdministracion(
       .executeTakeFirst();
     if (!cuenta) throw noEncontrado();
     if (directorio && cuenta.hash_contrasena === null) {
-      throw new ErrorApi(409, 'Esta cuenta entra con la contraseña de su organización.');
+      throw new ErrorApi(409, tr('Esta cuenta entra con la contraseña de su organización.'));
     }
     const token = await emitirToken(base, id, 'recuperar', DIA);
     return { ruta: `/restablecer#token=${token}` };

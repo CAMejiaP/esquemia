@@ -1,5 +1,6 @@
 import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { tr } from '@esquemia/nucleo';
 import Database from 'better-sqlite3';
 import { ARCHIVO_BASE } from './base.ts';
 import { migrar } from './migraciones.ts';
@@ -69,9 +70,9 @@ function revisar(copia: string) {
       .prepare("SELECT count(*) = 2 FROM sqlite_master WHERE name IN ('migracion', 'diagrama')")
       .pluck()
       .get();
-    if (!esEsquemia) throw new ErrorComando('El archivo no es una copia de Esquemia.');
+    if (!esEsquemia) throw new ErrorComando(tr('El archivo no es una copia de Esquemia.'));
     if (db.pragma('integrity_check', { simple: true }) !== 'ok') {
-      throw new ErrorComando('La copia está dañada.');
+      throw new ErrorComando(tr('La copia está dañada.'));
     }
     try {
       migrar(db);
@@ -79,7 +80,7 @@ function revisar(copia: string) {
       throw new ErrorComando((error as Error).message);
     }
   } catch (error) {
-    if (esDano(error)) throw new ErrorComando('El archivo está dañado o no es una copia.');
+    if (esDano(error)) throw new ErrorComando(tr('El archivo está dañado o no es una copia.'));
     throw error;
   } finally {
     db.close();
@@ -95,7 +96,7 @@ function exigirDetenida(archivo: string) {
   } catch (error) {
     const codigo = (error as { code?: string }).code ?? '';
     if (codigo.startsWith('SQLITE_BUSY')) {
-      throw new ErrorComando('Esquemia está en marcha. Detenla antes de restaurar.');
+      throw new ErrorComando(tr('Esquemia está en marcha. Detenla antes de restaurar.'));
     }
     // Si la base falta o está dañada, justamente por eso se restaura.
     if (codigo !== 'SQLITE_CANTOPEN' && !esDano(error)) throw error;

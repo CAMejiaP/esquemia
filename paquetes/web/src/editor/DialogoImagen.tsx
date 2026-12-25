@@ -1,3 +1,4 @@
+import { tr } from '@esquemia/nucleo';
 import { FileImage, PenTool } from 'lucide-react';
 import { useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
@@ -18,22 +19,22 @@ export function DialogoImagen({ nombre, cerrar }: { nombre: string; cerrar: () =
       descargar(imagen, nombre, extension);
       cerrar();
     } catch {
-      setError('No se pudo crear la imagen. Prueba con el otro formato.');
+      setError(tr('No se pudo crear la imagen. Prueba con el otro formato.'));
     }
   };
 
   return (
-    <Dialogo titulo="Descargar imagen" cerrar={cerrar}>
+    <Dialogo titulo={tr('Descargar imagen')} cerrar={cerrar}>
       <div className="opciones-imagen">
         <button type="button" onClick={() => guardar('png')}>
           <FileImage />
           <strong>PNG</strong>
-          <small>Para documentos, chats y presentaciones</small>
+          <small>{tr('Para documentos, chats y presentaciones')}</small>
         </button>
         <button type="button" onClick={() => guardar('svg')}>
           <PenTool />
           <strong>SVG</strong>
-          <small>Se amplía o imprime sin perder calidad</small>
+          <small>{tr('Se amplía o imprime sin perder calidad')}</small>
         </button>
       </div>
       {error && (

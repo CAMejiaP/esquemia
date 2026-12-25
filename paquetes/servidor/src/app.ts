@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { tr } from '@esquemia/nucleo';
 import cookies from '@fastify/cookie';
 import estaticos from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -8,6 +9,7 @@ import type { Base } from './base.ts';
 import type { Enviar } from './correo.ts';
 import type { Directorio } from './directorio.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
+import { enIdiomaDe, idiomaPorPeticion } from './idioma.ts';
 import { rutasAdministracion } from './rutas/administracion.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
 import { rutasEnVivo } from './rutas/en-vivo.ts';
@@ -69,12 +71,15 @@ function comprobarOrigen(origen: string, host: string | undefined, urlPublica: s
     url?.protocol === 'http:' &&
     !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   ) {
-    throw new ErrorApi(403, `Esta dirección no es segura. Entra desde ${urlPublica}`);
+    throw new ErrorApi(
+      403,
+      tr('Esta dirección no es segura. Entra desde {urlPublica}', { urlPublica }),
+    );
   }
   if (url?.host !== host) {
     throw new ErrorApi(
       403,
-      'La petición viene de otra dirección. Si usas un proxy, configura URL_PUBLICA.',
+      tr('La petición viene de otra dirección. Si usas un proxy, configura URL_PUBLICA.'),
     );
   }
 }
@@ -95,6 +100,7 @@ export function crearApp({
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
   };
 
+  idiomaPorPeticion(app);
   app.register(cookies);
   // Lo único que llega por aquí es la presencia; los cambios van por peticiones normales.
   app.register(websocket, { options: { maxPayload: 256 * 1024 } });
@@ -113,15 +119,19 @@ export function crearApp({
     if (!soloLee && origin) comprobarOrigen(origin, host, urlPublica);
   });
 
-  app.setErrorHandler((error: Error & { statusCode?: number }, peticion, respuesta) => {
-    if (error instanceof ErrorApi) {
-      return respuesta.code(error.estado).send({ error: error.message, campo: error.campo });
-    }
-    const estado = error.statusCode ?? 500;
-    if (estado < 500) return respuesta.code(estado).send({ error: 'Petición no válida.' });
-    peticion.log.error(error);
-    return respuesta.code(500).send({ error: 'Algo falló en el servidor. Vuelve a intentarlo.' });
-  });
+  app.setErrorHandler((error: Error & { statusCode?: number }, peticion, respuesta) =>
+    enIdiomaDe(peticion, () => {
+      if (error instanceof ErrorApi) {
+        return respuesta.code(error.estado).send({ error: error.message, campo: error.campo });
+      }
+      const estado = error.statusCode ?? 500;
+      if (estado < 500) return respuesta.code(estado).send({ error: tr('Petición no válida.') });
+      peticion.log.error(error);
+      return respuesta
+        .code(500)
+        .send({ error: tr('Algo falló en el servidor. Vuelve a intentarlo.') });
+    }),
+  );
 
   app.get('/api/salud', async () => {
     const { version, instalada } = await base
@@ -148,7 +158,7 @@ export function crearApp({
     if (hayWeb && peticion.method === 'GET' && !peticion.url.startsWith('/api/')) {
       return respuesta.sendFile('index.html');
     }
-    return respuesta.code(404).send({ error: 'No encontrado.' });
+    return respuesta.code(404).send({ error: tr('No encontrado.') });
   });
 
   return app;

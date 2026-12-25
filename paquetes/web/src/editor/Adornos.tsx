@@ -1,4 +1,4 @@
-import { type Area, cambiarAdorno, type Nota } from '@esquemia/nucleo';
+import { type Area, cambiarAdorno, type Nota, tr } from '@esquemia/nucleo';
 import { type Node, type NodeProps, NodeResizer } from '@xyflow/react';
 import { memo } from 'react';
 import { useEditor } from './contexto.ts';
@@ -36,7 +36,7 @@ function Bordes({ id, visible, minimo }: { id: string; visible: boolean; minimo:
 export const NodoArea = memo(({ id, data: { area }, selected }: NodeProps<NodoAreaTipo>) => (
   <div className="area" data-color={area.color} data-elegida={selected || undefined}>
     <Bordes id={id} visible={selected} minimo={160} />
-    <strong className="area-nombre">{area.nombre || 'Sin nombre'}</strong>
+    <strong className="area-nombre">{area.nombre || tr('Sin nombre')}</strong>
   </div>
 ));
 
@@ -48,7 +48,7 @@ export const NodoNota = memo(({ id, data: { nota }, selected }: NodeProps<NodoNo
       {selected && nueva === id ? (
         <div className="nodrag nopan nowheel nota-texto">
           <Texto
-            etiqueta="Nota"
+            etiqueta={tr('Nota')}
             compacto
             varias
             enfocar
@@ -61,7 +61,7 @@ export const NodoNota = memo(({ id, data: { nota }, selected }: NodeProps<NodoNo
           />
         </div>
       ) : (
-        <p>{nota.texto || <em>Nota vacía</em>}</p>
+        <p>{nota.texto || <em>{tr('Nota vacía')}</em>}</p>
       )}
     </div>
   );

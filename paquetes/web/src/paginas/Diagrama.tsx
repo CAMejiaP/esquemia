@@ -1,4 +1,5 @@
 import type { Diagrama } from '@esquemia/nucleo';
+import { tr } from '@esquemia/nucleo';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
@@ -21,7 +22,7 @@ function Cargar({ id }: { id: number }) {
     return (
       <main className="contenido">
         <ErrorCarga error={error} reintentar={recargar} />
-        <Link to="/">Volver a los proyectos</Link>
+        <Link to="/">{tr('Volver a los proyectos')}</Link>
       </main>
     );
   }

@@ -1,4 +1,5 @@
 import type { ResumenProyecto } from '@esquemia/nucleo';
+import { tr } from '@esquemia/nucleo';
 import { Folder, Plus, Users, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -15,7 +16,7 @@ import { useDatos } from '../useDatos.ts';
 const A_LA_VISTA = 3;
 
 const cuantos = (n: number) =>
-  n === 0 ? 'Sin diagramas' : n === 1 ? '1 diagrama' : `${n} diagramas`;
+  n === 0 ? tr('Sin diagramas') : n === 1 ? tr('1 diagrama') : tr('{n} diagramas', { n });
 
 export function Proyectos() {
   const { datos, error, recargar } = useDatos<ResumenProyecto[]>('/proyectos');
@@ -24,7 +25,7 @@ export function Proyectos() {
   const crear = (
     <button type="button" className="boton boton-principal" onClick={() => setCreando(true)}>
       <Plus />
-      Nuevo proyecto
+      {tr('Nuevo proyecto')}
     </button>
   );
 
@@ -32,8 +33,8 @@ export function Proyectos() {
     <>
       <div className="encabezado">
         <div>
-          <h1>Proyectos</h1>
-          <p className="tenue">Cada proyecto es una carpeta con sus diagramas.</p>
+          <h1>{tr('Proyectos')}</h1>
+          <p className="tenue">{tr('Cada proyecto es una carpeta con sus diagramas.')}</p>
         </div>
         {datos?.length !== 0 && crear}
       </div>
@@ -42,8 +43,10 @@ export function Proyectos() {
       {datos?.length === 0 && (
         <div className="vacio">
           <Ilustracion />
-          <h2>Todavía no tienes proyectos</h2>
-          <p>Un proyecto junta los diagramas de una misma idea, como tu tienda o tu escuela.</p>
+          <h2>{tr('Todavía no tienes proyectos')}</h2>
+          <p>
+            {tr('Un proyecto junta los diagramas de una misma idea, como tu tienda o tu escuela.')}
+          </p>
           {crear}
         </div>
       )}
@@ -56,10 +59,10 @@ export function Proyectos() {
               {p.descripcion && <p>{p.descripcion}</p>}
             </div>
             {p.diagramas.length > 0 && (
-              <ul aria-label={`Diagramas de ${p.nombre}`}>
+              <ul aria-label={tr('Diagramas de {nombre}', { nombre: p.nombre })}>
                 {p.diagramas.slice(0, A_LA_VISTA).map((d) => (
                   <li key={d.id}>
-                    <Link to={`/diagramas/${d.id}`} title="Abrir este diagrama">
+                    <Link to={`/diagramas/${d.id}`} title={tr('Abrir este diagrama')}>
                       <Workflow aria-hidden="true" />
                       <span>{d.nombre}</span>
                       <EtiquetaMotor motor={d.motor} />
@@ -73,7 +76,9 @@ export function Proyectos() {
               {(p.rol !== 'dueno' || p.miembros > 0) && (
                 <span className="compartido">
                   <Users aria-hidden="true" />
-                  {p.rol === 'dueno' ? `Compartido con ${p.miembros}` : `De ${p.dueno}`}
+                  {p.rol === 'dueno'
+                    ? tr('Compartido con {miembros}', { miembros: p.miembros })
+                    : tr('De {dueno}', { dueno: p.dueno })}
                 </span>
               )}
             </small>
@@ -82,17 +87,22 @@ export function Proyectos() {
       </ul>
 
       {creando && (
-        <Dialogo titulo="Nuevo proyecto" cerrar={() => setCreando(false)}>
+        <Dialogo titulo={tr('Nuevo proyecto')} cerrar={() => setCreando(false)}>
           <Formulario
-            boton="Crear proyecto"
+            boton={tr('Crear proyecto')}
             cancelar={() => setCreando(false)}
             enviar={async (campos) => {
               const { id } = await pedir<{ id: number }>('POST', '/proyectos', campos);
               navegar(`/proyectos/${id}`);
             }}
           >
-            <Campo name="nombre" etiqueta="Nombre" placeholder="Tienda en línea" autoFocus />
-            <Campo name="descripcion" etiqueta="Descripción (opcional)" />
+            <Campo
+              name="nombre"
+              etiqueta={tr('Nombre')}
+              placeholder={tr('Tienda en línea')}
+              autoFocus
+            />
+            <Campo name="descripcion" etiqueta={tr('Descripción (opcional)')} />
           </Formulario>
         </Dialogo>
       )}

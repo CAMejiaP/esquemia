@@ -1,4 +1,5 @@
 import type { ContenidoDiagrama, ResumenVersion } from '@esquemia/nucleo';
+import { tr } from '@esquemia/nucleo';
 import { ReactFlowProvider } from '@xyflow/react';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pedir } from '../api.ts';
@@ -7,7 +8,7 @@ import { haceCuanto, momento } from '../fecha.ts';
 import {
   ContextoEditor,
   NADA,
-  PALABRAS,
+  palabras,
   type Editor as TipoEditor,
   useEditor,
 } from './contexto.ts';
@@ -45,7 +46,8 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
   useEffect(() => {
     alAbrir.current().then((listo) => {
       if (listo) cargar();
-      else setError('Hay cambios sin guardar. Cierra esto y resuelve primero el aviso de arriba.');
+      else
+        setError(tr('Hay cambios sin guardar. Cierra esto y resuelve primero el aviso de arriba.'));
     });
   }, [cargar]);
 
@@ -78,21 +80,23 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
 
   const contenido = vista && vista.id === idVersion ? vista.contenido : undefined;
   const esActual = version === versiones?.[0];
-  const { una, varias } = PALABRAS[motor];
+  const { una, varias } = palabras(motor);
 
   return (
-    <Dialogo titulo="Historial de versiones" cerrar={cerrar} ancho="maximo">
+    <Dialogo titulo={tr('Historial de versiones')} cerrar={cerrar} ancho="maximo">
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       {versiones && !version && (
-        <p className="nota">Crea una {una} y aquí irán quedando las versiones del diagrama.</p>
+        <p className="nota">
+          {tr('Crea una {una} y aquí irán quedando las versiones del diagrama.', { una })}
+        </p>
       )}
       {versiones && version && (
         <div className="historial">
-          <ul className="versiones" aria-label="Versiones">
+          <ul className="versiones" aria-label={tr('Versiones')}>
             {versiones.map((v, i) => (
               <li key={v.id}>
                 <button
@@ -103,7 +107,7 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
                   <strong>{tituloDe(v)}</strong>
                   <small>
                     {[
-                      i === 0 ? 'Actual' : v.nombre ? momento(v.fecha) : haceCuanto(v.fecha),
+                      i === 0 ? tr('Actual') : v.nombre ? momento(v.fecha) : haceCuanto(v.fecha),
                       `${v.tablas} ${v.tablas === 1 ? una : varias}`,
                     ].join(' · ')}
                   </small>
@@ -111,24 +115,27 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
               </li>
             ))}
           </ul>
-          <section className="version-vista" aria-label={`Versión ${tituloDe(version)}`}>
+          <section
+            className="version-vista"
+            aria-label={tr('Versión {tituloDe}', { tituloDe: tituloDe(version) })}
+          >
             {contenido && <Vista key={version.id} contenido={contenido} />}
           </section>
           {!soloVer && (
             <div className="version-acciones">
               <form className="version-nombre" key={version.id} onSubmit={nombrar}>
                 <label className="campo">
-                  <strong>Nombre</strong>
+                  <strong>{tr('Nombre')}</strong>
                   <input
                     type="text"
                     name="nombre"
                     defaultValue={version.nombre}
                     maxLength={120}
-                    placeholder="Con nombre no se borra"
+                    placeholder={tr('Con nombre no se borra')}
                   />
                 </label>
                 <button type="submit" className="boton">
-                  Guardar nombre
+                  {tr('Guardar nombre')}
                 </button>
               </form>
               {!esActual && (
@@ -138,7 +145,7 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
                   disabled={!contenido}
                   onClick={() => contenido && volverA(contenido, tituloDe(version))}
                 >
-                  Volver a esta versión
+                  {tr('Volver a esta versión')}
                 </button>
               )}
             </div>
@@ -181,7 +188,7 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
     [motor, contenido],
   );
   if (!contenido.tablas.length && !contenido.areas?.length && !contenido.notas?.length) {
-    return <p className="nota">Esta versión está vacía.</p>;
+    return <p className="nota">{tr('Esta versión está vacía.')}</p>;
   }
   return (
     <ContextoEditor value={editor}>

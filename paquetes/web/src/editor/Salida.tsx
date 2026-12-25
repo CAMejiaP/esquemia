@@ -2,6 +2,7 @@ import {
   buscarTabla,
   type ContenidoDiagrama,
   cambiarBase,
+  type Frase,
   generarScript,
   INTERCALACIONES,
   type Intercalacion,
@@ -10,17 +11,19 @@ import {
   opcionesBase,
   type Problema,
   sinAcentos,
+  tr,
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { PALABRAS, useEditor } from './contexto.ts';
+import { trNodos } from '../idioma.tsx';
+import { palabras, useEditor } from './contexto.ts';
 import { Casilla, Texto } from './controles.tsx';
 import { descargar } from './descargar.ts';
 import { resaltar } from './resaltar.tsx';
 
 export type Vista = 'script' | 'problemas';
 
-const DESCRIPCION: Record<Intercalacion, string> = {
+const DESCRIPCION: Record<Intercalacion, Frase> = {
   utf8mb4_0900_ai_ci: 'No distingue mayúsculas ni acentos',
   utf8mb4_es_0900_ai_ci: 'Español: tampoco, pero la ñ es otra letra',
   utf8mb4_0900_as_cs: 'Distingue mayúsculas y acentos',
@@ -33,7 +36,7 @@ const ARCHIVO = {
   mongodb: { extension: 'js', tipo: 'text/javascript' },
 } as const satisfies Record<Motor, object>;
 
-const CREAR: Record<Motor, string> = {
+const CREAR: Record<Motor, Frase> = {
   mysql: 'Crear también la base de datos',
   postgresql: 'Crear las tablas en su propio esquema',
   mongodb: 'Elegir la base en el script',
@@ -47,7 +50,8 @@ const nombreInicial = (motor: Motor, nombre: string) =>
         .replace(/^_+|_+$/g, '')
     : nombre.trim();
 
-const titulo = (motor: Motor) => `Script ${MOTORES.find((m) => m.id === motor)?.nombre}`;
+const titulo = (motor: Motor) =>
+  tr('Script {nombre}', { nombre: MOTORES.find((m) => m.id === motor)?.nombre });
 
 interface Props {
   nombre: string;
@@ -60,7 +64,7 @@ interface Props {
 export function Salida({ nombre, vista, problemas, ver }: Props) {
   const { motor } = useEditor();
   return (
-    <section className="salida" aria-label={vista === 'script' ? titulo(motor) : 'Problemas'}>
+    <section className="salida" aria-label={vista === 'script' ? titulo(motor) : tr('Problemas')}>
       {vista === 'script' ? (
         <Script nombre={nombre} problemas={problemas} ver={ver} />
       ) : (
@@ -74,8 +78,8 @@ const Cerrar = ({ ver }: Pick<Props, 'ver'>) => (
   <button
     type="button"
     className="boton-icono"
-    aria-label="Cerrar"
-    title="Cerrar"
+    aria-label={tr('Cerrar')}
+    title={tr('Cerrar')}
     onClick={() => ver(null)}
   >
     <X />
@@ -118,15 +122,15 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
             onClick={async () => {
               try {
                 await copiar(generarScript(motor, contenido), codigo.current);
-                setResultado('Copiado');
+                setResultado(tr('Copiado'));
               } catch {
-                setResultado('No se pudo copiar. Selecciona el texto y cópialo.');
+                setResultado(tr('No se pudo copiar. Selecciona el texto y cópialo.'));
               }
               setTimeout(() => setResultado(''), 4000);
             }}
           >
             <Copy />
-            Copiar
+            {tr('Copiar')}
           </button>
           <button
             type="button"
@@ -138,24 +142,26 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
             }}
           >
             <Download />
-            Descargar .{extension}
+            {tr('Descargar .{extension}', { extension })}
           </button>
           <Cerrar ver={ver} />
         </div>
       </header>
       {errores > 0 && (
         <p className="error">
-          {errores === 1 ? 'Un error haría' : `${errores} errores harían`} fallar este script.{' '}
+          {errores === 1
+            ? tr('Un error haría fallar este script.')
+            : tr('{errores} errores harían fallar este script.', { errores })}{' '}
           <button type="button" className="enlace" onClick={() => ver('problemas')}>
-            Ver qué corregir
+            {tr('Ver qué corregir')}
           </button>
         </p>
       )}
       <details>
-        <summary>Opciones de la base</summary>
+        <summary>{tr('Opciones de la base')}</summary>
         <div className="salida-opciones">
           <Casilla
-            etiqueta={CREAR[motor]}
+            etiqueta={tr(CREAR[motor])}
             valor={base.crear}
             cambio={(crear) => (c) => {
               const actual = opcionesBase(c).nombre;
@@ -164,7 +170,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           />
           {base.crear && (
             <Texto
-              etiqueta={motor === 'postgresql' ? 'Nombre del esquema' : 'Nombre de la base'}
+              etiqueta={motor === 'postgresql' ? tr('Nombre del esquema') : tr('Nombre de la base')}
               valor={base.nombre}
               clave="base:nombre"
               cambio={(v) => (c) => cambiarBase(c, { nombre: v })}
@@ -172,7 +178,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           )}
           {motor === 'mysql' && (
             <label className="campo">
-              <strong>Al comparar textos</strong>
+              <strong>{tr('Al comparar textos')}</strong>
               <select
                 value={base.intercalacion}
                 disabled={soloVer}
@@ -183,33 +189,37 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
               >
                 {INTERCALACIONES.map((x) => (
                   <option key={x} value={x}>
-                    {DESCRIPCION[x]} ({x})
+                    {tr(DESCRIPCION[x])} ({x})
                   </option>
                 ))}
               </select>
             </label>
           )}
           {motor === 'postgresql' && !base.crear && (
-            <p className="nota">Sin un esquema propio, las tablas quedan en public.</p>
+            <p className="nota">{tr('Sin un esquema propio, las tablas quedan en public.')}</p>
           )}
           {motor === 'mongodb' && (
             <p className="nota">
               {base.crear
-                ? 'MongoDB crea la base sola, con la primera colección.'
-                : 'Sin elegirla, se usa la de la dirección con la que te conectes.'}
+                ? tr('MongoDB crea la base sola, con la primera colección.')
+                : tr('Sin elegirla, se usa la de la dirección con la que te conectes.')}
             </p>
           )}
         </div>
       </details>
       {motor === 'mongodb' && script && (
         <p className="nota">
-          Ejecútalo con <code>mongosh "mongodb://servidor/base" archivo.js</code>
+          {trNodos('Ejecútalo con {codigo}', {
+            codigo: <code>mongosh "mongodb://servidor/base" archivo.js</code>,
+          })}
         </p>
       )}
       {motor === 'postgresql' && script && (
         <p className="nota">
-          Ejecútalo con <code>psql -d base -f archivo.sql</code>. Se crea todo o nada: si algo
-          falla, la base queda como estaba.
+          {trNodos(
+            'Ejecútalo con {codigo}. Se crea todo o nada: si algo falla, la base queda como estaba.',
+            { codigo: <code>psql -d base -f archivo.sql</code> },
+          )}
         </p>
       )}
       {script ? (
@@ -218,7 +228,9 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           <code ref={codigo}>{pintado}</code>
         </pre>
       ) : (
-        <p className="nota">Crea una {PALABRAS[motor].una} y aquí verás su script.</p>
+        <p className="nota">
+          {tr('Crea una {una} y aquí verás su script.', { una: palabras(motor).una })}
+        </p>
       )}
     </>
   );
@@ -237,7 +249,7 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
   return (
     <>
       <header>
-        <h2>Problemas</h2>
+        <h2>{tr('Problemas')}</h2>
         <div className="acciones">
           <Cerrar ver={ver} />
         </div>
@@ -245,7 +257,7 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
       {problemas.length === 0 ? (
         <p className="todo-bien">
           <CircleCheck />
-          No hay problemas: el script está listo para ejecutarse.
+          {tr('No hay problemas: el script está listo para ejecutarse.')}
         </p>
       ) : (
         <ul className="problemas">
@@ -253,13 +265,13 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
             <li key={`${p.tabla ?? p.relacion}:${p.mensaje}`}>
               <span className="nivel" data-nivel={p.nivel}>
                 {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
-                {p.nivel === 'error' ? 'Error' : 'Consejo'}
+                {p.nivel === 'error' ? tr('Error') : tr('Consejo')}
               </span>
               <span>{p.mensaje}</span>
               <span className="acciones">
                 {(p.relacion || (p.tabla && buscarTabla(contenido, p.tabla))) && (
                   <button type="button" className="boton" onClick={() => llevar(p)}>
-                    Ir
+                    {tr('Ir')}
                   </button>
                 )}
                 {p.arreglo && !soloVer && (

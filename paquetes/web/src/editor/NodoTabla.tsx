@@ -1,4 +1,4 @@
-import { antepasados, type Campo, campoPostgres, type Tabla } from '@esquemia/nucleo';
+import { antepasados, type Campo, campoPostgres, type Tabla, tr } from '@esquemia/nucleo';
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
 import { KeyRound, Link2, Spline } from 'lucide-react';
 import { memo } from 'react';
@@ -21,7 +21,7 @@ export const NodoTabla = memo(
   ({ data: { tabla, foraneas }, selected }: NodeProps<NodoTablaTipo>) => (
     <div className="nodo" data-color={tabla.color} data-elegida={selected || undefined}>
       <div className="nodo-titulo">
-        <strong>{tabla.nombre || 'Sin nombre'}</strong>
+        <strong>{tabla.nombre || tr('Sin nombre')}</strong>
         <Handle
           id={CONECTOR_TABLA}
           type="source"
@@ -29,8 +29,8 @@ export const NodoTabla = memo(
           className="conector-tabla"
           title={
             tabla.campos.some((c) => c.mongo)
-              ? 'Arrastra hasta otra para guardar su _id aquí'
-              : 'Arrastra hasta otra para relacionarlas'
+              ? tr('Arrastra hasta otra para guardar su _id aquí')
+              : tr('Arrastra hasta otra para relacionarlas')
           }
         >
           <Spline />
@@ -43,23 +43,26 @@ export const NodoTabla = memo(
             <span className="nodo-clave">
               {c.pk && (
                 <abbr
-                  title={c.mongo ? 'Identifica cada documento' : 'Clave primaria'}
+                  title={c.mongo ? tr('Identifica cada documento') : tr('Clave primaria')}
                   data-clave="pk"
                 >
-                  <KeyRound aria-label={c.mongo ? 'Identificador' : 'Clave primaria'} />
+                  <KeyRound aria-label={c.mongo ? tr('Identificador') : tr('Clave primaria')} />
                 </abbr>
               )}
               {foraneas.has(c.id) && (
                 <abbr
-                  title={`${c.mongo ? 'Referencia' : 'Clave foránea'} a ${foraneas.get(c.id)}`}
+                  title={tr('{resto} a {foraneas}', {
+                    resto: c.mongo ? tr('Referencia') : tr('Clave foránea'),
+                    foraneas: foraneas.get(c.id),
+                  })}
                   data-clave="fk"
                 >
-                  <Link2 aria-label={c.mongo ? 'Referencia' : 'Clave foránea'} />
+                  <Link2 aria-label={c.mongo ? tr('Referencia') : tr('Clave foránea')} />
                 </abbr>
               )}
             </span>
             <span className="nodo-campo" style={{ paddingLeft: sangria(tabla, c) }}>
-              {c.nombre || 'sin nombre'}
+              {c.nombre || tr('sin nombre')}
             </span>
             <span className="nodo-tipo" title={textoTipo(c)}>
               {textoTipo(c)}
@@ -67,7 +70,7 @@ export const NodoTabla = memo(
             {c.nulo && (
               <abbr
                 className="nodo-nulo"
-                title={c.mongo ? 'Puede faltar' : 'Acepta NULL: puede quedar vacío'}
+                title={c.mongo ? tr('Puede faltar') : tr('Acepta NULL: puede quedar vacío')}
               >
                 ?
               </abbr>

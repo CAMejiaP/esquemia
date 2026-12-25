@@ -17,7 +17,6 @@ import {
   generarMongo,
   guardaVarias,
   moverCampoMongo,
-  PLANTILLAS,
   puedeAnidarse,
   relacionarCampos,
   relacionarColecciones,
@@ -26,6 +25,7 @@ import {
   seTocan,
 } from '../src/index.ts';
 import { con, conColecciones, ENGANOSOS, INVALIDOS, VALIDOS } from './casos-mongo.ts';
+import { plantillasDe } from './plantillas-prueba.ts';
 
 const errores = (c: ContenidoDiagrama) => revisarMongo(c).filter((p) => p.nivel === 'error');
 const nombres = (c: ContenidoDiagrama) => {
@@ -227,9 +227,7 @@ test.each(Object.entries({ ...INVALIDOS, ...ENGANOSOS }))('con errores: %s', (_,
   }
 });
 
-const plantillas = PLANTILLAS.filter((p) => p.motor === 'mongodb').map(
-  (p) => [p.nombre, p.crear()] as const,
-);
+const plantillas = plantillasDe('mongodb');
 
 test.each(plantillas)('la plantilla %s no tiene problemas ni colecciones encimadas', (_, c) => {
   expect(revisarMongo(c)).toEqual([]);

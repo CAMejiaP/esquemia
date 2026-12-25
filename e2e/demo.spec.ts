@@ -94,3 +94,16 @@ test('la demo tiene historial y se pone al día entre pestañas', async ({ page,
   await page.reload();
   await expect(page.getByText('Todavía no tienes proyectos')).toBeVisible();
 });
+
+test('la demo se usa en inglés', async ({ browser }) => {
+  const contexto = await browser.newContext({ locale: 'en' });
+  const page = await contexto.newPage();
+  await page.goto(DEMO);
+  await expect(page.getByText('Trial version.')).toBeVisible();
+  await page.getByRole('link', { name: 'Store in MySQL' }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved in this browser');
+  await page.goto(DEMO);
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
+  await expect(page.getByText('Versión de prueba.')).toBeVisible();
+  await contexto.close();
+});

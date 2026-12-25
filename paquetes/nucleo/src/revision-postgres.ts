@@ -5,6 +5,7 @@ import {
   opcionesBase,
   type Tabla,
 } from './diagrama.ts';
+import { tr } from './idioma.ts';
 import {
   agregarClave,
   cambiarBase,
@@ -82,35 +83,45 @@ function camposUsados(expresion: string): string[] {
 }
 
 function problemaNombre(nombre: string): string | null {
-  if (!nombre) return 'no tiene nombre';
-  if (nombre.includes('\0')) return 'tiene símbolos que PostgreSQL no admite';
+  if (!nombre) return tr('no tiene nombre');
+  if (nombre.includes('\0')) return tr('tiene símbolos que PostgreSQL no admite');
   if (bytesDe(nombre) > BYTES_NOMBRE) {
-    return `tiene un nombre de más de ${BYTES_NOMBRE} letras, contando doble las que llevan acento`;
+    return tr('tiene un nombre de más de {maximo} letras, contando doble las que llevan acento', {
+      maximo: BYTES_NOMBRE,
+    });
   }
   return null;
 }
 
 function revisarParametros(c: Campo): string | null {
   const tipo = tipoPostgres(c.tipo);
-  if (!tipo) return 'no es un tipo de PostgreSQL';
+  if (!tipo) return tr('no es un tipo de PostgreSQL');
   if (tipo.parametros === 'valores') {
-    if (!c.valores.length) return 'necesita al menos un valor permitido';
+    if (!c.valores.length) return tr('necesita al menos un valor permitido');
     const largo = c.valores.find((v) => bytesDe(v) > BYTES_NOMBRE);
-    return largo ? `admite valores de hasta ${BYTES_NOMBRE} letras, y ${largo} es más largo` : null;
+    return largo
+      ? tr('admite valores de hasta {maximo} letras, y {largo} es más largo', {
+          maximo: BYTES_NOMBRE,
+          largo,
+        })
+      : null;
   }
-  if (c.valores.length) return 'no admite una lista de valores';
+  if (c.valores.length) return tr('no admite una lista de valores');
   if (!c.parametros) return null;
   if (c.tipo === 'numeric') {
     const [, p, e = '0'] = /^(\d+)(?:,(\d+))?$/.exec(c.parametros) ?? [];
     return p && +p >= 1 && +p <= 1000 && +e <= +p
       ? null
-      : 'necesita una precisión de 1 a 1000, y no más decimales que la precisión';
+      : tr('necesita una precisión de 1 a 1000, y no más decimales que la precisión');
   }
   const limites = LARGO_MAXIMO[c.tipo];
-  if (!limites || !/^\d+$/.test(c.parametros)) return `no admite (${c.parametros})`;
+  if (!limites || !/^\d+$/.test(c.parametros))
+    return tr('no admite ({parametros})', { parametros: c.parametros });
   const [minimo, maximo] = limites;
   const n = Number(c.parametros);
-  return n >= minimo && n <= maximo ? null : `admite de ${minimo} a ${maximo}`;
+  return n >= minimo && n <= maximo
+    ? null
+    : tr('admite de {minimo} a {maximo}', { minimo, maximo });
 }
 
 /** Busca lo que haría fallar el script en PostgreSQL 15 a 19, y da algunos consejos. */
@@ -122,14 +133,14 @@ export function revisarPostgres(contenido: ContenidoDiagrama): Problema[] {
 
   if (base.crear) {
     const problema = /^pg_/.test(base.nombre)
-      ? 'no puede empezar con pg_, que es de PostgreSQL'
+      ? tr('no puede empezar con pg_, que es de PostgreSQL')
       : problemaNombre(base.nombre);
     if (problema) {
       agregar({
         nivel: 'error',
-        mensaje: `El esquema ${problema}.`,
+        mensaje: tr('El esquema {problema}.', { problema }),
         arreglo: {
-          etiqueta: 'No crear un esquema en el script',
+          etiqueta: tr('No crear un esquema en el script'),
           aplicar: (c) => cambiarBase(c, { crear: false }),
         },
       });
@@ -145,11 +156,13 @@ export function revisarPostgres(contenido: ContenidoDiagrama): Problema[] {
       agregar({
         nivel: 'error',
         mensaje: vistas.has(t.nombre)
-          ? `Hay más de una tabla llamada ${t.nombre}.`
-          : `La tabla ${t.nombre} se llama como una clave o secuencia de otra tabla.`,
+          ? tr('Hay más de una tabla llamada {nombre}.', { nombre: t.nombre })
+          : tr('La tabla {nombre} se llama como una clave o secuencia de otra tabla.', {
+              nombre: t.nombre,
+            }),
         tabla: t.id,
         arreglo: {
-          etiqueta: `Llamarla ${nombre}`,
+          etiqueta: tr('Llamarla {nombre}', { nombre }),
           aplicar: (c) => cambiarTabla(c, t.id, { nombre }),
         },
       });
@@ -171,10 +184,13 @@ export function revisarPostgres(contenido: ContenidoDiagrama): Problema[] {
         const nombre = nombreLibre(i.nombre, [...nombresDeIndices(contenido, t), ...automaticos]);
         agregar({
           nivel: 'error',
-          mensaje: `${t.nombre}: el nombre del índice ${i.nombre} ya lo usa una tabla, una clave u otro índice. En PostgreSQL no se puede repetir en todo el esquema.`,
+          mensaje: tr(
+            '{nombre}: el nombre del índice {iNombre} ya lo usa una tabla, una clave u otro índice. En PostgreSQL no se puede repetir en todo el esquema.',
+            { nombre: t.nombre, iNombre: i.nombre },
+          ),
           tabla: t.id,
           arreglo: {
-            etiqueta: `Llamarlo ${nombre}`,
+            etiqueta: tr('Llamarlo {nombre}', { nombre }),
             aplicar: (c) => cambiarIndice(c, t.id, i.id, { nombre }),
           },
         });
@@ -198,7 +214,10 @@ function avisarNombre(
   if (RESERVADAS.has(nombre)) {
     return {
       nivel: 'aviso',
-      mensaje: `${de} se llama como una palabra reservada de PostgreSQL. En cada consulta tendrás que escribir "${nombre}", con comillas.`,
+      mensaje: tr(
+        '{de} se llama como una palabra reservada de PostgreSQL. En cada consulta tendrás que escribir "{nombre}", con comillas.',
+        { de, nombre },
+      ),
     };
   }
   if (!/[A-Z\s-]/.test(nombre)) return null;
@@ -212,9 +231,15 @@ function avisarNombre(
   );
   return {
     nivel: 'aviso',
-    mensaje: `${de} lleva mayúsculas, espacios o guiones. En cada consulta tendrás que escribir "${nombre}", con comillas.`,
+    mensaje: tr(
+      '{de} lleva mayúsculas, espacios o guiones. En cada consulta tendrás que escribir "{nombre}", con comillas.',
+      { de, nombre },
+    ),
     ...(/^[\p{Ll}_][\p{Ll}\d_]*$/u.test(limpio) && {
-      arreglo: { etiqueta: `Llamarlo ${limpio}`, aplicar: (c) => renombrar(c, limpio) },
+      arreglo: {
+        etiqueta: tr('Llamarlo {limpio}', { limpio }),
+        aplicar: (c) => renombrar(c, limpio),
+      },
     }),
   };
 }
@@ -224,7 +249,7 @@ function revisarTabla(
   t: Tabla,
   agregar: (p: Problema) => void,
 ): void {
-  const tabla = t.nombre || 'Sin nombre';
+  const tabla = t.nombre || tr('Sin nombre');
   const error = (mensaje: string, extra: Partial<Problema> = {}) =>
     agregar({ nivel: 'error', mensaje, tabla: t.id, ...extra });
   const arreglarCampo = (c: Campo, etiqueta: string, datos: Partial<Campo>) => ({
@@ -233,10 +258,11 @@ function revisarTabla(
   });
 
   const problema = problemaNombre(t.nombre);
-  if (problema) error(`Una tabla ${problema}${t.nombre && `: ${t.nombre}`}.`);
+  if (problema)
+    error(tr('Una tabla {problema}{resto}.', { problema, resto: t.nombre && `: ${t.nombre}` }));
   const aviso = avisarNombre(
     t.nombre,
-    `La tabla ${tabla}`,
+    tr('La tabla {tabla}', { tabla }),
     contenido.tablas.map((x) => x.nombre),
     (c, nombre) => cambiarTabla(c, t.id, { nombre }),
   );
@@ -244,29 +270,29 @@ function revisarTabla(
   if (!t.campos.some((c) => c.pk)) {
     agregar({
       nivel: 'aviso',
-      mensaje: `${tabla} no tiene clave primaria.`,
+      mensaje: tr('{tabla} no tiene clave primaria.', { tabla }),
       tabla: t.id,
-      arreglo: { etiqueta: 'Agregar una', aplicar: (c) => agregarClave(c, t.id) },
+      arreglo: { etiqueta: tr('Agregar una'), aplicar: (c) => agregarClave(c, t.id) },
     });
   }
 
   const nombres = t.campos.map((x) => x.nombre);
   for (const c of repetidos(t.campos, (c) => c.nombre)) {
     const nombre = nombreLibre(c.nombre, nombres);
-    error(`${tabla} tiene más de un campo llamado ${c.nombre}.`, {
+    error(tr('{tabla} tiene más de un campo llamado {nombre}.', { tabla, nombre: c.nombre }), {
       campo: c.id,
-      arreglo: arreglarCampo(c, `Llamarlo ${nombre}`, { nombre }),
+      arreglo: arreglarCampo(c, tr('Llamarlo {nombre}', { nombre }), { nombre }),
     });
   }
 
   const foraneas = clavesForaneas(contenido);
   for (const c of t.campos) {
-    const lugar = `${tabla}.${c.nombre || 'sin nombre'}`;
+    const lugar = `${tabla}.${c.nombre || tr('sin nombre')}`;
     const enNombre = DEL_SISTEMA.has(c.nombre)
-      ? 'se llama como uno que PostgreSQL agrega a todas las tablas'
+      ? tr('se llama como uno que PostgreSQL agrega a todas las tablas')
       : problemaNombre(c.nombre);
-    if (enNombre) error(`${lugar}: el campo ${enNombre}.`, { campo: c.id });
-    const aviso = avisarNombre(c.nombre, `El campo ${lugar}`, nombres, (x, nombre) =>
+    if (enNombre) error(tr('{lugar}: el campo {enNombre}.', { lugar, enNombre }), { campo: c.id });
+    const aviso = avisarNombre(c.nombre, tr('El campo {lugar}', { lugar }), nombres, (x, nombre) =>
       cambiarCampo(x, t.id, c.id, { nombre }),
     );
     if (aviso) agregar({ ...aviso, tabla: t.id, campo: c.id });
@@ -279,48 +305,60 @@ function revisarTabla(
         // El tipo de una clave foránea lo pone el campo al que apunta: se arregla allí.
         ...(inicial &&
           !foraneas.has(c.id) && {
-            arreglo: arreglarCampo(c, `Usar ${c.tipo}(${inicial})`, { parametros: inicial }),
+            arreglo: arreglarCampo(c, tr('Usar {tipo}({inicial})', { tipo: c.tipo, inicial }), {
+              parametros: inicial,
+            }),
           }),
       });
       continue;
     }
     const iguales = repetidos(c.valores, (x) => x);
     if (iguales.length && !foraneas.has(c.id)) {
-      error(`${lugar}: el valor ${iguales[0]} está repetido.`, {
+      error(tr('{lugar}: el valor {valor} está repetido.', { lugar, valor: iguales[0] }), {
         campo: c.id,
-        arreglo: arreglarCampo(c, 'Quitar los repetidos', { valores: [...new Set(c.valores)] }),
+        arreglo: arreglarCampo(c, tr('Quitar los repetidos'), { valores: [...new Set(c.valores)] }),
       });
     }
     const defecto = defectoPostgres(c);
     if ('error' in defecto) {
-      error(`${lugar}: el valor por defecto ${c.porDefecto} no sirve, ${defecto.error}.`, {
-        campo: c.id,
-        arreglo: arreglarCampo(c, 'Quitar el valor por defecto', { porDefecto: null }),
-      });
+      error(
+        tr('{lugar}: el valor por defecto {porDefecto} no sirve, {error}.', {
+          lugar,
+          porDefecto: c.porDefecto,
+          error: defecto.error,
+        }),
+        {
+          campo: c.id,
+          arreglo: arreglarCampo(c, tr('Quitar el valor por defecto'), { porDefecto: null }),
+        },
+      );
     }
   }
 
   revisarIndices(t, error, agregar);
 
   for (const r of repetidos(t.restricciones, (r) => r.nombre)) {
-    error(`${tabla} tiene más de una restricción llamada ${r.nombre}.`, {
-      arreglo: {
-        etiqueta: 'Quitarle el nombre',
-        aplicar: (c) =>
-          cambiarTabla(c, t.id, {
-            restricciones: t.restricciones.map((x) => (x.id === r.id ? { ...x, nombre: '' } : x)),
-          }),
+    error(
+      tr('{tabla} tiene más de una restricción llamada {nombre}.', { tabla, nombre: r.nombre }),
+      {
+        arreglo: {
+          etiqueta: tr('Quitarle el nombre'),
+          aplicar: (c) =>
+            cambiarTabla(c, t.id, {
+              restricciones: t.restricciones.map((x) => (x.id === r.id ? { ...x, nombre: '' } : x)),
+            }),
+        },
       },
-    });
+    );
   }
   for (const r of t.restricciones) {
-    const nombre = `${tabla}: la restricción ${r.nombre || r.expresion}`;
+    const nombre = tr('{tabla}: la restricción {resto}', { tabla, resto: r.nombre || r.expresion });
     const enNombre = r.nombre && problemaNombre(r.nombre);
     if (enNombre) error(`${nombre} ${enNombre}.`);
     if (!r.expresion.trim()) {
-      error(`${tabla}: una restricción no tiene condición.`, {
+      error(tr('{tabla}: una restricción no tiene condición.', { tabla }), {
         arreglo: {
-          etiqueta: 'Borrar la restricción',
+          etiqueta: tr('Borrar la restricción'),
           aplicar: (c) =>
             cambiarTabla(c, t.id, { restricciones: t.restricciones.filter((x) => x.id !== r.id) }),
         },
@@ -334,19 +372,28 @@ function revisarTabla(
 /** Lo que tiene mal la condición de un CHECK o de un índice parcial. */
 function revisarCondicion(t: Tabla, expresion: string): string[] {
   if (!expresionCerradaPostgres(expresion)) {
-    return ["tiene paréntesis o comillas sin cerrar, un comentario, o un texto como E'…' o $$…$$"];
+    return [
+      tr("tiene paréntesis o comillas sin cerrar, un comentario, o un texto como E'…' o $$…$$"),
+    ];
   }
   const fuera = FUERA_DE_LA_FILA.exec(sinTextos(expresion));
   if (fuera) {
-    return [`usa ${(fuera[1] ?? fuera[2] ?? '').toUpperCase()}, y solo puede mirar su propia fila`];
+    return [
+      tr('usa {valor}, y solo puede mirar su propia fila', {
+        valor: (fuera[1] ?? fuera[2] ?? '').toUpperCase(),
+      }),
+    ];
   }
   return [...new Set(camposUsados(expresion))].flatMap((usado) => {
     if (t.campos.some((c) => c.nombre === usado)) return [];
     const parecido = t.campos.find((c) => sinAcentos(c.nombre) === sinAcentos(usado));
     return [
       parecido
-        ? `usa ${usado}, y el campo se llama ${parecido.nombre}: escríbelo como "${parecido.nombre}", con comillas`
-        : `usa ${usado}, que no es un campo de la tabla`,
+        ? tr(
+            'usa {usado}, y el campo se llama {nombre}: escríbelo como "{parecidoNombre}", con comillas',
+            { usado, nombre: parecido.nombre, parecidoNombre: parecido.nombre },
+          )
+        : tr('usa {usado}, que no es un campo de la tabla', { usado }),
     ];
   });
 }
@@ -358,53 +405,60 @@ function revisarIndices(
   error: (mensaje: string, extra?: Partial<Problema>) => void,
   agregar: (p: Problema) => void,
 ): void {
-  const tabla = t.nombre || 'Sin nombre';
+  const tabla = t.nombre || tr('Sin nombre');
   const suyos = (ids: string[]) => ids.flatMap((id) => t.campos.find((c) => c.id === id) ?? []);
   const comoTipo = (c: Campo) => `${c.tipo}${campoPostgres(c).lista ? '[]' : ''}`;
   const borrar = (i: Indice) => ({
-    etiqueta: 'Borrar el índice',
+    etiqueta: tr('Borrar el índice'),
     aplicar: (c: ContenidoDiagrama) =>
       cambiarTabla(c, t.id, { indices: t.indices.filter((x) => x.id !== i.id) }),
   });
 
   const pk = t.campos.filter((c) => c.pk);
   const claves = [
-    { nombre: 'la clave primaria', campos: pk },
-    ...t.campos.filter((c) => c.unico).map((c) => ({ nombre: 'un campo único', campos: [c] })),
+    { nombre: tr('la clave primaria'), campos: pk },
+    ...t.campos.filter((c) => c.unico).map((c) => ({ nombre: tr('un campo único'), campos: [c] })),
   ];
   for (const { nombre, campos } of claves) {
     const malo = campos.find((c) => tipoPostgres(c.tipo) && !admiteIndice(c, 'btree'));
     if (malo) {
       error(
-        `${tabla}.${malo.nombre}: un campo ${comoTipo(malo)} no puede ser ${nombre}, porque PostgreSQL no sabe comparar sus valores.`,
+        tr(
+          '{tabla}.{nombre}: un campo {comoTipo} no puede ser {nombre2}, porque PostgreSQL no sabe comparar sus valores.',
+          { tabla, nombre: malo.nombre, comoTipo: comoTipo(malo), nombre2: nombre },
+        ),
         { campo: malo.id },
       );
     }
-    if (campos.length > 32) error(`${tabla}: ${nombre} tiene más de 32 campos.`);
+    if (campos.length > 32)
+      error(tr('{tabla}: {nombre} tiene más de 32 campos.', { tabla, nombre }));
   }
 
   t.indices.forEach((i, n) => {
-    const nombre = `${tabla}: el índice ${i.nombre || 'sin nombre'}`;
+    const nombre = tr('{tabla}: el índice {resto}', { tabla, resto: i.nombre || tr('sin nombre') });
     const { metodo, donde } = indicePostgres(i);
     const enNombre = problemaNombre(i.nombre);
-    if (enNombre) error(`${tabla}: un índice ${enNombre}.`);
+    if (enNombre) error(tr('{tabla}: un índice {enNombre}.', { tabla, enNombre }));
     if (!i.campos.length) {
-      error(`${nombre} no tiene campos.`, { arreglo: borrar(i) });
+      error(tr('{nombre} no tiene campos.', { nombre }), { arreglo: borrar(i) });
       return;
     }
-    if (i.campos.length > 32) error(`${nombre} tiene más de 32 campos.`);
+    if (i.campos.length > 32) error(tr('{nombre} tiene más de 32 campos.', { nombre }));
     if (donde.trim()) {
       for (const mensaje of revisarCondicion(t, donde)) error(`${nombre} ${mensaje}.`);
       const [variable] = VARIABLE.exec(sinTextos(donde)) ?? [];
       if (variable) {
         error(
-          `${nombre} usa ${variable.replace(/\s*\($/, '()')} en su condición, que no siempre da el mismo resultado.`,
+          tr('{nombre} usa {variable} en su condición, que no siempre da el mismo resultado.', {
+            nombre,
+            variable: variable.replace(/\s*\($/, '()'),
+          }),
         );
       }
     }
     const campos = suyos(i.campos);
     const cambiarMetodo = (nuevo: typeof metodo) => ({
-      etiqueta: `Cambiarlo a ${NOMBRE_METODO[nuevo]}`,
+      etiqueta: tr('Cambiarlo a {valor}', { valor: NOMBRE_METODO[nuevo] }),
       aplicar: (c: ContenidoDiagrama) =>
         cambiarIndice(c, t.id, i.id, { postgres: { metodo: nuevo, donde } }),
     });
@@ -414,7 +468,12 @@ function revisarIndices(
     const malo = campos.find((c) => tipoPostgres(c.tipo) && !admiteIndice(c, metodo));
     if (malo) {
       error(
-        `${nombre} es ${NOMBRE_METODO[metodo]}, que no sirve para ${malo.nombre} porque es ${comoTipo(malo)}.`,
+        tr('{nombre} es {valor}, que no sirve para {maloNombre} porque es {comoTipo}.', {
+          nombre,
+          valor: NOMBRE_METODO[metodo],
+          maloNombre: malo.nombre,
+          comoTipo: comoTipo(malo),
+        }),
         { campo: malo.id, ...(alternativa && { arreglo: cambiarMetodo(alternativa) }) },
       );
       return;
@@ -423,7 +482,10 @@ function revisarIndices(
     if (metodo === 'btree' && especial && !i.unico) {
       agregar({
         nivel: 'aviso',
-        mensaje: `${nombre} es B-tree, que solo encuentra valores idénticos. Para buscar dentro de ${campos[0]?.nombre} usa GIN.`,
+        mensaje: tr(
+          '{nombre} es B-tree, que solo encuentra valores idénticos. Para buscar dentro de {nombre2} usa GIN.',
+          { nombre, nombre2: campos[0]?.nombre },
+        ),
         tabla: t.id,
         arreglo: cambiarMetodo('gin'),
       });
@@ -441,7 +503,9 @@ function revisarIndices(
     if (repetido) {
       agregar({
         nivel: 'aviso',
-        mensaje: `${nombre} sobra, porque una clave u otro índice ya cubre los mismos campos.`,
+        mensaje: tr('{nombre} sobra, porque una clave u otro índice ya cubre los mismos campos.', {
+          nombre,
+        }),
         tabla: t.id,
         arreglo: borrar(i),
       });

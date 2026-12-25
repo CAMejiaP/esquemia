@@ -11,6 +11,7 @@ import {
   moverNodos,
   tablasPuente,
   tipoRelacion,
+  tr,
 } from '@esquemia/nucleo';
 import {
   Background,
@@ -28,7 +29,7 @@ import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } fr
 import { Acciones } from './Acciones.tsx';
 import { NodoArea, type NodoAreaTipo, NodoNota, type NodoNotaTipo } from './Adornos.tsx';
 import { AristaRelacion, type AristaTipo } from './AristaRelacion.tsx';
-import { NADA, PALABRAS, useEditor } from './contexto.ts';
+import { NADA, palabras, useEditor } from './contexto.ts';
 import { CONECTOR_TABLA, NodoTabla, type NodoTablaTipo } from './NodoTabla.tsx';
 
 type Punto = { x: number; y: number };
@@ -40,21 +41,26 @@ const TABLAS_CON_MAPA = 8;
 
 const NODOS = { tabla: NodoTabla, area: NodoArea, nota: NodoNota };
 const ARISTAS = { relacion: AristaRelacion };
-const AYUDA =
-  'Enter selecciona, las flechas mueven la tabla, Supr la borra y Escape quita la selección.';
-const ETIQUETAS = {
-  'node.a11yDescription.default': AYUDA,
-  'node.a11yDescription.keyboardDisabled': AYUDA,
-  'edge.a11yDescription.default': 'Enter selecciona la línea y Supr la borra.',
-  'node.a11yDescription.ariaLiveMessage': ({ x, y }: Punto) => `Tabla movida a ${x}, ${y}`,
-  'handle.ariaLabel': 'Conector',
-  'controls.ariaLabel': 'Vista',
-  'controls.zoomIn.ariaLabel': 'Acercar',
-  'controls.zoomOut.ariaLabel': 'Alejar',
-  'controls.fitView.ariaLabel': 'Ver todo',
+const etiquetas = () => {
+  const ayuda = tr(
+    'Enter selecciona, las flechas mueven la tabla, Supr la borra y Escape quita la selección.',
+  );
+  return {
+    'node.a11yDescription.default': ayuda,
+    'node.a11yDescription.keyboardDisabled': ayuda,
+    'edge.a11yDescription.default': tr('Enter selecciona la línea y Supr la borra.'),
+    'node.a11yDescription.ariaLiveMessage': ({ x, y }: Punto) =>
+      tr('Tabla movida a {x}, {y}', { x, y }),
+    'handle.ariaLabel': tr('Conector'),
+    'controls.ariaLabel': tr('Vista'),
+    'controls.zoomIn.ariaLabel': tr('Acercar'),
+    'controls.zoomOut.ariaLabel': tr('Alejar'),
+    'controls.fitView.ariaLabel': tr('Ver todo'),
+  };
 };
 
 export function Lienzo({ children }: { children?: ReactNode }) {
+  const ayudas = useMemo(etiquetas, []);
   const editor = useEditor();
   const {
     motor,
@@ -101,7 +107,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       ...comun(tabla),
       type: 'tabla',
       data: { tabla, foraneas },
-      ariaLabel: `${PALABRAS[motor].Una} ${tabla.nombre}`,
+      ariaLabel: `${palabras(motor).Una} ${tabla.nombre}`,
     }),
   );
   const nodos: NodoLienzo[] = [
@@ -111,7 +117,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
         ...medido(area),
         type: 'area',
         data: { area },
-        ariaLabel: `Área ${area.nombre}`,
+        ariaLabel: tr('Área {nombre}', { nombre: area.nombre }),
         zIndex: -1,
       }),
     ),
@@ -122,7 +128,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
         ...medido(nota),
         type: 'nota',
         data: { nota },
-        ariaLabel: 'Nota',
+        ariaLabel: tr('Nota'),
       }),
     ),
   ];
@@ -149,7 +155,11 @@ export function Lienzo({ children }: { children?: ReactNode }) {
         obligatoria: esObligatoria(contenido, r),
         resaltada: seleccion.nodos.includes(r.origen) || seleccion.nodos.includes(r.destino),
       },
-      ariaLabel: `${PALABRAS[motor].Union} de ${buscarTabla(contenido, r.origen)?.nombre} a ${buscarTabla(contenido, r.destino)?.nombre}`,
+      ariaLabel: tr('{Union} de {nombre} a {nombre2}', {
+        Union: palabras(motor).Union,
+        nombre: buscarTabla(contenido, r.origen)?.nombre,
+        nombre2: buscarTabla(contenido, r.destino)?.nombre,
+      }),
     };
   });
 
@@ -268,7 +278,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     const relacionado =
       motor === 'mongodb' ? conectarCampos(contenido, b, a) : conectarCampos(contenido, a, b);
     if (!relacionado) {
-      avisar('Esos campos ya están unidos, o uno es un objeto y no puede guardar la clave.');
+      avisar(tr('Esos campos ya están unidos, o uno es un objeto y no puede guardar la clave.'));
       return;
     }
     aplicar(() => relacionado);
@@ -279,7 +289,10 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     );
     if (clave?.unico && ![...antes].some((x) => x.id === clave.id)) {
       avisar(
-        `${clave.nombre} ahora es único: una ${PALABRAS[motor].union} solo puede apuntar a un campo que no se repita.`,
+        tr('{nombre} ahora es único: una {union} solo puede apuntar a un campo que no se repita.', {
+          nombre: clave.nombre,
+          union: palabras(motor).union,
+        }),
       );
     }
   };
@@ -322,7 +335,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       minZoom={0.1}
       fitView={ajustarAlAbrir}
       fitViewOptions={{ maxZoom: 1, padding: '10%' }}
-      ariaLabelConfig={ETIQUETAS}
+      ariaLabelConfig={ayudas}
     >
       <Background gap={24} size={1.75} color="var(--punto)" />
       <Controls showInteractive={false} fitViewOptions={{ maxZoom: 1, padding: '10%' }} />
@@ -330,7 +343,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
         <MiniMap<NodoLienzo>
           pannable
           zoomable
-          ariaLabel="Mapa del diagrama"
+          ariaLabel={tr('Mapa del diagrama')}
           nodeColor={(n) => (n.type === 'area' ? 'var(--realce)' : 'var(--borde-control)')}
         />
       )}

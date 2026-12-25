@@ -1,4 +1,4 @@
-import type { ContenidoDiagrama, Motor } from '@esquemia/nucleo';
+import { type ContenidoDiagrama, type Motor, tr } from '@esquemia/nucleo';
 import { ErrorPeticion } from '../api.ts';
 
 export interface FilaProyecto {
@@ -135,8 +135,10 @@ export async function enTransaccion<T>(
     throw new ErrorPeticion(
       0,
       (e as Error | null)?.name === 'QuotaExceededError'
-        ? 'No queda espacio en este navegador. Borra algún diagrama y vuelve a intentarlo.'
-        : 'Este navegador no deja guardar datos. Si es una ventana privada, prueba en una normal.',
+        ? tr('No queda espacio en este navegador. Borra algún diagrama y vuelve a intentarlo.')
+        : tr(
+            'Este navegador no deja guardar datos. Si es una ventana privada, prueba en una normal.',
+          ),
     );
   }
 }

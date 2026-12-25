@@ -5,6 +5,7 @@ import {
   type Relacion,
   type Tabla,
 } from './diagrama.ts';
+import { tr } from './idioma.ts';
 import { nombreLibre, sinAcentos } from './operaciones.ts';
 import { tipoMysql } from './tipos-mysql.ts';
 
@@ -68,12 +69,12 @@ export function defectoSql(campo: Campo): Defecto {
   const escrito = campo.porDefecto?.trim() ?? '';
   if (campo.porDefecto === null || campo.autoincremento) return { sql: '' };
   if (/^null$/i.test(escrito)) {
-    return campo.nulo ? { sql: 'DEFAULT NULL' } : { error: 'el campo no acepta NULL' };
+    return campo.nulo ? { sql: 'DEFAULT NULL' } : { error: tr('el campo no acepta NULL') };
   }
   if (escrito.startsWith('(') && escrito.endsWith(')')) {
     return expresionCerrada(escrito.slice(1, -1))
       ? { sql: `DEFAULT ${escrito}` }
-      : { error: 'la expresión no está bien cerrada' };
+      : { error: tr('la expresión no está bien cerrada') };
   }
   const conValor = (sql: string): Defecto => ({ sql: `DEFAULT ${sql}` });
   // Quien ya conoce SQL suele escribir las comillas.
@@ -82,54 +83,56 @@ export function defectoSql(campo: Campo): Defecto {
 
   const bits = RANGOS[tipo];
   if (bits) {
-    if (!/^[+-]?\d{1,30}$/.test(escrito)) return { error: 'debe ser un número entero' };
+    if (!/^[+-]?\d{1,30}$/.test(escrito)) return { error: tr('debe ser un número entero') };
     const valor = BigInt(escrito.replace('+', ''));
     const tope = 2n ** BigInt(campo.sinSigno ? bits : bits - 1);
     return valor >= tope || valor < (campo.sinSigno ? 0n : -tope)
-      ? { error: `no cabe en ${tipo}${campo.sinSigno ? ' UNSIGNED' : ''}` }
+      ? {
+          error: tr('no cabe en {tipo}{resto}', { tipo, resto: campo.sinSigno ? ' UNSIGNED' : '' }),
+        }
       : conValor(String(valor));
   }
   switch (tipo) {
     case 'DECIMAL': {
       const [, enteros] = /^[+-]?(\d+)(?:\.\d+)?$/.exec(escrito) ?? [];
-      if (!enteros) return { error: 'debe ser un número' };
+      if (!enteros) return { error: tr('debe ser un número') };
       const [precision = 10, escala = 0] = campo.parametros
         ? campo.parametros.split(',').map(Number)
         : [];
       return enteros.replace(/^0+/, '').length > precision - escala
-        ? { error: `no cabe en ${tipoSql(campo)}` }
+        ? { error: tr('no cabe en {tipoSql}', { tipoSql: tipoSql(campo) }) }
         : conValor(escrito);
     }
     case 'FLOAT':
     case 'DOUBLE':
       return /^[+-]?\d+(\.\d+)?(e[+-]?\d{1,2})?$/i.test(escrito)
         ? conValor(escrito)
-        : { error: 'debe ser un número' };
+        : { error: tr('debe ser un número') };
     case 'BOOLEAN':
       return /^(true|false|0|1)$/i.test(escrito)
         ? conValor(escrito.toUpperCase())
-        : { error: 'debe ser TRUE o FALSE' };
+        : { error: tr('debe ser TRUE o FALSE') };
     case 'BIT': {
       const [, digitos] = /^b?'?([01]+)'?$/i.exec(escrito) ?? [];
-      if (!digitos) return { error: 'debe tener solo ceros y unos' };
+      if (!digitos) return { error: tr('debe tener solo ceros y unos') };
       return digitos.replace(/^0+/, '').length > Number(campo.parametros || 1)
-        ? { error: `no cabe en ${tipoSql(campo)}` }
+        ? { error: tr('no cabe en {tipoSql}', { tipoSql: tipoSql(campo) }) }
         : conValor(`b'${digitos}'`);
     }
     case 'YEAR':
       return /^\d{4}$/.test(escrito) && Number(escrito) >= 1901 && Number(escrito) <= 2155
         ? conValor(escrito)
-        : { error: 'debe ser un año entre 1901 y 2155' };
+        : { error: tr('debe ser un año entre 1901 y 2155') };
     case 'DATE':
       if (/^(CURRENT_DATE|CURDATE)(\s*\(\s*\))?$/i.test(escrito)) return conValor('(CURRENT_DATE)');
       return fechaValida(texto)
         ? conValor(textoSql(texto))
-        : { error: 'debe ser una fecha como 2026-01-31, o CURRENT_DATE' };
+        : { error: tr('debe ser una fecha como 2026-01-31, o CURRENT_DATE') };
     case 'TIME':
       if (/^(CURRENT_TIME|CURTIME)(\s*\(\s*\))?$/i.test(escrito)) return conValor('(CURRENT_TIME)');
       return HORA.test(texto)
         ? conValor(textoSql(texto))
-        : { error: 'debe ser una hora como 08:30:00, o CURRENT_TIME' };
+        : { error: tr('debe ser una hora como 08:30:00, o CURRENT_TIME') };
     case 'DATETIME':
     case 'TIMESTAMP': {
       const marca = MARCA_DE_TIEMPO.exec(escrito);
@@ -145,36 +148,36 @@ export function defectoSql(campo: Campo): Defecto {
         tipo === 'DATETIME' || (texto >= '1970-01-02' && texto.slice(0, 10) <= '2038-01-18');
       return fechaValida(fecha) && (hora === undefined || HORA.test(hora)) && enRango
         ? conValor(textoSql(texto))
-        : { error: 'debe ser CURRENT_TIMESTAMP o una fecha como 2026-01-31 08:30:00' };
+        : { error: tr('debe ser CURRENT_TIMESTAMP o una fecha como 2026-01-31 08:30:00') };
     }
     case 'JSON':
       try {
         JSON.parse(texto);
         return conValor(`(${textoSql(texto)})`);
       } catch {
-        return { error: 'no es un JSON válido' };
+        return { error: tr('no es un JSON válido') };
       }
     case 'ENUM':
       return campo.valores.includes(texto)
         ? conValor(textoSql(texto))
-        : { error: 'debe ser uno de los valores permitidos' };
+        : { error: tr('debe ser uno de los valores permitidos') };
     case 'SET':
       return texto === '' || texto.split(',').every((x) => campo.valores.includes(x))
         ? conValor(textoSql(texto))
-        : { error: 'debe usar los valores permitidos, separados por comas' };
+        : { error: tr('debe usar los valores permitidos, separados por comas') };
     case 'CHAR':
     case 'VARCHAR':
       return [...texto].length > Number(campo.parametros || 1)
-        ? { error: `no cabe en ${tipoSql(campo)}` }
+        ? { error: tr('no cabe en {tipoSql}', { tipoSql: tipoSql(campo) }) }
         : conValor(textoSql(texto));
     case 'BINARY':
     case 'VARBINARY':
       return new TextEncoder().encode(texto).length > Number(campo.parametros || 1)
-        ? { error: `no cabe en ${tipoSql(campo)}` }
+        ? { error: tr('no cabe en {tipoSql}', { tipoSql: tipoSql(campo) }) }
         : conValor(textoSql(texto));
   }
   if (tipoMysql(tipo)?.grupo === 'Otros') {
-    return { error: 'este tipo solo admite una expresión entre paréntesis' };
+    return { error: tr('este tipo solo admite una expresión entre paréntesis') };
   }
   // TEXT y BLOB no admiten un valor directo, pero sí una expresión.
   return conValor(`(${textoSql(texto)})`);

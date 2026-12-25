@@ -138,6 +138,27 @@ textarea {
   border-radius: 10px;
 }
 
+.selector-idioma {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: fit-content;
+}
+
+.selector-idioma svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.pie-pagina .selector-idioma select {
+  min-height: 0;
+  padding-block: 0.1rem;
+  border-color: transparent;
+  color: inherit;
+  background-color: transparent;
+  font-size: inherit;
+}
+
 /* --- Colores de las tablas --- */
 
 [data-color="verde"] {

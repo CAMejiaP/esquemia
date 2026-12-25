@@ -1,8 +1,10 @@
+import { tr } from '@esquemia/nucleo';
 import { LayoutGrid, LogOut, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import paquete from '../../package.json' with { type: 'json' };
 import { pedir } from '../api.ts';
+import { SelectorIdioma } from '../idioma.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { Ilustracion } from './Ilustracion.tsx';
 import { Inicial } from './Inicial.tsx';
@@ -16,8 +18,9 @@ export function PieDePagina() {
     <footer className="pie-pagina">
       <span>Esquemia {paquete.version}</span>
       <a href={CODIGO} target="_blank" rel="noreferrer">
-        Código abierto, AGPL-3.0
+        {tr('Código abierto, AGPL-3.0')}
       </a>
+      <SelectorIdioma />
     </footer>
   );
 }
@@ -44,26 +47,30 @@ export function Marco() {
           <Marca />
           Esquemia
         </Link>
-        <nav aria-label="Principal">
+        <nav aria-label={tr('Principal')}>
           <NavLink to="/" end>
             <LayoutGrid />
-            <span>Proyectos</span>
+            <span>{tr('Proyectos')}</span>
           </NavLink>
           {usuario.esAdministrador && (
             <NavLink to="/administracion">
               <ShieldCheck />
-              <span>Administración</span>
+              <span>{tr('Administración')}</span>
             </NavLink>
           )}
-          <NavLink to="/perfil" title={`Tu cuenta: ${usuario.correo}`} className="barra-cuenta">
+          <NavLink
+            to="/perfil"
+            title={tr('Tu cuenta: {correo}', { correo: usuario.correo })}
+            className="barra-cuenta"
+          >
             <Inicial nombre={usuario.nombre} />
             <span>{usuario.nombre}</span>
           </NavLink>
           <button
             type="button"
             className="boton-icono"
-            aria-label="Salir"
-            title="Salir"
+            aria-label={tr('Salir')}
+            title={tr('Salir')}
             onClick={salir}
           >
             <LogOut />
@@ -99,7 +106,7 @@ export function MarcoAcceso() {
       </main>
       <aside className="acceso-muestra">
         <Ilustracion />
-        <p>Dibuja tus tablas, únelas y llévate el script.</p>
+        <p>{tr('Dibuja tus tablas, únelas y llévate el script.')}</p>
       </aside>
     </div>
   );

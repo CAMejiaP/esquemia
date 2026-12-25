@@ -1,4 +1,5 @@
 import type { Campo } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
 import { tipoMysql } from '../tipos-mysql.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto } from './sql.ts';
@@ -57,7 +58,7 @@ function leerTipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo> 
   const enTipo = tipoMysql(tipo);
   if (!enTipo) {
     if (tipo === 'UUID') return { tipo: 'CHAR', parametros: '36' };
-    avisar(`el tipo ${escrito} no está en Esquemia, y queda como VARCHAR(255)`);
+    avisar(tr('el tipo {escrito} no está en Esquemia, y queda como VARCHAR(255)', { escrito }));
     return { tipo: 'VARCHAR', parametros: '255' };
   }
   if (enTipo.parametros === 'valores') {
@@ -79,11 +80,17 @@ function leerTipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo> 
   if (tipo === 'FLOAT' && Number(parametros) > 24) tipo = 'DOUBLE';
   else if ((tipo === 'FLOAT' || tipo === 'DOUBLE') && parametros.includes(',')) {
     avisar(
-      `${tipo}(${parametros}) queda como ${tipo}, porque MySQL ya no recomienda indicar cifras`,
+      tr('{tipo}({parametros}) queda como {tipo2}, porque MySQL ya no recomienda indicar cifras', {
+        tipo,
+        parametros,
+        tipo2: tipo,
+      }),
     );
   }
   if (sinSigno && !enTipo.sinSigno) {
-    avisar(`${tipo} queda sin UNSIGNED, porque MySQL ya solo lo recomienda en enteros`);
+    avisar(
+      tr('{tipo} queda sin UNSIGNED, porque MySQL ya solo lo recomienda en enteros', { tipo }),
+    );
   }
   return {
     tipo,

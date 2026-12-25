@@ -548,7 +548,7 @@ test('PostgreSQL: tipos propios, listas, índices y script', async ({ page }) =>
   await expect(salida).toContainText("etiquetas text[] DEFAULT '{}'");
   await expect(salida).toContainText('USING gin (etiquetas)');
   await expect(salida).toContainText('ADD FOREIGN KEY (cliente_id) REFERENCES cliente (id)');
-  await expect(salida).toContainText('CREATE TRIGGER poner_fecha_modificacion');
+  await expect(salida).toContainText('CREATE TRIGGER set_fecha_modificacion');
   await salida.getByText('Opciones de la base').click();
   await salida.getByLabel('Crear las tablas en su propio esquema').check();
   await expect(salida).toContainText('CREATE SCHEMA IF NOT EXISTS ventas');

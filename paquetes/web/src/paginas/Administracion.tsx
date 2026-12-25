@@ -1,4 +1,5 @@
 import type { Ajustes, CuentaAdministrada, EstadoAdministracion } from '@esquemia/nucleo';
+import { tr } from '@esquemia/nucleo';
 import { KeyRound, ShieldMinus, ShieldPlus } from 'lucide-react';
 import { useState } from 'react';
 import { pedir } from '../api.ts';
@@ -50,7 +51,7 @@ export function Administracion() {
 
   return (
     <>
-      <h1>Administración</h1>
+      <h1>{tr('Administración')}</h1>
       {fallo && (
         <p className="error" role="alert">
           {fallo}
@@ -58,14 +59,16 @@ export function Administracion() {
       )}
 
       <section className="seccion">
-        <h2>Acceso</h2>
+        <h2>{tr('Acceso')}</h2>
         <label className="ajuste">
           <span>
-            <strong>Cualquiera puede crear una cuenta</strong>
+            <strong>{tr('Cualquiera puede crear una cuenta')}</strong>
             <small>
               {hayDirectorio
-                ? 'Si lo apagas, solo entran las cuentas que ya existen y las personas de tu organización.'
-                : 'Si lo apagas, solo entran las cuentas que ya existen.'}
+                ? tr(
+                    'Si lo apagas, solo entran las cuentas que ya existen y las personas de tu organización.',
+                  )
+                : tr('Si lo apagas, solo entran las cuentas que ya existen.')}
             </small>
           </span>
           <input
@@ -77,11 +80,11 @@ export function Administracion() {
         </label>
         <label className="ajuste">
           <span>
-            <strong>Pedir que confirmen su correo</strong>
+            <strong>{tr('Pedir que confirmen su correo')}</strong>
             <small>
               {datos.hayServidorCorreo
-                ? 'Reciben un enlace antes de poder entrar.'
-                : 'Para activarlo, configura SMTP_URL en el servidor.'}
+                ? tr('Reciben un enlace antes de poder entrar.')
+                : tr('Para activarlo, configura SMTP_URL en el servidor.')}
             </small>
           </span>
           <input
@@ -96,17 +99,17 @@ export function Administracion() {
 
       <section className="seccion">
         <h2>
-          Cuentas <span className="cuenta-total">{datos.cuentas.length}</span>
+          {tr('Cuentas')} <span className="cuenta-total">{datos.cuentas.length}</span>
         </h2>
         <div className="desplazable">
           <table>
             <thead>
               <tr>
-                <th>Cuenta</th>
-                <th>Proyectos</th>
-                <th>Desde</th>
+                <th>{tr('Cuenta')}</th>
+                <th>{tr('Proyectos')}</th>
+                <th>{tr('Desde')}</th>
                 <th>
-                  <span className="oculto">Acciones</span>
+                  <span className="oculto">{tr('Acciones')}</span>
                 </th>
               </tr>
             </thead>
@@ -120,12 +123,14 @@ export function Administracion() {
                         <strong>{c.nombre}</strong>
                         {c.esAdministrador && (
                           <span className="insignia">
-                            {c.administraPorGrupo ? 'Administra por su grupo' : 'Administra'}
+                            {c.administraPorGrupo
+                              ? tr('Administra por su grupo')
+                              : tr('Administra')}
                           </span>
                         )}
-                        {c.enDirectorio && <span className="insignia">Organización</span>}
+                        {c.enDirectorio && <span className="insignia">{tr('Organización')}</span>}
                         {datos.hayServidorCorreo && !c.correoVerificado && (
-                          <span className="insignia">Sin confirmar</span>
+                          <span className="insignia">{tr('Sin confirmar')}</span>
                         )}
                         <small>{c.correo}</small>
                       </span>
@@ -139,11 +144,11 @@ export function Administracion() {
                         <button
                           type="button"
                           className="boton boton-suave"
-                          title="Crea un enlace para que elija otra contraseña"
+                          title={tr('Crea un enlace para que elija otra contraseña')}
                           onClick={() => crearEnlace(c)}
                         >
                           <KeyRound />
-                          Enlace de contraseña
+                          {tr('Enlace de contraseña')}
                         </button>
                       )}
                       {!c.administraPorGrupo && (
@@ -153,7 +158,9 @@ export function Administracion() {
                           onClick={() => cambiarRol(c)}
                         >
                           {c.esAdministrador ? <ShieldMinus /> : <ShieldPlus />}
-                          {c.esAdministrador ? 'Quitar administración' : 'Dar administración'}
+                          {c.esAdministrador
+                            ? tr('Quitar administración')
+                            : tr('Dar administración')}
                         </button>
                       )}
                     </div>
@@ -166,20 +173,24 @@ export function Administracion() {
       </section>
 
       {enlace && (
-        <Dialogo titulo={`Enlace para ${enlace.nombre}`} cerrar={() => setEnlace(null)}>
+        <Dialogo
+          titulo={tr('Enlace para {nombre}', { nombre: enlace.nombre })}
+          cerrar={() => setEnlace(null)}
+        >
           <p>
-            Entrégalo solo a esa persona: permite elegir otra contraseña. Sirve una vez y vence en
-            24 horas.
+            {tr(
+              'Entrégalo solo a esa persona: permite elegir otra contraseña. Sirve una vez y vence en 24 horas.',
+            )}
           </p>
           <input
-            aria-label="Enlace"
+            aria-label={tr('Enlace')}
             readOnly
             value={enlace.url}
             onFocus={(e) => e.target.select()}
           />
           <div className="acciones">
             <button type="button" className="boton boton-principal" onClick={() => setEnlace(null)}>
-              Listo
+              {tr('Listo')}
             </button>
           </div>
         </Dialogo>

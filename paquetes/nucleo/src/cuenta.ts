@@ -1,35 +1,39 @@
 import { z } from 'zod';
+import { type Frase, mensaje } from './idioma.ts';
 
-const texto = (campo: string, maximo: number) =>
+const texto = (falta: Frase, maximo: number) =>
   z
-    .string(`Escribe ${campo}.`)
+    .string(mensaje(falta))
     .trim()
-    .min(1, `Escribe ${campo}.`)
-    .max(maximo, `Usa como máximo ${maximo} caracteres.`);
+    .min(1, mensaje(falta))
+    .max(maximo, mensaje('Usa como máximo {maximo} caracteres.', { maximo }));
 
-export const nombreUsuario = texto('tu nombre', 100);
+export const nombreUsuario = texto('Escribe tu nombre.', 100);
 
 /** Se guarda en minúsculas: `Ana@x.com` y `ana@x.com` son la misma cuenta. */
 export const correo = z
-  .string('Escribe tu correo.')
+  .string(mensaje('Escribe tu correo.'))
   .trim()
   .toLowerCase()
-  .max(254, 'Ese correo es demasiado largo.')
-  .pipe(z.email('Escribe un correo válido, como ana@ejemplo.com.'));
+  .max(254, mensaje('Ese correo es demasiado largo.'))
+  .pipe(z.email(mensaje('Escribe un correo válido, como ana@ejemplo.com.')));
 
 export const CONTRASENA_MINIMA = 10;
 export const contrasenaNueva = z
-  .string('Escribe una contraseña.')
-  .min(CONTRASENA_MINIMA, `Usa al menos ${CONTRASENA_MINIMA} caracteres.`)
-  .max(200, 'Usa como máximo 200 caracteres.');
+  .string(mensaje('Escribe una contraseña.'))
+  .min(
+    CONTRASENA_MINIMA,
+    mensaje('Usa al menos {minimo} caracteres.', { minimo: CONTRASENA_MINIMA }),
+  )
+  .max(200, mensaje('Usa como máximo {maximo} caracteres.', { maximo: 200 }));
 
 // Al entrar no se aplica la longitud mínima: solo importa si coincide con la guardada.
 const contrasenaActual = z
-  .string('Escribe tu contraseña.')
-  .min(1, 'Escribe tu contraseña.')
-  .max(200, 'La contraseña no es correcta.');
+  .string(mensaje('Escribe tu contraseña.'))
+  .min(1, mensaje('Escribe tu contraseña.'))
+  .max(200, mensaje('La contraseña no es correcta.'));
 
-const token = z.string('El enlace no es válido.').min(1).max(100);
+const token = z.string(mensaje('El enlace no es válido.')).min(1).max(100);
 
 export const registro = z.object({
   nombre: nombreUsuario,
@@ -39,11 +43,11 @@ export const registro = z.object({
 export const entrada = z.object({ correo, contrasena: contrasenaActual });
 /** Con un directorio se entra con el correo o con el nombre de usuario. Va en el mismo campo. */
 export const entradaDirectorio = z.object({
-  correo: texto('tu usuario o tu correo', 254).toLowerCase(),
+  correo: texto('Escribe tu usuario o tu correo.', 254).toLowerCase(),
   contrasena: contrasenaActual,
 });
 export const union = z.object({
-  usuario: texto('tu usuario', 254),
+  usuario: texto('Escribe tu usuario.', 254),
   contrasenaDirectorio: contrasenaActual,
   contrasena: contrasenaActual,
 });

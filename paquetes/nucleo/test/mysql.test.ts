@@ -7,12 +7,12 @@ import {
   contenidoDiagrama,
   contiene,
   generarMysql,
-  PLANTILLAS,
   relacionarTablas,
   revisarMysql,
   seTocan,
 } from '../src/index.ts';
 import { conCampo, conTablas, INVALIDOS, VALIDOS } from './casos-mysql.ts';
+import { plantillasDe } from './plantillas-prueba.ts';
 
 const errores = (c: ContenidoDiagrama) => revisarMysql(c).filter((p) => p.nivel === 'error');
 
@@ -74,9 +74,7 @@ test('una condición no puede cerrar la tabla ni comentar el resto', () => {
 // Direcciones separadas por comas, por ejemplo mysql://root@localhost:3306.
 const direcciones = process.env.MYSQL_URLS?.split(',') ?? [];
 
-const plantillas = PLANTILLAS.filter((p) => p.motor === 'mysql').map(
-  (p) => [p.nombre, p.crear()] as const,
-);
+const plantillas = plantillasDe('mysql');
 
 test.each(plantillas)('la plantilla %s no tiene problemas ni tablas encimadas', (_, c) => {
   expect(revisarMysql(c)).toEqual([]);
