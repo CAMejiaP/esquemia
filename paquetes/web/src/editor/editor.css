@@ -1902,6 +1902,11 @@ kbd {
   display: block;
 }
 
+/* Lo largo se desplaza dentro, sin ensanchar el diálogo. */
+.desplegable {
+  min-width: 0;
+}
+
 .desplegable summary {
   cursor: pointer;
 }

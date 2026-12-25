@@ -209,7 +209,9 @@ export function leerMongo(
       const puedeFaltar = suyos.every(
         (c) => c && (c.nulo || antepasados(campos, c).some((x) => x.nulo || x.mongo?.lista)),
       );
-      if ((i.sparse === true) !== (unico && puedeFaltar)) extra.push('sparse');
+      if ((i.sparse === true) !== (unico && puedeFaltar)) {
+        extra.push(i.sparse === true ? 'sparse' : 'sparse: false');
+      }
       let llave: string;
       if (solo && !mas.length && unico && !texto && !caduca && i.key[0]?.[1] === 1 && !solo.pk) {
         solo.unico = true;
