@@ -159,4 +159,6 @@ export const baseReal = {
     '{coleccion} changes its rules. Stored documents are not checked, but the ones that break them can no longer be modified. After running the script, this counts them:',
   '{coleccion} cambia sus reglas. Los documentos guardados no se revisan, pero los que no las cumplan ya no se podrán modificar. Esto los cuenta:':
     '{coleccion} changes its rules. Stored documents are not checked, but the ones that break them can no longer be modified. This counts them:',
+  'Si tu base es anterior a MySQL 8.0.16, quita del script los DROP CHECK: esas versiones no guardan las condiciones.':
+    'If your database is older than MySQL 8.0.16, remove the DROP CHECK lines from the script: those versions do not store the conditions.',
 } as const;

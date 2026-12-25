@@ -1,5 +1,5 @@
 import { COLORES, type Color, tr } from '@esquemia/nucleo';
-import { type FocusEvent, useId } from 'react';
+import { type FocusEvent, useId, useRef } from 'react';
 import { useEditor } from './contexto.ts';
 import type { Cambio } from './documento.ts';
 
@@ -17,6 +17,8 @@ interface PropsTexto {
   maximo?: number;
   marcador?: string;
   alSalir?: () => void;
+  /** Lo que hay que hacer una sola vez al terminar de escribir, con lo que decía antes. */
+  alTerminar?: (antes: string) => Cambio;
   /** Al pulsar Enter, para seguir sin soltar el teclado. */
   alEntrar?: () => void;
 }
@@ -25,6 +27,7 @@ export function Texto(props: PropsTexto) {
   const { etiqueta, valor, clave, cambio, compacto, varias, lista, alSalir } = props;
   const { aplicar, terminarFusion, soloVer } = useEditor();
   const id = useId();
+  const antes = useRef(valor);
   const atributos = {
     id,
     value: valor,
@@ -35,9 +38,13 @@ export function Texto(props: PropsTexto) {
     // Una tabla nueva se crea para ponerle nombre.
     autoFocus: props.enfocar,
     onFocus: (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      antes.current = valor;
       if (props.enfocar) e.target.select();
     },
     onBlur: () => {
+      if (props.alTerminar && valor !== antes.current) {
+        aplicar(props.alTerminar(antes.current), clave);
+      }
       terminarFusion();
       alSalir?.();
     },

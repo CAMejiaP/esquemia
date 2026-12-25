@@ -1,4 +1,5 @@
 import { type Campo, opcionesBase, type Tabla } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
 import {
   campoMysql,
   LARGO_NOMBRE,
@@ -143,6 +144,15 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     });
   const enUna = (t: Tabla, lineas: string[]) =>
     `ALTER TABLE ${nombreMysql(t.nombre)}\n  ${lineas.join(',\n  ')};`;
+
+  const quitaCondiciones = plan.tablas.some((p) => p.quitar.some((x) => x.pieza.clase === 'check'));
+  if (!esMaria && !foto.base && quitaCondiciones) {
+    plan.advertir(
+      tr(
+        'Si tu base es anterior a MySQL 8.0.16, quita del script los DROP CHECK: esas versiones no guardan las condiciones.',
+      ),
+    );
+  }
 
   const partes = [
     ...porTabla(plan.foraneasQuitar).map(([t, suyas]) =>

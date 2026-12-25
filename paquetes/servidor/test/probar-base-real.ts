@@ -207,7 +207,13 @@ async function comprobarCambios(
     const filas = new Map<string, Record<string, string>[]>();
     for (const t of foto.contenido.tablas) filas.set(t.id, await filasDe(motor, base, t));
 
-    const { script, advertencias } = generarCambios(motor, foto, despues);
+    const { script: escrito, advertencias } = generarCambios(motor, foto, despues);
+    const sinGuardar =
+      motor === 'mysql' && (await leerFoto(motor, base, partida)).sinCondiciones && desdeScript;
+    // Lo que el script le dice a quien usa una versión que no guarda las condiciones.
+    const script = sinGuardar
+      ? escrito.replace(/ALTER TABLE `.+`\n( {2}DROP CHECK `.+`[,;]\n)+/g, '')
+      : escrito;
     try {
       await correr(base, script);
     } catch (e) {
@@ -216,7 +222,7 @@ async function comprobarCambios(
       await enBaseDePaso(motor, direccion, async (vacia) => {
         await crear(vacia);
         const suya = desdeScript ? foto : await leerFoto(motor, vacia, despues, primera);
-        const otro = generarCambios(motor, suya, despues).script;
+        const otro = desdeScript ? script : generarCambios(motor, suya, despues).script;
         await correr(vacia, otro).catch((e) => {
           throw new Error(`Sin filas: ${e.message}\n${otro}`);
         });

@@ -391,15 +391,32 @@ export const agregarCampo = (c: ContenidoDiagrama, tablaId: string, datos: Parti
     ],
   }));
 
+/** Después de escribir el nombre de un campo: lo que lo usaba con el anterior usa ahora el nuevo. */
+export function terminarNombre(
+  c: ContenidoDiagrama,
+  tablaId: string,
+  campoId: string,
+  viejo: string,
+) {
+  return cambiarTablas(c, tablaId, (t) => {
+    const nuevo = t.campos.find((x) => x.id === campoId)?.nombre ?? '';
+    return renombrarEnTabla(c.motor ?? 'mysql', t, campoId, viejo, nuevo);
+  });
+}
+
 export function cambiarCampo(
   c: ContenidoDiagrama,
   tablaId: string,
   campoId: string,
   datos: Partial<Omit<Campo, 'id'>>,
+  /** El nombre todavía se está escribiendo: al terminar hay que llamar a `terminarNombre`. */
+  { escribiendo = false } = {},
 ) {
   const cambiada = (t: Tabla) => {
     const viejo = t.campos.find((x) => x.id === campoId)?.nombre ?? '';
-    return renombrarEnTabla(c.motor ?? 'mysql', t, viejo, datos.nombre ?? viejo);
+    return escribiendo
+      ? t
+      : renombrarEnTabla(c.motor ?? 'mysql', t, campoId, viejo, datos.nombre ?? viejo);
   };
   return cambiarTablas(c, tablaId, (t) => ({
     ...cambiada(t),

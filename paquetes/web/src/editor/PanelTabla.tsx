@@ -17,6 +17,7 @@ import {
   type Motor,
   moverCampo,
   type Tabla,
+  terminarNombre,
   tieneFechas,
   tiposDe,
   tr,
@@ -193,7 +194,10 @@ function EditorCampo(props: PropsCampo) {
           clave={`${campo.id}:nombre`}
           enfocar={props.nuevo}
           alEntrar={props.agregar}
-          cambio={(v) => cambiar({ nombre: v })}
+          cambio={(nombre) => (c) =>
+            cambiarCampo(c, tablaId, campo.id, { nombre }, { escribiendo: true })
+          }
+          alTerminar={(antes) => (c) => terminarNombre(c, tablaId, campo.id, antes)}
         />
         <select
           aria-label={tr('Tipo de {nombre}', { nombre })}

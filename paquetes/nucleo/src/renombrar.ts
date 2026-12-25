@@ -65,8 +65,17 @@ export function conOtrosNombres(motor: MotorSql, sql: string, nombres: [string, 
 }
 
 /** Las condiciones y los índices de una tabla siguen al campo cuando cambia de nombre. */
-export function renombrarEnTabla(motor: Motor, t: Tabla, viejo: string, nuevo: string): Tabla {
+export function renombrarEnTabla(
+  motor: Motor,
+  t: Tabla,
+  campo: string,
+  viejo: string,
+  nuevo: string,
+): Tabla {
   if (motor === 'mongodb' || !viejo || !nuevo || viejo === nuevo) return t;
+  // Si otro campo tiene uno de los dos nombres, no se sabe a cuál se refiere cada condición.
+  const otros = t.campos.filter((x) => x.id !== campo).map((x) => x.nombre.toLowerCase());
+  if (otros.includes(viejo.toLowerCase()) || otros.includes(nuevo.toLowerCase())) return t;
   const cambiar = (x: string) => conOtrosNombres(motor, x, [[viejo, nuevo]]);
   return {
     ...t,
