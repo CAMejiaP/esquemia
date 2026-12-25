@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Motor, RolMiembro } from '@esquemia/nucleo';
+import type { Cifrado, Motor, MotorConConexion, RolMiembro } from '@esquemia/nucleo';
 import Database from 'better-sqlite3';
 import { type Generated, Kysely, SqliteDialect } from 'kysely';
 import { hayPendientes, migrar } from './migraciones.ts';
@@ -73,6 +73,23 @@ export interface Tablas {
     fecha_inicio: string;
     fecha: string;
   };
+  conexion: {
+    id: Generated<number>;
+    usuario_id: number;
+    nombre: string;
+    motor: MotorConConexion;
+    servidor: string;
+    puerto: number;
+    base: string;
+    esquema: string;
+    usuario: string;
+    cifrado: Cifrado;
+    ca: string;
+    /** Cifrada. `null` si no se guardó. */
+    contrasena: string | null;
+    fecha_modificacion: string;
+  };
+  foto_base: { diagrama_id: number; contenido: string };
 }
 
 export type Base = Kysely<Tablas>;

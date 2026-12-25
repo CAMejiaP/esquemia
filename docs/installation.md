@@ -7,6 +7,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 - [Install](#install)
 - [Configure](#configure)
 - [Sign in with Active Directory or OpenLDAP](#sign-in-with-active-directory-or-openldap)
+- [Connect to existing databases](#connect-to-existing-databases)
 - [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
 - [Update](#update)
 - [Backups](#backups)
@@ -17,7 +18,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 
 ## Install
 
-You need Git and Docker with Docker Compose. You do not need the engine you are designing for: Esquemia only generates the scripts.
+You need Git and Docker with Docker Compose. You do not need the engine you are designing for: Esquemia generates the scripts without it.
 
 ```bash
 git clone https://github.com/CAMejiaP/esquemia
@@ -109,6 +110,29 @@ How it works:
 
 If you stop using the directory, delete `LDAP_URL`. People who only signed in with it need a password link, which is created in **Administration**.
 
+## Connect to existing databases
+
+Esquemia can read a database, draw its diagram and, once you change it, write the script that takes the database to the new design. It only looks at the structure: it does not read the data or change the database. You review the script and run it yourself.
+
+Connections are turned off. To use them, turn them on in **Administration**, under **Real databases**, and write which servers it can connect to, one per line:
+
+```
+db.example.com
+10.0.0.0/24
+*.internal.local:5432
+```
+
+After that, each person adds their connection with the **Real database** button of a diagram. Nobody else sees it, not even in a shared project.
+
+- **From Docker**, `localhost` is the Esquemia container and not your server. If the database is on the same machine, write its name or its network address, and check that it accepts connections from there.
+- **The database account** does not need permission to read data. When you create the connection, Esquemia shows you the commands to make one that only sees the structure.
+- **Encryption** is on and checks the certificate. If your organization signed it, you can paste its certificate in the connection.
+- **The password** is typed for each reading, or each person can choose to save it. When saved, it is encrypted with a key that Esquemia creates in `/datos/esquemia.clave`, outside the database. Anyone who takes the whole server, including that file, could read it.
+- **In MongoDB**, write the name of one of the servers. `mongodb+srv://` addresses, like those of Atlas, are not supported.
+- **In SQLite** none of this is needed: you open the file and it is read in the browser, without uploading it.
+
+Before you run a change script, make a copy of the database and try it there. Anything that deletes data is at the end, commented out.
+
 ## Open it to other machines over HTTPS
 
 Passwords travel over the network, so only publish Esquemia on the internet behind a proxy with HTTPS. With [Caddy](https://caddyserver.com) installed on the same server, this `Caddyfile` is enough:
@@ -169,6 +193,8 @@ docker compose up -d
 ```
 
 The backup contains the emails, the password hashes and all the projects. Keep it off the server and somewhere private, together with your `.env`.
+
+It does not include the key that encrypts the passwords of the [connections](#connect-to-existing-databases): after you restore it on another server, the connections are still there and each person types their password again. The whole folder does include that key.
 
 To make one every night at 3 and keep the last 30 days, create the `backups` folder and add this with `crontab -e`, changing the path to yours:
 

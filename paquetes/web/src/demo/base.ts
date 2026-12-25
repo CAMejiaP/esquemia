@@ -1,4 +1,4 @@
-import { type ContenidoDiagrama, type Motor, tr } from '@esquemia/nucleo';
+import { type ContenidoDiagrama, type FotoBase, type Motor, tr } from '@esquemia/nucleo';
 import { ErrorPeticion } from '../api.ts';
 
 export interface FilaProyecto {
@@ -29,13 +29,20 @@ export interface FilaVersion {
   contenido: ContenidoDiagrama;
 }
 
+/** Lo que se leyó de una base, por el id de su diagrama. */
+export interface FilaFoto {
+  id: number;
+  foto: FotoBase;
+}
+
 interface Filas {
   proyecto: FilaProyecto;
   diagrama: FilaDiagrama;
   version: FilaVersion;
+  foto: FilaFoto;
 }
 type Almacen = keyof Filas;
-const ALMACENES: Almacen[] = ['proyecto', 'diagrama', 'version'];
+const ALMACENES: Almacen[] = ['proyecto', 'diagrama', 'version', 'foto'];
 
 const esperar = <T>(peticion: IDBRequest<T>) =>
   new Promise<T>((resolver, rechazar) => {
@@ -81,9 +88,11 @@ let abierta: Promise<IDBDatabase> | undefined;
 
 function abrir(alCrear: (op: Operaciones) => void): Promise<IDBDatabase> {
   abierta ??= (async () => {
-    const peticion = indexedDB.open('esquemia-demo', 1);
-    peticion.onupgradeneeded = () => {
+    const peticion = indexedDB.open('esquemia-demo', 2);
+    peticion.onupgradeneeded = ({ oldVersion }) => {
       const base = peticion.result;
+      base.createObjectStore('foto', { keyPath: 'id' });
+      if (oldVersion) return;
       const llave = { keyPath: 'id', autoIncrement: true };
       base.createObjectStore('proyecto', llave);
       base.createObjectStore('diagrama', llave).createIndex('padre', 'proyecto');

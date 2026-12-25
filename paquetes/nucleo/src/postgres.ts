@@ -45,7 +45,8 @@ export const nombrePostgres = (nombre: string) =>
     : `"${nombre.replaceAll('"', '""')}"`;
 
 // La barra invertida no es especial dentro de un texto, y el carácter nulo no se puede guardar.
-const textoSql = (texto: string) => `'${texto.replaceAll('\0', '').replaceAll("'", "''")}'`;
+export const textoPostgres = (texto: string) =>
+  `'${texto.replaceAll('\0', '').replaceAll("'", "''")}'`;
 const lista = (nombres: string[]) => `(${nombres.map(nombrePostgres).join(', ')})`;
 
 const TEXTO_O_NOMBRE = /([\p{L}\p{N}_$]*)('(?:[^']|'')*'|"(?:[^"]|"")*")/gu;
@@ -101,7 +102,7 @@ const INTERVALO = new RegExp(
 );
 
 /** Tipo de un campo sin contar si es una lista ni el nombre de su enum. */
-const conParametros = ({ tipo, parametros }: Campo) =>
+export const conParametros = ({ tipo, parametros }: Campo) =>
   `${tipo}${parametros && `(${parametros.replace(',', ', ')})`}`;
 
 /** Si el número, ya redondeado a los decimales del campo, cabe en su precisión. */
@@ -122,7 +123,7 @@ function literal(campo: Campo, texto: string): Defecto {
   const noCabe: Defecto = {
     error: tr('no cabe en {conParametros}', { conParametros: conParametros(campo) }),
   };
-  const comoTexto: Defecto = { sql: textoSql(texto) };
+  const comoTexto: Defecto = { sql: textoPostgres(texto) };
   const bits = BITS[tipo];
   if (bits) {
     if (!/^[+-]?\d{1,30}$/.test(escrito)) return { error: tr('debe ser un número entero') };
@@ -161,27 +162,27 @@ function literal(campo: Campo, texto: string): Defecto {
         : { error: tr('debe ser uno de los valores permitidos') };
     case 'date':
       return fechaValida(escrito)
-        ? { sql: textoSql(escrito) }
+        ? { sql: textoPostgres(escrito) }
         : { error: tr('debe ser una fecha como 2026-01-31, o CURRENT_DATE') };
     case 'time':
       return HORA.test(escrito)
-        ? { sql: textoSql(escrito) }
+        ? { sql: textoPostgres(escrito) }
         : { error: tr('debe ser una hora como 08:30:00, o LOCALTIME') };
     case 'timestamptz':
     case 'timestamp': {
       const [fecha = '', hora] = escrito.split(/[ T](.*)/s);
       const sinZona = tipo === 'timestamptz' ? hora?.replace(ZONA, '') : hora;
       return fechaValida(fecha) && (sinZona === undefined || HORA.test(sinZona))
-        ? { sql: textoSql(escrito) }
+        ? { sql: textoPostgres(escrito) }
         : { error: tr('debe ser now() o una fecha como 2026-01-31 08:30:00') };
     }
     case 'interval':
       return INTERVALO.test(escrito)
-        ? { sql: textoSql(escrito) }
+        ? { sql: textoPostgres(escrito) }
         : { error: tr('debe ser una duración en inglés, como 30 minutes o 1 day') };
     case 'uuid':
       return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(escrito)
-        ? { sql: textoSql(escrito) }
+        ? { sql: textoPostgres(escrito) }
         : { error: tr('debe ser un UUID, o gen_random_uuid()') };
     case 'json':
     case 'jsonb':
@@ -242,14 +243,14 @@ export function defectoPostgres(campo: Campo): Defecto {
         return { error: tr('debe tener solo ceros y unos') };
       }
     }
-    return conValor({ sql: textoSql(texto.trim()) });
+    return conValor({ sql: textoPostgres(texto.trim()) });
   }
   if (!entreComillas && FUNCIONES[campo.tipo]?.test(escrito)) return conValor({ sql: escrito });
   return conValor(literal(campo, texto));
 }
 
 /** Recorta por letras completas hasta que quepa, y deja sitio para el número que evita repetirlo. */
-function nombreGenerado(base: string, usados: string[]): string {
+export function nombreGeneradoPostgres(base: string, usados: string[]): string {
   const letras = [...base];
   while (bytesDe(letras.join('')) > BYTES_NOMBRE - 5) letras.pop();
   return nombreLibre(letras.join(''), usados, (n) => n);
@@ -283,7 +284,7 @@ export function nombresEnum(c: ContenidoDiagrama): {
   );
   for (const { t, x } of campos) {
     if (raiz(x.id) !== x.id) continue;
-    const nombre = nombreGenerado(`${t.nombre}_${x.nombre}`, usados);
+    const nombre = nombreGeneradoPostgres(`${t.nombre}_${x.nombre}`, usados);
     usados.push(nombre);
     porCampo.set(x.id, nombre);
     tipos.push({ nombre, valores: x.valores });
@@ -295,26 +296,37 @@ export function nombresEnum(c: ContenidoDiagrama): {
   return { porCampo, tipos };
 }
 
-function tablaSql(t: Tabla, enums: Map<string, string>): string {
+/** El tipo de un campo. `enums` dice cómo se llama en SQL el tipo de cada campo `enum`. */
+export const tipoPostgresSql = (c: Campo, enums: Map<string, string>) =>
+  `${enums.get(c.id) ?? conParametros(c)}${campoPostgres(c).lista ? '[]' : ''}`;
+
+/** El valor por defecto como va en el script, o vacío. */
+export function clausulaDefecto(c: Campo): string {
+  const defecto = defectoPostgres(c);
+  // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
+  return 'sql' in defecto ? defecto.sql : `DEFAULT ${textoPostgres(c.porDefecto ?? '')}`;
+}
+
+export const definicionPostgres = (c: Campo, enums: Map<string, string>, unicaClave = false) =>
+  [
+    nombrePostgres(c.nombre),
+    tipoPostgresSql(c, enums),
+    c.autoincremento && 'GENERATED BY DEFAULT AS IDENTITY',
+    !c.nulo && !unicaClave && 'NOT NULL',
+    clausulaDefecto(c),
+    unicaClave && 'PRIMARY KEY',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+export const enumPostgres = (tipo: string, valores: string[]) =>
+  `CREATE TYPE ${tipo} AS ENUM (${valores.map(textoPostgres).join(', ')});`;
+
+export function tablaPostgres(t: Tabla, enums: Map<string, string>): string {
   const pk = t.campos.filter((c) => c.pk);
-  const lineas = t.campos.map((c) => {
-    const defecto = defectoPostgres(c);
-    const nombreEnum = enums.get(c.id);
-    const tipo = nombreEnum ? nombrePostgres(nombreEnum) : conParametros(c);
-    const unicaClave = c.pk && pk.length === 1;
-    return [
-      nombrePostgres(c.nombre),
-      `${tipo}${campoPostgres(c).lista ? '[]' : ''}`,
-      c.autoincremento && 'GENERATED BY DEFAULT AS IDENTITY',
-      !c.nulo && !unicaClave && 'NOT NULL',
-      // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
-      'sql' in defecto ? defecto.sql : `DEFAULT ${textoSql(c.porDefecto ?? '')}`,
-      unicaClave && 'PRIMARY KEY',
-      c.unico && 'UNIQUE',
-    ]
-      .filter(Boolean)
-      .join(' ');
-  });
+  const lineas = t.campos.map(
+    (c) => `${definicionPostgres(c, enums, c.pk && pk.length === 1)}${c.unico ? ' UNIQUE' : ''}`,
+  );
   if (pk.length > 1) lineas.push(`PRIMARY KEY ${lista(pk.map((c) => c.nombre))}`);
   for (const r of t.restricciones) {
     const nombre = r.nombre && `CONSTRAINT ${nombrePostgres(r.nombre)} `;
@@ -324,7 +336,7 @@ function tablaSql(t: Tabla, enums: Map<string, string>): string {
   return `CREATE TABLE ${nombrePostgres(t.nombre)} (${cuerpo});`;
 }
 
-function indicesSql(t: Tabla, relaciones: Relacion[]): string[] {
+export function indicesPostgres(t: Tabla, relaciones: Relacion[]): string[] {
   const nombreDe = (id: string) => t.campos.find((c) => c.id === id)?.nombre ?? '';
   const tabla = nombrePostgres(t.nombre);
   const cubiertos = [
@@ -352,39 +364,44 @@ function indicesSql(t: Tabla, relaciones: Relacion[]): string[] {
   return lineas;
 }
 
-function comentariosSql(t: Tabla): string[] {
+export function comentariosPostgres(t: Tabla): string[] {
   const tabla = nombrePostgres(t.nombre);
   return [
-    ...(t.comentario ? [`COMMENT ON TABLE ${tabla} IS ${textoSql(t.comentario)};`] : []),
+    ...(t.comentario ? [`COMMENT ON TABLE ${tabla} IS ${textoPostgres(t.comentario)};`] : []),
     ...t.campos
       .filter((c) => c.comentario)
       .map(
         (c) =>
-          `COMMENT ON COLUMN ${tabla}.${nombrePostgres(c.nombre)} IS ${textoSql(c.comentario)};`,
+          `COMMENT ON COLUMN ${tabla}.${nombrePostgres(c.nombre)} IS ${textoPostgres(c.comentario)};`,
       ),
   ];
 }
 
+/** Los campos que guardan cuándo cambió su fila. */
+export const marcasDe = (tablas: Tabla[]) =>
+  tablas.flatMap((t) => t.campos.filter((c) => campoPostgres(c).actualizar).map((c) => ({ t, c })));
+
 /** Una función por cada nombre de campo, y un disparador por tabla que la usa. */
-function disparadoresSql(tablas: Tabla[]): string[] {
+export function disparadoresPostgres(
+  marcas: { t: Tabla; c: Campo }[],
+  ocupados: string[] = [],
+): string[] {
   const funciones = new Map<string, string>();
   const partes: string[] = [];
   const disparadores: string[] = [];
-  for (const t of tablas) {
-    for (const c of t.campos.filter((c) => campoPostgres(c).actualizar)) {
-      let funcion = funciones.get(c.nombre);
-      if (!funcion) {
-        funcion = nombreGenerado(`set_${c.nombre}`, [...funciones.values()]);
-        funciones.set(c.nombre, funcion);
-        const cuerpo = `\nBEGIN\n  NEW.${nombrePostgres(c.nombre)} := now();\n  RETURN NEW;\nEND\n`;
-        partes.push(
-          `CREATE OR REPLACE FUNCTION ${nombrePostgres(funcion)}() RETURNS trigger LANGUAGE plpgsql AS ${cuerpo.includes('$') ? textoSql(cuerpo) : `$$${cuerpo}$$`};`,
-        );
-      }
-      disparadores.push(
-        `CREATE TRIGGER ${nombrePostgres(funcion)} BEFORE UPDATE ON ${nombrePostgres(t.nombre)}\n  FOR EACH ROW EXECUTE FUNCTION ${nombrePostgres(funcion)}();`,
+  for (const { t, c } of marcas) {
+    let funcion = funciones.get(c.nombre);
+    if (!funcion) {
+      funcion = nombreGeneradoPostgres(`set_${c.nombre}`, [...funciones.values(), ...ocupados]);
+      funciones.set(c.nombre, funcion);
+      const cuerpo = `\nBEGIN\n  NEW.${nombrePostgres(c.nombre)} := now();\n  RETURN NEW;\nEND\n`;
+      partes.push(
+        `CREATE OR REPLACE FUNCTION ${nombrePostgres(funcion)}() RETURNS trigger LANGUAGE plpgsql AS ${cuerpo.includes('$') ? textoPostgres(cuerpo) : `$$${cuerpo}$$`};`,
       );
     }
+    disparadores.push(
+      `CREATE TRIGGER ${nombrePostgres(funcion)} BEFORE UPDATE ON ${nombrePostgres(t.nombre)}\n  FOR EACH ROW EXECUTE FUNCTION ${nombrePostgres(funcion)}();`,
+    );
   }
   return [...partes, ...disparadores];
 }
@@ -401,15 +418,13 @@ export function generarPostgres(contenido: ContenidoDiagrama): string {
     );
   }
   const enums = nombresEnum(contenido);
+  const enSql = new Map([...enums.porCampo].map(([id, nombre]) => [id, nombrePostgres(nombre)]));
   partes.push(
     enums.tipos
-      .map(
-        ({ nombre, valores }) =>
-          `CREATE TYPE ${nombrePostgres(nombre)} AS ENUM (${valores.map(textoSql).join(', ')});`,
-      )
+      .map(({ nombre, valores }) => enumPostgres(nombrePostgres(nombre), valores))
       .join('\n'),
-    ...tablas.map((t) => tablaSql(t, enums.porCampo)),
-    tablas.flatMap((t) => indicesSql(t, relaciones)).join('\n'),
+    ...tablas.map((t) => tablaPostgres(t, enSql)),
+    tablas.flatMap((t) => indicesPostgres(t, relaciones)).join('\n'),
   );
 
   // Las claves foráneas van después de todas las tablas para que su orden no importe.
@@ -431,7 +446,10 @@ export function generarPostgres(contenido: ContenidoDiagrama): string {
       `ALTER TABLE ${nombrePostgres(origen.nombre)}\n  ADD FOREIGN KEY ${propios} REFERENCES ${nombrePostgres(destino.nombre)} ${ajenos}\n  ON DELETE ${r.alBorrar} ON UPDATE ${r.alActualizar};`,
     );
   }
-  partes.push(...disparadoresSql(tablas), tablas.flatMap(comentariosSql).join('\n'));
+  partes.push(
+    ...disparadoresPostgres(marcasDe(tablas)),
+    tablas.flatMap(comentariosPostgres).join('\n'),
+  );
 
   const llenas = partes.filter(Boolean);
   // En PostgreSQL también se deshace la creación de tablas: o se crea todo, o nada.

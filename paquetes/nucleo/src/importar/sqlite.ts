@@ -2,7 +2,14 @@ import type { Campo } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { defectoSqlite, FUNCIONES_SQLITE } from '../sqlite.ts';
 import { TIPOS_SQLITE } from '../tipos-sqlite.ts';
-import { ATRIBUTOS, comoLista, leerDefectoComun, pasarALista, sinCitar } from './comun.ts';
+import {
+  ATRIBUTOS,
+  comoLista,
+  leerDefectoComun,
+  nombreDisparador,
+  pasarALista,
+  sinCitar,
+} from './comun.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
@@ -53,6 +60,7 @@ function leerDisparador(l: Lector, mesa: Mesa): boolean {
   const campo = t?.campos.find((c) => c.nombre.toLowerCase() === cual);
   if (!campo || !TIPOS_SQLITE.find((x) => x.nombre === campo.tipo)?.fecha) return false;
   campo.postgres = { lista: false, actualizar: true };
+  mesa.nombrar(`tr:${campo.id}`, nombreDisparador(l));
   return true;
 }
 
@@ -98,7 +106,11 @@ export const dialectoSqlite = (): Dialecto => ({
       pasarALista(lista.campo, 'ENUM', lista.valores);
       return true;
     }
-    const [, nombre] = /^json_valid\s*\(\s*("(?:[^"]|"")+"|[^"\s]+)\s*\)$/i.exec(expresion) ?? [];
+    const [, vacio, nombre] =
+      /^(?:("(?:[^"]|"")+"|[^"\s]+)\s+IS\s+NULL\s+OR\s+)?json_valid\s*\(\s*("(?:[^"]|"")+"|[^"\s]+)\s*\)$/i.exec(
+        expresion,
+      ) ?? [];
+    if (vacio && vacio !== nombre) return false;
     const campo = tabla.campos.find(
       (c) => nombre && c.nombre === sinCitar(nombre) && c.tipo === 'TEXT',
     );

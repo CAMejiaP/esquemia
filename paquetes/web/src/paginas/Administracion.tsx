@@ -1,10 +1,16 @@
-import type { Ajustes, CuentaAdministrada, EstadoAdministracion } from '@esquemia/nucleo';
+import type {
+  Ajustes,
+  AjustesConexiones,
+  CuentaAdministrada,
+  EstadoAdministracion,
+} from '@esquemia/nucleo';
 import { tr } from '@esquemia/nucleo';
 import { KeyRound, ShieldMinus, ShieldPlus } from 'lucide-react';
 import { useState } from 'react';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
+import { Formulario } from '../componentes/Formulario.tsx';
 import { Inicial } from '../componentes/Inicial.tsx';
 import { fecha } from '../fecha.ts';
 import { useSesion } from '../sesion.tsx';
@@ -96,6 +102,8 @@ export function Administracion() {
           />
         </label>
       </section>
+
+      <Conexiones />
 
       <section className="seccion">
         <h2>
@@ -196,5 +204,77 @@ export function Administracion() {
         </Dialogo>
       )}
     </>
+  );
+}
+
+/** A qué servidores se puede conectar Esquemia para leer una base. */
+function Conexiones() {
+  const { datos, error, recargar } = useDatos<AjustesConexiones>('/administracion/conexiones');
+  const [guardado, setGuardado] = useState(false);
+  if (error) return <ErrorCarga error={error} reintentar={recargar} />;
+  if (!datos) return null;
+
+  const guardar = async (cambio: Partial<AjustesConexiones>) => {
+    setGuardado(false);
+    await pedir('PUT', '/administracion/conexiones', { ...datos, ...cambio });
+    await recargar();
+  };
+
+  return (
+    <section className="seccion">
+      <h2>{tr('Bases reales')}</h2>
+      <label className="ajuste">
+        <span>
+          <strong>{tr('Permitir conectarse a bases de datos')}</strong>
+          <small>
+            {tr(
+              'Cada persona crea sus conexiones, y nadie más las ve. Esquemia solo lee cómo son las tablas.',
+            )}
+          </small>
+        </span>
+        <input
+          type="checkbox"
+          className="interruptor"
+          checked={datos.activas}
+          onChange={(e) => guardar({ activas: e.target.checked }).catch(recargar)}
+        />
+      </label>
+      {datos.activas && (
+        <Formulario
+          key={datos.servidores.join()}
+          boton={tr('Guardar servidores')}
+          enviar={async ({ servidores = '' }) => {
+            const lista = servidores.split(/[\n,]/).map((x) => x.trim());
+            await guardar({ servidores: lista.filter(Boolean) });
+            setGuardado(true);
+          }}
+        >
+          <label className="campo">
+            <strong>{tr('Servidores a los que se puede conectar')}</strong>
+            <textarea
+              name="servidores"
+              rows={4}
+              spellCheck={false}
+              placeholder={'db.local\n10.0.0.0/24\n*.interno.local:5432'}
+              defaultValue={datos.servidores.join('\n')}
+              onChange={() => setGuardado(false)}
+            />
+            <small>
+              {tr(
+                'Uno por línea: un nombre, una dirección o un rango, con su puerto si quieres. Si la lista está vacía, no se puede conectar a ninguno.',
+              )}{' '}
+              {tr(
+                'Si Esquemia corre en Docker, localhost es el contenedor y no tu servidor: usa el nombre o la dirección de la base.',
+              )}
+            </small>
+          </label>
+          {guardado && (
+            <p className="exito" role="status">
+              {tr('Guardado')}
+            </p>
+          )}
+        </Formulario>
+      )}
+    </section>
   );
 }

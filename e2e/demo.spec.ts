@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { PUERTO_DEMO } from '../playwright.config.ts';
+import { crearTienda } from './ayuda-sqlite.ts';
 import { enIngles } from './ingles.ts';
 
 const DEMO = `http://localhost:${PUERTO_DEMO}/demo/`;
@@ -158,4 +159,64 @@ test('la demo dice qué pasa cuando el navegador no la deja guardar', async ({ p
   });
   await bloqueada.goto(DEMO);
   await expect(bloqueada.getByText(/no deja guardar datos/)).toBeVisible();
+});
+
+test('la demo lee un archivo de SQLite, y lo recuerda', async ({ page }) => {
+  const peticiones: string[] = [];
+  await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
+  await page.getByRole('link', { name: 'Tienda en SQLite' }).click();
+  page.on('request', (r) => peticiones.push(r.url()));
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await page.getByLabel('Archivo de la base').setInputFiles(crearTienda());
+  await expect(page.getByRole('dialog')).toContainText('Está en el diagrama y no en la base');
+  await page.getByRole('button', { name: 'Dejar el diagrama como está' }).click();
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  const script = page.locator('.salida pre');
+  await expect(script).toContainText('Cambios para tienda.db');
+  await page.reload();
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await page.getByRole('radio', { name: 'Solo los cambios' }).check();
+  await expect(script).toContainText('Cambios para tienda.db');
+  expect(peticiones.filter((u) => !u.startsWith(DEMO) && !/^(blob|data):/.test(u))).toEqual([]);
+
+  // Sin servidor no hay a quién conectarse, y se dice qué hacer.
+  await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Tienda en MySQL' }).click();
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await page.getByRole('button', { name: 'Importar un script' }).click();
+  await expect(page.getByRole('checkbox', { name: /Es la base que ya tengo/ })).toBeVisible();
+});
+
+test('la demo conserva lo que se guardó con la versión anterior', async ({ page }) => {
+  // Así la dejaba la 1.3, sin dónde guardar lo que se lee de una base.
+  await page.route('**/vacia.html', (r) =>
+    r.fulfill({ contentType: 'text/html', body: '<title>x</title>' }),
+  );
+  await page.goto(`${DEMO}vacia.html`);
+  await page.evaluate(
+    () =>
+      new Promise<void>((listo, mal) => {
+        const peticion = indexedDB.open('esquemia-demo', 1);
+        peticion.onerror = () => mal(peticion.error);
+        peticion.onupgradeneeded = () => {
+          const llave = { keyPath: 'id', autoIncrement: true };
+          const base = peticion.result;
+          base.createObjectStore('proyecto', llave).add({
+            nombre: 'De antes',
+            descripcion: '',
+            fecha: '2026-12-20T00:00:00.000Z',
+          });
+          base.createObjectStore('diagrama', llave).createIndex('padre', 'proyecto');
+          base.createObjectStore('version', llave).createIndex('padre', 'diagrama');
+        };
+        peticion.onsuccess = () => {
+          peticion.result.close();
+          listo();
+        };
+      }),
+  );
+  await page.goto(DEMO);
+  await expect(page.getByRole('link', { name: 'De antes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toHaveCount(0);
 });

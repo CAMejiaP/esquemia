@@ -1,4 +1,11 @@
-import { diagramaVacio, importarSql, nombreMotor, tr } from '@esquemia/nucleo';
+import {
+  diagramaVacio,
+  type FotoBase,
+  fotoDe,
+  importarSql,
+  nombreMotor,
+  tr,
+} from '@esquemia/nucleo';
 import { FileUp, X } from 'lucide-react';
 import { type DragEvent, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
@@ -20,18 +27,20 @@ const contar = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una
 
 interface Props {
   cerrar: () => void;
+  guardarFoto: (foto: FotoBase) => Promise<void>;
   /** Recibe las tablas nuevas. */
   alImportar: (nuevas: string[]) => void;
 }
 
 /** Pegar o abrir un script, ver qué se va a dibujar y dibujarlo. */
-export function DialogoImportar({ cerrar, alImportar }: Props) {
+export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
   const { motor, contenido, aplicar } = useEditor();
   const [script, setScript] = useState('');
   // Un archivo puede ser enorme: se lee, pero no se muestra.
   const [archivo, setArchivo] = useState('');
   const [error, setError] = useState('');
   const [reemplazar, setReemplazar] = useState(false);
+  const [esLaReal, setEsLaReal] = useState(false);
   const selector = useRef<HTMLInputElement>(null);
   const diferido = useDeferredValue(script);
   const leido = useMemo(
@@ -71,9 +80,20 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
     abrir(evento.dataTransfer.files[0]);
   };
 
-  const importar = () => {
+  const importar = async () => {
     if (!leido || !hayAlgo) return;
-    aplicar(() => colocarNuevas(leido.contenido, leido.nuevas));
+    const nuevo = colocarNuevas(leido.contenido, leido.nuevas);
+    if (esLaReal) {
+      try {
+        await guardarFoto(
+          fotoDe(motor, { script, base: '', esquema: '' }, archivo || tr('el script'), nuevo),
+        );
+      } catch (e) {
+        setError((e as Error).message);
+        return;
+      }
+    }
+    aplicar(() => nuevo);
     alImportar(leido.nuevas);
     cerrar();
   };
@@ -146,6 +166,19 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
             </label>
           </fieldset>
         )}
+        <label className="opcion opcion-con-nota">
+          <input
+            type="checkbox"
+            checked={esLaReal}
+            onChange={(e) => setEsLaReal(e.target.checked)}
+          />
+          <span>
+            {tr('Es la base que ya tengo')}
+            <small>
+              {tr('Así, lo que cambies después en el diagrama sale en un script de cambios.')}
+            </small>
+          </span>
+        </label>
         {error && (
           <p className="error" role="alert">
             {error}

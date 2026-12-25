@@ -12,6 +12,7 @@ import {
   type Tabla,
 } from './diagrama.ts';
 import { tr, trNombre } from './idioma.ts';
+import { renombrarEnTabla } from './renombrar.ts';
 import { type MotorSql, tipoSqlDe } from './tipos.ts';
 import { normalizarCampoMongo, ordenarArbol } from './tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
@@ -390,14 +391,35 @@ export const agregarCampo = (c: ContenidoDiagrama, tablaId: string, datos: Parti
     ],
   }));
 
+/** Después de escribir el nombre de un campo: lo que lo usaba con el anterior usa ahora el nuevo. */
+export function terminarNombre(
+  c: ContenidoDiagrama,
+  tablaId: string,
+  campoId: string,
+  viejo: string,
+) {
+  return cambiarTablas(c, tablaId, (t) => {
+    const nuevo = t.campos.find((x) => x.id === campoId)?.nombre ?? '';
+    return renombrarEnTabla(c.motor ?? 'mysql', t, campoId, viejo, nuevo);
+  });
+}
+
 export function cambiarCampo(
   c: ContenidoDiagrama,
   tablaId: string,
   campoId: string,
   datos: Partial<Omit<Campo, 'id'>>,
+  /** El nombre todavía se está escribiendo: al terminar hay que llamar a `terminarNombre`. */
+  { escribiendo = false } = {},
 ) {
+  const cambiada = (t: Tabla) => {
+    const viejo = t.campos.find((x) => x.id === campoId)?.nombre ?? '';
+    return escribiendo
+      ? t
+      : renombrarEnTabla(c.motor ?? 'mysql', t, campoId, viejo, datos.nombre ?? viejo);
+  };
   return cambiarTablas(c, tablaId, (t) => ({
-    ...t,
+    ...cambiada(t),
     campos: t.campos.map((campo) => {
       if (campo.id !== campoId) {
         // Salvo en PostgreSQL, se admite un solo campo autoincremental por tabla.

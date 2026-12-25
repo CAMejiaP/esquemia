@@ -6,6 +6,7 @@ import { crearApp } from '../src/app.ts';
 import { abrirBase } from '../src/base.ts';
 import type { Mensaje } from '../src/correo.ts';
 import type { Directorio } from '../src/directorio.ts';
+import { Llavero } from '../src/llavero.ts';
 
 export const CLAVE = 'una clave larga';
 
@@ -19,6 +20,7 @@ export function crearEntorno({
   const correos: Mensaje[] = [];
   const app = crearApp({
     base,
+    llavero: new Llavero(carpeta),
     urlPublica,
     directorio,
     enviar: conCorreo ? async (m) => correos.push(m) : null,
@@ -38,6 +40,7 @@ export function crearEntorno({
 
   return {
     app,
+    carpeta,
     base,
     correos,
     navegador,

@@ -128,3 +128,17 @@ export function comentar(l: Lector, mesa: Mesa, clave: (nombre: string) => strin
   if (cual === 'TABLE') t.comentario = comentario;
   else for (const c of t.campos) if (clave(c.nombre) === campo) c.comentario = comentario;
 }
+
+/** Cómo se llama el disparador que crea esta sentencia. */
+export function nombreDisparador(l: Lector): string {
+  const c = l.copia();
+  while (!c.fin) {
+    if (!c.tomar('TRIGGER')) {
+      c.avanzar();
+      continue;
+    }
+    c.tomar('IF', 'NOT', 'EXISTS');
+    return c.nombreTabla();
+  }
+  return '';
+}

@@ -1088,6 +1088,10 @@ input[type="checkbox"] {
   border: 1px solid var(--borde-control);
 }
 
+a.boton {
+  text-decoration: none;
+}
+
 .boton:hover {
   background: var(--realce);
 }
@@ -1317,7 +1321,7 @@ dialog[open] {
 }
 
 /* En pantallas bajas, crear el diagrama queda siempre a la vista. */
-.formulario:has(.motores) > .acciones {
+.formulario:has(.motores, .dos-columnas) > .acciones {
   position: sticky;
   bottom: -0.25rem;
   z-index: 1;

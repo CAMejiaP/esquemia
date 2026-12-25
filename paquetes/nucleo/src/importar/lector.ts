@@ -26,6 +26,11 @@ export class Lector {
     return (this.piezas[this.i] ?? this.piezas.at(-1))?.desde ?? 0;
   }
 
+  /** Dónde termina lo último que se leyó. */
+  get anterior(): number {
+    return this.piezas[this.i - 1]?.hasta ?? this.posicion;
+  }
+
   ver(adelante = 0): Pieza | undefined {
     return this.piezas[this.i + adelante];
   }

@@ -1,0 +1,384 @@
+import {
+  type Comparacion,
+  type ContenidoDiagrama,
+  comparar,
+  contenidoDiagrama,
+  cuentaDeLectura,
+  defectoCanonico,
+  defectoDe,
+  diagramaVacio,
+  type FotoBase,
+  fotoDe,
+  generarCambios,
+  generarScript,
+  type MotorConConexion,
+  type MotorSql,
+  nombreOracle,
+  nombreSqlite,
+  sinCambios,
+  type Tabla,
+  tipoCanonico,
+  versionesMinimas,
+} from '@esquemia/nucleo';
+import { describe, expect, test } from 'vitest';
+import { type Cambio, filaDe } from '../../nucleo/test/casos-cambios.ts';
+import { crearEntorno } from './ayuda.ts';
+import {
+  type BaseDePaso,
+  comoSistema,
+  consultarComo,
+  crearDiagrama,
+  enBaseDePaso,
+  leerFoto,
+  sinCrearBase,
+} from './bases-reales.ts';
+
+/** Las bases donde probar. Si no hay, el archivo queda con una prueba omitida que dice por qué. */
+export function direccionesDe(variable: string): string[] {
+  const direcciones = process.env[variable]?.split(',').filter(Boolean) ?? [];
+  if (!direcciones.length) test.skip(`falta ${variable}`, () => {});
+  return direcciones;
+}
+
+/** Lo que cambia, en pocas letras: así se entiende por qué falla una prueba. */
+export function resumir({ motor, nuevas, borradas, cambiadas }: Comparacion): string[] {
+  return [
+    ...nuevas.map((t) => `+ ${t.nombre}`),
+    ...borradas.map((t) => `- ${t.nombre}`),
+    ...cambiadas.flatMap((t) => [
+      ...(t.nombre ? [`${t.antes.nombre} => ${t.despues.nombre}`] : []),
+      ...(t.comentario ? [`${t.antes.comentario} => ${t.despues.comentario}`] : []),
+      ...t.agregados.map((c) => `${t.antes.nombre} + ${c.nombre}`),
+      ...t.quitados.map((c) => `${t.antes.nombre} - ${c.nombre}`),
+      ...t.campos.map(({ antes, despues, ...que }) => {
+        const cuales = Object.entries(que).flatMap(([k, v]) => (v ? [k] : []));
+        const ver = (c: typeof antes) =>
+          `${c.nombre} ${motor === 'mongodb' ? JSON.stringify(c.mongo) : `${tipoCanonico(motor, c)} ${defectoDe(motor, c)} [${defectoCanonico(motor, c)}]`} ${c.nulo} ${c.comentario}`;
+        return `${t.antes.nombre} (${cuales}) ${ver(antes)} => ${ver(despues)}`;
+      }),
+      ...t.quitar.map((p) => `${t.antes.nombre} - ${p.llave} ${p.nombre} ${p.firma}`),
+      ...t.poner.map((p) => `${t.antes.nombre} + ${p.llave} ${p.nombre} ${p.firma}`),
+      ...t.renombrar.map((r) => `${t.antes.nombre} ${r.real} => ${r.nombre}`),
+    ]),
+  ];
+}
+
+/** Lo que se crea en una base tiene que leerse igual a como se dibujó. */
+export function probarLectura(
+  motor: MotorConConexion,
+  direcciones: string[],
+  casos: Record<string, ContenidoDiagrama>,
+) {
+  describe.each(direcciones)(`leer una base de ${motor}: %s`, (direccion) => {
+    test.for(Object.entries(casos))('queda igual al diagrama: %s', async ([, c], { skip }) => {
+      await enBaseDePaso(motor, direccion, async (base) => {
+        await crearDiagrama(motor, base, c).catch((e: Error) => {
+          // Solo se omite lo que Esquemia ya avisa que pide una versión más nueva.
+          const pide = versionesMinimas(motor, c).filter((v) => !v.enSilencio);
+          if (!pide.length) throw e;
+          skip(`pide ${pide.map((v) => v.version).join(', ')}: ${e.message}`);
+        });
+        const diagrama = sinCrearBase(c);
+        const foto = await leerFoto(motor, base, diagrama);
+        expect(contenidoDiagrama.safeParse(foto.contenido).error).toBeUndefined();
+        expect(resumir(comparar(motor, foto, diagrama))).toEqual([]);
+        expect(sinCambios(comparar(motor, foto, foto.contenido))).toBe(true);
+      });
+    });
+  });
+}
+
+/** El mismo camino que sigue una persona: crear la conexión, leer, y equivocarse. */
+export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
+  describe.each(direcciones)(`conectarse a ${motor}: %s`, (direccion) => {
+    test('lee la base, y explica lo que falla sin contar la contraseña', {
+      timeout: 60_000,
+    }, async () => {
+      const { hostname, port, username, password, pathname } = new URL(direccion);
+      const suya = decodeURIComponent(password);
+      const e = crearEntorno();
+      try {
+        const ana = await e.registrar('Ana', 'ana@x.com');
+        const servidores = [hostname === 'localhost' ? '127.0.0.0/8' : hostname];
+        await ana('PUT', '/api/administracion/conexiones', { activas: true, servidores });
+        const proyecto = await ana('POST', '/api/proyectos', { nombre: 'P', descripcion: '' });
+        const { id } = (
+          await ana('POST', `/api/proyectos/${proyecto.datos.id}/diagramas`, { nombre: 'D', motor })
+        ).datos;
+        const datos = {
+          nombre: 'Prueba',
+          motor,
+          servidor: hostname,
+          puerto: Number(port),
+          base:
+            { postgresql: 'postgres', sqlserver: 'master', mongodb: 'admin' }[motor as string] ??
+            (motor === 'oracle' ? pathname.slice(1) : 'mysql'),
+          esquema: '',
+          usuario: decodeURIComponent(username),
+          cifrado: 'no',
+          ca: '',
+          contrasena: suya,
+        };
+        const leer = async (cambios: object) => {
+          const conexion = (await ana('POST', '/api/conexiones', { ...datos, ...cambios })).datos
+            .id;
+          return ana('POST', `/api/diagramas/${id}/leer-base`, { conexion, contrasena: null });
+        };
+        const bien = await leer({});
+        expect(bien.estado, JSON.stringify(bien.datos)).toBe(200);
+        expect(bien.datos).toHaveProperty(motor === 'mongodb' ? 'colecciones' : 'script');
+
+        const mala = await leer({
+          usuario: suya ? datos.usuario : 'nadie',
+          contrasena: 'equivocada-1',
+        });
+        expect(mala.estado).toBe(422);
+        // MySQL 8.4 no recibe una contraseña sin cifrar, así que no llega a comprobarla.
+        expect(mala.datos.error).toMatch(/no son correctos|solo acepta conexiones cifradas/);
+        expect(mala.datos.error).not.toContain('equivocada-1');
+        if (motor !== 'mongodb') {
+          const falta = await leer({ base: 'no_existe' });
+          expect(falta.datos.error).toMatch(/no tiene la base no_existe|nombre de la base no son/);
+        }
+        const cifrada = await leer({ cifrado: 'verificar' });
+        expect(cifrada.estado).toBe(422);
+        expect(cifrada.datos.error).toMatch(/no es de confianza|no acepta conexiones cifradas/);
+        const cerrado = await leer({ puerto: 1 });
+        expect(cerrado.datos.error).toContain(':1 no responde');
+      } finally {
+        await e.cerrar();
+      }
+    });
+  });
+}
+
+const QUITAR_CUENTA: Record<MotorConConexion, (usuario: string, rol: string) => string> = {
+  mysql: (x) => `DROP USER '${x}'@'%';`,
+  mariadb: (x) => `DROP USER '${x}'@'%';`,
+  postgresql: (x) => `DROP ROLE ${x};`,
+  sqlserver: (x) => `DROP USER ${x}; DROP LOGIN ${x};`,
+  oracle: (x) => `DROP USER ${x};`,
+  mongodb: (x, rol) => `db.dropUser("${x}"); db.dropRole("${rol}");`,
+};
+
+/** La cuenta que Esquemia propone crear ve toda la estructura, y nada de lo que guardan las tablas. */
+export function probarCuenta(motor: MotorConConexion, direcciones: string[], c: ContenidoDiagrama) {
+  describe.each(direcciones)(
+    `una cuenta que solo ve la estructura en ${motor}: %s`,
+    (direccion) => {
+      test('lee lo mismo que quien administra, y no lee datos', { timeout: 60_000 }, async () => {
+        const diagrama = sinCrearBase(c);
+        const usuario = `lectora_${Date.now()}`;
+        const rol = `rol_${Date.now()}`;
+        const contrasena = `Una'clave_"1`.replace(motor === 'oracle' ? /["']/g : '', '');
+        await enBaseDePaso(motor, direccion, async (base) => {
+          await crearDiagrama(motor, base, diagrama);
+          const completa = await base.leer();
+          const suya = cuentaDeLectura(motor, completa.base, contrasena)
+            // El nombre de la base también empieza así.
+            .replace(/(?<!`)\besquemia\b/g, usuario)
+            .replace(/\bver_estructura\b/g, rol);
+          const raiz = motor === 'oracle' ? await comoSistema(direccion) : base;
+          await raiz.ejecutar(suya);
+          const datos = {
+            usuario,
+            contrasena,
+            esquema: motor === 'mongodb' ? completa.base : completa.esquema,
+            // MySQL 8.4 no recibe una contraseña sin cifrar.
+            cifrado: motor === 'mysql' ? ('sin verificar' as const) : ('no' as const),
+          };
+          try {
+            expect(await base.leer(datos)).toEqual(completa);
+            const [tabla] = diagrama.tablas;
+            if (motor !== 'mongodb' && tabla) {
+              const sql = `SELECT * FROM ${NOMBRAR[motor](tabla.nombre)}`;
+              await expect(consultarComo(motor, direccion, completa, datos, sql)).rejects.toThrow(
+                /denied|denegado|does not exist|insufficient|ORA-/i,
+              );
+            }
+          } finally {
+            await raiz.ejecutar(QUITAR_CUENTA[motor](usuario, rol));
+            if (raiz !== base) await raiz.cerrar();
+          }
+        });
+      });
+    },
+  );
+}
+
+const NOMBRAR: Record<MotorSql, (x: string) => string> = {
+  mysql: (x) => `\`${x.replaceAll('`', '``')}\``,
+  mariadb: (x) => `\`${x.replaceAll('`', '``')}\``,
+  postgresql: (x) => `"${x.replaceAll('"', '""')}"`,
+  sqlite: nombreSqlite,
+  sqlserver: (x) => `[${x.replaceAll(']', ']]')}]`,
+  oracle: nombreOracle,
+};
+
+/** Dos filas por tabla. Una tabla cuyas condiciones no lo dejen se queda sin ellas. */
+async function llenar(motor: MotorSql, base: BaseDePaso, c: ContenidoDiagrama) {
+  let faltan = c.tablas;
+  for (let vuelta = 0; faltan.length && vuelta < 5; vuelta++) {
+    const quedan: typeof faltan = [];
+    for (const t of faltan) {
+      try {
+        for (const n of [1, 2]) await base.ejecutar(`${filaDe(motor, t, n, NOMBRAR[motor])};`);
+      } catch {
+        quedan.push(t);
+      }
+    }
+    faltan = quedan;
+  }
+}
+
+/** Las filas de una tabla con sus valores por id de campo. */
+async function filasDe(motor: MotorSql, base: BaseDePaso, t: Tabla) {
+  const filas = await base.consultar(`SELECT * FROM ${NOMBRAR[motor](t.nombre)}`);
+  return filas.map((f) =>
+    Object.fromEntries(t.campos.map((c) => [c.id, JSON.stringify(f[c.nombre.toLowerCase()])])),
+  );
+}
+
+/** Un script vacío quiere decir que no hay nada que cambiar. */
+const correr = async (base: BaseDePaso, script: string) => {
+  if (script.replace(/^\s*--.*$/gm, '').trim()) await base.ejecutar(script);
+};
+
+/** Quita el `-- ` de lo que borra, como haría quien está seguro. */
+export const activar = (script: string, marca = '--') => {
+  const [, borrar = ''] = script.split(`${marca} Esto borra datos y no se puede deshacer:\n`);
+  return borrar.replace(new RegExp(`^${marca} ?`, 'gm'), '');
+};
+
+/**
+ * Una base con filas tiene que quedar como el diagrama sin perder ninguna. Solo se admite que el
+ * script falle por las filas si antes lo avisó.
+ */
+async function comprobarCambios(
+  motor: MotorSql,
+  direccion: string,
+  crear: (base: BaseDePaso) => Promise<void>,
+  antes: ContenidoDiagrama | null,
+  cambiar: (c: ContenidoDiagrama) => ContenidoDiagrama,
+  /** Si está, los nombres salen de este script y no de la base. */
+  desdeScript?: string,
+) {
+  await enBaseDePaso(motor, direccion, async (base) => {
+    await crear(base);
+    const primera = await leerFoto(motor, base, antes ?? diagramaVacio(motor));
+    const partida = antes ?? primera.contenido;
+    const despues = cambiar(partida);
+    await llenar(motor, base, partida);
+    const foto = desdeScript
+      ? fotoDe(motor, { script: desdeScript, base: '', esquema: '' }, 'script', partida)
+      : await leerFoto(motor, base, despues, primera);
+    const filas = new Map<string, Record<string, string>[]>();
+    for (const t of foto.contenido.tablas) filas.set(t.id, await filasDe(motor, base, t));
+
+    const { script: escrito, advertencias } = generarCambios(motor, foto, despues);
+    const sinGuardar =
+      motor === 'mysql' && (await leerFoto(motor, base, partida)).sinCondiciones && desdeScript;
+    // Lo que el script le dice a quien usa una versión que no guarda las condiciones.
+    const script = sinGuardar
+      ? escrito.replace(/ALTER TABLE `.+`\n( {2}DROP CHECK `.+`[,;]\n)+/g, '')
+      : escrito;
+    try {
+      await correr(base, script);
+    } catch (e) {
+      if (!advertencias.length) throw new Error(`${(e as Error).message}\n${script}`);
+      // Era por las filas: sin ellas tiene que funcionar.
+      await enBaseDePaso(motor, direccion, async (vacia) => {
+        await crear(vacia);
+        const suya = desdeScript ? foto : await leerFoto(motor, vacia, despues, primera);
+        const otro = desdeScript ? script : generarCambios(motor, suya, despues).script;
+        await correr(vacia, otro).catch((e) => {
+          throw new Error(`Sin filas: ${e.message}\n${otro}`);
+        });
+        await comprobar(vacia, suya, otro);
+      });
+      return;
+    }
+    await comprobar(base, foto, script);
+
+    async function comprobar(donde: BaseDePaso, inicial: FotoBase, script: string) {
+      const nueva = await leerFoto(motor, donde, despues, { ...inicial, contenido: despues });
+      // Lo que se avisa que el script no puede cambiar se queda como estaba.
+      const fijo = advertencias.some((a) => /empieza a numerarse solo/.test(a.mensaje));
+      const cambiable = (x: string) => !fijo || !/ \(autoincremento\) /.test(x);
+      const falta = resumir(comparar(motor, nueva, despues))
+        .filter((x) => !/^- |^.+ - \w/.test(x))
+        .filter(cambiable);
+      expect(falta, script).toEqual([]);
+      if (donde === base) {
+        for (const t of nueva.contenido.tablas) {
+          const suyas = filas.get(t.id);
+          if (!suyas) continue;
+          const ahora = await filasDe(motor, donde, t);
+          expect(ahora.length, `${t.nombre}\n${script}`).toBe(suyas.length);
+          const viejos = foto.contenido.tablas.find((x) => x.id === t.id)?.campos ?? [];
+          for (const c of viejos) {
+            const otro = t.campos.find((x) => x.id === c.id);
+            if (!otro) continue;
+            const valores = (x: typeof ahora) => x.map((f) => f[c.id]).sort();
+            if (tipoCanonico(motor, otro) !== tipoCanonico(motor, c)) {
+              // Escritos de otra forma, pero ninguno se pierde.
+              const llenos = (x: typeof ahora) => valores(x).filter((v) => v !== 'null').length;
+              expect(llenos(ahora), `${t.nombre}.${c.nombre}\n${script}`).toBe(llenos(suyas));
+              continue;
+            }
+            expect(valores(ahora), `${t.nombre}.${c.nombre}\n${script}`).toEqual(valores(suyas));
+          }
+        }
+      }
+      await correr(donde, activar(script)).catch((e) => {
+        throw new Error(`Al borrar: ${e.message}\n${script}`);
+      });
+      const final = await leerFoto(motor, donde, despues, nueva);
+      expect(resumir(comparar(motor, final, despues)).filter(cambiable), script).toEqual([]);
+      expect(generarCambios(motor, final, despues).script).toBe('');
+    }
+  });
+}
+
+/** De un diagrama a otro. */
+export function probarCambios(
+  motor: MotorSql,
+  direcciones: string[],
+  casos: Record<string, Cambio>,
+  { desdeScript = false } = {},
+) {
+  const titulo = desdeScript ? 'cambiar desde su script una base' : 'cambiar una base';
+  describe.each(direcciones)(`${titulo} de ${motor}: %s`, (direccion) => {
+    test.for(Object.entries(casos))('%s', { timeout: 60_000 }, async ([, [a, b]], { skip }) => {
+      const [antes, despues] = [sinCrearBase(a), sinCrearBase(b)];
+      const crear = async (base: BaseDePaso) => {
+        if (antes.tablas.length) await crearDiagrama(motor, base, antes);
+      };
+      const script = desdeScript ? generarScript(motor, antes) || ' ' : undefined;
+      await comprobarCambios(motor, direccion, crear, antes, () => despues, script).catch(
+        async (e) => {
+          // Algunas versiones no tienen algún tipo o función: ahí tampoco se podría crear de cero.
+          for (const c of [antes, despues].filter((c) => c.tablas.length)) {
+            await enBaseDePaso(motor, direccion, (base) => crearDiagrama(motor, base, c)).catch(
+              (e: Error) => skip(e.message),
+            );
+          }
+          throw e;
+        },
+      );
+    });
+  });
+}
+
+/** De una base que no creó Esquemia a su diagrama con algún cambio. */
+export function probarCambiosDesde(
+  motor: MotorSql,
+  direcciones: string[],
+  casos: Record<string, [script: string, cambiar: (c: ContenidoDiagrama) => ContenidoDiagrama]>,
+) {
+  describe.each(direcciones)(`cambiar una base ajena de ${motor}: %s`, (direccion) => {
+    test.each(Object.entries(casos))('%s', { timeout: 60_000 }, async (_, [script, cambiar]) => {
+      await comprobarCambios(motor, direccion, (b) => b.ejecutar(script), null, cambiar);
+    });
+  });
+}

@@ -208,7 +208,7 @@ export function dialectoPostgres(): Dialecto {
 
   /** Un disparador que pone la fecha al cambiar la fila es un atributo del campo. */
   const crearDisparador = (l: Lector, mesa: Mesa): boolean => {
-    l.nombre();
+    const disparador = l.nombre();
     if (!l.tomar('BEFORE', 'UPDATE', 'ON')) return false;
     const t = mesa.buscar(l.nombreTabla());
     l.tomar('FOR', 'EACH', 'ROW') || l.tomar('FOR', 'ROW');
@@ -217,6 +217,7 @@ export function dialectoPostgres(): Dialecto {
     const campo = t?.campos.find((c) => c.nombre === nombre);
     if (!campo || !tipoPostgres(campo.tipo)?.fecha) return false;
     campo.postgres = { lista: false, actualizar: true };
+    mesa.nombrar(`tr:${campo.id}`, disparador);
     return true;
   };
 

@@ -2,7 +2,14 @@ import type { Campo } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { defectoSqlserver, FUNCIONES_CON_ZONA, FUNCIONES_SQLSERVER } from '../sqlserver.ts';
 import { largoLista, TIPOS_SQLSERVER } from '../tipos-sqlserver.ts';
-import { ATRIBUTOS, comoLista, leerDefectoComun, pasarALista, sinCitar } from './comun.ts';
+import {
+  ATRIBUTOS,
+  comoLista,
+  leerDefectoComun,
+  nombreDisparador,
+  pasarALista,
+  sinCitar,
+} from './comun.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
@@ -100,6 +107,7 @@ function leerDisparador(l: Lector, mesa: Mesa): boolean {
     ?.campos.find((c) => c.nombre.toLowerCase() === cual);
   if (!campo || !TIPOS_SQLSERVER.find((x) => x.nombre === campo.tipo)?.fecha) return false;
   campo.postgres = { lista: false, actualizar: true };
+  mesa.nombrar(`tr:${campo.id}`, nombreDisparador(l));
   return true;
 }
 

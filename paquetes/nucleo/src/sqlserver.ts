@@ -38,7 +38,7 @@ export const nombreSqlserver = (nombre: string) =>
  * otra forma. Con ese mismo truco se parten `$(x)`, que es una variable para sqlcmd, y una línea que
  * solo diga GO, donde algunos programas cortarían el script.
  */
-const textoSql = (texto: string) =>
+export const textoSqlserver = (texto: string) =>
   `N'${texto
     .replaceAll('\0', '')
     .replaceAll("'", "''")
@@ -51,16 +51,16 @@ const textoSql = (texto: string) =>
  * escrita de la otra forma: se parte en dos textos.
  */
 function valorSql(texto: string): string {
-  const partes = texto.split(/(?<=\\)(?=\r?\n)/).map(textoSql);
-  return partes.length > 1 ? `(${partes.join(' + ')})` : textoSql(texto);
+  const partes = texto.split(/(?<=\\)(?=\r?\n)/).map(textoSqlserver);
+  return partes.length > 1 ? `(${partes.join(' + ')})` : textoSqlserver(texto);
 }
 
 /** Lo mismo con `$(` en una condición o en un valor calculado, donde solo puede ir en un texto. */
-const sinVariables = (expresion: string) => expresion.trim().replaceAll('$(', '$\\\n(');
+export const sinVariables = (expresion: string) => expresion.trim().replaceAll('$(', '$\\\n(');
 
 const lista = (nombres: string[]) => listaDe(nombreSqlserver, nombres);
 
-function tipoSql(c: Campo): string {
+export function tipoSqlserver(c: Campo): string {
   if (c.tipo === 'enum') return `nvarchar(${largoLista(c.valores)})`;
   if (c.tipo === 'json') return 'nvarchar(max)';
   if (/^(n?var(char|binary))$/.test(c.tipo)) return `${c.tipo}(${c.parametros || 'max'})`;
@@ -113,7 +113,7 @@ const REGLAS: ReglasDefecto = {
   momento: momentoSql,
   binario: (bytes) => `0x${bytes}`,
   funciones: FUNCIONES_SQLSERVER,
-  tipo: tipoSql,
+  tipo: tipoSqlserver,
   cerrada: (expresion) => expresionCerradaComun(expresion, 'corchetes'),
 };
 
@@ -134,9 +134,10 @@ export function defectoSqlserver(campo: Campo): Defecto {
   return 'sql' in defecto ? { sql: sinVariables(defecto.sql) } : defecto;
 }
 
-function comprobacion(c: Campo): string {
+export function comprobacionSqlserver(c: Campo): string {
   const nombre = nombreSqlserver(c.nombre);
-  if (c.tipo === 'enum') return `CHECK (${nombre} IN (${c.valores.map(textoSql).join(', ')}))`;
+  if (c.tipo === 'enum')
+    return `CHECK (${nombre} IN (${c.valores.map(textoSqlserver).join(', ')}))`;
   return c.tipo === 'json' ? `CHECK (ISJSON(${nombre}) = 1)` : '';
 }
 
@@ -162,41 +163,62 @@ export const sinNulos =
       : nulos.map((c) => `${nombreSqlserver(c.nombre)} IS NOT NULL`).join(' AND ');
   };
 
-function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
+/** El valor por defecto como va en el script, o vacío. */
+export function clausulaDefectoSqlserver(c: Campo): string {
+  const defecto = defectoSqlserver(c);
+  // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
+  return 'sql' in defecto ? defecto.sql : `DEFAULT ${textoSqlserver(c.porDefecto ?? '')}`;
+}
+
+export const definicionSqlserver = (c: Campo, unicaClave = false) =>
+  [
+    nombreSqlserver(c.nombre),
+    tipoSqlserver(c),
+    c.autoincremento && 'IDENTITY(1, 1)',
+    c.nulo ? 'NULL' : 'NOT NULL',
+    unicaClave && 'PRIMARY KEY',
+    clausulaDefectoSqlserver(c),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+export function tablaSqlserver(
+  contenido: ContenidoDiagrama,
+  t: Tabla,
+  nombrarTabla = nombreSqlserver,
+): string {
   const pk = t.campos.filter((c) => c.pk);
   const conIndice = sinNulos(contenido, t);
-  const lineas = t.campos.map((c) => {
-    const defecto = defectoSqlserver(c);
-    return [
-      nombreSqlserver(c.nombre),
-      tipoSql(c),
-      c.autoincremento && 'IDENTITY(1, 1)',
-      c.nulo ? 'NULL' : 'NOT NULL',
-      c.pk && pk.length === 1 && 'PRIMARY KEY',
-      // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
-      'sql' in defecto ? defecto.sql : `DEFAULT ${textoSql(c.porDefecto ?? '')}`,
+  const lineas = t.campos.map((c) =>
+    [
+      definicionSqlserver(c, c.pk && pk.length === 1),
       c.unico && !conIndice([c.id]) && 'UNIQUE',
-      comprobacion(c),
+      comprobacionSqlserver(c),
     ]
       .filter(Boolean)
-      .join(' ');
-  });
+      .join(' '),
+  );
   if (pk.length > 1) lineas.push(`PRIMARY KEY ${lista(pk.map((c) => c.nombre))}`);
   for (const r of t.restricciones) {
     const nombre = r.nombre && `CONSTRAINT ${nombreSqlserver(r.nombre)} `;
     lineas.push(`${nombre}CHECK (${sinVariables(r.expresion)})`);
   }
-  return `CREATE TABLE ${nombreSqlserver(t.nombre)} (\n  ${lineas.join(',\n  ')}\n);`;
+  return `CREATE TABLE ${nombrarTabla(t.nombre)} (\n  ${lineas.join(',\n  ')}\n);`;
 }
 
-function comentariosSql(t: Tabla): string[] {
-  const comentar = (texto: string, resto = '') =>
-    `EXEC sp_addextendedproperty N'MS_Description', ${textoSql(texto)},\n  N'SCHEMA', N'dbo', N'TABLE', ${textoSql(t.nombre)}${resto};`;
+export const comentarioSqlserver = (texto: string, tabla: string, campo = '', esquema = 'dbo') =>
+  `EXEC sp_addextendedproperty N'MS_Description', ${textoSqlserver(texto)},\n  ${lugarSqlserver(tabla, campo, esquema)};`;
+
+/** Dónde está una tabla o un campo, como lo piden los procedimientos que guardan sus comentarios. */
+export const lugarSqlserver = (tabla: string, campo: string, esquema: string) =>
+  `N'SCHEMA', ${textoSqlserver(esquema)}, N'TABLE', ${textoSqlserver(tabla)}${campo && `, N'COLUMN', ${textoSqlserver(campo)}`}`;
+
+export function comentariosSqlserver(t: Tabla, esquema = 'dbo'): string[] {
   return [
-    ...(t.comentario ? [comentar(t.comentario)] : []),
+    ...(t.comentario ? [comentarioSqlserver(t.comentario, t.nombre, '', esquema)] : []),
     ...t.campos
       .filter((c) => c.comentario)
-      .map((c) => comentar(c.comentario, `, N'COLUMN', ${textoSql(c.nombre)}`)),
+      .map((c) => comentarioSqlserver(c.comentario, t.nombre, c.nombre, esquema)),
   ];
 }
 
@@ -206,7 +228,11 @@ const AHORA: Record<string, string> = {
 };
 
 /** Un disparador por cada campo que guarda cuándo cambió su fila. */
-function disparadoresSql(t: Tabla, usados: string[]): string[] {
+export function disparadoresSqlserver(
+  t: Tabla,
+  usados: string[],
+  nombrarTabla = nombreSqlserver,
+): string[] {
   const pk = t.campos.filter((c) => c.pk).map((c) => nombreSqlserver(c.nombre));
   return t.campos
     .filter((c) => campoPostgres(c).actualizar)
@@ -214,10 +240,10 @@ function disparadoresSql(t: Tabla, usados: string[]): string[] {
       const nombre = nombreGenerado(`set_${t.nombre}_${c.nombre}`, usados, LARGO_NOMBRE_SQLSERVER);
       usados.push(nombre);
       const campo = nombreSqlserver(c.nombre);
-      const tabla = nombreSqlserver(t.nombre);
+      const tabla = nombrarTabla(t.nombre);
       const misma = pk.map((x) => `t.${x} = i.${x}`).join(' AND ');
       // Si quien actualiza ya puso una fecha, se respeta. Eso también evita que se repita solo.
-      return `CREATE TRIGGER ${nombreSqlserver(nombre)} ON ${tabla} AFTER UPDATE AS\nBEGIN\n  SET NOCOUNT ON;\n  IF UPDATE(${campo}) RETURN;\n  UPDATE t SET ${campo} = ${AHORA[c.tipo] ?? 'CURRENT_TIMESTAMP'}\n  FROM ${tabla} AS t JOIN inserted AS i ON ${misma};\nEND;`;
+      return `CREATE TRIGGER ${nombrarTabla(nombre)} ON ${tabla} AFTER UPDATE AS\nBEGIN\n  SET NOCOUNT ON;\n  IF UPDATE(${campo}) RETURN;\n  UPDATE t SET ${campo} = ${AHORA[c.tipo] ?? 'CURRENT_TIMESTAMP'}\n  FROM ${tabla} AS t JOIN inserted AS i ON ${misma};\nEND;`;
     });
 }
 
@@ -259,10 +285,10 @@ export function generarSqlserver(contenido: ContenidoDiagrama): string {
     ),
   );
   const partes = [
-    ...tablas.map((t) => tablaSql(contenido, t)),
+    ...tablas.map((t) => tablaSqlserver(contenido, t)),
     indices.join('\n'),
     ...foraneas,
-    tablas.flatMap(comentariosSql).join('\n'),
+    tablas.flatMap((t) => comentariosSqlserver(t)).join('\n'),
   ].filter(Boolean);
   lotes.push(
     // sqlcmd lo trae apagado, y los índices con condición lo necesitan.
@@ -270,7 +296,7 @@ export function generarSqlserver(contenido: ContenidoDiagrama): string {
     // También se deshace la creación de tablas: o se crea todo, o nada.
     `SET XACT_ABORT ON;\nBEGIN TRANSACTION;\n\n${partes.join('\n\n')}\n\nCOMMIT;`,
     // Cada disparador tiene que ir solo en su lote.
-    ...tablas.flatMap((t) => disparadoresSql(t, usados)),
+    ...tablas.flatMap((t) => disparadoresSqlserver(t, usados)),
   );
   return lotes.map((x) => `${x}\nGO\n`).join('\n');
 }
