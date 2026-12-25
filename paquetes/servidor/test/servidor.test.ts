@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { crearApp } from '../src/app.ts';
 import { ANTES_DE_ACTUALIZAR, abrirBase } from '../src/base.ts';
+import { Llavero } from '../src/llavero.ts';
 import { migrar } from '../src/migraciones.ts';
 
 let carpeta: string;
@@ -22,11 +23,11 @@ const usuario = (correo: string) => ({
 
 test('la salud informa la versión de la base', async () => {
   const base = abrirBase(carpeta);
-  const app = crearApp({ base });
+  const app = crearApp({ base, llavero: new Llavero(carpeta) });
   const respuesta = await app.inject('/api/salud');
   expect(respuesta.statusCode).toBe(200);
   expect(respuesta.headers['cache-control']).toBe('no-store');
-  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 6 });
+  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 7 });
   expect((await app.inject('/api/no-existe')).statusCode).toBe(404);
   await app.close();
   await base.destroy();
@@ -99,7 +100,9 @@ test('antes de actualizar una base con datos guarda una copia', async () => {
   expect(existsSync(antes)).toBe(false);
 
   const vieja = new Database(join(carpeta, 'esquemia.db'));
-  vieja.exec('DROP TABLE miembro; DELETE FROM migracion WHERE version >= 4');
+  vieja.exec(
+    'DROP TABLE miembro; DROP TABLE conexion; DROP TABLE foto_base; DELETE FROM migracion WHERE version >= 4',
+  );
   vieja.exec('DROP INDEX ux_usuario_ldap_id; ALTER TABLE usuario DROP COLUMN ldap_id');
   vieja.exec('ALTER TABLE usuario DROP COLUMN ldap_administra');
   vieja.close();

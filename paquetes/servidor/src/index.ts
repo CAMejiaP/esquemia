@@ -6,6 +6,7 @@ import { crearEnvio } from './correo.ts';
 import { repasarCuentas } from './cuentas-directorio.ts';
 import { crearDirectorio } from './directorio.ts';
 import { idiomaDelProceso } from './idioma.ts';
+import { Llavero } from './llavero.ts';
 import { DIA, HORA, MINUTO } from './seguridad.ts';
 
 // La base lleva correos y sesiones: solo la lee quien ejecuta el servidor.
@@ -16,6 +17,7 @@ const base = abrirBase(config.carpetaDatos);
 const directorio = config.ldap ? crearDirectorio(config.ldap) : null;
 const app = crearApp({
   base,
+  llavero: new Llavero(config.carpetaDatos),
   enviar: config.smtp ? crearEnvio(config.smtp) : null,
   directorio,
   urlPublica: config.urlPublica,

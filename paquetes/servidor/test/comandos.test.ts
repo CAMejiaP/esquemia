@@ -15,6 +15,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { crearApp } from '../src/app.ts';
 import { abrirBase, type Base } from '../src/base.ts';
+import { Llavero } from '../src/llavero.ts';
 import { CLAVE } from './ayuda.ts';
 
 const COMANDOS = join(import.meta.dirname, '..', 'src', 'comandos.ts');
@@ -121,7 +122,7 @@ test('una copia que no sirve no toca los datos', async () => {
 });
 
 test('sin correo, la única cuenta administradora recupera el acceso desde el servidor', async () => {
-  const app = crearApp({ base });
+  const app = crearApp({ base, llavero: new Llavero(carpeta) });
   const cuenta = { nombre: 'Ana', correo: 'ana@x.com', contrasena: CLAVE };
   await app.inject({ method: 'POST', url: '/api/cuenta', payload: cuenta });
 

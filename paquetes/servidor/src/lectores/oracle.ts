@@ -53,9 +53,10 @@ export async function leerOracle(
   d: Destino,
   alCerrar: (cerrar: () => unknown) => void,
 ): Promise<Lectura> {
-  // El certificado se comprueba con el nombre: ahí el driver tiene que resolverlo por su cuenta.
   const seguro = d.cifrado !== 'no';
-  const donde = seguro ? d.servidor : d.ip;
+  // El certificado se comprueba con el nombre, y ahí el driver tiene que buscarlo por su cuenta: si
+  // el nombre llevara a otra máquina, su certificado no serviría.
+  const donde = d.cifrado === 'verificar' ? d.servidor : d.ip;
   const conexion = await oracledb.getConnection({
     user: d.usuario,
     password: d.contrasena,

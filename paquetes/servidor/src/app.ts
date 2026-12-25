@@ -10,7 +10,9 @@ import type { Enviar } from './correo.ts';
 import type { Directorio } from './directorio.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { enIdiomaDe, idiomaPorPeticion } from './idioma.ts';
+import type { Llavero } from './llavero.ts';
 import { rutasAdministracion } from './rutas/administracion.ts';
+import { rutasConexiones } from './rutas/conexiones.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
 import { rutasEnVivo } from './rutas/en-vivo.ts';
 import { rutasMiembros } from './rutas/miembros.ts';
@@ -46,10 +48,12 @@ export interface Contexto {
   /** `null` cuando la instalación no usa Active Directory ni OpenLDAP. */
   directorio: Directorio | null;
   urlPublica: string | null;
+  llavero: Llavero;
 }
 
 export interface OpcionesApp {
   base: Base;
+  llavero: Llavero;
   enviar?: Enviar | null;
   directorio?: Directorio | null;
   urlPublica?: string | null;
@@ -86,6 +90,7 @@ function comprobarOrigen(origen: string, host: string | undefined, urlPublica: s
 
 export function crearApp({
   base,
+  llavero,
   enviar = null,
   directorio = null,
   urlPublica = null,
@@ -94,6 +99,7 @@ export function crearApp({
   const app = Fastify(fastify);
   const contexto: Contexto = {
     base,
+    llavero,
     enviar,
     directorio,
     urlPublica,
@@ -149,6 +155,7 @@ export function crearApp({
   rutasProyectos(app, contexto);
   rutasMiembros(app, contexto);
   rutasEnVivo(app, contexto);
+  rutasConexiones(app, contexto);
 
   const hayWeb = existsSync(WEB);
   if (hayWeb) app.register(estaticos, { root: WEB });

@@ -14,4 +14,40 @@ export const baseReal = {
   'Cada línea debe ser un servidor, como db.ejemplo.com o 10.0.0.0/24.':
     'Each line must be a server, such as db.example.com or 10.0.0.0/24.',
   'Esa base no tiene el esquema {esquema}.': 'That database does not have the schema {esquema}.',
+  'La base es demasiado grande: se leen hasta {maximo} tablas.':
+    'The database is too large: up to {maximo} tables are read.',
+  'Ese servidor no acepta conexiones cifradas. Actívalas en él, o elige «Sin cifrar».':
+    'That server does not accept encrypted connections. Turn them on there, or choose “Not encrypted”.',
+  'Ese servidor solo acepta conexiones cifradas. Elige una opción con cifrado.':
+    'That server only accepts encrypted connections. Choose an option with encryption.',
+  'El certificado del servidor no es de confianza. Agrega el de quien lo firmó, o elige cifrar sin comprobarlo.':
+    'The server’s certificate is not trusted. Add the one from whoever signed it, or choose to encrypt without checking it.',
+  'El usuario o la contraseña no son correctos.': 'The user or the password is not correct.',
+  'El usuario, la contraseña o el nombre de la base no son correctos.':
+    'The user, the password or the database name is not correct.',
+  'Ese servidor no tiene la base {base}.': 'That server does not have the database {base}.',
+  'La cuenta no tiene permiso para ver la estructura de esa base.':
+    'The account is not allowed to see the structure of that database.',
+  '{servidor}:{puerto} no responde. Revisa que sea ese y que acepte conexiones desde el servidor de Esquemia.':
+    '{servidor}:{puerto} does not respond. Check that it is the right one and that it accepts connections from the Esquemia server.',
+  'La base contestó con un error: {mensaje}': 'The database replied with an error: {mensaje}',
+  'Quien administra Esquemia no ha permitido conectarse a {servidor}:{puerto}. Pídele que lo agregue a la lista de servidores.':
+    'Your Esquemia administrator has not allowed connections to {servidor}:{puerto}. Ask them to add it to the list of servers.',
+  'No se encontró el servidor {servidor}. Revisa el nombre.':
+    'The server {servidor} was not found. Check the name.',
+  '«{servidor}» no es un servidor, como db.ejemplo.com o 10.0.0.0/24.':
+    '“{servidor}” is not a server, such as db.example.com or 10.0.0.0/24.',
+  'Quien administra Esquemia no ha activado las conexiones.':
+    'Your Esquemia administrator has not turned on connections.',
+  'Ya tienes demasiadas conexiones. Borra alguna.':
+    'You already have too many connections. Delete one.',
+  'Esa conexión es de otro motor que el diagrama.':
+    'That connection is for a different engine than the diagram.',
+  'Escribe la contraseña de la base.': 'Enter the database password.',
+  'Ya se está leyendo una base. Espera a que termine.':
+    'A database is already being read. Wait for it to finish.',
+  'Hay varias bases leyéndose. Vuelve a intentarlo en un momento.':
+    'Several databases are being read. Try again in a moment.',
+  'La base tardó demasiado en contestar. Vuelve a intentarlo.':
+    'The database took too long to reply. Try again.',
 } as const;

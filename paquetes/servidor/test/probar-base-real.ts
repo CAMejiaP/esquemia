@@ -10,6 +10,7 @@ import {
   tipoCanonico,
 } from '@esquemia/nucleo';
 import { describe, expect, test } from 'vitest';
+import { crearEntorno } from './ayuda.ts';
 import { crearDiagrama, enBaseDePaso, leerFoto, sinCrearBase } from './bases-reales.ts';
 
 export const direccionesDe = (variable: string) => process.env[variable]?.split(',') ?? [];
@@ -54,6 +55,70 @@ export function probarLectura(
         expect(resumir(comparar(foto, diagrama))).toEqual([]);
         expect(sinCambios(comparar(foto, foto.contenido))).toBe(true);
       });
+    });
+  });
+}
+
+/** El mismo camino que sigue una persona: crear la conexión, leer, y equivocarse. */
+export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
+  describe.each(direcciones)(`conectarse a ${motor}: %s`, (direccion) => {
+    test('lee la base, y explica lo que falla sin contar la contraseña', {
+      timeout: 60_000,
+    }, async () => {
+      const { hostname, port, username, password, pathname } = new URL(direccion);
+      const suya = decodeURIComponent(password);
+      const e = crearEntorno();
+      try {
+        const ana = await e.registrar('Ana', 'ana@x.com');
+        const servidores = [hostname === 'localhost' ? '127.0.0.0/8' : hostname];
+        await ana('PUT', '/api/administracion/conexiones', { activas: true, servidores });
+        const proyecto = await ana('POST', '/api/proyectos', { nombre: 'P', descripcion: '' });
+        const { id } = (
+          await ana('POST', `/api/proyectos/${proyecto.datos.id}/diagramas`, { nombre: 'D', motor })
+        ).datos;
+        const datos = {
+          nombre: 'Prueba',
+          motor,
+          servidor: hostname,
+          puerto: Number(port),
+          base:
+            { postgresql: 'postgres', sqlserver: 'master', mongodb: 'admin' }[motor as string] ??
+            (motor === 'oracle' ? pathname.slice(1) : 'mysql'),
+          esquema: '',
+          usuario: decodeURIComponent(username),
+          cifrado: 'no',
+          ca: '',
+          contrasena: suya,
+        };
+        const leer = async (cambios: object) => {
+          const conexion = (await ana('POST', '/api/conexiones', { ...datos, ...cambios })).datos
+            .id;
+          return ana('POST', `/api/diagramas/${id}/leer-base`, { conexion, contrasena: null });
+        };
+        const bien = await leer({});
+        expect(bien.estado, JSON.stringify(bien.datos)).toBe(200);
+        expect(bien.datos).toHaveProperty(motor === 'mongodb' ? 'colecciones' : 'script');
+
+        const mala = await leer({
+          usuario: suya ? datos.usuario : 'nadie',
+          contrasena: 'equivocada-1',
+        });
+        expect(mala.estado).toBe(422);
+        // MySQL 8.4 no recibe una contraseña sin cifrar, así que no llega a comprobarla.
+        expect(mala.datos.error).toMatch(/no son correctos|solo acepta conexiones cifradas/);
+        expect(mala.datos.error).not.toContain('equivocada-1');
+        if (motor !== 'mongodb') {
+          const falta = await leer({ base: 'no_existe' });
+          expect(falta.datos.error).toMatch(/no tiene la base no_existe|nombre de la base no son/);
+        }
+        const cifrada = await leer({ cifrado: 'verificar' });
+        expect(cifrada.estado).toBe(422);
+        expect(cifrada.datos.error).toMatch(/no es de confianza|no acepta conexiones cifradas/);
+        const cerrado = await leer({ puerto: 1 });
+        expect(cerrado.datos.error).toContain(':1 no responde');
+      } finally {
+        await e.cerrar();
+      }
     });
   });
 }

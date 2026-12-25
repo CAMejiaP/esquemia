@@ -1,8 +1,21 @@
-import { ajustes, type EstadoAdministracion, rol, tr } from '@esquemia/nucleo';
+import {
+  type AjustesConexiones,
+  ajustes,
+  ajustesConexiones,
+  type EstadoAdministracion,
+  rol,
+  tr,
+} from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
-import { guardarAjustes, leerAjustes } from '../ajustes.ts';
+import {
+  guardarAjustes,
+  guardarAjustesConexiones,
+  leerAjustes,
+  leerAjustesConexiones,
+} from '../ajustes.ts';
 import { type Contexto, idDe } from '../app.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
+import { leerEntrada } from '../permitidos.ts';
 import { DIA } from '../seguridad.ts';
 import { aUsuario } from '../sesiones.ts';
 import { emitirToken } from '../tokens.ts';
@@ -41,6 +54,28 @@ export function rutasAdministracion(
   app.put('/api/administracion/ajustes', async (peticion, respuesta) => {
     await sesiones.exigirAdministrador(peticion);
     await guardarAjustes(base, leer(ajustes, peticion.body));
+    return respuesta.code(204).send();
+  });
+
+  app.get('/api/administracion/conexiones', async (peticion): Promise<AjustesConexiones> => {
+    await sesiones.exigirAdministrador(peticion);
+    return leerAjustesConexiones(base);
+  });
+
+  app.put('/api/administracion/conexiones', async (peticion, respuesta) => {
+    await sesiones.exigirAdministrador(peticion);
+    const nuevos = leer(ajustesConexiones, peticion.body);
+    const mala = nuevos.servidores.find((s) => !leerEntrada(s));
+    if (mala) {
+      throw new ErrorApi(
+        400,
+        tr('«{servidor}» no es un servidor, como db.ejemplo.com o 10.0.0.0/24.', {
+          servidor: mala,
+        }),
+        'servidores',
+      );
+    }
+    await guardarAjustesConexiones(base, nuevos);
     return respuesta.code(204).send();
   });
 
