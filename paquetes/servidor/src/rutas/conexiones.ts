@@ -37,9 +37,17 @@ export function rutasConexiones(app: FastifyInstance, { base, sesiones, llavero 
    */
   const uso = (
     usuarioId: number,
-    c: Pick<DatosConexion, 'motor' | 'servidor' | 'puerto' | 'usuario' | 'cifrado'>,
+    c: Pick<DatosConexion, 'motor' | 'servidor' | 'puerto' | 'usuario' | 'cifrado' | 'ca'>,
   ) =>
-    JSON.stringify([usuarioId, c.motor, c.servidor.toLowerCase(), c.puerto, c.usuario, c.cifrado]);
+    JSON.stringify([
+      usuarioId,
+      c.motor,
+      c.servidor.toLowerCase(),
+      c.puerto,
+      c.usuario,
+      c.cifrado,
+      c.ca,
+    ]);
 
   const exigirConexion = async (id: number, usuarioId: number) => {
     const fila = await base
@@ -212,8 +220,10 @@ export function rutasConexiones(app: FastifyInstance, { base, sesiones, llavero 
 /** Lee la base, y corta la conexión si tarda demasiado o si quien la pidió se fue. */
 async function conLimite(d: Destino, alIrse: (cortar: () => void) => void): Promise<Lectura> {
   let cerrar: () => unknown = () => {};
+  let cortada = false;
   const cortes = Promise.withResolvers<never>();
   const cortar = () => {
+    cortada = true;
     cortes.reject(
       new ErrorApi(504, tr('La base tardó demasiado en contestar. Vuelve a intentarlo.')),
     );
@@ -226,7 +236,12 @@ async function conLimite(d: Destino, alIrse: (cortar: () => void) => void): Prom
   cortes.promise.catch(() => {});
   try {
     const leer = await LECTORES[d.motor]();
-    return await Promise.race([leer(d, (c) => (cerrar = c)), cortes.promise]);
+    const lectura = leer(d, (c) => {
+      cerrar = c;
+      // Algunos drivers solo se pueden cerrar cuando terminan de conectarse.
+      if (cortada) c();
+    });
+    return await Promise.race([lectura, cortes.promise]);
   } catch (error) {
     // Un intento que falló a medias podría dejar la conexión abierta.
     Promise.resolve()

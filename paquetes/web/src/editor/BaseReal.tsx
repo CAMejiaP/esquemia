@@ -54,9 +54,9 @@ export function BaseReal({ diagrama, lectura, cerrar, importar, terminar }: Prop
       ancho
       cerrar={cerrar}
     >
-      {fallo && (
+      {(fallo || lectura.error) && (
         <p className="error" role="alert">
-          {fallo}
+          {fallo || lectura.error}
         </p>
       )}
       {leida ? (

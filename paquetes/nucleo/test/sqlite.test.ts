@@ -101,6 +101,18 @@ test('los valores por defecto quedan como se escribieron', () => {
   expect(fila.c15).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
 });
 
+test('un JSON que puede faltar lo admite también el SQLite que da falso con NULL', () => {
+  const de = (nulo: boolean) => generarSqlite(conCampo({ nombre: 'j', tipo: 'JSON', nulo }));
+  expect(de(true)).toContain('j TEXT CHECK (j IS NULL OR json_valid(j))');
+  expect(de(false)).toContain('CHECK (json_valid(j))');
+  for (const nulo of [true, false]) {
+    const { contenido } = importarSql('sqlite', de(nulo), diagramaVacio('sqlite'));
+    const campo = contenido.tablas[0]?.campos.find((c) => c.nombre === 'j');
+    expect(campo).toMatchObject({ tipo: 'JSON', nulo });
+    expect(contenido.tablas[0]?.restricciones).toEqual([]);
+  }
+});
+
 test('una lista de valores y un JSON se comprueban de verdad', () => {
   const c = conCampo({ nombre: 'j', tipo: 'JSON' }, conCampo({ tipo: 'ENUM', valores: ['a'] }));
   const base = ejecutar(c);

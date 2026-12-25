@@ -100,8 +100,15 @@ test('la contraseña solo se guarda si se pide, cifrada, y nunca vuelve', async 
 test('la contraseña no se puede mudar a otra conexión ni a otro servidor', async () => {
   await activar();
   await ana('POST', '/api/conexiones', datos({ contrasena: SECRETO }));
-  await e.base.updateTable('conexion').set({ servidor: 'ajeno.local' }).execute();
-  expect((await ana('GET', '/api/conexiones')).datos.conexiones[0].guardada).toBe(false);
+  const guardada = async () => (await ana('GET', '/api/conexiones')).datos.conexiones[0].guardada;
+  expect(await guardada()).toBe(true);
+  const cambios = [{ servidor: 'ajeno.local' }, { cifrado: 'no' }, { ca: 'otra' }] as const;
+  for (const cambio of cambios) {
+    const antes = await e.base.selectFrom('conexion').selectAll().executeTakeFirstOrThrow();
+    await e.base.updateTable('conexion').set(cambio).execute();
+    expect(await guardada()).toBe(false);
+    await e.base.updateTable('conexion').set(antes).execute();
+  }
 });
 
 test('una conexión es de quien la crea: nadie más la ve ni la usa', async () => {

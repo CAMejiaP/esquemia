@@ -106,7 +106,11 @@ export const dialectoSqlite = (): Dialecto => ({
       pasarALista(lista.campo, 'ENUM', lista.valores);
       return true;
     }
-    const [, nombre] = /^json_valid\s*\(\s*("(?:[^"]|"")+"|[^"\s]+)\s*\)$/i.exec(expresion) ?? [];
+    const [, vacio, nombre] =
+      /^(?:("(?:[^"]|"")+"|[^"\s]+)\s+IS\s+NULL\s+OR\s+)?json_valid\s*\(\s*("(?:[^"]|"")+"|[^"\s]+)\s*\)$/i.exec(
+        expresion,
+      ) ?? [];
+    if (vacio && vacio !== nombre) return false;
     const campo = tabla.campos.find(
       (c) => nombre && c.nombre === sinCitar(nombre) && c.tipo === 'TEXT',
     );

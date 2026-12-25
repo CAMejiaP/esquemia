@@ -69,7 +69,9 @@ export function defectoSqlite(campo: Campo): Defecto {
 function comprobacion(c: Campo): string {
   const nombre = nombreSqlite(c.nombre);
   if (c.tipo === 'ENUM') return `CHECK (${nombre} IN (${c.valores.map(textoSqlite).join(', ')}))`;
-  return c.tipo === 'JSON' ? `CHECK (json_valid(${nombre}))` : '';
+  if (c.tipo !== 'JSON') return '';
+  // En SQLite 3.27, `json_valid(NULL)` da falso y no dejaría el campo vacío.
+  return `CHECK (${c.nulo ? `${nombre} IS NULL OR ` : ''}json_valid(${nombre}))`;
 }
 
 /** SQLite no guarda comentarios aparte, pero conserva los que van dentro de CREATE TABLE. */
