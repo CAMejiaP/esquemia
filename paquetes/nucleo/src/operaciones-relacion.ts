@@ -15,10 +15,11 @@ import {
   relacionarCampos,
   relacionarTablas,
   type TipoRelacion,
+  tipoHeredado,
 } from './operaciones.ts';
 import { guardaVarias, relacionarColecciones } from './operaciones-mongo.ts';
 
-/** Crear y editar relaciones desde el lienzo, igual en los dos motores. */
+/** Crear y editar relaciones desde el lienzo, igual en todos los motores. */
 
 export interface Extremo {
   tabla: string;
@@ -153,16 +154,13 @@ export function cambiarCampoFk(
   let con = c;
   let nuevoId = campoId;
   if (!nuevoId) {
-    const { mongo, tipo, parametros, valores, sinSigno } = clave;
+    const { mongo } = clave;
     const nuevo = nuevoCampo({
       nombre: nombreLibre(
         nombresAutomaticos(destino, clave)[0] as string,
         buscarTabla(c, r.origen)?.campos.map((x) => x.nombre) ?? [],
       ),
-      tipo,
-      parametros,
-      valores,
-      sinSigno,
+      ...tipoHeredado(clave),
       nulo: anterior.nulo,
       ...(mongo && { mongo: { ...mongo, padre: null } }),
     });
@@ -265,7 +263,7 @@ export function invertirRelacion(c: ContenidoDiagrama, relacionId: string): Cont
   return rehacer(c, r, tipoRelacion(c, r), r.origen, r.destino);
 }
 
-/** En MySQL, pasar a muchos a muchos crea la tabla intermedia. */
+/** En los motores SQL, pasar a muchos a muchos crea la tabla intermedia. */
 export function cambiarTipoRelacion(
   c: ContenidoDiagrama,
   relacionId: string,

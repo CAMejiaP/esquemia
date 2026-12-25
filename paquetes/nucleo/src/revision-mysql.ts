@@ -14,6 +14,7 @@ import {
   cambiarIndice,
   cambiarTabla,
   clavesForaneas,
+  evitaRepetidos,
   marcarDestinoUnico,
   mismoTipo,
   nombreLibre,
@@ -437,7 +438,8 @@ function revisarIndices(
   }
 }
 
-function revisarRelacion(
+/** Lo que comparten los motores SQL: a qué apunta una clave foránea. */
+export function revisarRelacion(
   contenido: ContenidoDiagrama,
   r: Relacion,
   agregar: (p: Problema) => void,
@@ -450,7 +452,7 @@ function revisarRelacion(
     campos.length === ids.length && ids.every((id) => campos.includes(id));
   const apuntaAClave =
     iguales(destino.campos.filter((c) => c.pk).map((c) => c.id)) ||
-    destino.indices.some((i) => i.unico && iguales(i.campos)) ||
+    destino.indices.some((i) => evitaRepetidos(i) && iguales(i.campos)) ||
     (ids.length === 1 && destino.campos.some((c) => c.id === ids[0] && c.unico));
   const distinto = r.pares.find((p) => {
     const campo = origen.campos.find((c) => c.id === p.origen);

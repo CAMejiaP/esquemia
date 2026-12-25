@@ -155,7 +155,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
         proyecto_id: proyecto.id,
         nombre: datos.nombre,
         motor: datos.motor,
-        contenido: JSON.stringify(plantilla ? plantilla.crear() : diagramaVacio()),
+        contenido: JSON.stringify(plantilla ? plantilla.crear() : diagramaVacio(datos.motor)),
         version_formato: VERSION_FORMATO,
         fecha_modificacion: ahora,
       })

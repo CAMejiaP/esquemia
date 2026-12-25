@@ -1,4 +1,4 @@
-import { antepasados, type Campo, type Tabla } from '@esquemia/nucleo';
+import { antepasados, type Campo, campoPostgres, type Tabla } from '@esquemia/nucleo';
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
 import { KeyRound, Link2, Spline } from 'lucide-react';
 import { memo } from 'react';
@@ -14,7 +14,7 @@ export const sangria = (t: Tabla, c: Campo) =>
 export function textoTipo(c: Campo): string {
   if (c.mongo) return c.mongo.lista ? `[${c.tipo}]` : c.tipo;
   const parametros = c.valores.length ? c.valores.filter(Boolean).join(', ') : c.parametros;
-  return `${c.tipo}${parametros ? `(${parametros})` : ''}${c.sinSigno ? ' UNSIGNED' : ''}`;
+  return `${c.tipo}${parametros ? `(${parametros})` : ''}${c.sinSigno ? ' UNSIGNED' : ''}${campoPostgres(c).lista ? '[]' : ''}`;
 }
 
 export const NodoTabla = memo(
