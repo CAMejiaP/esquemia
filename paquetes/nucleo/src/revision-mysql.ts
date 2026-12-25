@@ -5,6 +5,7 @@ import {
   type Relacion,
   type Tabla,
 } from './diagrama.ts';
+import { tr } from './idioma.ts';
 import { defectoSql, expresionCerrada, LARGO_NOMBRE } from './mysql.ts';
 import {
   agregarClave,
@@ -91,38 +92,43 @@ function camposUsados(expresion: string): string[] {
 }
 
 function problemaNombre(nombre: string): string | null {
-  if (!nombre.trim()) return 'no tiene nombre';
-  if (nombre !== nombre.trimEnd()) return 'termina con un espacio';
-  if ([...nombre].length > LARGO_NOMBRE) return `tiene un nombre de más de ${LARGO_NOMBRE} letras`;
-  if (/[\u{10000}-\u{10ffff}\0]/u.test(nombre)) return 'tiene símbolos que MySQL no admite';
+  if (!nombre.trim()) return tr('no tiene nombre');
+  if (nombre !== nombre.trimEnd()) return tr('termina con un espacio');
+  if ([...nombre].length > LARGO_NOMBRE)
+    return tr('tiene un nombre de más de {maximo} letras', { maximo: LARGO_NOMBRE });
+  if (/[\u{10000}-\u{10ffff}\0]/u.test(nombre)) return tr('tiene símbolos que MySQL no admite');
   return null;
 }
 
 function revisarParametros(c: Campo): string | null {
   const tipo = tipoMysql(c.tipo);
-  if (!tipo) return 'no es un tipo de MySQL';
+  if (!tipo) return tr('no es un tipo de MySQL');
   if (tipo.parametros === 'valores') {
-    if (!c.valores.length) return 'necesita al menos un valor permitido';
+    if (!c.valores.length) return tr('necesita al menos un valor permitido');
     if (c.tipo === 'SET') {
-      if (c.valores.length > 64) return 'admite 64 valores como máximo';
-      if (c.valores.some((v) => v.includes(','))) return 'no admite comas dentro de sus valores';
+      if (c.valores.length > 64) return tr('admite 64 valores como máximo');
+      if (c.valores.some((v) => v.includes(',')))
+        return tr('no admite comas dentro de sus valores');
     }
     return null;
   }
-  if (c.valores.length) return 'no admite una lista de valores';
-  if (!c.parametros) return tipo.obligatorio ? 'necesita una longitud' : null;
+  if (c.valores.length) return tr('no admite una lista de valores');
+  if (!c.parametros) return tipo.obligatorio ? tr('necesita una longitud') : null;
   if (c.tipo === 'DECIMAL') {
     const [, p, e = '0'] = /^(\d+)(?:,(\d+))?$/.exec(c.parametros) ?? [];
     const valido = p && +p >= 1 && +p <= 65 && +e <= 30 && +e <= +p;
     return valido
       ? null
-      : 'necesita una precisión de 1 a 65 y hasta 30 decimales, sin pasar de la precisión';
+      : tr('necesita una precisión de 1 a 65 y hasta 30 decimales, sin pasar de la precisión');
   }
   const limites = LARGO_MAXIMO[c.tipo];
-  if (!limites || !/^\d+$/.test(c.parametros)) return `no admite (${c.parametros})`;
+  if (!limites || !/^\d+$/.test(c.parametros))
+    return tr('no admite ({parametros})', { parametros: c.parametros });
   const [minimo, maximo] = limites;
   const n = Number(c.parametros);
-  return n >= minimo && n <= maximo ? null : `admite de ${minimo} a ${maximo}`;
+  return n >= minimo && n <= maximo
+    ? null
+    : tr('admite de {minimo} a {maximo}', { minimo, maximo });
 }
 
 /** Busca lo que haría fallar el script en MySQL 8.4 y 9.7, y da algunos consejos. */
@@ -137,9 +143,9 @@ export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
     if (problema) {
       agregar({
         nivel: 'error',
-        mensaje: `La base de datos ${problema}.`,
+        mensaje: tr('La base de datos {problema}.', { problema }),
         arreglo: {
-          etiqueta: 'No crear la base en el script',
+          etiqueta: tr('No crear la base en el script'),
           aplicar: (c) => cambiarBase(c, { crear: false }),
         },
       });
@@ -153,10 +159,13 @@ export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
     );
     agregar({
       nivel: 'error',
-      mensaje: `Hay más de una tabla llamada ${t.nombre}. MySQL en Windows no distingue mayúsculas.`,
+      mensaje: tr(
+        'Hay más de una tabla llamada {nombre}. MySQL en Windows no distingue mayúsculas.',
+        { nombre: t.nombre },
+      ),
       tabla: t.id,
       arreglo: {
-        etiqueta: `Llamarla ${nombre}`,
+        etiqueta: tr('Llamarla {nombre}', { nombre }),
         aplicar: (c) => cambiarTabla(c, t.id, { nombre }),
       },
     });
@@ -168,10 +177,13 @@ export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
   for (const { t, r } of repetidos(checks, ({ r }) => minusculas(r.nombre))) {
     agregar({
       nivel: 'error',
-      mensaje: `Hay más de una restricción llamada ${r.nombre}. En MySQL no se pueden repetir en toda la base.`,
+      mensaje: tr(
+        'Hay más de una restricción llamada {nombre}. En MySQL no se pueden repetir en toda la base.',
+        { nombre: r.nombre },
+      ),
       tabla: t.id,
       arreglo: {
-        etiqueta: 'Quitarle el nombre',
+        etiqueta: tr('Quitarle el nombre'),
         aplicar: (c) =>
           cambiarTabla(c, t.id, {
             restricciones: t.restricciones.map((x) => (x.id === r.id ? { ...x, nombre: '' } : x)),
@@ -190,7 +202,7 @@ function revisarTabla(
   t: Tabla,
   agregar: (p: Problema) => void,
 ): void {
-  const tabla = t.nombre || 'Sin nombre';
+  const tabla = t.nombre || tr('Sin nombre');
   const error = (mensaje: string, extra: Partial<Problema> = {}) =>
     agregar({ nivel: 'error', mensaje, tabla: t.id, ...extra });
   const arreglarCampo = (c: Campo, etiqueta: string, datos: Partial<Campo>) => ({
@@ -199,11 +211,15 @@ function revisarTabla(
   });
 
   const problema = problemaNombre(t.nombre);
-  if (problema) error(`Una tabla ${problema}${t.nombre.trim() && `: ${t.nombre}`}.`);
-  if ([...t.comentario].length > 2048) error(`El comentario de ${tabla} pasa de 2048 letras.`);
+  if (problema)
+    error(
+      tr('Una tabla {problema}{resto}.', { problema, resto: t.nombre.trim() && `: ${t.nombre}` }),
+    );
+  if ([...t.comentario].length > 2048)
+    error(tr('El comentario de {tabla} pasa de 2048 letras.', { tabla }));
   if (!t.campos.length) {
-    error(`${tabla} no tiene campos.`, {
-      arreglo: { etiqueta: 'Agregar id', aplicar: (c) => agregarClave(c, t.id) },
+    error(tr('{tabla} no tiene campos.', { tabla }), {
+      arreglo: { etiqueta: tr('Agregar id'), aplicar: (c) => agregarClave(c, t.id) },
     });
     return;
   }
@@ -211,9 +227,9 @@ function revisarTabla(
   if (!pk.length) {
     agregar({
       nivel: 'aviso',
-      mensaje: `${tabla} no tiene clave primaria.`,
+      mensaje: tr('{tabla} no tiene clave primaria.', { tabla }),
       tabla: t.id,
-      arreglo: { etiqueta: 'Agregar una', aplicar: (c) => agregarClave(c, t.id) },
+      arreglo: { etiqueta: tr('Agregar una'), aplicar: (c) => agregarClave(c, t.id) },
     });
   }
 
@@ -222,20 +238,20 @@ function revisarTabla(
       c.nombre,
       t.campos.map((x) => x.nombre),
     );
-    error(`${tabla} tiene más de un campo llamado ${c.nombre}.`, {
+    error(tr('{tabla} tiene más de un campo llamado {nombre}.', { tabla, nombre: c.nombre }), {
       campo: c.id,
-      arreglo: arreglarCampo(c, `Llamarlo ${nombre}`, { nombre }),
+      arreglo: arreglarCampo(c, tr('Llamarlo {nombre}', { nombre }), { nombre }),
     });
   }
 
   const foraneas = clavesForaneas(contenido);
   let fila = Math.ceil(t.campos.filter((c) => c.nulo).length / 8);
   for (const c of t.campos) {
-    const lugar = `${tabla}.${c.nombre || 'sin nombre'}`;
+    const lugar = `${tabla}.${c.nombre || tr('sin nombre')}`;
     const enNombre = problemaNombre(c.nombre);
-    if (enNombre) error(`${lugar}: el campo ${enNombre}.`, { campo: c.id });
+    if (enNombre) error(tr('{lugar}: el campo {enNombre}.', { lugar, enNombre }), { campo: c.id });
     if ([...c.comentario].length > 1024) {
-      error(`${lugar}: el comentario pasa de 1024 letras.`, { campo: c.id });
+      error(tr('{lugar}: el comentario pasa de 1024 letras.', { lugar }), { campo: c.id });
     }
 
     const enTipo = revisarParametros(c);
@@ -246,65 +262,85 @@ function revisarTabla(
         // El tipo de una clave foránea lo pone el campo al que apunta: se arregla allí.
         ...(inicial &&
           !foraneas.has(c.id) && {
-            arreglo: arreglarCampo(c, `Usar ${c.tipo}(${inicial})`, { parametros: inicial }),
+            arreglo: arreglarCampo(c, tr('Usar {tipo}({inicial})', { tipo: c.tipo, inicial }), {
+              parametros: inicial,
+            }),
           }),
       });
       continue;
     }
     const iguales = repetidos(c.valores, comparador(contenido));
     if (iguales.length) {
-      error(`${lugar}: MySQL considera repetido el valor ${iguales[0]}.`, {
-        campo: c.id,
-        arreglo: arreglarCampo(c, 'Quitar los repetidos', {
-          valores: c.valores.filter((v) => !iguales.includes(v)),
-        }),
-      });
+      error(
+        tr('{lugar}: MySQL considera repetido el valor {valor}.', { lugar, valor: iguales[0] }),
+        {
+          campo: c.id,
+          arreglo: arreglarCampo(c, tr('Quitar los repetidos'), {
+            valores: c.valores.filter((v) => !iguales.includes(v)),
+          }),
+        },
+      );
     }
     const defecto = defectoSql(c);
     if ('error' in defecto) {
-      error(`${lugar}: el valor por defecto ${c.porDefecto} no sirve, ${defecto.error}.`, {
-        campo: c.id,
-        arreglo: arreglarCampo(c, 'Quitar el valor por defecto', { porDefecto: null }),
-      });
+      error(
+        tr('{lugar}: el valor por defecto {porDefecto} no sirve, {error}.', {
+          lugar,
+          porDefecto: c.porDefecto,
+          error: defecto.error,
+        }),
+        {
+          campo: c.id,
+          arreglo: arreglarCampo(c, tr('Quitar el valor por defecto'), { porDefecto: null }),
+        },
+      );
     }
     const primero = pk[0] === c || c.unico || t.indices.some((i) => i.campos[0] === c.id);
     if (c.autoincremento && !primero) {
-      error(`${lugar}: un autoincremento debe ser clave primaria o único.`, {
+      error(tr('{lugar}: un autoincremento debe ser clave primaria o único.', { lugar }), {
         campo: c.id,
-        arreglo: arreglarCampo(c, 'Marcarlo como único', { unico: true }),
+        arreglo: arreglarCampo(c, tr('Marcarlo como único'), { unico: true }),
       });
     }
     fila += /^VAR/.test(c.tipo) ? bytes(c) + (bytes(c) > 255 ? 2 : 1) : bytes(c);
   }
   if (fila > BYTES_FILA) {
     error(
-      `${tabla}: sus campos suman más de 65 535 bytes por fila. Usa TEXT en los textos más largos.`,
+      tr(
+        '{tabla}: sus campos suman más de 65 535 bytes por fila. Usa TEXT en los textos más largos.',
+        { tabla },
+      ),
     );
   }
 
   revisarIndices(contenido, t, error, agregar);
 
   for (const r of t.restricciones) {
-    const nombre = `${tabla}: la restricción ${r.nombre || r.expresion}`;
+    const nombre = tr('{tabla}: la restricción {resto}', { tabla, resto: r.nombre || r.expresion });
     const quitar = {
-      etiqueta: 'Borrar la restricción',
+      etiqueta: tr('Borrar la restricción'),
       aplicar: (c: ContenidoDiagrama) =>
         cambiarTabla(c, t.id, { restricciones: t.restricciones.filter((x) => x.id !== r.id) }),
     };
     const enNombre = r.nombre && problemaNombre(r.nombre);
     if (enNombre) error(`${nombre} ${enNombre}.`);
     if (!r.expresion.trim()) {
-      error(`${tabla}: una restricción no tiene condición.`, { arreglo: quitar });
+      error(tr('{tabla}: una restricción no tiene condición.', { tabla }), { arreglo: quitar });
       continue;
     }
     if (!expresionCerrada(r.expresion)) {
-      error(`${nombre} tiene paréntesis o comillas sin cerrar, o un comentario.`);
+      error(tr('{nombre} tiene paréntesis o comillas sin cerrar, o un comentario.', { nombre }));
       continue;
     }
     const [variable] = VARIABLE.exec(sinTextos(r.expresion)) ?? [];
     if (variable) {
       const usa = variable.replace(/\s*\($/, '()');
-      error(`${nombre} usa ${usa}, y MySQL solo admite condiciones con un resultado fijo.`);
+      error(
+        tr('{nombre} usa {usa}, y MySQL solo admite condiciones con un resultado fijo.', {
+          nombre,
+          usa,
+        }),
+      );
       continue;
     }
     // MySQL no deja comprobar lo que una relación puede cambiar por su cuenta.
@@ -319,11 +355,15 @@ function revisarTabla(
     );
     for (const usado of new Set(camposUsados(r.expresion))) {
       const c = t.campos.find((c) => minusculas(c.nombre) === minusculas(usado));
-      if (!c) error(`${nombre} usa ${usado}, que no es un campo de la tabla.`);
-      else if (c.autoincremento) error(`${nombre} no puede usar ${usado}, que es autoincremento.`);
+      if (!c) error(tr('{nombre} usa {usado}, que no es un campo de la tabla.', { nombre, usado }));
+      else if (c.autoincremento)
+        error(tr('{nombre} no puede usar {usado}, que es autoincremento.', { nombre, usado }));
       else if (enCascada.has(c.id)) {
         error(
-          `${nombre} no puede usar ${usado}: su relación lo cambia sola. Pon RESTRICT al borrar y al cambiar la clave.`,
+          tr(
+            '{nombre} no puede usar {usado}: su relación lo cambia sola. Pon RESTRICT al borrar y al cambiar la clave.',
+            { nombre, usado },
+          ),
         );
       }
     }
@@ -349,10 +389,10 @@ function revisarIndices(
   error: (mensaje: string, extra?: Partial<Problema>) => void,
   agregar: (p: Problema) => void,
 ): void {
-  const tabla = t.nombre || 'Sin nombre';
+  const tabla = t.nombre || tr('Sin nombre');
   const campo = (id: string) => t.campos.find((c) => c.id === id);
   const borrar = (id: string) => ({
-    etiqueta: 'Borrar el índice',
+    etiqueta: tr('Borrar el índice'),
     aplicar: (c: ContenidoDiagrama) =>
       cambiarTabla(c, t.id, { indices: t.indices.filter((i) => i.id !== id) }),
   });
@@ -362,36 +402,49 @@ function revisarIndices(
       i.nombre,
       t.indices.map((x) => x.nombre),
     );
-    error(`${tabla} tiene más de un índice llamado ${i.nombre}.`, {
+    error(tr('{tabla} tiene más de un índice llamado {nombre}.', { tabla, nombre: i.nombre }), {
       arreglo: {
-        etiqueta: `Llamarlo ${nombre}`,
+        etiqueta: tr('Llamarlo {nombre}', { nombre }),
         aplicar: (c) => cambiarIndice(c, t.id, i.id, { nombre }),
       },
     });
   }
   for (const i of t.indices) {
     const enNombre = /^primary$/i.test(i.nombre)
-      ? 'no puede llamarse PRIMARY'
+      ? tr('no puede llamarse PRIMARY')
       : problemaNombre(i.nombre);
-    if (enNombre) error(`${tabla}: un índice ${enNombre}.`);
+    if (enNombre) error(tr('{tabla}: un índice {enNombre}.', { tabla, enNombre }));
     if (!i.campos.length) {
-      error(`${tabla}: el índice ${i.nombre} no tiene campos.`, { arreglo: borrar(i.id) });
+      error(tr('{tabla}: el índice {nombre} no tiene campos.', { tabla, nombre: i.nombre }), {
+        arreglo: borrar(i.id),
+      });
     }
   }
 
   const pk = t.campos.filter((c) => c.pk).map((c) => c.id);
   const claves = [
-    { nombre: 'la clave primaria', campos: pk, id: null },
+    { nombre: tr('la clave primaria'), campos: pk, id: null, foranea: false },
     ...t.campos
       .filter((c) => c.unico)
-      .map((c) => ({ nombre: `el campo único ${c.nombre}`, campos: [c.id], id: null })),
-    ...t.indices.map((i) => ({ nombre: `el índice ${i.nombre}`, campos: i.campos, id: i.id })),
+      .map((c) => ({
+        nombre: tr('el campo único {nombre}', { nombre: c.nombre }),
+        campos: [c.id],
+        id: null,
+        foranea: false,
+      })),
+    ...t.indices.map((i) => ({
+      nombre: tr('el índice {nombre}', { nombre: i.nombre }),
+      campos: i.campos,
+      id: i.id,
+      foranea: false,
+    })),
     ...contenido.relaciones
       .filter((r) => r.origen === t.id)
       .map((r) => ({
-        nombre: 'una clave foránea',
+        nombre: tr('una clave foránea'),
         campos: r.pares.map((p) => p.origen),
         id: null,
+        foranea: true,
       })),
   ];
   const foraneas = clavesForaneas(contenido);
@@ -403,34 +456,48 @@ function revisarIndices(
       if (avisados.has(malo.id)) continue;
       avisados.add(malo.id);
       const esTexto = malo.tipo.endsWith('TEXT');
-      error(`${tabla}.${malo.nombre}: un campo ${malo.tipo} no puede estar en ${nombre}.`, {
-        campo: malo.id,
-        ...(esTexto &&
-          !foraneas.has(malo.id) && {
-            arreglo: {
-              etiqueta: 'Cambiarlo a VARCHAR(255)',
-              aplicar: (c) =>
-                cambiarCampo(c, t.id, malo.id, { tipo: 'VARCHAR', parametros: '255' }),
-            },
-          }),
-      });
+      error(
+        tr('{tabla}.{nombre}: un campo {tipo} no puede estar en {nombre2}.', {
+          tabla,
+          nombre: malo.nombre,
+          tipo: malo.tipo,
+          nombre2: nombre,
+        }),
+        {
+          campo: malo.id,
+          ...(esTexto &&
+            !foraneas.has(malo.id) && {
+              arreglo: {
+                etiqueta: tr('Cambiarlo a VARCHAR(255)'),
+                aplicar: (c) =>
+                  cambiarCampo(c, t.id, malo.id, { tipo: 'VARCHAR', parametros: '255' }),
+              },
+            }),
+        },
+      );
     } else if (suyos.reduce((n, c) => n + bytes(c), 0) > BYTES_INDICE) {
       const largo = suyos.reduce((a, b) => (bytes(b) > bytes(a) ? b : a));
       error(
-        `${tabla}: ${nombre} es demasiado largo. MySQL admite 3072 bytes, y ${largo.nombre} usa ${bytes(largo)}.`,
+        tr(
+          '{tabla}: {nombre} es demasiado largo. MySQL admite 3072 bytes, y {largoNombre} usa {bytes}.',
+          { tabla, nombre, largoNombre: largo.nombre, bytes: bytes(largo) },
+        ),
         { campo: largo.id },
       );
     } else if (campos.length > 16) {
-      error(`${tabla}: ${nombre} tiene más de 16 campos.`);
+      error(tr('{tabla}: {nombre} tiene más de 16 campos.', { tabla, nombre }));
     }
     const repetido = claves.find(
       (x) => x.campos.length > 0 && x.id !== id && x.campos.join() === campos.join(),
     );
     const indice = t.indices.find((i) => i.id === id);
-    if (indice && !indice.unico && repetido && !repetido.nombre.includes('foránea')) {
+    if (indice && !indice.unico && repetido && !repetido.foranea) {
       agregar({
         nivel: 'aviso',
-        mensaje: `${tabla}: ${nombre} sobra, porque ${repetido.nombre} ya cubre los mismos campos.`,
+        mensaje: tr(
+          '{tabla}: {nombre} sobra, porque {repetidoNombre} ya cubre los mismos campos.',
+          { tabla, nombre, repetidoNombre: repetido.nombre },
+        ),
         tabla: t.id,
         arreglo: borrar(indice.id),
       });
@@ -463,23 +530,29 @@ export function revisarRelacion(
     const campo = origen.campos.find((c) => c.id === distinto.origen);
     agregar({
       nivel: 'error',
-      mensaje: `${origen.nombre}.${campo?.nombre} apunta a campos de tipos distintos, y solo puede tener uno.`,
+      mensaje: tr(
+        '{nombre}.{campoNombre} apunta a campos de tipos distintos, y solo puede tener uno.',
+        { nombre: origen.nombre, campoNombre: campo?.nombre },
+      ),
       relacion: r.id,
-      arreglo: { etiqueta: 'Borrar la relación', aplicar: (c) => borrarRelacion(c, r.id) },
+      arreglo: { etiqueta: tr('Borrar la relación'), aplicar: (c) => borrarRelacion(c, r.id) },
     });
   }
   if (apuntaAClave) return;
   const nombres = destino.campos.filter((c) => ids.includes(c.id)).map((c) => c.nombre);
   agregar({
     nivel: 'error',
-    mensaje: `${origen.nombre} apunta a ${destino.nombre} (${nombres.join(', ')}), que no es toda su clave primaria ni es único.`,
+    mensaje: tr(
+      '{nombre} apunta a {destinoNombre} ({nombres}), que no es toda su clave primaria ni es único.',
+      { nombre: origen.nombre, destinoNombre: destino.nombre, nombres: nombres.join(', ') },
+    ),
     relacion: r.id,
     arreglo:
       new Set(ids).size === ids.length
         ? {
-            etiqueta: `Marcar ${nombres.join(', ')} como único`,
+            etiqueta: tr('Marcar {nombres} como único', { nombres: nombres.join(', ') }),
             aplicar: (c) => marcarDestinoUnico(c, r.id),
           }
-        : { etiqueta: 'Borrar la relación', aplicar: (c) => borrarRelacion(c, r.id) },
+        : { etiqueta: tr('Borrar la relación'), aplicar: (c) => borrarRelacion(c, r.id) },
   });
 }

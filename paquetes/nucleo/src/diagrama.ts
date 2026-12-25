@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mensaje } from './idioma.ts';
 import type { Motor } from './motor.ts';
 
 /** Aumenta cuando cambia la estructura de `ContenidoDiagrama`, para poder convertir los antiguos. */
@@ -82,6 +83,8 @@ const indice = z.object({
       descendentes: z.array(id).max(1000),
       /** Para buscar palabras dentro de los textos. */
       texto: z.boolean(),
+      /** En qué idioma están esos textos, para que «canción» encuentre «canciones». */
+      idioma: z.enum(['spanish', 'english']).optional(),
       /** Segundos que vive un documento desde la fecha del campo. Vacío si no caduca. */
       caduca: z.string().max(10),
     })
@@ -198,7 +201,7 @@ export const contenidoDiagrama = formaDiagrama.refine(
       tablas.every((t) => t.indices.every((i) => i.campos.every((c) => campos.get(t.id)?.has(c))))
     );
   },
-  { message: 'El diagrama tiene referencias que no existen.' },
+  mensaje('El diagrama tiene referencias que no existen.'),
 );
 
 export type ContenidoDiagrama = z.infer<typeof contenidoDiagrama>;

@@ -1,3 +1,4 @@
+import { tr } from '@esquemia/nucleo';
 import { tieneProyectos } from './acceso.ts';
 import type { Base } from './base.ts';
 import type { Directorio, Persona } from './directorio.ts';
@@ -45,13 +46,17 @@ export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: bo
       if (!(await tx.selectFrom('usuario').select('id').limit(1).executeTakeFirst())) {
         throw new ErrorApi(
           409,
-          'Esta instalación está vacía. Crea primero la cuenta administradora, con su propia contraseña.',
+          tr(
+            'Esta instalación está vacía. Crea primero la cuenta administradora, con su propia contraseña.',
+          ),
         );
       }
       if (!persona.correo) {
         throw new ErrorApi(
           403,
-          'Tu usuario no tiene un correo en el directorio de tu organización. Pide que se lo agreguen.',
+          tr(
+            'Tu usuario no tiene un correo en el directorio de tu organización. Pide que se lo agreguen.',
+          ),
         );
       }
       if (delCorreo) {
@@ -66,8 +71,12 @@ export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: bo
           throw new ErrorApi(
             409,
             delCorreo.hash_contrasena === null
-              ? 'Otro usuario del directorio ya usa tu correo en Esquemia. Avisa a quien administra Esquemia.'
-              : 'Ya hay una cuenta de Esquemia con tu correo. Entra con la contraseña de esa cuenta y únela a tu usuario en Tu cuenta.',
+              ? tr(
+                  'Otro usuario del directorio ya usa tu correo en Esquemia. Avisa a quien administra Esquemia.',
+                )
+              : tr(
+                  'Ya hay una cuenta de Esquemia con tu correo. Entra con la contraseña de esa cuenta y únela a tu usuario en Tu cuenta.',
+                ),
           );
         }
         await tx.deleteFrom('usuario').where('id', '=', delCorreo.id).execute();
@@ -106,7 +115,7 @@ export function unirADirectorio(base: Base, usuarioId: number, persona: Persona)
       .where('id', '!=', usuarioId)
       .executeTakeFirst();
     if (otra) {
-      throw new ErrorApi(409, 'Ese usuario ya entra en otra cuenta de Esquemia.', 'usuario');
+      throw new ErrorApi(409, tr('Ese usuario ya entra en otra cuenta de Esquemia.'), 'usuario');
     }
     await tx
       .updateTable('usuario')

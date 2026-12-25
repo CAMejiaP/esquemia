@@ -1,4 +1,5 @@
 import type { Campo, ContenidoDiagrama, Indice, Relacion, Tabla } from './diagrama.ts';
+import { idiomaActual, trNombre } from './idioma.ts';
 import {
   buscarTabla,
   cambiarTablas,
@@ -27,12 +28,15 @@ const campoId = () =>
 export const opcionesColeccion = (t: Tabla) =>
   t.mongo ?? { cerrada: false, accion: 'error' as const };
 
-export const opcionesIndice = (i: Indice) =>
+export const opcionesIndice = (i: Indice): NonNullable<Indice['mongo']> =>
   i.mongo ?? { descendentes: [], texto: false, caduca: '' };
+
+/** El idioma con el que nace un índice de texto. Los de antes no lo llevan, y son en español. */
+export const idiomaIndice = () => (idiomaActual() === 'en' ? 'english' : 'spanish');
 
 export function crearColeccion(c: ContenidoDiagrama, x: number, y: number, id = crearId()) {
   const nombre = nombreLibre(
-    'coleccion',
+    trNombre('coleccion'),
     c.tablas.map((t) => t.nombre),
     exacto,
   );
@@ -61,7 +65,7 @@ export const agregarCampoMongo = (
         tipo: 'string',
         ...datos,
         nombre: nombreLibre(
-          datos.nombre ?? 'campo',
+          datos.nombre ?? trNombre('campo'),
           hermanos(t.campos, padre).map((x) => x.nombre),
           exacto,
         ),

@@ -1,6 +1,6 @@
 import type { Motor, TipoRelacion } from '@esquemia/nucleo';
 import { BaseEdge, type Edge, type EdgeProps, type Position } from '@xyflow/react';
-import { burbuja, CORTADA, camino, DISENO, etiqueta, flecha, type Punta, salida } from './trazo.ts';
+import { burbuja, CORTADA, camino, diseno, etiqueta, flecha, type Punta, salida } from './trazo.ts';
 
 export type AristaTipo = Edge<
   {
@@ -32,7 +32,7 @@ export function AristaRelacion(props: EdgeProps<AristaTipo>) {
   const { linea, x, y } = camino(a, b);
   const tipo = data?.tipo ?? 'uno-muchos';
   const motor = data?.motor ?? 'mysql';
-  const { color, texto } = DISENO[motor][tipo];
+  const { color, texto } = diseno(motor, tipo);
   const { ancho, alto } = etiqueta(texto);
   return (
     <g

@@ -1,10 +1,8 @@
-import { type ContenidoDiagrama, VERSION_FORMATO } from '@esquemia/nucleo';
+import { type ContenidoDiagrama, seJuntaCon, VERSION_FORMATO } from '@esquemia/nucleo';
 import { sql } from 'kysely';
 import type { Base } from './base.ts';
 import { DIA } from './seguridad.ts';
 
-/** Los guardados seguidos se juntan en una versión que dura esto. */
-const JUNTAR = 5 * 60_000;
 const MAXIMO = 200;
 
 /**
@@ -31,9 +29,15 @@ export async function anotarVersion(
   if (
     ultima &&
     !aparte &&
-    ultima.nombre === null &&
-    Date.parse(fecha) - Date.parse(ultima.fecha_inicio) < JUNTAR &&
-    !vacia(ultima.contenido, contenido)
+    seJuntaCon(
+      {
+        nombre: ultima.nombre,
+        inicio: ultima.fecha_inicio,
+        contenido: JSON.parse(ultima.contenido),
+      },
+      contenido,
+      fecha,
+    )
   ) {
     await base
       .updateTable('version_diagrama')
@@ -55,12 +59,6 @@ export async function anotarVersion(
     })
     .execute();
   await aligerar(base, diagramaId, fecha);
-}
-
-/** Borrar más de la mitad de las tablas suele ser justo lo que después se quiere recuperar. */
-function vacia(antes: string, ahora: ContenidoDiagrama): boolean {
-  const { tablas }: ContenidoDiagrama = JSON.parse(antes);
-  return ahora.tablas.length * 2 < tablas.length;
 }
 
 /** De las que no tienen nombre deja todas las del último día y, de antes, la última de cada día. */

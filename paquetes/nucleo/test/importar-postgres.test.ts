@@ -130,15 +130,15 @@ ALTER TABLE linea
   ADD FOREIGN KEY (pedido_id) REFERENCES "Pedido" (id)
   ON DELETE CASCADE ON UPDATE NO ACTION;
 
-CREATE OR REPLACE FUNCTION poner_modificado() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION set_modificado() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   NEW.modificado := now();
   RETURN NEW;
 END
 $$;
 
-CREATE TRIGGER poner_modificado BEFORE UPDATE ON "Pedido"
-  FOR EACH ROW EXECUTE FUNCTION poner_modificado();
+CREATE TRIGGER set_modificado BEFORE UPDATE ON "Pedido"
+  FOR EACH ROW EXECUTE FUNCTION set_modificado();
 
 COMMENT ON COLUMN "Pedido".nota IS 'Lo que dijo; el cliente';
 

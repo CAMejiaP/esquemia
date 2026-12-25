@@ -1,12 +1,17 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
+import { BrowserRouter, HashRouter, Navigate, Outlet, Route, Routes } from 'react-router';
+import { EN_DEMO } from './api.ts';
 import { Marco, MarcoAcceso } from './componentes/Marco.tsx';
+import { MarcoDemo } from './demo/MarcoDemo.tsx';
 import { Confirmar, Entrar, Recuperar, Registro, Restablecer } from './paginas/Acceso.tsx';
 import { Administracion } from './paginas/Administracion.tsx';
 import { Perfil } from './paginas/Perfil.tsx';
 import { PaginaProyecto } from './paginas/Proyecto.tsx';
 import { Proyectos } from './paginas/Proyectos.tsx';
 import { ProveedorSesion, useSesion } from './sesion.tsx';
+
+/** La página de la demo es un archivo suelto: no hay servidor que conozca otras direcciones. */
+const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
 
 const PaginaDiagrama = lazy(() => import('./paginas/Diagrama.tsx'));
 
@@ -22,15 +27,19 @@ function SinSesion() {
 
 export function App() {
   return (
-    <BrowserRouter>
+    <Enrutador>
       <ProveedorSesion>
         <Routes>
           <Route element={<ConSesion />}>
-            <Route element={<Marco />}>
+            <Route element={EN_DEMO ? <MarcoDemo /> : <Marco />}>
               <Route index element={<Proyectos />} />
               <Route path="proyectos/:id" element={<PaginaProyecto />} />
-              <Route path="perfil" element={<Perfil />} />
-              <Route path="administracion" element={<Administracion />} />
+              {!EN_DEMO && (
+                <>
+                  <Route path="perfil" element={<Perfil />} />
+                  <Route path="administracion" element={<Administracion />} />
+                </>
+              )}
             </Route>
             <Route
               path="diagramas/:id"
@@ -41,18 +50,20 @@ export function App() {
               }
             />
           </Route>
-          <Route element={<MarcoAcceso />}>
-            <Route element={<SinSesion />}>
-              <Route path="entrar" element={<Entrar />} />
-              <Route path="registro" element={<Registro />} />
+          {!EN_DEMO && (
+            <Route element={<MarcoAcceso />}>
+              <Route element={<SinSesion />}>
+                <Route path="entrar" element={<Entrar />} />
+                <Route path="registro" element={<Registro />} />
+              </Route>
+              <Route path="recuperar" element={<Recuperar />} />
+              <Route path="restablecer" element={<Restablecer />} />
+              <Route path="confirmar" element={<Confirmar />} />
             </Route>
-            <Route path="recuperar" element={<Recuperar />} />
-            <Route path="restablecer" element={<Restablecer />} />
-            <Route path="confirmar" element={<Confirmar />} />
-          </Route>
+          )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ProveedorSesion>
-    </BrowserRouter>
+    </Enrutador>
   );
 }

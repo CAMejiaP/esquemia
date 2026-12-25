@@ -11,6 +11,7 @@ import {
   cambiarTipoRelacion,
   esObligatoria,
   esUnica,
+  type Frase,
   invertirRelacion,
   type Motor,
   marcarObligatoria,
@@ -23,14 +24,16 @@ import {
   type TipoRelacion,
   tablasPuente,
   tipoRelacion,
+  tr,
 } from '@esquemia/nucleo';
 import { ArrowUpDown, Braces, KeyRound, Link2, Trash2, X } from 'lucide-react';
-import { NADA, PALABRAS, useEditor } from './contexto.ts';
+import { trNodos } from '../idioma.tsx';
+import { NADA, palabras, useEditor } from './contexto.ts';
 import { Casilla } from './controles.tsx';
 import { Flotante } from './Flotante.tsx';
-import { DISENO, trazo } from './trazo.ts';
+import { diseno, trazo } from './trazo.ts';
 
-const EXPLICACION: Record<AccionFk, string> = {
+const EXPLICACION: Record<AccionFk, Frase> = {
   RESTRICT: 'Impedirlo',
   CASCADE: 'Hacer lo mismo aquí',
   'SET NULL': 'Dejar el campo vacío',
@@ -39,16 +42,16 @@ const EXPLICACION: Record<AccionFk, string> = {
 
 const explicarAccion = (motor: Motor, accion: AccionFk) =>
   motor === 'postgresql' && accion === 'NO ACTION'
-    ? 'Impedirlo, pero se comprueba al final de la orden'
-    : EXPLICACION[accion];
+    ? tr('Impedirlo, pero se comprueba al final de la orden')
+    : tr(EXPLICACION[accion]);
 
-const EN_SQL: Record<TipoRelacion, string> = {
+const EN_SQL: Record<TipoRelacion, Frase> = {
   'uno-uno': 'Uno a uno',
   'uno-muchos': 'Uno a muchos',
   'muchos-muchos': 'Muchos a muchos',
 };
 
-const NOMBRE_TIPO: Record<Motor, Record<TipoRelacion, string>> = {
+const NOMBRE_TIPO: Record<Motor, Record<TipoRelacion, Frase>> = {
   mysql: EN_SQL,
   postgresql: EN_SQL,
   mongodb: {
@@ -74,7 +77,7 @@ function Dibujo({ motor, tipo }: { motor: Motor; tipo: TipoRelacion }) {
       </span>
     );
   }
-  const [de, a] = DISENO[motor][tipo].texto.split(':') as [string, string];
+  const [de, a] = diseno(motor, tipo).texto.split(':') as [string, string];
   return (
     <span className="dibujo-relacion" data-tipo={tipo} aria-hidden="true">
       <b data-muchos={de !== '1' || undefined}>{de}</b>
@@ -86,24 +89,33 @@ function Dibujo({ motor, tipo }: { motor: Motor; tipo: TipoRelacion }) {
 
 function explicar(c: ContenidoDiagrama, r: Relacion, origen: string, destino: string) {
   if (tablasPuente(c).has(r.origen)) {
-    return `${origen} es la tabla intermedia: une muchos con muchos.`;
+    return tr('{origen} es la tabla intermedia: une muchos con muchos.', { origen });
   }
   return esUnica(c, r)
-    ? `Cada registro de ${destino} tiene como máximo uno en ${origen}.`
-    : `Cada registro de ${destino} puede tener muchos en ${origen}.`;
+    ? tr('Cada registro de {destino} tiene como máximo uno en {origen}.', { destino, origen })
+    : tr('Cada registro de {destino} puede tener muchos en {origen}.', { destino, origen });
 }
 
 const explicarReferencia = (tipo: TipoRelacion, origen: string, destino: string) =>
   ({
-    'uno-muchos': `Cada documento de ${origen} guarda el _id de uno de ${destino}.`,
-    'uno-uno': `Cada documento de ${origen} guarda el _id de uno de ${destino}, y ninguno se repite.`,
-    'muchos-muchos': `Cada documento de ${origen} guarda varios _id de ${destino}.`,
+    'uno-muchos': tr('Cada documento de {origen} guarda el _id de uno de {destino}.', {
+      origen,
+      destino,
+    }),
+    'uno-uno': tr(
+      'Cada documento de {origen} guarda el _id de uno de {destino}, y ninguno se repite.',
+      { origen, destino },
+    ),
+    'muchos-muchos': tr('Cada documento de {origen} guarda varios _id de {destino}.', {
+      origen,
+      destino,
+    }),
   })[tipo];
 
 /** Edita una relación o una referencia junto a ella, en el lienzo. */
 export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
   const { motor, contenido, soloVer, aplicar, seleccionar, embeber } = useEditor();
-  const { union, Union } = PALABRAS[motor];
+  const { union, Union } = palabras(motor);
   const origen = buscarTabla(contenido, r.origen);
   const destino = buscarTabla(contenido, r.destino);
   if (!origen || !destino) return null;
@@ -153,13 +165,16 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
       etiqueta={Union}
     >
       <header>
-        <h2>{esMongo ? Union : EN_SQL[tipo]}</h2>
+        <h2>{esMongo ? Union : tr(EN_SQL[tipo])}</h2>
         {!soloVer && (
           <button
             type="button"
             className="boton-icono boton-borrar"
-            aria-label={`Borrar ${union}`}
-            title={`Borrar ${union} (Supr). El campo se conserva en ${origen.nombre}.`}
+            aria-label={tr('Borrar {union}', { union })}
+            title={tr('Borrar {union} (Supr). El campo se conserva en {nombre}.', {
+              union,
+              nombre: origen.nombre,
+            })}
             onClick={() => aplicar((c) => borrarRelacion(c, r.id))}
           >
             <Trash2 />
@@ -168,8 +183,8 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
         <button
           type="button"
           className="boton-icono"
-          aria-label="Cerrar"
-          title="Cerrar (Esc)"
+          aria-label={tr('Cerrar')}
+          title={tr('Cerrar (Esc)')}
           onClick={() => seleccionar(NADA)}
         >
           <X />
@@ -178,18 +193,18 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
 
       <fieldset className="tarjeta-cuerpo" disabled={soloVer}>
         <fieldset className="tipos-relacion">
-          <legend className="oculto">Tipo de {union}</legend>
+          <legend className="oculto">{tr('Tipo de {union}', { union })}</legend>
           {TIPOS[motor].map((t) => (
             <button
               key={t}
               type="button"
-              data-color={DISENO[motor][t].color}
+              data-color={diseno(motor, t).color}
               aria-pressed={t === tipo}
               disabled={t !== tipo && !puedeCambiarTipo(contenido, r, t)}
               onClick={() => elegirTipo(t)}
             >
               <Dibujo motor={motor} tipo={t} />
-              {NOMBRE_TIPO[motor][t]}
+              {tr(NOMBRE_TIPO[motor][t])}
             </button>
           ))}
         </fieldset>
@@ -207,11 +222,14 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
                 <label key={p.destino}>
                   <span className="relacion-clave" data-clave="pk">
                     <KeyRound />
-                    {esMongo ? 'Apunta a' : clave?.pk ? 'PK' : 'Única'}
+                    {esMongo ? tr('Apunta a') : clave?.pk ? 'PK' : tr('Única')}
                   </span>
                   <code title={destino.nombre}>{destino.nombre}</code>
                   <select
-                    aria-label={`${esMongo ? 'Campo referenciado' : 'Clave'} en ${destino.nombre}`}
+                    aria-label={tr('{resto} en {nombre}', {
+                      resto: esMongo ? tr('Campo referenciado') : tr('Clave'),
+                      nombre: destino.nombre,
+                    })}
                     value={p.destino}
                     onChange={(e) =>
                       aplicar((c) => cambiarCampoDestino(c, r.id, p.destino, e.target.value))
@@ -221,7 +239,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
                       .filter((x) => x.tipo !== 'object' && !r.pares.some((q) => q.origen === x.id))
                       .map((x) => (
                         <option key={x.id} value={x.id}>
-                          {rutaCampo(destino.campos, x) || 'sin nombre'}
+                          {rutaCampo(destino.campos, x) || tr('sin nombre')}
                           {x.pk && !esMongo && ' (PK)'}
                         </option>
                       ))}
@@ -233,11 +251,14 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
               <label key={p.origen}>
                 <span className="relacion-clave" data-clave="fk">
                   <Link2 />
-                  {esMongo ? 'Se guarda en' : 'FK'}
+                  {esMongo ? tr('Se guarda en') : 'FK'}
                 </span>
                 <code title={origen.nombre}>{origen.nombre}</code>
                 <select
-                  aria-label={`${esMongo ? 'Referencia' : 'Clave foránea'} en ${origen.nombre}`}
+                  aria-label={tr('{resto} en {nombre}', {
+                    resto: esMongo ? tr('Referencia') : tr('Clave foránea'),
+                    nombre: origen.nombre,
+                  })}
                   value={p.origen}
                   onChange={(e) =>
                     aplicar((c) => cambiarCampoFk(c, r.id, p.origen, e.target.value || null))
@@ -253,10 +274,10 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
                     )
                     .map((x) => (
                       <option key={x.id} value={x.id}>
-                        {rutaCampo(origen.campos, x) || 'sin nombre'}
+                        {rutaCampo(origen.campos, x) || tr('sin nombre')}
                       </option>
                     ))}
-                  <option value="">+ Crear un campo nuevo</option>
+                  <option value="">{tr('+ Crear un campo nuevo')}</option>
                 </select>
               </label>
             ))}
@@ -265,8 +286,12 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
             <button
               type="button"
               className="boton-icono"
-              aria-label={`Invertir la ${union}`}
-              title={`Invertir: ${destino.nombre} guarda ${esMongo ? 'el _id' : 'la clave'} de ${origen.nombre}`}
+              aria-label={tr('Invertir la {union}', { union })}
+              title={tr('Invertir: {nombre} guarda {resto} de {origenNombre}', {
+                nombre: destino.nombre,
+                resto: esMongo ? tr('el _id') : tr('la clave'),
+                origenNombre: origen.nombre,
+              })}
               onClick={() => aplicar((c) => invertirRelacion(c, r.id))}
             >
               <ArrowUpDown />
@@ -275,7 +300,10 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
         </div>
 
         <Casilla
-          etiqueta={`Obligatoria: ${origen.nombre} siempre necesita ${destino.nombre}`}
+          etiqueta={tr('Obligatoria: {nombre} siempre necesita {destinoNombre}', {
+            nombre: origen.nombre,
+            destinoNombre: destino.nombre,
+          })}
           valor={esObligatoria(contenido, r)}
           desactivada={!puedeSerOpcional(contenido, r)}
           cambio={(v) => (c) => marcarObligatoria(c, r.id, v)}
@@ -283,34 +311,44 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
         {!esMongo && (
           <details>
             <summary>
-              Al borrar o cambiar <code>{destino.nombre}</code>
+              {trNodos('Al borrar o cambiar {codigo}', { codigo: <code>{destino.nombre}</code> })}
             </summary>
-            {accion('alBorrar', `Al borrar en ${destino.nombre}`)}
-            {accion('alActualizar', `Al cambiar la clave en ${destino.nombre}`)}
+            {accion('alBorrar', tr('Al borrar en {nombre}', { nombre: destino.nombre }))}
+            {accion(
+              'alActualizar',
+              tr('Al cambiar la clave en {nombre}', { nombre: destino.nombre }),
+            )}
           </details>
         )}
         {esMongo && (
           <>
             <p className="nota">
-              MongoDB no comprueba que el documento de {destino.nombre} exista: eso le toca a tu
-              aplicación.
+              {tr(
+                'MongoDB no comprueba que el documento de {nombre} exista: eso le toca a tu aplicación.',
+                { nombre: destino.nombre },
+              )}
             </p>
             {embebibles.length > 0 && !soloVer && (
               <div className="embeber">
-                <h3>¿Siempre se leen juntos?</h3>
+                <h3>{tr('¿Siempre se leen juntos?')}</h3>
                 <p className="nota">
-                  Embebe uno en el otro: los datos quedan en un solo documento, sin referencia.
+                  {tr(
+                    'Embebe uno en el otro: los datos quedan en un solo documento, sin referencia.',
+                  )}
                 </p>
                 {embebibles.map(([cual, en]) => (
                   <button
                     key={cual.id}
                     type="button"
                     className="boton"
-                    title={`${cual.nombre} deja de ser una colección aparte`}
+                    title={tr('{nombre} deja de ser una colección aparte', { nombre: cual.nombre })}
                     onClick={() => embeber(cual.id, en.id)}
                   >
                     <Braces />
-                    Embeber {cual.nombre} en {en.nombre}
+                    {tr('Embeber {nombre} en {enNombre}', {
+                      nombre: cual.nombre,
+                      enNombre: en.nombre,
+                    })}
                   </button>
                 ))}
               </div>

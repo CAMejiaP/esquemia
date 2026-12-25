@@ -1,4 +1,4 @@
-import { buscarTabla, cajaTabla, type Persona } from '@esquemia/nucleo';
+import { buscarTabla, cajaTabla, type Persona, tr } from '@esquemia/nucleo';
 import { useViewport, ViewportPortal } from '@xyflow/react';
 import { useSyncExternalStore } from 'react';
 import { Inicial } from '../componentes/Inicial.tsx';
@@ -17,7 +17,7 @@ export function AquiAhora({ gente }: { gente: Gente }) {
   if (!personas.length) return null;
   const resto = personas.slice(A_LA_VISTA);
   return (
-    <ul className="aqui-ahora" aria-label="Aquí ahora">
+    <ul className="aqui-ahora" aria-label={tr('Aquí ahora')}>
       {personas.slice(0, A_LA_VISTA).map((p) => (
         <li key={p.usuario} data-color={p.color} title={p.nombre}>
           <Inicial nombre={p.nombre} />

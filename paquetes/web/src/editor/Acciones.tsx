@@ -6,10 +6,11 @@ import {
   cambiarAdorno,
   type Nota,
   type Tabla,
+  tr,
 } from '@esquemia/nucleo';
 import { Panel } from '@xyflow/react';
 import { Pencil, SquareDashed, Table2, Trash2 } from 'lucide-react';
-import { PALABRAS, useEditor } from './contexto.ts';
+import { palabras, useEditor } from './contexto.ts';
 import { Colores, Texto } from './controles.tsx';
 import { Flotante } from './Flotante.tsx';
 import { TarjetaRelacion } from './TarjetaRelacion.tsx';
@@ -38,7 +39,7 @@ function Borrar({ ids, etiqueta }: { ids: string[]; etiqueta: string }) {
       type="button"
       className="boton-icono boton-borrar"
       aria-label={etiqueta}
-      title={`${etiqueta} (Supr)`}
+      title={tr('{etiqueta} (Supr)', { etiqueta })}
       onClick={() => aplicar((c) => borrarNodos(c, ids))}
     >
       <Trash2 />
@@ -48,14 +49,14 @@ function Borrar({ ids, etiqueta }: { ids: string[]; etiqueta: string }) {
 
 function BarraTabla({ tabla }: { tabla: Tabla }) {
   const { motor, editar } = useEditor();
-  const { una, Una } = PALABRAS[motor];
+  const { una, Una } = palabras(motor);
   return (
     <Flotante x={tabla.x + ANCHO_TABLA / 2} y={tabla.y} className="barra" etiqueta={Una}>
       <button type="button" className="boton boton-suave" onClick={() => editar(tabla.id)}>
         <Pencil />
-        Editar
+        {tr('Editar')}
       </button>
-      <Borrar ids={[tabla.id]} etiqueta={`Borrar ${una}`} />
+      <Borrar ids={[tabla.id]} etiqueta={tr('Borrar {una}', { una })} />
     </Flotante>
   );
 }
@@ -63,9 +64,9 @@ function BarraTabla({ tabla }: { tabla: Tabla }) {
 function BarraArea({ area }: { area: Area }) {
   const { motor, nueva, crearTablaEnArea } = useEditor();
   return (
-    <Flotante x={area.x + area.ancho / 2} y={area.y} className="barra" etiqueta="Área">
+    <Flotante x={area.x + area.ancho / 2} y={area.y} className="barra" etiqueta={tr('Área')}>
       <Texto
-        etiqueta="Nombre del área"
+        etiqueta={tr('Nombre del área')}
         compacto
         valor={area.nombre}
         clave={`${area.id}:nombre`}
@@ -81,13 +82,13 @@ function BarraArea({ area }: { area: Area }) {
       <button
         type="button"
         className="boton boton-suave"
-        title="O haz doble clic dentro del área"
+        title={tr('O haz doble clic dentro del área')}
         onClick={() => crearTablaEnArea(area)}
       >
         <Table2 />
-        Agregar {PALABRAS[motor].una}
+        {tr('Agregar {una}', { una: palabras(motor).una })}
       </button>
-      <Borrar ids={[area.id]} etiqueta="Borrar área, sin lo que tiene dentro" />
+      <Borrar ids={[area.id]} etiqueta={tr('Borrar área, sin lo que tiene dentro')} />
     </Flotante>
   );
 }
@@ -95,12 +96,12 @@ function BarraArea({ area }: { area: Area }) {
 function BarraNota({ nota }: { nota: Nota }) {
   const { editar } = useEditor();
   return (
-    <Flotante x={nota.x + nota.ancho / 2} y={nota.y} className="barra" etiqueta="Nota">
+    <Flotante x={nota.x + nota.ancho / 2} y={nota.y} className="barra" etiqueta={tr('Nota')}>
       <button
         type="button"
         className="boton-icono"
-        aria-label="Escribir"
-        title="Escribir (o doble clic en la nota)"
+        aria-label={tr('Escribir')}
+        title={tr('Escribir (o doble clic en la nota)')}
         onClick={() => editar(nota.id)}
       >
         <Pencil />
@@ -110,7 +111,7 @@ function BarraNota({ nota }: { nota: Nota }) {
         valor={nota.color}
         cambio={(color) => (c) => cambiarAdorno(c, nota.id, { color })}
       />
-      <Borrar ids={[nota.id]} etiqueta="Borrar nota" />
+      <Borrar ids={[nota.id]} etiqueta={tr('Borrar nota')} />
     </Flotante>
   );
 }
@@ -119,12 +120,12 @@ function BarraVarios({ ids }: { ids: string[] }) {
   const { crearArea } = useEditor();
   return (
     <Panel position="top-center" className="flotante barra">
-      <span>{ids.length} elegidos</span>
+      <span>{tr('{n} elegidos', { n: ids.length })}</span>
       <button type="button" className="boton boton-suave" onClick={crearArea}>
         <SquareDashed />
-        Agrupar en un área
+        {tr('Agrupar en un área')}
       </button>
-      <Borrar ids={ids} etiqueta="Borrarlos" />
+      <Borrar ids={ids} etiqueta={tr('Borrarlos')} />
     </Panel>
   );
 }

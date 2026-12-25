@@ -1,4 +1,4 @@
-import { diagramaVacio, importarSql, MOTORES } from '@esquemia/nucleo';
+import { diagramaVacio, importarSql, MOTORES, tr } from '@esquemia/nucleo';
 import { FileUp, X } from 'lucide-react';
 import { type DragEvent, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
@@ -51,7 +51,10 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
     setError('');
     if (elegido.size > MAXIMO_MB * 1024 * 1024) {
       setError(
-        `Ese archivo pasa de ${MAXIMO_MB} MB. Exporta solo la estructura, sin los datos, y prueba de nuevo.`,
+        tr(
+          'Ese archivo pasa de {maximo} MB. Exporta solo la estructura, sin los datos, y prueba de nuevo.',
+          { maximo: MAXIMO_MB },
+        ),
       );
       return;
     }
@@ -59,7 +62,7 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
       setScript(await leerArchivo(elegido));
       setArchivo(elegido.name);
     } catch {
-      setError('No se pudo leer ese archivo.');
+      setError(tr('No se pudo leer ese archivo.'));
     }
   };
 
@@ -77,23 +80,26 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
   };
 
   const resumen = leido && [
-    leido.nuevas.length && contar(leido.nuevas.length, 'tabla nueva', 'tablas nuevas'),
-    leido.cambiadas && contar(leido.cambiadas, 'tabla cambiada', 'tablas cambiadas'),
-    leido.relaciones && contar(leido.relaciones, 'relación', 'relaciones'),
+    leido.nuevas.length && contar(leido.nuevas.length, tr('tabla nueva'), tr('tablas nuevas')),
+    leido.cambiadas && contar(leido.cambiadas, tr('tabla cambiada'), tr('tablas cambiadas')),
+    leido.relaciones && contar(leido.relaciones, tr('relación'), tr('relaciones')),
   ];
 
   return (
-    <Dialogo titulo="Importar un script SQL" ancho cerrar={cerrar}>
+    <Dialogo titulo={tr('Importar un script SQL')} ancho cerrar={cerrar}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: soltar un archivo es un atajo del botón. */}
       <div className="importar" onDragOver={(e) => e.preventDefault()} onDrop={soltar}>
         <div className="importar-archivo">
-          <span>{archivo || `Pega un script de ${nombreMotor}, o abre un archivo .sql`}</span>
+          <span>
+            {archivo ||
+              tr('Pega un script de {nombreMotor}, o abre un archivo .sql', { nombreMotor })}
+          </span>
           {archivo && (
             <button
               type="button"
               className="boton-icono"
-              aria-label="Quitar el archivo"
-              title="Quitar el archivo"
+              aria-label={tr('Quitar el archivo')}
+              title={tr('Quitar el archivo')}
               onClick={() => {
                 setArchivo('');
                 setScript('');
@@ -104,14 +110,14 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
           )}
           <button type="button" className="boton" onClick={() => selector.current?.click()}>
             <FileUp />
-            Abrir archivo
+            {tr('Abrir archivo')}
           </button>
           <input
             ref={selector}
             type="file"
             accept=".sql,.txt,text/plain,application/sql"
             hidden
-            aria-label="Archivo del script"
+            aria-label={tr('Archivo del script')}
             onChange={(e) => {
               abrir(e.target.files?.[0]);
               e.target.value = '';
@@ -120,8 +126,8 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
         </div>
         {!archivo && (
           <textarea
-            aria-label="Script SQL"
-            placeholder={'CREATE TABLE cliente (\n  id INTEGER PRIMARY KEY,\n  …'}
+            aria-label={tr('Script SQL')}
+            placeholder={tr('CREATE TABLE cliente (\n  id INTEGER PRIMARY KEY,\n  …')}
             spellCheck={false}
             value={script}
             onChange={(e) => setScript(e.target.value)}
@@ -131,11 +137,11 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
           <fieldset className="importar-modo">
             <label>
               <input type="radio" checked={!reemplazar} onChange={() => setReemplazar(false)} />{' '}
-              Agregar a lo que ya hay
+              {tr('Agregar a lo que ya hay')}
             </label>
             <label>
               <input type="radio" checked={reemplazar} onChange={() => setReemplazar(true)} />{' '}
-              Reemplazar todo el diagrama
+              {tr('Reemplazar todo el diagrama')}
             </label>
           </fieldset>
         )}
@@ -149,21 +155,21 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
             (hayAlgo ? (
               <strong>{resumen.filter(Boolean).join(', ')}</strong>
             ) : leido.avisos.length ? (
-              'No hay nada que dibujar.'
+              tr('No hay nada que dibujar.')
             ) : (
-              'No encontré ningún CREATE TABLE en este script.'
+              tr('No encontré ningún CREATE TABLE en este script.')
             ))}
         </p>
         {!!leido?.avisos.length && (
-          <ul className="importar-avisos" aria-label="Lo que cambia o no se importa">
+          <ul className="importar-avisos" aria-label={tr('Lo que cambia o no se importa')}>
             {leido.avisos.slice(0, MAXIMO_AVISOS).map((a) => (
               <li key={`${a.linea}:${a.mensaje}`}>
-                {a.linea && <small>Línea {a.linea}. </small>}
+                {a.linea && <small>{tr('Línea {linea}.', { linea: a.linea })} </small>}
                 {a.mensaje}
               </li>
             ))}
             {leido.avisos.length > MAXIMO_AVISOS && (
-              <li>Y {leido.avisos.length - MAXIMO_AVISOS} avisos más.</li>
+              <li>{tr('Y {resto} avisos más.', { resto: leido.avisos.length - MAXIMO_AVISOS })}</li>
             )}
           </ul>
         )}
@@ -174,10 +180,10 @@ export function DialogoImportar({ cerrar, alImportar }: Props) {
             disabled={!hayAlgo || diferido !== script}
             onClick={importar}
           >
-            Importar
+            {tr('Importar')}
           </button>
           <button type="button" className="boton" onClick={cerrar}>
-            Cancelar
+            {tr('Cancelar')}
           </button>
         </div>
       </div>

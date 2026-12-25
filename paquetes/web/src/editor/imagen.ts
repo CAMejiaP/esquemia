@@ -13,9 +13,10 @@ import {
   type Tabla,
   tablasPuente,
   tipoRelacion,
+  tr,
 } from '@esquemia/nucleo';
 import { sangria, textoTipo } from './NodoTabla.tsx';
-import { burbuja, CORTADA, DISENO, etiqueta, flecha, salida, trazo } from './trazo.ts';
+import { burbuja, CORTADA, diseno, etiqueta, flecha, salida, trazo } from './trazo.ts';
 
 /** La imagen usa siempre el tema claro: suele acabar en un documento o impresa. */
 const COLOR: Record<Color, string> = {
@@ -94,7 +95,7 @@ function dibujarTabla(t: Tabla, foraneas: Map<string, string>): string {
       x: 10,
       y: 23,
       letra: '700 13px',
-      texto: recortar(t.nombre || 'Sin nombre', ANCHO_TABLA - 20, '700 13px'),
+      texto: recortar(t.nombre || tr('Sin nombre'), ANCHO_TABLA - 20, '700 13px'),
     }),
   ];
   t.campos.forEach((c, i) => {
@@ -136,15 +137,15 @@ export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; 
     if (!origen || !destino) return [];
     const { a, b, linea, x, y } = trazo(origen, destino, r);
     const tipo = tipoRelacion(c, r, puentes);
-    const diseno = DISENO[esMongo ? 'mongodb' : 'mysql'][tipo];
-    const color = COLOR[diseno.color];
+    const { color: nombreColor, texto: textoTipo } = diseno(esMongo ? 'mongodb' : 'mysql', tipo);
+    const color = COLOR[nombreColor];
     const obligatoria = esObligatoria(c, r);
     const marca = (p: typeof a, texto: string) => {
       const m = burbuja(p.x, p.y, p.lado, texto);
       const muchos = texto === 'N';
       return `<rect x="${m.x - m.ancho / 2}" y="${m.y - m.alto / 2}" width="${m.ancho}" height="${m.alto}" rx="${m.alto / 2}" fill="${muchos ? color : '#fff'}" stroke="${color}" stroke-width="1.5"/>${escribir({ x: m.x, y: m.y + 4, texto, letra: '600 11px', color: muchos ? '#fff' : color, ancla: 'middle' })}`;
     };
-    const { ancho, alto } = etiqueta(diseno.texto);
+    const { ancho, alto } = etiqueta(textoTipo);
     const punto = salida(a);
     const doble = tipo === 'muchos-muchos';
     return [
@@ -154,7 +155,7 @@ export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; 
       escribir({
         x,
         y: y + 4,
-        texto: diseno.texto,
+        texto: textoTipo,
         letra: '600 11px',
         color: '#fff',
         ancla: 'middle',

@@ -1,4 +1,4 @@
-import { correo as esquemaCorreo } from '@esquemia/nucleo';
+import { correo as esquemaCorreo, tr } from '@esquemia/nucleo';
 import {
   AndFilter,
   Client,
@@ -169,7 +169,7 @@ export function crearDirectorio(config: ConfigLdap): Directorio {
 
       const crudo = entrada[tipo.id];
       const id = Buffer.isBuffer(crudo) ? crudo.toString('hex') : texto(entrada, tipo.id);
-      if (!id) throw new Error(`El directorio no devolvió ${tipo.id}.`);
+      if (!id) throw new Error(tr('El directorio no devolvió {id}.', { id: tipo.id }));
       const correos = tipo.correos.map((a) => esquemaCorreo.safeParse(texto(entrada, a)));
       return {
         id,

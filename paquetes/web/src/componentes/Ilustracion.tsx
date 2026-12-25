@@ -1,4 +1,5 @@
 import type { Color } from '@esquemia/nucleo';
+import { trNombre } from '@esquemia/nucleo';
 
 interface Muestra {
   x: number;
@@ -66,14 +67,14 @@ export const Ilustracion = () => (
           d={`M0 32V8a8 8 0 0 1 8-8h${ANCHO - 16}a8 8 0 0 1 8 8v24z`}
         />
         <text x={12} y={21} className="ilustracion-titulo">
-          {t.nombre}
+          {trNombre(t.nombre)}
         </text>
         {t.campos.map(([clave, nombre, tipo], i) => (
           <g key={nombre} transform={`translate(0 ${32 + i * FILA + 16})`}>
             <text x={12} className="ilustracion-clave">
               {clave}
             </text>
-            <text x={34}>{nombre}</text>
+            <text x={34}>{trNombre(nombre)}</text>
             <text x={ANCHO - 12} textAnchor="end" className="ilustracion-tipo">
               {tipo}
             </text>

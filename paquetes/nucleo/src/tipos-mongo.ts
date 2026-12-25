@@ -1,9 +1,10 @@
 import type { Campo, CampoMongo } from './diagrama.ts';
+import type { Frase } from './idioma.ts';
 
 export interface TipoMongo {
   /** El nombre que usa MongoDB en `bsonType`. `mixed` es propio: no limita el tipo. */
   nombre: string;
-  descripcion: string;
+  descripcion: Frase;
   numero?: boolean;
 }
 

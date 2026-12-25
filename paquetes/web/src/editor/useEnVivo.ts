@@ -1,6 +1,6 @@
 import type { Diagrama, MensajeEnVivo, PuestaAlDia } from '@esquemia/nucleo';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ErrorPeticion, pedir } from '../api.ts';
+import { EN_DEMO, ErrorPeticion, pedir } from '../api.ts';
 import { Documento } from './documento.ts';
 import { Gente } from './gente.ts';
 
@@ -130,6 +130,11 @@ export function useEnVivo(diagrama: Diagrama, opciones: Opciones) {
   }, [doc, guardar]);
 
   useEffect(() => {
+    if (EN_DEMO) {
+      // Aquí nadie más edita, pero el diagrama puede estar abierto en otra pestaña.
+      window.addEventListener('focus', ponerseAlDia);
+      return () => window.removeEventListener('focus', ponerseAlDia);
+    }
     let socket: WebSocket;
     let espera: ReturnType<typeof setTimeout>;
     let intentos = 0;

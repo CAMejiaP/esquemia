@@ -8,6 +8,7 @@ import {
   opcionesBase,
   type Tabla,
 } from '../diagrama.ts';
+import { type Frase, tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import {
   crearId,
@@ -109,7 +110,7 @@ const MAXIMO = {
   restricciones: 100,
 };
 
-const RUTINAS: Record<string, [string, string]> = {
+const RUTINAS: Record<string, [Frase, Frase]> = {
   VIEW: ['vista', 'vistas'],
   TRIGGER: ['disparador', 'disparadores'],
   PROCEDURE: ['procedimiento', 'procedimientos'],
@@ -180,7 +181,13 @@ class Importador implements Mesa {
       hacer();
     } catch (e) {
       if (!(e instanceof ErrorLectura)) throw e;
-      this.avisar(`${e.message}${donde && ` en ${donde}`}. Esa parte no se importa.`, e.posicion);
+      this.avisar(
+        tr('{mensaje}{resto}. Esa parte no se importa.', {
+          mensaje: e.message,
+          resto: donde && tr(' en {donde}', { donde }),
+        }),
+        e.posicion,
+      );
     }
   }
 
@@ -235,7 +242,7 @@ class Importador implements Mesa {
       l.tomar('IF', 'NOT', 'EXISTS');
       const nombre = l.nombreTabla();
       this.omitidas.add(this.clave(nombre));
-      this.avisar(`${nombre} es una tabla temporal, y no se importa.`, l.posicion);
+      this.avisar(tr('{nombre} es una tabla temporal, y no se importa.', { nombre }), l.posicion);
       return;
     }
     l.una('ONLINE', 'OFFLINE');
@@ -245,7 +252,7 @@ class Importador implements Mesa {
       l.tomar('IF', 'NOT', 'EXISTS');
       const nombre = l.palabra() === 'ON' ? '' : l.nombre();
       if (l.tomar('USING')) l.avanzar();
-      if (!l.tomar('ON')) throw new ErrorLectura('Falta la tabla del índice', l.posicion);
+      if (!l.tomar('ON')) throw new ErrorLectura(tr('Falta la tabla del índice'), l.posicion);
       l.tomar('ONLY');
       const t = this.tabla(l);
       if (t) this.indice(l, t, nombre, especial);
@@ -282,15 +289,18 @@ class Importador implements Mesa {
       if (!repetida) this.omitidas.add(this.clave(nombre));
       this.avisar(
         repetida
-          ? `${nombre} aparece más de una vez en el script. Queda la primera.`
-          : `${nombre} ya está en el diagrama, y no se cambia.`,
+          ? tr('{nombre} aparece más de una vez en el script. Queda la primera.', { nombre })
+          : tr('{nombre} ya está en el diagrama, y no se cambia.', { nombre }),
         posicion,
       );
       return;
     }
     const cuerpo = l.esSigno('(') ? l.grupo() : null;
     if (!cuerpo || cuerpo.una('LIKE', 'SELECT')) {
-      this.avisar(`${nombre} copia a otra tabla o consulta, y no se importa.`, posicion);
+      this.avisar(
+        tr('{nombre} copia a otra tabla o consulta, y no se importa.', { nombre }),
+        posicion,
+      );
       return;
     }
     const t: Tabla = {
@@ -355,11 +365,15 @@ class Importador implements Mesa {
     let intercalacion = '';
     while (!l.fin) {
       if (l.tomar('PARTITION')) {
-        if (t) this.agrupar('sus particiones no se importan', t);
+        if (t) this.agrupar(tr('sus particiones no se importan'), t);
         break;
       }
       if (l.tomar('INHERITS')) {
-        if (t) this.agrupar(`no se importa lo que hereda de ${l.grupo().expresion()}`, t);
+        if (t)
+          this.agrupar(
+            tr('no se importa lo que hereda de {valor}', { valor: l.grupo().expresion() }),
+            t,
+          );
         continue;
       }
       const opcion = l.tomar('CHARACTER', 'SET')
@@ -375,7 +389,7 @@ class Importador implements Mesa {
       if (opcion === 'CHARSET') juego = valor;
       if (opcion === 'COLLATE') intercalacion = valor;
       if (opcion === 'ENGINE' && t && !/^innodb$/i.test(valor)) {
-        this.agrupar(`${valor} pasa a InnoDB`, t);
+        this.agrupar(tr('{valor} pasa a InnoDB', { valor }), t);
       }
     }
     const usada = intercalacion || (/^utf8mb4$/i.test(juego) ? '' : juego);
@@ -395,7 +409,7 @@ class Importador implements Mesa {
     const nombre = l.nombreTabla();
     if (this.omitidas.has(this.clave(nombre))) return undefined;
     const t = this.tablas.get(this.clave(nombre));
-    if (!t) this.avisar(`El script cambia ${nombre}, pero no la crea.`, posicion);
+    if (!t) this.avisar(tr('El script cambia {nombre}, pero no la crea.', { nombre }), posicion);
     return t;
   }
 
@@ -434,7 +448,7 @@ class Importador implements Mesa {
       l.tomar('COLUMN');
       l.tomar('IF', 'EXISTS');
       const viejo = this.buscarCampo(t, cambia ? l.nombre() : (l.ver()?.valor ?? ''));
-      if (!viejo) throw new ErrorLectura('Se cambia un campo que no existe', posicion);
+      if (!viejo) throw new ErrorLectura(tr('Se cambia un campo que no existe'), posicion);
       this.agregarCampo(l, t, viejo);
     } else if (l.tomar('DROP')) this.quitar(l, t);
     else if (l.tomar('ALTER')) {
@@ -572,7 +586,7 @@ class Importador implements Mesa {
       } else if (l.tomar('GENERATED', 'ALWAYS', 'AS') || l.tomar('AS')) {
         l.grupo();
         l.una('STORED', 'VIRTUAL', 'PERSISTENT');
-        avisar('es un campo calculado, y queda como uno normal');
+        avisar(tr('es un campo calculado, y queda como uno normal'));
       } else if (l.tomar('FIRST')) this.mover(t, actual, 0);
       else if (l.tomar('AFTER')) {
         const anterior = this.buscarCampo(t, l.nombre());
@@ -581,7 +595,7 @@ class Importador implements Mesa {
           this.mover(t, actual, t.campos.indexOf(anterior) + 1);
         }
       } else {
-        avisar(`no se importa «${l.avanzar().valor}», que Esquemia no conoce`);
+        avisar(tr('no se importa «{valor}», que Esquemia no conoce', { valor: l.avanzar().valor }));
         if (l.esSigno('(')) l.grupo();
       }
     }
@@ -608,7 +622,7 @@ class Importador implements Mesa {
       for (const c of t.campos) c.pk = campos.includes(c.id);
       const enOrden = t.campos.filter((c) => c.pk).map((c) => c.id);
       if (enOrden.join() !== campos.join()) {
-        this.agrupar('la clave primaria queda en el orden de los campos', t);
+        this.agrupar(tr('la clave primaria queda en el orden de los campos'), t);
       }
     } else if (l.tomar('FOREIGN', 'KEY')) {
       l.tomar('IF', 'NOT', 'EXISTS');
@@ -622,9 +636,9 @@ class Importador implements Mesa {
     else if (l.tomar('NOT', 'NULL')) {
       const id = this.exigirCampo(l, t);
       for (const c of t.campos) if (c.id === id) c.nulo = false;
-    } else if (l.tomar('EXCLUDE')) this.agrupar('sus restricciones EXCLUDE no se importan', t);
+    } else if (l.tomar('EXCLUDE')) this.agrupar(tr('sus restricciones EXCLUDE no se importan'), t);
     else if (l.tomar('LIKE')) {
-      this.agrupar(`no se importa lo que copia de ${l.nombreTabla()} con LIKE`, t);
+      this.agrupar(tr('no se importa lo que copia de {l} con LIKE', { l: l.nombreTabla() }), t);
     } else {
       const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL');
       l.una('INDEX', 'KEY');
@@ -639,7 +653,7 @@ class Importador implements Mesa {
     const { posicion } = l;
     const nombre = l.nombre();
     const campo = this.buscarCampo(t, nombre);
-    if (!campo) throw new ErrorLectura(`Falta el campo ${nombre}`, posicion);
+    if (!campo) throw new ErrorLectura(tr('Falta el campo {nombre}', { nombre }), posicion);
     return campo.id;
   }
 
@@ -659,20 +673,23 @@ class Importador implements Mesa {
       while (!p.fin) if (p.avanzar().valor.toUpperCase() === 'DESC') return true;
       return false;
     });
-    if (alReves) this.agrupar('sus índices con DESC quedan en el orden normal', t);
+    if (alReves) this.agrupar(tr('sus índices con DESC quedan en el orden normal'), t);
     return { campos, recortados, metodo };
   }
 
   private indice(l: Lector, t: Tabla, nombre: string, especial: string) {
     const { posicion } = l;
-    const lugar = `${t.nombre}: el índice ${nombre}`.trimEnd();
+    const lugar = tr('{nombre}: el índice {nombre2}', {
+      nombre: t.nombre,
+      nombre2: nombre,
+    }).trimEnd();
     if (especial === 'FULLTEXT' || especial === 'SPATIAL') {
-      this.avisar(`${lugar} es ${especial}, y no se importa.`, posicion);
+      this.avisar(tr('{lugar} es {especial}, y no se importa.', { lugar, especial }), posicion);
       return;
     }
     const leido = this.camposIndice(l, t);
     if (!leido) {
-      this.avisar(`${lugar} usa una expresión, y no se importa.`, posicion);
+      this.avisar(tr('{lugar} usa una expresión, y no se importa.', { lugar }), posicion);
       return;
     }
     if (leido.recortados.length) {
@@ -681,15 +698,15 @@ class Importador implements Mesa {
       );
       this.avisar(
         largo
-          ? `${lugar} cubre solo el principio de un texto largo, y no se importa.`
-          : `${lugar} cubre solo el principio de un campo, y pasa a cubrirlo entero.`,
+          ? tr('{lugar} cubre solo el principio de un texto largo, y no se importa.', { lugar })
+          : tr('{lugar} cubre solo el principio de un campo, y pasa a cubrirlo entero.', { lugar }),
         posicion,
       );
       if (largo) return;
     }
     let donde = '';
     while (!l.fin) {
-      if (l.tomar('INCLUDE')) this.agrupar('sus índices no llevan los campos de INCLUDE', t);
+      if (l.tomar('INCLUDE')) this.agrupar(tr('sus índices no llevan los campos de INCLUDE'), t);
       else if (l.tomar('WHERE')) {
         donde = this.expresion(l.expresion());
         break;
@@ -702,7 +719,10 @@ class Importador implements Mesa {
     }
     const campos = t.campos.filter((c) => leido.campos.includes(c.id));
     if (!metodo || !campos.every((c) => admiteIndice(c, metodo))) {
-      this.avisar(`${lugar} es de una clase que Esquemia no tiene, y no se importa.`, posicion);
+      this.avisar(
+        tr('{lugar} es de una clase que Esquemia no tiene, y no se importa.', { lugar }),
+        posicion,
+      );
       return;
     }
     const propio = metodo === 'btree' && !donde ? undefined : { metodo, donde };
@@ -736,7 +756,10 @@ class Importador implements Mesa {
     const expresion = this.expresion(l.grupo().expresion());
     if (l.tomar('NOT', 'ENFORCED')) {
       this.avisar(
-        `${t.nombre}: la condición ${expresion} está desactivada, y no se importa.`,
+        tr('{nombre}: la condición {expresion} está desactivada, y no se importa.', {
+          nombre: t.nombre,
+          expresion,
+        }),
         posicion,
       );
       return;
@@ -750,7 +773,7 @@ class Importador implements Mesa {
 
   private foranea(l: Lector, t: Tabla, campos: string[], nombre: string) {
     const { posicion } = l;
-    if (!l.tomar('REFERENCES')) throw new ErrorLectura('Falta REFERENCES', posicion);
+    if (!l.tomar('REFERENCES')) throw new ErrorLectura(tr('Falta REFERENCES'), posicion);
     const destino = l.nombreTabla();
     const camposDestino = l.esSigno('(')
       ? l
@@ -777,7 +800,7 @@ class Importador implements Mesa {
       } else break;
     }
     if (l.palabra() === 'DEFERRABLE') {
-      this.agrupar('sus claves foráneas dejan de ser DEFERRABLE', t);
+      this.agrupar(tr('sus claves foráneas dejan de ser DEFERRABLE'), t);
     }
     this.foraneas.push(f);
   }
@@ -790,7 +813,7 @@ class Importador implements Mesa {
     if (l.tomar('NO', 'ACTION')) return 'NO ACTION';
     if (l.tomar('SET', 'DEFAULT')) {
       if (l.esSigno('(')) l.grupo();
-      this.avisar('SET DEFAULT queda como RESTRICT, porque Esquemia no lo tiene.', l.posicion);
+      this.avisar(tr('SET DEFAULT queda como RESTRICT, porque Esquemia no lo tiene.'), l.posicion);
       return 'RESTRICT';
     }
     return l.una('CASCADE', 'RESTRICT') === 'CASCADE' ? 'CASCADE' : 'RESTRICT';
@@ -801,9 +824,15 @@ class Importador implements Mesa {
   private relacionar() {
     for (const f of this.foraneas) {
       const destino = this.tablas.get(this.clave(f.destino));
-      const lugar = `${f.tabla.nombre} apunta a ${f.destino}`;
+      const lugar = tr('{nombre} apunta a {destino}', {
+        nombre: f.tabla.nombre,
+        destino: f.destino,
+      });
       if (!destino) {
-        this.avisar(`${lugar}, que no está en el script. Esa relación no se importa.`, f.posicion);
+        this.avisar(
+          tr('{lugar}, que no está en el script. Esa relación no se importa.', { lugar }),
+          f.posicion,
+        );
         continue;
       }
       const claves = f.camposDestino.length
@@ -815,7 +844,7 @@ class Importador implements Mesa {
       });
       if (!pares.length || pares.length !== claves.length || pares.length !== f.campos.length) {
         this.avisar(
-          `${lugar}, pero no encontré sus campos. Esa relación no se importa.`,
+          tr('{lugar}, pero no encontré sus campos. Esa relación no se importa.', { lugar }),
           f.posicion,
         );
         continue;
@@ -855,39 +884,58 @@ class Importador implements Mesa {
   private ajustar() {
     const recortar = <T extends { nombre: string }>(x: T, de: string) => {
       if (x.nombre.length <= MAXIMO.nombre) return;
-      this.avisar(`Un nombre muy largo se recorta en ${de}.`);
+      this.avisar(tr('Un nombre muy largo se recorta en {de}.', { de }));
       x.nombre = x.nombre.slice(0, MAXIMO.nombre);
     };
     for (const t of this.c.tablas) {
-      recortar(t, 'una tabla');
+      recortar(t, tr('una tabla'));
       for (const c of t.campos) {
         recortar(c, t.nombre);
         const lugar = `${t.nombre}.${c.nombre}`;
         if ((c.porDefecto?.length ?? 0) > MAXIMO.expresion) {
-          this.avisar(`${lugar}: su valor por defecto es muy largo, y no se importa.`);
+          this.avisar(
+            tr('{lugar}: su valor por defecto es muy largo, y no se importa.', { lugar }),
+          );
           c.porDefecto = null;
         }
         if (c.parametros.length > MAXIMO.parametros) {
-          this.avisar(`${lugar}: no se importa (${c.parametros.slice(0, 20)}…).`);
+          this.avisar(
+            tr('{lugar}: no se importa ({parametros}…).', {
+              lugar,
+              parametros: c.parametros.slice(0, 20),
+            }),
+          );
           c.parametros = '';
         }
         const caben = c.valores.filter((v) => v.length <= MAXIMO.valor).slice(0, MAXIMO.valores);
         if (caben.length < c.valores.length) {
-          this.avisar(`${lugar}: algunos de sus valores no caben, y no se importan.`);
+          this.avisar(tr('{lugar}: algunos de sus valores no caben, y no se importan.', { lugar }));
           c.valores = caben;
         }
       }
       for (const x of [...t.indices, ...t.restricciones]) recortar(x, t.nombre);
       const cortas = t.restricciones.filter((x) => x.expresion.length <= MAXIMO.expresion);
       if (cortas.length < t.restricciones.length) {
-        this.avisar(`${t.nombre}: una condición es muy larga, y no se importa.`);
+        this.avisar(
+          tr('{nombre}: una condición es muy larga, y no se importa.', { nombre: t.nombre }),
+        );
       }
       if (cortas.length > MAXIMO.restricciones) {
-        this.avisar(`${t.nombre}: solo se importan ${MAXIMO.restricciones} condiciones.`);
+        this.avisar(
+          tr('{nombre}: solo se importan {restricciones} condiciones.', {
+            nombre: t.nombre,
+            restricciones: MAXIMO.restricciones,
+          }),
+        );
       }
       t.restricciones = cortas.slice(0, MAXIMO.restricciones);
       if (t.indices.length > MAXIMO.indices) {
-        this.avisar(`${t.nombre}: solo se importan ${MAXIMO.indices} índices.`);
+        this.avisar(
+          tr('{nombre}: solo se importan {indices} índices.', {
+            nombre: t.nombre,
+            indices: MAXIMO.indices,
+          }),
+        );
         t.indices = t.indices.slice(0, MAXIMO.indices);
       }
     }
@@ -903,7 +951,10 @@ class Importador implements Mesa {
     const otras = [...this.intercalaciones].filter((x) => x !== intercalacion);
     if (otras.length) {
       this.avisar(
-        `El script usa ${otras.join(', ')}. En el diagrama todo queda con ${intercalacion}, que puedes cambiar en Script, Opciones de la base.`,
+        tr(
+          'El script usa {otras}. En el diagrama todo queda con {intercalacion}, que puedes cambiar en Script, Opciones de la base.',
+          { otras: otras.join(', '), intercalacion },
+        ),
       );
     }
   }
@@ -917,22 +968,28 @@ class Importador implements Mesa {
     for (const [mensaje, tablas] of this.grupos) {
       const nombres = tablas.slice(0, 3).map((t) => t.nombre);
       const mas = tablas.length - nombres.length;
-      this.avisar(`${nombres.join(', ')}${mas ? ` y ${mas} más` : ''}: ${mensaje}.`);
+      this.avisar(`${nombres.join(', ')}${mas ? tr(' y {mas} más', { mas }) : ''}: ${mensaje}.`);
     }
     const [esquema, ...mas] = this.esquemas;
     if (esquema && !mas.length && this.vacio) {
       this.c.base = { ...opcionesBase(this.c), crear: true, nombre: esquema };
     } else if (mas.length) {
       this.avisar(
-        `Las tablas de todos los esquemas quedan juntas: ${[...this.esquemas].join(', ')}.`,
+        tr('Las tablas de todos los esquemas quedan juntas: {valor}.', {
+          valor: [...this.esquemas].join(', '),
+        }),
       );
     }
     if (this.rutinas.size) {
       const cuantas = [...this.rutinas].map(([tipo, nombres]) => {
-        const [una, varias] = RUTINAS[tipo] as [string, string];
-        return `${nombres.size} ${nombres.size === 1 ? una : varias}`;
+        const [una, varias] = RUTINAS[tipo] as [Frase, Frase];
+        return `${nombres.size} ${tr(nombres.size === 1 ? una : varias)}`;
       });
-      this.avisar(`El diagrama solo guarda tablas. No se importa: ${cuantas.join(', ')}.`);
+      this.avisar(
+        tr('El diagrama solo guarda tablas. No se importa: {cuantas}.', {
+          cuantas: cuantas.join(', '),
+        }),
+      );
     }
 
     const contenido = normalizar(this.c);
@@ -943,7 +1000,12 @@ class Importador implements Mesa {
         const leido = this.c.tablas[i]?.campos[j];
         if (!leido || mismoTipo(leido, c)) return;
         this.avisar(
-          `${t.nombre}.${c.nombre} pasa de ${tipoSql(leido)} a ${tipoSql(c)}, como el campo al que apunta.`,
+          tr('{nombre}.{cNombre} pasa de {tipoSql} a {tipoSql2}, como el campo al que apunta.', {
+            nombre: t.nombre,
+            cNombre: c.nombre,
+            tipoSql: tipoSql(leido),
+            tipoSql2: tipoSql(c),
+          }),
         );
       });
     });
@@ -955,8 +1017,9 @@ class Importador implements Mesa {
       ),
     };
     if (!contenidoDiagrama.safeParse(final).success) {
-      const mensaje =
-        'El script pasa de lo que admite un diagrama: 1000 tablas, 1000 campos por tabla y 5000 relaciones.';
+      const mensaje = tr(
+        'El script pasa de lo que admite un diagrama: 1000 tablas, 1000 campos por tabla y 5000 relaciones.',
+      );
       return {
         contenido: this.base,
         nuevas: [],
@@ -1001,6 +1064,6 @@ class Importador implements Mesa {
 /** Agrega a un diagrama las tablas de un script. Las que ya estaban se quedan como están. */
 export function importarSql(motor: Motor, script: string, base: ContenidoDiagrama): Importacion {
   const dialecto = DIALECTOS[motor];
-  if (!dialecto) throw new Error(`No se puede importar un script de ${motor}`);
+  if (!dialecto) throw new Error(tr('No se puede importar un script de {motor}', { motor }));
   return new Importador(script, dialecto(), base).importar();
 }

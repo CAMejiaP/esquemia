@@ -1,3 +1,4 @@
+import { tr } from '../idioma.ts';
 import { ErrorLectura, type Pieza } from './lexico.ts';
 
 /** Avanza por las piezas de una sentencia, o de una parte de ella. */
@@ -31,7 +32,7 @@ export class Lector {
 
   avanzar(): Pieza {
     const pieza = this.piezas[this.i++];
-    if (!pieza) throw new ErrorLectura('Falta algo al final', this.posicion);
+    if (!pieza) throw new ErrorLectura(tr('Falta algo al final'), this.posicion);
     return pieza;
   }
 
@@ -71,7 +72,7 @@ export class Lector {
     const pieza = this.ver();
     const comillas = pieza?.clase === 'texto' && this.script[pieza.desde] === '"';
     if (pieza?.clase !== 'nombre' && pieza?.clase !== 'palabra' && !comillas) {
-      throw new ErrorLectura('Falta un nombre', this.posicion);
+      throw new ErrorLectura(tr('Falta un nombre'), this.posicion);
     }
     this.i++;
     return pieza.valor;
@@ -87,11 +88,11 @@ export class Lector {
   /** Lo que hay entre los paréntesis que siguen. */
   grupo(): Lector {
     const inicio = this.posicion;
-    if (!this.signo('(')) throw new ErrorLectura('Falta un paréntesis', inicio);
+    if (!this.signo('(')) throw new ErrorLectura(tr('Falta un paréntesis'), inicio);
     const desde = this.i;
     let nivel = 1;
     while (nivel) {
-      if (this.fin) throw new ErrorLectura('Hay un paréntesis sin cerrar', inicio);
+      if (this.fin) throw new ErrorLectura(tr('Hay un paréntesis sin cerrar'), inicio);
       if (this.esSigno('(')) nivel++;
       if (this.esSigno(')')) nivel--;
       this.i++;

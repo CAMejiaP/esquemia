@@ -1,5 +1,7 @@
 # Guía de instalación
 
+**Español** · [English](installation.md)
+
 Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usuario no puede usar Docker directamente, antepón `sudo` a cada `docker`.
 
 - [Instalar](#instalar)
@@ -45,6 +47,7 @@ docker compose up -d
 | `CONFIAR_PROXY`    | `si` cuando hay un proxy inverso que envía `X-Forwarded-For`. Sin proxy, déjalo vacío                                     |
 | `SMTP_URL`         | Servidor de correo, por ejemplo `smtps://usuario:clave@smtp.ejemplo.com`. También pide `URL_PUBLICA` y `CORREO_REMITENTE` |
 | `CORREO_REMITENTE` | Dirección desde la que salen los correos                                                                                  |
+| `IDIOMA`           | `en` para que los comandos y el registro del servidor salgan en inglés. En pantalla, cada quien ve el de su navegador     |
 
 Con `SMTP_URL`, Esquemia confirma los correos y envía los enlaces para recuperar contraseñas. Sin él, la persona administradora crea esos enlaces desde **Administración**, y al registrarse se puede saber si un correo ya tiene cuenta.
 

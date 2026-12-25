@@ -5,6 +5,7 @@ import {
   diagramaVacio,
   type Indice,
 } from './diagrama.ts';
+import { type Frase, tr, trNombre } from './idioma.ts';
 import type { Motor } from './motor.ts';
 import {
   agregarCampo,
@@ -27,8 +28,8 @@ import { PLANTILLAS_MONGO } from './plantillas-mongo.ts';
 export interface Plantilla {
   id: string;
   motor: Motor;
-  nombre: string;
-  descripcion: string;
+  nombre: Frase;
+  descripcion: Frase;
   crear: () => ContenidoDiagrama;
 }
 
@@ -49,7 +50,7 @@ interface Boceto {
   }[];
   restricciones?: Record<string, string>;
   areas: {
-    nombre: string;
+    nombre: Frase;
     color: Color;
     caja: [number, number, number, number];
     tablas: string[];
@@ -99,14 +100,25 @@ const enPostgres = (datos: DatosCampo): DatosCampo => ({
   ...(datos.porDefecto === 'CURRENT_TIMESTAMP' && { porDefecto: 'now()' }),
 });
 
+/** Los bocetos están en español: los nombres y valores pasan al idioma de quien los usa. */
+const enIdioma = (datos: DatosCampo): DatosCampo => ({
+  ...datos,
+  nombre: trNombre(datos.nombre),
+  ...(datos.valores && { valores: datos.valores.map(trNombre) }),
+  ...(datos.porDefecto && { porDefecto: trNombre(datos.porDefecto) }),
+});
+
+const trExpresion = (expresion: string) => expresion.replace(/[\p{L}_]+/gu, trNombre);
+
 function dibujar(boceto: Boceto, motor: 'mysql' | 'postgresql' = 'mysql'): ContenidoDiagrama {
-  const adaptar = motor === 'postgresql' ? enPostgres : (datos: DatosCampo) => datos;
+  const adaptar = (datos: DatosCampo) =>
+    enIdioma(motor === 'postgresql' ? enPostgres(datos) : datos);
   let c = diagramaVacio(motor);
   const ids: Record<string, string> = {};
   for (const [nombre, { en }] of Object.entries(boceto.tablas)) {
     const id = crearId();
     ids[nombre] = id;
-    c = cambiarTabla(crearTabla(c, ...en, id), id, { nombre });
+    c = cambiarTabla(crearTabla(c, ...en, id), id, { nombre: trNombre(nombre) });
   }
   const idDe = (nombre: string) => ids[nombre] ?? '';
 
@@ -117,11 +129,12 @@ function dibujar(boceto: Boceto, motor: 'mysql' | 'postgresql' = 'mysql'): Conte
       const { nombre, en, campos = [] } = r.intermedia;
       const id = c.tablas.at(-1)?.id ?? '';
       ids[nombre] = id;
-      c = cambiarTabla(c, id, { nombre, x: en[0], y: en[1] });
+      c = cambiarTabla(c, id, { nombre: trNombre(nombre), x: en[0], y: en[1] });
       for (const datos of campos) c = agregarCampo(c, id, adaptar(datos));
     } else if (relacion) {
       const [par] = relacion.pares;
-      if (r.campo && par) c = cambiarCampo(c, relacion.origen, par.origen, { nombre: r.campo });
+      if (r.campo && par)
+        c = cambiarCampo(c, relacion.origen, par.origen, { nombre: trNombre(r.campo) });
       if (r.opcional) {
         c = marcarObligatoria(c, relacion.id, false);
         c = cambiarAcciones(c, relacion.id, { alBorrar: 'SET NULL' });
@@ -135,7 +148,7 @@ function dibujar(boceto: Boceto, motor: 'mysql' | 'postgresql' = 'mysql'): Conte
   }
   for (const [nombre, expresion] of Object.entries(boceto.restricciones ?? {})) {
     c = cambiarTabla(c, idDe(nombre), {
-      restricciones: [{ id: crearId(), nombre: '', expresion }],
+      restricciones: [{ id: crearId(), nombre: '', expresion: trExpresion(expresion) }],
     });
   }
   for (const { nombre, color, caja, tablas } of boceto.areas) {
@@ -143,7 +156,9 @@ function dibujar(boceto: Boceto, motor: 'mysql' | 'postgresql' = 'mysql'): Conte
     c = crearArea(c, { x, y, ancho, alto });
     c = {
       ...c,
-      areas: c.areas?.map((a, i, { length }) => (i === length - 1 ? { ...a, nombre, color } : a)),
+      areas: c.areas?.map((a, i, { length }) =>
+        i === length - 1 ? { ...a, nombre: tr(nombre), color } : a,
+      ),
     };
     for (const t of tablas) c = cambiarTabla(c, idDe(t), { color });
   }
@@ -421,7 +436,7 @@ function tiendaPostgres(): ContenidoDiagrama {
     },
     'postgresql',
   );
-  const idDe = (nombre: string) => c.tablas.find((t) => t.nombre === nombre)?.id ?? '';
+  const idDe = (nombre: string) => c.tablas.find((t) => t.nombre === trNombre(nombre))?.id ?? '';
   const indexar = (
     tabla: string,
     nombre: string,
@@ -432,20 +447,20 @@ function tiendaPostgres(): ContenidoDiagrama {
     c = agregarIndice(c, id);
     const t = buscarTabla(c, id);
     c = cambiarIndice(c, id, t?.indices.at(-1)?.id ?? '', {
-      nombre,
-      campos: t?.campos.filter((x) => x.nombre === campo).map((x) => x.id) ?? [],
+      nombre: trNombre(nombre),
+      campos: t?.campos.filter((x) => x.nombre === trNombre(campo)).map((x) => x.id) ?? [],
       postgres,
     });
   };
   c = agregarCampo(c, idDe('producto'), {
-    nombre: 'etiquetas',
+    nombre: trNombre('etiquetas'),
     tipo: 'text',
     nulo: false,
     porDefecto: '{}',
     postgres: { lista: true, actualizar: false },
   });
   c = agregarCampo(c, idDe('producto'), {
-    nombre: 'atributos',
+    nombre: trNombre('atributos'),
     tipo: 'jsonb',
     nulo: false,
     porDefecto: '{}',
@@ -454,7 +469,7 @@ function tiendaPostgres(): ContenidoDiagrama {
   indexar('producto', 'ix_producto_atributos', 'atributos', { metodo: 'gin', donde: '' });
   indexar('pedido', 'ix_pedido_pendiente', 'fecha_creacion', {
     metodo: 'btree',
-    donde: "estado = 'pendiente'",
+    donde: trExpresion("estado = 'pendiente'"),
   });
   return c;
 }

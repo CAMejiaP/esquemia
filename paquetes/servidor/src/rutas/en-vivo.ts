@@ -1,14 +1,12 @@
 import {
-  aplicarParche,
+  aplicarCambio,
   type ContenidoDiagrama,
-  contenidoDiagrama,
   diferencia,
   envioCambio,
   estaVacio,
-  formaDiagrama,
-  normalizar,
   type PuestaAlDia,
   presencia,
+  tr,
   type Usuario,
   VERSION_FORMATO,
 } from '@esquemia/nucleo';
@@ -64,21 +62,9 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
         const { revision, contenido: actual } = await leerGuardado(id);
         const alDia = () => salas.faltan(id, desde, revision) ?? { revision, contenido: actual };
         if (salas.yaLlego(id, envio)) return alDia();
-        // La forma se comprueba antes de reparar nada: el cambio puede traer cualquier cosa.
-        const forma = formaDiagrama.safeParse(aplicarParche(actual, parche));
-        const mezclado = forma.success
-          ? contenidoDiagrama.safeParse(normalizar(forma.data))
-          : forma;
-        if (!mezclado.success) {
-          throw new ErrorApi(
-            422,
-            mezclado.error.issues[0]?.message ?? 'Ese cambio no se puede aplicar.',
-          );
-        }
-        const contenido = mezclado.data;
-        if (contenido.motor !== actual.motor) {
-          throw new ErrorApi(422, 'El motor de un diagrama no se puede cambiar.');
-        }
+        const aplicado = aplicarCambio(actual, parche);
+        if ('motivo' in aplicado) throw new ErrorApi(422, aplicado.motivo);
+        const { contenido } = aplicado;
         const cambio = {
           revision: revision + 1,
           envio,
@@ -130,7 +116,7 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
         const entrando = salas.enTurno(idDe(peticion), async () => {
           const d = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
           if (salas.abiertas(usuario.id) >= MAXIMO_CONEXIONES) {
-            throw new ErrorApi(429, 'Tienes demasiados diagramas abiertos.');
+            throw new ErrorApi(429, tr('Tienes demasiados diagramas abiertos.'));
           }
           return socket.readyState === socket.OPEN
             ? salas.entrar(d.id, d.revision, {
@@ -186,7 +172,9 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
   });
   const latido = setInterval(() => {
     salas.latir();
-    salas.revisar().catch((error) => app.log.error(error, 'No se pudo revisar quién está dentro'));
+    salas
+      .revisar()
+      .catch((error) => app.log.error(error, tr('No se pudo revisar quién está dentro')));
   }, MINUTO / 2);
   app.addHook('onClose', async () => clearInterval(latido));
 }

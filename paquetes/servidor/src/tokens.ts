@@ -1,3 +1,4 @@
+import { tr } from '@esquemia/nucleo';
 import type { Base, UsoToken } from './base.ts';
 import { ErrorApi } from './errores.ts';
 import { crearToken, dentroDe, hashToken } from './seguridad.ts';
@@ -40,7 +41,7 @@ export async function consumirToken(base: Base, token: string, usos: UsoToken[])
     .returning(['usuario_id', 'uso', 'correo_nuevo', 'fecha_expiracion'])
     .executeTakeFirst();
   if (!fila || fila.fecha_expiracion <= new Date().toISOString()) {
-    throw new ErrorApi(400, 'El enlace ya se usó o venció. Pide uno nuevo.');
+    throw new ErrorApi(400, tr('El enlace ya se usó o venció. Pide uno nuevo.'));
   }
   return fila;
 }

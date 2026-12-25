@@ -1,4 +1,5 @@
 import type { RolMiembro, RolProyecto } from '@esquemia/nucleo';
+import { type Frase, tr } from '@esquemia/nucleo';
 import type { Base } from './base.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 
@@ -24,14 +25,15 @@ export const rolDe = (miembro: RolMiembro | null): RolProyecto => miembro ?? 'du
 
 const NIVEL: Record<RolProyecto, number> = { lector: 0, editor: 1, dueno: 2 };
 
-const FALTA: Record<RolProyecto, string> = {
-  lector: '',
+const FALTA: Record<Exclude<RolProyecto, 'lector'>, Frase> = {
   editor: 'Solo puedes ver este proyecto.',
   dueno: 'Solo puede hacerlo quien es dueño del proyecto.',
 };
 
 export function exigirRol(rol: RolProyecto, minimo: RolProyecto) {
-  if (NIVEL[rol] < NIVEL[minimo]) throw new ErrorApi(403, FALTA[minimo]);
+  if (minimo !== 'lector' && NIVEL[rol] < NIVEL[minimo]) {
+    throw new ErrorApi(403, tr(FALTA[minimo]));
+  }
 }
 
 /** Un proyecto al que no se tiene acceso responde 404, igual que uno que no existe. */

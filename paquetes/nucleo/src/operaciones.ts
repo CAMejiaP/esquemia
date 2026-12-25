@@ -9,6 +9,7 @@ import {
   type Relacion,
   type Tabla,
 } from './diagrama.ts';
+import { tr, trNombre } from './idioma.ts';
 import { normalizarCampoMongo, ordenarArbol } from './tipos-mongo.ts';
 import { tipoMysql } from './tipos-mysql.ts';
 import { campoPostgres, indicePostgres, tipoPostgres } from './tipos-postgres.ts';
@@ -216,7 +217,7 @@ function normalizarIndice(i: Indice, ids: Set<string>): Indice {
   // Solo un índice B-tree puede impedir que algo se repita.
   if (i.postgres) return { ...i, campos, unico: i.unico && i.postgres.metodo === 'btree' };
   if (!i.mongo) return { ...i, campos };
-  const { texto, caduca, descendentes } = i.mongo;
+  const { texto, idioma, caduca, descendentes } = i.mongo;
   return {
     ...i,
     campos,
@@ -225,6 +226,7 @@ function normalizarIndice(i: Indice, ids: Set<string>): Indice {
       texto,
       caduca: texto ? '' : caduca,
       descendentes: texto ? [] : descendentes.filter((c) => campos.includes(c)),
+      ...(texto && idioma && { idioma }),
     },
   };
 }
@@ -243,7 +245,7 @@ export function crearTabla(c: ContenidoDiagrama, x: number, y: number, id = crea
   const tabla: Tabla = {
     id,
     nombre: nombreLibre(
-      'tabla',
+      trNombre('tabla'),
       c.tablas.map((t) => t.nombre),
     ),
     x,
@@ -269,7 +271,7 @@ type Caja = { x: number; y: number; ancho: number; alto: number };
 
 export const crearArea = (c: ContenidoDiagrama, caja: Caja, id = crearId()): ContenidoDiagrama => ({
   ...c,
-  areas: [...(c.areas ?? []), { id, nombre: 'Área', color: 'azul', ...caja }],
+  areas: [...(c.areas ?? []), { id, nombre: tr('Área'), color: 'azul', ...caja }],
 });
 
 export const crearNota = (
@@ -339,7 +341,7 @@ export const agregarCampo = (c: ContenidoDiagrama, tablaId: string, datos: Parti
         ...(esPostgres(c) ? { tipo: 'text' } : { tipo: 'VARCHAR', parametros: '255' }),
         ...datos,
         nombre: nombreLibre(
-          datos.nombre ?? 'campo',
+          datos.nombre ?? trNombre('campo'),
           t.campos.map((x) => x.nombre),
         ),
       }),
@@ -388,24 +390,35 @@ export const moverCampo = (c: ContenidoDiagrama, tablaId: string, campoId: strin
     return { ...t, campos };
   });
 
+/** Si ya tiene los campos que pone `agregarFechas`, en cualquiera de los idiomas. */
+export const tieneFechas = (t: Tabla): boolean =>
+  [
+    ['fecha_creacion', 'fecha_modificacion'],
+    ['created_at', 'updated_at'],
+  ].some((par) => par.every((nombre) => t.campos.some((c) => c.nombre === nombre)));
+
 export function agregarFechas(c: ContenidoDiagrama, tablaId: string) {
   if (esPostgres(c)) {
     const fecha = { tipo: 'timestamptz', nulo: false, porDefecto: 'now()' };
-    return agregarCampo(agregarCampo(c, tablaId, { ...fecha, nombre: 'fecha_creacion' }), tablaId, {
-      ...fecha,
-      nombre: 'fecha_modificacion',
-      postgres: { lista: false, actualizar: true },
-    });
+    return agregarCampo(
+      agregarCampo(c, tablaId, { ...fecha, nombre: trNombre('fecha_creacion') }),
+      tablaId,
+      {
+        ...fecha,
+        nombre: trNombre('fecha_modificacion'),
+        postgres: { lista: false, actualizar: true },
+      },
+    );
   }
   const fecha = { tipo: 'DATETIME', parametros: '', nulo: false };
   const conCreacion = agregarCampo(c, tablaId, {
     ...fecha,
-    nombre: 'fecha_creacion',
+    nombre: trNombre('fecha_creacion'),
     porDefecto: 'CURRENT_TIMESTAMP',
   });
   return agregarCampo(conCreacion, tablaId, {
     ...fecha,
-    nombre: 'fecha_modificacion',
+    nombre: trNombre('fecha_modificacion'),
     porDefecto: 'CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP',
   });
 }

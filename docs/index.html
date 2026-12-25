@@ -3,6 +3,22 @@
 <head>
 <meta charset="utf-8">
 <title>Esquemia</title>
+<script>
+{
+  // La aplicación usa la misma clave. Los buscadores no tienen idioma: leen cada página en el suyo.
+  let idioma = null;
+  try {
+    idioma = localStorage.getItem('esquemia-idioma');
+  } catch {
+    // El navegador puede tener bloqueado el almacenamiento.
+  }
+  const conocido = navigator.languages.map((x) => x.slice(0, 2).toLowerCase()).find((x) => x === 'es' || x === 'en');
+  idioma ??= conocido ?? 'en';
+  if (idioma === 'en' && !/bot|crawl|spider/i.test(navigator.userAgent)) {
+    location.replace(`en/${location.search}${location.hash}`);
+  }
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Diseña bases de datos MySQL, PostgreSQL y MongoDB en un diagrama y descarga el script que las crea. De código abierto y en tu propio servidor.">
 <meta property="og:type" content="website">
@@ -14,411 +30,29 @@
 <meta property="og:image:alt" content="Diagrama de una tienda en el editor de Esquemia">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://camejiap.github.io/esquemia/">
+<link rel="alternate" hreflang="es" href="https://camejiap.github.io/esquemia/">
+<link rel="alternate" hreflang="en" href="https://camejiap.github.io/esquemia/en/">
 <link rel="icon" href="pagina/icono.svg" type="image/svg+xml">
 <link rel="preload" href="pagina/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-@font-face {
-  font-family: "IBM Plex Sans";
-  src: url(pagina/plex-sans.woff2) format("woff2");
-  font-weight: 100 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url(pagina/plex-mono.woff2) format("woff2");
-  font-display: swap;
-}
-
-/* Los colores son los de la aplicación. */
-:root {
-  color-scheme: light dark;
-  --fondo: light-dark(#f5f7f7, #111615);
-  --hoja: light-dark(#ffffff, #1a201f);
-  --borde: light-dark(#dbe2e0, #303a37);
-  --tinta: light-dark(#17211f, #e6edeb);
-  --tenue: light-dark(#566461, #9fadaa);
-  --acento: light-dark(#0b6655, #6fd3bb);
-  --campo: light-dark(#0b6655, #0b3b32);
-  --menta: #8fe0cc;
-  --naranja: light-dark(#b4540a, #e08c4a);
-  --codigo: "IBM Plex Mono", ui-monospace, monospace;
-}
-* {
-  box-sizing: border-box;
-  min-width: 0;
-}
-html {
-  scroll-behavior: smooth;
-}
-body {
-  margin: 0;
-  color: var(--tinta);
-  background: var(--fondo);
-  font: 17px/1.55 "IBM Plex Sans", system-ui, sans-serif;
-}
-h1,
-h2,
-h3,
-p,
-ul,
-figure,
-pre {
-  margin: 0;
-}
-h1,
-h2,
-h3 {
-  font-weight: 600;
-  text-wrap: balance;
-}
-h1 {
-  font-size: clamp(2.1rem, 5vw, 3.4rem);
-  line-height: 1.06;
-  letter-spacing: -0.025em;
-}
-h2 {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  line-height: 1.15;
-  letter-spacing: -0.018em;
-}
-h3 {
-  font-size: 1.15rem;
-  line-height: 1.3;
-}
-a {
-  color: var(--acento);
-  text-underline-offset: 0.2em;
-}
-:focus-visible {
-  outline: 3px solid var(--acento);
-  outline-offset: 3px;
-}
-code,
-pre {
-  font-family: var(--codigo);
-}
-.franja {
-  padding: clamp(56px, 8vw, 104px) max(5vw, 18px);
-}
-.franja > * {
-  max-width: 1200px;
-  margin-inline: auto;
-}
-.entrada {
-  margin-top: 14px;
-  color: var(--tenue);
-}
-.entrada > span {
-  display: block;
-  max-width: 62ch;
-}
-
-/* Portada */
-.portada {
-  padding-block: 18px 0;
-  color: #fff;
-  background: linear-gradient(var(--campo) 72%, var(--fondo) 72%);
-}
-.portada a {
-  color: inherit;
-}
-.portada :focus-visible {
-  outline-color: var(--menta);
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: 8px 26px;
-}
-.marca {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-right: auto;
-  font-size: 1.2rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-.marca img {
-  border-radius: 9px;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 28%);
-}
-header a:not(.marca) {
-  padding-block: 10px;
-  text-decoration: none;
-}
-header a:not(.marca):hover {
-  text-decoration: underline;
-}
-.lema {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 24px 64px;
-  align-items: end;
-  padding-block: clamp(40px, 6vw, 76px) clamp(32px, 4vw, 52px);
-}
-.lema p {
-  color: #d9f0ea;
-}
-.botones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 22px;
-}
-.boton {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 48px;
-  padding: 10px 20px;
-  border: 1.5px solid currentcolor;
-  border-radius: 9px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.boton.lleno {
-  border-color: #fff;
-  color: #0b4a3e;
-  background: #fff;
-}
-.boton:hover {
-  text-decoration: underline;
-}
-
-/* La misma tienda en los tres motores */
-.muestra {
-  position: relative;
-}
-.muestra > input {
-  position: absolute;
-  opacity: 0;
-}
-.motores {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  margin-bottom: 14px;
-}
-.motores div {
-  display: flex;
-  padding: 4px;
-  border-radius: 11px;
-  background: rgb(0 0 0 / 24%);
-}
-.motores label {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding-inline: 20px;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-}
-#ver-mysql:checked ~ .motores [for="ver-mysql"],
-#ver-postgresql:checked ~ .motores [for="ver-postgresql"],
-#ver-mongodb:checked ~ .motores [for="ver-mongodb"] {
-  color: #0b4a3e;
-  background: #fff;
-}
-#ver-mysql:focus-visible ~ .motores [for="ver-mysql"],
-#ver-postgresql:focus-visible ~ .motores [for="ver-postgresql"],
-#ver-mongodb:focus-visible ~ .motores [for="ver-mongodb"] {
-  outline: 3px solid var(--menta);
-  outline-offset: 2px;
-}
-.muestra figure {
-  display: none;
-}
-#ver-mysql:checked ~ .mysql,
-#ver-postgresql:checked ~ .postgresql,
-#ver-mongodb:checked ~ .mongodb {
-  display: block;
-}
-.muestra img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--borde);
-  border-radius: 12px;
-  box-shadow: 0 24px 60px rgb(4 30 24 / 26%);
-}
-figcaption {
-  max-width: 72ch;
-  margin-top: 18px;
-  color: var(--tenue);
-}
-
-/* Comparación */
-.lados {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  margin-top: 40px;
-}
-.lados article {
-  display: flex;
-  flex-direction: column;
-}
-.lados p {
-  margin-block: 8px 18px;
-}
-pre {
-  overflow-x: auto;
-  padding: 20px;
-  border: 1px solid var(--borde);
-  border-radius: 12px;
-  background: var(--hoja);
-  font-size: 0.84rem;
-  line-height: 1.6;
-}
-.lados pre {
-  flex: 1;
-}
-mark {
-  color: var(--naranja);
-  background: none;
-}
-
-/* Funciones */
-.funciones {
-  background: var(--hoja);
-  border-block: 1px solid var(--borde);
-}
-dl {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 36px 48px;
-  margin-top: 40px;
-}
-dt {
-  font-weight: 600;
-  font-size: 1.1rem;
-}
-dd {
-  margin: 6px 0 0;
-  color: var(--tenue);
-}
-
-/* Instalar */
-.instalar {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 32px 64px;
-  align-items: center;
-}
-.instalar p + p {
-  margin-top: 14px;
-}
-.terminal {
-  position: relative;
-}
-.terminal pre {
-  padding: 28px 24px;
-  border: 0;
-  color: #e6edeb;
-  background: #10201c;
-  font-size: 0.95rem;
-  line-height: 2;
-}
-.terminal button {
-  min-height: 44px;
-  margin-top: 12px;
-  padding-inline: 18px;
-  border: 1.5px solid var(--acento);
-  border-radius: 9px;
-  color: var(--acento);
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* Donar */
-.donar {
-  color: #fff;
-  background: var(--campo);
-}
-.donar .entrada {
-  color: #d9f0ea;
-}
-.donar .boton:not(.lleno) {
-  color: #fff;
-}
-.donar :focus-visible {
-  outline-color: var(--menta);
-}
-.boton svg {
-  width: 20px;
-  fill: #c2387a;
-}
-footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 26px;
-  padding: 26px max(5vw, 18px, (100vw - 1200px) / 2) 34px;
-  color: var(--tenue);
-  font-size: 0.95rem;
-}
-footer a {
-  padding-block: 8px;
-}
-footer span {
-  margin-right: auto;
-  padding-block: 8px;
-}
-
-@media (max-width: 860px) {
-  .lema,
-  .lados,
-  .instalar {
-    grid-template-columns: 1fr;
-  }
-  dl {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-@media (max-width: 560px) {
-  header {
-    gap: 18px;
-  }
-  header .guia {
-    display: none;
-  }
-  dl {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-  .terminal pre {
-    padding: 18px 16px;
-    font-size: 0.85rem;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-}
-</style>
+<link rel="stylesheet" href="pagina/pagina.css">
 </head>
 <body>
 <div class="franja portada">
   <header>
     <a class="marca" href="./"><img src="pagina/icono.svg" alt="" width="36" height="36">Esquemia</a>
     <a class="guia" href="#instalar">Instalar</a>
-    <a href="https://github.com/CAMejiaP/esquemia">GitHub</a>
+    <a class="codigo" href="https://github.com/CAMejiaP/esquemia">GitHub</a>
     <a href="#donar">Donar</a>
+    <a class="idioma" href="en/" lang="en" hreflang="en" data-idioma="en">English</a>
   </header>
   <main>
     <div class="lema">
       <h1>Dibuja tu base de datos, en MySQL, PostgreSQL o MongoDB</h1>
       <div>
-        <p>Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Esquemia es de código abierto y funciona en tu propio servidor.</p>
+        <p>Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Pruébala aquí mismo, sin cuenta, o instálala en tu propio servidor. Es de código abierto.</p>
         <div class="botones">
-          <a class="boton lleno" href="#instalar">Instalar</a>
+          <a class="boton lleno" href="demo/">Probar en línea</a>
+          <a class="boton" href="#instalar">Instalar</a>
           <a class="boton" href="https://github.com/CAMejiaP/esquemia">Ver el código</a>
         </div>
       </div>
@@ -563,6 +197,15 @@ docker compose up -d</code></pre>
     setTimeout(() => {
       boton.textContent = 'Copiar comandos';
     }, 2000);
+  });
+}
+for (const enlace of document.querySelectorAll('[data-idioma]')) {
+  enlace.addEventListener('click', () => {
+    try {
+      localStorage.setItem('esquemia-idioma', enlace.dataset.idioma);
+    } catch {
+      // Sin almacenamiento, basta con abrir la otra página.
+    }
   });
 }
 </script>

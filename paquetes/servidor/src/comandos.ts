@@ -1,28 +1,43 @@
 #!/usr/bin/env node
+
 import { createReadStream, createWriteStream, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { idiomaActual, tr } from '@esquemia/nucleo';
 import { InvalidCredentialsError, NoSuchObjectError } from 'ldapts';
 import { abrirBase } from './base.ts';
 import { leerConfig } from './config.ts';
 import { ANTERIOR, copiar, ErrorComando, restaurar } from './copias.ts';
 import { crearDirectorio } from './directorio.ts';
+import { idiomaDelProceso } from './idioma.ts';
 import { DIA } from './seguridad.ts';
 import { emitirToken } from './tokens.ts';
 
-const AYUDA = `Uso: esquemia <comando>
+/** Cada comando se puede escribir en español o en inglés, y contesta en el mismo idioma. */
+const EN_INGLES = new Map([
+  ['backup', 'copiar'],
+  ['restore', 'restaurar'],
+  ['link', 'enlace'],
+  ['directory', 'directorio'],
+]);
 
-  copiar > copia.db       Guarda una copia de todos los datos. No hace falta detener Esquemia.
-  restaurar < copia.db    Cambia todos los datos por los de la copia. Requiere detener Esquemia.
-  enlace <correo>         Crea un enlace para que esa cuenta elija otra contraseña.
-  directorio <usuario>    Prueba la conexión con el directorio buscando a esa persona.
-`;
+const [escrito = '', argumento] = process.argv.slice(2);
+const comando = EN_INGLES.get(escrito) ?? escrito;
+idiomaDelProceso(EN_INGLES.has(escrito) ? 'en' : process.env.IDIOMA);
+
+const ayuda = () => `${tr('Uso: esquemia <comando>')}
+
+  ${tr('copiar > copia.db       Guarda una copia de todos los datos. No hace falta detener Esquemia.')}
+  ${tr('restaurar < copia.db    Cambia todos los datos por los de la copia. Requiere detener Esquemia.')}
+  ${tr('enlace <correo>         Crea un enlace para que esa cuenta elija otra contraseña.')}
+  ${tr('directorio <usuario>    Prueba la conexión con el directorio buscando a esa persona.')}
+${idiomaActual() === 'es' ? '\nIn English: esquemia backup, restore, link, directory\n' : ''}`;
 
 const { carpetaDatos, urlPublica, ldap } = leerConfig(process.env);
 
 async function comandoCopiar() {
   if (process.stdout.isTTY) {
-    throw new ErrorComando('Falta indicar dónde guardarla: esquemia copiar > copia.db');
+    throw new ErrorComando(tr('Falta indicar dónde guardarla: esquemia copiar > copia.db'));
   }
   const { archivo, borrar } = copiar(carpetaDatos);
   try {
@@ -34,22 +49,23 @@ async function comandoCopiar() {
 
 async function comandoRestaurar() {
   if (process.stdin.isTTY) {
-    throw new ErrorComando('Falta indicar la copia: esquemia restaurar < copia.db');
+    throw new ErrorComando(tr('Falta indicar la copia: esquemia restaurar < copia.db'));
   }
   mkdirSync(carpetaDatos, { recursive: true });
   const copia = join(carpetaDatos, 'esquemia-restaurando.db');
   try {
     await pipeline(process.stdin, createWriteStream(copia, { mode: 0o600 }));
     const { habiaDatos } = restaurar(carpetaDatos, copia);
-    console.log('Copia restaurada.');
-    if (habiaDatos) console.log(`Los datos que había quedaron en ${ANTERIOR}.`);
+    console.log(tr('Copia restaurada.'));
+    if (habiaDatos)
+      console.log(tr('Los datos que había quedaron en {archivo}.', { archivo: ANTERIOR }));
   } finally {
     for (const parte of ['', '-wal', '-shm', '-journal']) rmSync(copia + parte, { force: true });
   }
 }
 
 async function comandoEnlace(correo: string | undefined) {
-  if (!correo) throw new ErrorComando('Falta el correo: esquemia enlace ana@ejemplo.com');
+  if (!correo) throw new ErrorComando(tr('Falta el correo: esquemia enlace ana@ejemplo.com'));
   const base = abrirBase(carpetaDatos);
   try {
     const cuenta = await base
@@ -57,12 +73,14 @@ async function comandoEnlace(correo: string | undefined) {
       .select('id')
       .where('correo', '=', correo.trim())
       .executeTakeFirst();
-    if (!cuenta) throw new ErrorComando('No hay ninguna cuenta con ese correo.');
+    if (!cuenta) throw new ErrorComando(tr('No hay ninguna cuenta con ese correo.'));
     const token = await emitirToken(base, cuenta.id, 'recuperar', DIA);
     console.log(
       urlPublica
-        ? 'Abre este enlace. Sirve una vez y vence en 24 horas:'
-        : 'Agrega esto a la dirección de tu Esquemia y ábrela. Sirve una vez y vence en 24 horas:',
+        ? tr('Abre este enlace. Sirve una vez y vence en 24 horas:')
+        : tr(
+            'Agrega esto a la dirección de tu Esquemia y ábrela. Sirve una vez y vence en 24 horas:',
+          ),
     );
     console.log(`${urlPublica ?? ''}/restablecer#token=${token}`);
   } finally {
@@ -71,44 +89,58 @@ async function comandoEnlace(correo: string | undefined) {
 }
 
 function motivo(error: Error & { code?: unknown }): string {
-  if (error instanceof InvalidCredentialsError) return 'Revisa LDAP_USUARIO y LDAP_CLAVE.';
-  if (error instanceof NoSuchObjectError) return 'LDAP_BASE no existe.';
+  if (error instanceof InvalidCredentialsError) return tr('Revisa LDAP_USUARIO y LDAP_CLAVE.');
+  if (error instanceof NoSuchObjectError) return tr('LDAP_BASE no existe.');
   if (error.code === 'ERR_TLS_CERT_ALTNAME_INVALID') {
-    return `LDAP_URL debe usar el nombre del certificado: ${error.message}`;
+    return tr('LDAP_URL debe usar el nombre del certificado: {mensaje}', {
+      mensaje: error.message,
+    });
   }
   if (/certificate/i.test(error.message)) {
-    return `Su certificado no es de confianza: agrega el de tu autoridad en LDAP_CA (${error.message}).`;
+    return tr(
+      'Su certificado no es de confianza: agrega el de tu autoridad en LDAP_CA ({mensaje}).',
+      { mensaje: error.message },
+    );
   }
   return error.message;
 }
 
 async function comandoDirectorio(nombre: string | undefined) {
-  if (!ldap) throw new ErrorComando('Falta configurar LDAP_URL.');
-  if (!nombre) throw new ErrorComando('Falta la persona: esquemia directorio ana');
+  if (!ldap) throw new ErrorComando(tr('Falta configurar LDAP_URL.'));
+  if (!nombre) throw new ErrorComando(tr('Falta la persona: esquemia directorio ana'));
   const persona = await crearDirectorio(ldap)
     .buscar(nombre.trim())
     .catch((error: Error) => {
-      throw new ErrorComando(`No se pudo consultar el directorio. ${motivo(error)}`);
+      throw new ErrorComando(
+        tr('No se pudo consultar el directorio. {motivo}', { motivo: motivo(error) }),
+      );
     });
   if (!persona) {
     throw new ErrorComando(
-      'El directorio responde, pero no hay una sola persona activa con ese nombre. Revisa LDAP_BASE y LDAP_FILTRO.',
+      tr(
+        'El directorio responde, pero no hay una sola persona activa con ese nombre. Revisa LDAP_BASE y LDAP_FILTRO.',
+      ),
     );
   }
-  console.log(`Nombre:     ${persona.nombre}`);
-  console.log(`Correo:     ${persona.correo ?? 'no tiene, y sin él no puede entrar'}`);
-  console.log(`Administra: ${persona.administra ? 'sí, por su grupo' : 'no'}`);
+  console.log(tr('Nombre:     {nombre}', { nombre: persona.nombre }));
+  console.log(
+    tr('Correo:     {resto}', {
+      resto: persona.correo ?? tr('no tiene, y sin él no puede entrar'),
+    }),
+  );
+  console.log(
+    tr('Administra: {resto}', { resto: persona.administra ? tr('sí, por su grupo') : tr('no') }),
+  );
   console.log(`DN:         ${persona.dn}`);
 }
 
-const [comando, argumento] = process.argv.slice(2);
 try {
   if (comando === 'copiar') await comandoCopiar();
   else if (comando === 'restaurar') await comandoRestaurar();
   else if (comando === 'enlace') await comandoEnlace(argumento);
   else if (comando === 'directorio') await comandoDirectorio(argumento);
   else {
-    process.stderr.write(AYUDA);
+    process.stderr.write(ayuda());
     process.exitCode = 1;
   }
 } catch (error) {

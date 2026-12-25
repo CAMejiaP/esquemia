@@ -11,6 +11,7 @@ import {
   restablecer,
   soloCorreo,
   soloToken,
+  tr,
   union,
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
@@ -44,14 +45,14 @@ export function rutasCuentas(
 ) {
   const limitador = new Limitador();
   const limitar = (clave: string, maximo: number, ventana: number) => {
-    if (!limitador.intentar(clave, maximo, ventana)) throw new ErrorApi(429, DEMASIADOS);
+    if (!limitador.intentar(clave, maximo, ventana)) throw new ErrorApi(429, tr(DEMASIADOS));
   };
 
   /** No se espera al servidor de correo: la demora revelaría si la cuenta existe. */
   const mandar = (para: string, asunto: string, parrafos: string[]) => {
     if (!enviar || !limitador.intentar(`correo|${para}`, 5, HORA)) return;
     enviar({ para, asunto, texto: parrafos.join('\n\n') }).catch((error) =>
-      app.log.error(error, 'No se pudo enviar un correo'),
+      app.log.error(error, tr('No se pudo enviar un correo')),
     );
   };
   const enlace = (ruta: string, token: string) => `${urlPublica}${ruta}#token=${token}`;
@@ -60,28 +61,32 @@ export function rutasCuentas(
 
   const mandarVerificacion = async (usuarioId: number, correo: string) => {
     const token = await emitirToken(base, usuarioId, 'verificar', DIA);
-    mandar(correo, 'Confirma tu correo en Esquemia', [
-      'Para terminar de crear tu cuenta, abre este enlace. Vence en 24 horas:',
+    mandar(correo, tr('Confirma tu correo en Esquemia'), [
+      tr('Para terminar de crear tu cuenta, abre este enlace. Vence en 24 horas:'),
       enlace('/confirmar', token),
-      'Si no creaste una cuenta, ignora este mensaje.',
+      tr('Si no creaste una cuenta, ignora este mensaje.'),
     ]);
   };
 
   const avisarCuentaExistente = (correo: string) =>
-    mandar(correo, 'Ya tienes una cuenta en Esquemia', [
-      'Alguien intentó usar este correo para una cuenta nueva, pero ya tienes una.',
-      `Si fuiste tú y no recuerdas la contraseña, recupérala aquí: ${urlPublica}/recuperar`,
-      'Si no fuiste tú, no tienes que hacer nada.',
+    mandar(correo, tr('Ya tienes una cuenta en Esquemia'), [
+      tr('Alguien intentó usar este correo para una cuenta nueva, pero ya tienes una.'),
+      tr('Si fuiste tú y no recuerdas la contraseña, recupérala aquí: {urlPublica}/recuperar', {
+        urlPublica,
+      }),
+      tr('Si no fuiste tú, no tienes que hacer nada.'),
     ]);
 
   const preguntar = async <T>(consulta: Promise<T>): Promise<T> => {
     try {
       return await consulta;
     } catch (error) {
-      app.log.error(error, 'No se pudo consultar el directorio');
+      app.log.error(error, tr('No se pudo consultar el directorio'));
       throw new ErrorApi(
         503,
-        'No se pudo consultar el directorio de tu organización. Mientras tanto solo entran las cuentas con contraseña de Esquemia.',
+        tr(
+          'No se pudo consultar el directorio de tu organización. Mientras tanto solo entran las cuentas con contraseña de Esquemia.',
+        ),
       );
     }
   };
@@ -121,7 +126,7 @@ export function rutasCuentas(
         ? await identificar(ip, directorio?.buscarPorId(fila.ldap_id), contrasena)
         : await contrasenaCorrecta(fila?.hash_contrasena, contrasena);
     if (!correcta) {
-      throw new ErrorApi(400, 'La contraseña no es correcta.', campo);
+      throw new ErrorApi(400, tr('La contraseña no es correcta.'), campo);
     }
     limitador.olvidar(clave);
   };
@@ -169,7 +174,7 @@ export function rutasCuentas(
       if (!primera && !registroAbierto) {
         throw new ErrorApi(
           403,
-          'El registro está cerrado. Pide acceso a quien administra Esquemia.',
+          tr('El registro está cerrado. Pide acceso a quien administra Esquemia.'),
         );
       }
       const existente = await tx
@@ -224,7 +229,7 @@ export function rutasCuentas(
       return respuesta.code(201).send({ porConfirmar: false });
     }
     if (resultado.tipo === 'existente') {
-      if (!verificar) throw new ErrorApi(409, CORREO_OCUPADO, 'correo');
+      if (!verificar) throw new ErrorApi(409, tr(CORREO_OCUPADO), 'correo');
       avisarCuentaExistente(datos.correo);
     } else {
       await mandarVerificacion(resultado.id, datos.correo);
@@ -253,8 +258,8 @@ export function rutasCuentas(
         throw new ErrorApi(
           401,
           directorio
-            ? 'El usuario o la contraseña no son correctos.'
-            : 'El correo o la contraseña no son correctos.',
+            ? tr('El usuario o la contraseña no son correctos.')
+            : tr('El correo o la contraseña no son correctos.'),
         );
       }
       limitador.olvidar(clave);
@@ -267,7 +272,9 @@ export function rutasCuentas(
       await mandarVerificacion(fila.id, fila.correo);
       throw new ErrorApi(
         403,
-        'Falta confirmar tu correo. Te enviamos un enlace nuevo; revisa también el correo no deseado.',
+        tr(
+          'Falta confirmar tu correo. Te enviamos un enlace nuevo; revisa también el correo no deseado.',
+        ),
       );
     }
     await sesiones.abrir(respuesta, fila.id);
@@ -310,7 +317,7 @@ export function rutasCuentas(
     if (!enviar) {
       throw new ErrorApi(
         409,
-        'Esta instalación no envía correos. Pide un enlace a quien administra Esquemia.',
+        tr('Esta instalación no envía correos. Pide un enlace a quien administra Esquemia.'),
       );
     }
     const fila = await base
@@ -319,16 +326,16 @@ export function rutasCuentas(
       .where('correo', '=', correo)
       .executeTakeFirst();
     if (fila && directorio && fila.hash_contrasena === null) {
-      mandar(correo, 'Tu contraseña de Esquemia es la de tu organización', [
-        'Alguien pidió recuperar la contraseña de tu cuenta de Esquemia.',
-        DE_LA_ORGANIZACION,
+      mandar(correo, tr('Tu contraseña de Esquemia es la de tu organización'), [
+        tr('Alguien pidió recuperar la contraseña de tu cuenta de Esquemia.'),
+        tr(DE_LA_ORGANIZACION),
       ]);
     } else if (fila) {
       const token = await emitirToken(base, fila.id, 'recuperar', HORA);
-      mandar(correo, 'Recupera tu contraseña de Esquemia', [
-        'Para elegir una contraseña nueva, abre este enlace. Vence en una hora:',
+      mandar(correo, tr('Recupera tu contraseña de Esquemia'), [
+        tr('Para elegir una contraseña nueva, abre este enlace. Vence en una hora:'),
         enlace('/restablecer', token),
-        'Si no lo pediste, ignora este mensaje: tu contraseña sigue igual.',
+        tr('Si no lo pediste, ignora este mensaje: tu contraseña sigue igual.'),
       ]);
     }
     return respuesta.code(202).send();
@@ -353,7 +360,7 @@ export function rutasCuentas(
   app.post('/api/cuenta/contrasena', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(cambioContrasena, peticion.body);
-    if (!usuario.conContrasena) throw new ErrorApi(409, DE_LA_ORGANIZACION);
+    if (!usuario.conContrasena) throw new ErrorApi(409, tr(DE_LA_ORGANIZACION));
     await exigirContrasena(peticion.ip, usuario.id, datos.actual, 'actual');
     await guardarContrasena(usuario.id, await crearHashContrasena(datos.nueva));
     await sesiones.abrir(respuesta, usuario.id);
@@ -364,8 +371,8 @@ export function rutasCuentas(
   app.post('/api/cuenta/directorio', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(union, peticion.body);
-    if (!directorio) throw new ErrorApi(409, 'Esta instalación no usa un directorio.');
-    if (!usuario.conContrasena) throw new ErrorApi(409, DE_LA_ORGANIZACION);
+    if (!directorio) throw new ErrorApi(409, tr('Esta instalación no usa un directorio.'));
+    if (!usuario.conContrasena) throw new ErrorApi(409, tr(DE_LA_ORGANIZACION));
     await exigirContrasena(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
     limitar(`unir|${usuario.id}`, 10, 15 * MINUTO);
     const persona = await identificar(
@@ -376,7 +383,7 @@ export function rutasCuentas(
     if (!persona) {
       throw new ErrorApi(
         400,
-        'El usuario o la contraseña de tu organización no son correctos.',
+        tr('El usuario o la contraseña de tu organización no son correctos.'),
         'usuario',
       );
     }
@@ -392,7 +399,7 @@ export function rutasCuentas(
         .where('correo', '=', correo)
         .where('id', '!=', usuarioId)
         .executeTakeFirst();
-      if (ocupado) throw new ErrorApi(409, CORREO_OCUPADO, 'correo');
+      if (ocupado) throw new ErrorApi(409, tr(CORREO_OCUPADO), 'correo');
       const fila = await tx
         .selectFrom('usuario')
         .select('correo')
@@ -407,19 +414,19 @@ export function rutasCuentas(
       await tx.deleteFrom('token_correo').where('usuario_id', '=', usuarioId).execute();
       return fila.correo;
     });
-    mandar(anterior, 'Cambió el correo de tu cuenta de Esquemia', [
-      `Tu cuenta ahora usa ${correo}.`,
-      'Si no fuiste tú, avisa a quien administra Esquemia.',
+    mandar(anterior, tr('Cambió el correo de tu cuenta de Esquemia'), [
+      tr('Tu cuenta ahora usa {correo}.', { correo }),
+      tr('Si no fuiste tú, avisa a quien administra Esquemia.'),
     ]);
   };
 
   app.post('/api/cuenta/correo', async (peticion) => {
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(cambioCorreo, peticion.body);
-    if (!usuario.conContrasena) throw new ErrorApi(409, DE_LA_ORGANIZACION);
+    if (!usuario.conContrasena) throw new ErrorApi(409, tr(DE_LA_ORGANIZACION));
     await exigirContrasena(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
     if (datos.correo === usuario.correo) {
-      throw new ErrorApi(400, 'Ese ya es tu correo.', 'correo');
+      throw new ErrorApi(400, tr('Ese ya es tu correo.'), 'correo');
     }
     if (!(await seVerifica())) {
       await cambiarCorreo(usuario.id, datos.correo, false);
@@ -434,10 +441,10 @@ export function rutasCuentas(
       avisarCuentaExistente(datos.correo);
     } else {
       const token = await emitirToken(base, usuario.id, 'cambiar', DIA, datos.correo);
-      mandar(datos.correo, 'Confirma tu nuevo correo en Esquemia', [
-        'Para usar este correo en tu cuenta, abre este enlace. Vence en 24 horas:',
+      mandar(datos.correo, tr('Confirma tu nuevo correo en Esquemia'), [
+        tr('Para usar este correo en tu cuenta, abre este enlace. Vence en 24 horas:'),
         enlace('/confirmar', token),
-        'Si no lo pediste, ignora este mensaje.',
+        tr('Si no lo pediste, ignora este mensaje.'),
       ]);
     }
     return { porConfirmar: true };
@@ -487,7 +494,7 @@ export function rutasCuentas(
       if (usuario.esAdministrador && otras.length > 0 && !queda) {
         throw new ErrorApi(
           409,
-          'Eres la única cuenta administradora fija. Nombra a otra antes de borrarla.',
+          tr('Eres la única cuenta administradora fija. Nombra a otra antes de borrarla.'),
         );
       }
       for (const { id, nombre, miembros } of await compartidosDe(tx, usuario.id)) {
@@ -497,7 +504,9 @@ export function rutasCuentas(
         if (!decision || (pasarA && !miembros.some((m) => m.id === pasarA))) {
           throw new ErrorApi(
             409,
-            `Vuelve a elegir qué pasa con «${nombre}»: cambió con quién se comparte.`,
+            tr('Vuelve a elegir qué pasa con «{nombre}»: cambió con quién se comparte.', {
+              nombre,
+            }),
           );
         }
         if (!pasarA) continue;
