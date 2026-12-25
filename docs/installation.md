@@ -284,7 +284,7 @@ docker compose run --rm -T esquemia esquemia restore < esquemia-backup.db
 docker compose up -d
 ```
 
-The command checks the backup before touching anything. The data that was there stays in the volume as `esquemia-anterior.db`, until the next restore. To recover it:
+The command checks the backup before touching anything. It also upgrades it to the version that runs it: to go back to an earlier version, change the image in `compose.yaml` first and then restore. The data that was there stays in the volume as `esquemia-anterior.db`, until the next restore. To recover it:
 
 ```bash
 docker compose run --rm -T esquemia cat /datos/esquemia-anterior.db > previous.db
