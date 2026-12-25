@@ -165,3 +165,14 @@ test('dos cambios que chocan se reparan en vez de rechazarse', () => {
   const ids = junto.tablas.flatMap((t) => t.campos.map((x) => x.id));
   expect(new Set(ids).size).toBe(ids.length);
 });
+
+test('un parche anidado sin fin se rechaza en vez de agotar la pila', () => {
+  const leer = (veces: number) =>
+    envioCambio.safeParse({
+      desde: 1,
+      envio: 'x',
+      parche: JSON.parse(`${'{"dentro":{"a":'.repeat(veces)}{}${'}}'.repeat(veces)}`),
+    }).success;
+  expect(leer(5)).toBe(true);
+  expect(leer(3000)).toBe(false);
+});

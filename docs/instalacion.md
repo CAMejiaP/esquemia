@@ -102,7 +102,7 @@ Cómo funciona:
 - **Cuentas:** se crean solas la primera vez que alguien entra, aunque el registro esté cerrado. Se entra con el usuario o con el correo. El correo sale del directorio; en Active Directory, si no hay, se usa el nombre principal (`ana@ejemplo.com`).
 - **Quien ya tenía cuenta** con el mismo correo entra con su contraseña de Esquemia y la une a su usuario en **Tu cuenta**.
 - **Administración:** el grupo da el rol al entrar y lo quita al salir de él. Quien lo recibió dentro de Esquemia lo conserva.
-- **Bajas:** cada hora se cierran las sesiones de quienes ya no están activos en el directorio. Si alguien unió una cuenta que tenía contraseña propia, esa contraseña sigue sirviendo.
+- **Bajas:** cada hora se cierran las sesiones de quienes ya no están activos en el directorio, también si su cuenta de Active Directory venció. Si alguien unió una cuenta que tenía contraseña propia, esa contraseña sigue sirviendo.
 
 Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él necesitan un enlace de contraseña, que se crea en **Administración**.
 
@@ -146,6 +146,8 @@ git pull
 docker compose build --pull
 docker compose up -d
 ```
+
+Antes de poner la base al día, Esquemia deja la anterior en el volumen como `esquemia-antes-de-actualizar.db`. Sirve si algo sale mal al actualizar, pero está en el mismo disco: no reemplaza a tu copia.
 
 ## Copias de seguridad
 

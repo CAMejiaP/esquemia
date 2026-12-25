@@ -31,29 +31,32 @@ type Objeto = Record<string, unknown>;
 
 const texto = z.string().max(100);
 const conId = z.looseObject({ id: texto });
-const esquemaParche: z.ZodType<Parche> = z.lazy(() =>
-  z.strictObject({
+/** Un diagrama no llega a la mitad de esto. Sin tope, leer un parche podría agotar la pila. */
+const NIVELES = 12;
+const parcheDe = (niveles: number): z.ZodType<Parche> => {
+  if (!niveles) return z.never();
+  const interior = parcheDe(niveles - 1);
+  return z.strictObject({
     poner: z.record(texto, z.unknown()).optional(),
     quitar: z.array(texto).optional(),
-    dentro: z.record(texto, esquemaParche).optional(),
-    listas: z.record(texto, esquemaLista).optional(),
-  }),
-);
-const esquemaLista: z.ZodType<ParcheLista> = z.lazy(() =>
+    dentro: z.record(texto, interior).optional(),
+    listas: z.record(texto, listaDe(interior)).optional(),
+  });
+};
+const listaDe = (interior: z.ZodType<Parche>): z.ZodType<ParcheLista> =>
   z.strictObject({
     quitar: z.array(texto).optional(),
     poner: z.array(z.object({ valor: conId, tras: texto.nullable() })).optional(),
-    cambiar: z.record(texto, esquemaParche).optional(),
+    cambiar: z.record(texto, interior).optional(),
     orden: z.array(texto).optional(),
-  }),
-);
+  });
 
 export const envioCambio = z.object({
   /** Última revisión que tiene quien envía: la respuesta trae lo que le falta. */
   desde: z.number().int(),
   /** Identifica el envío, por si se repite al perderse la respuesta. */
   envio: texto.min(1),
-  parche: esquemaParche,
+  parche: parcheDe(NIVELES),
   /** Conserva en el historial lo que había, aunque se guardara hace un momento. */
   aparte: z.boolean().default(false),
 });
