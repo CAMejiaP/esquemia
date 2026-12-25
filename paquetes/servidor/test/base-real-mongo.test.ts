@@ -1,6 +1,6 @@
 import { VALIDOS } from '../../nucleo/test/casos-mongo.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
-import { direccionesDe, probarConexion, probarLectura } from './probar-base-real.ts';
+import { direccionesDe, probarConexion, probarCuenta, probarLectura } from './probar-base-real.ts';
 
 probarLectura('mongodb', direccionesDe('MONGO_URLS'), {
   ...VALIDOS,
@@ -8,3 +8,6 @@ probarLectura('mongodb', direccionesDe('MONGO_URLS'), {
 });
 
 probarConexion('mongodb', direccionesDe('MONGO_URLS'));
+
+const [[, tienda] = []] = plantillasDe('mongodb');
+if (tienda) probarCuenta('mongodb', direccionesDe('MONGO_URLS'), tienda);

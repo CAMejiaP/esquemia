@@ -83,15 +83,8 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
     await page.getByRole('button', { name: 'Real database' }).click();
     await expect(page.getByRole('dialog')).toContainText('Esquemia only looks');
     if (motor === 'SQLite') {
-      await page.getByLabel('Database file').setInputFiles(crearTienda());
+      await page.getByLabel('Database file').setInputFiles(crearTienda(true));
       await expect(page.getByRole('dialog')).toContainText('In the database and not in the');
-      await page
-        .getByRole('dialog')
-        .locator('strong, code')
-        .evaluateAll((todos) => {
-          // Los nombres salen del archivo, que está en español.
-          for (const x of todos) if (!x.closest('.diferencia-titulo')) x.textContent = '';
-        });
     }
     await enIngles(page);
     await page.keyboard.press('Escape');

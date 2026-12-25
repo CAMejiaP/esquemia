@@ -5,6 +5,12 @@ export async function interpretar(db: Db, codigo: string) {
   const pendientes: (() => Promise<unknown>)[] = [];
   const de = (base: Db) => ({
     createCollection: (n: string, o: object) => pendientes.push(() => base.createCollection(n, o)),
+    createRole: ({ role, ...resto }: { role: string }) =>
+      pendientes.push(() => base.command({ createRole: role, ...resto })),
+    createUser: ({ user, ...resto }: { user: string }) =>
+      pendientes.push(() => base.command({ createUser: user, ...resto })),
+    dropRole: (nombre: string) => pendientes.push(() => base.command({ dropRole: nombre })),
+    dropUser: (nombre: string) => pendientes.push(() => base.command({ dropUser: nombre })),
     runCommand: (orden: object) => pendientes.push(() => base.command(orden)),
     getCollection: (n: string) => ({
       renameCollection: (a: string) => pendientes.push(() => base.collection(n).rename(a)),

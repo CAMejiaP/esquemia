@@ -6,6 +6,7 @@ import {
   type Lectura,
   type Motor,
   type MotorConConexion,
+  type MotorSql,
   type PiezaSqlite,
 } from '@esquemia/nucleo';
 import Sqlite from 'better-sqlite3';
@@ -220,6 +221,61 @@ const ABRIR: Record<MotorConConexion | 'sqlite', Abrir> = {
     };
   },
 };
+
+/** En Oracle, la cuenta de las pruebas no puede crear otras. */
+export async function comoSistema(direccion: string) {
+  const { hostname, port, password, pathname } = new URL(direccion);
+  const conexion = await oracledb.getConnection({
+    user: 'system',
+    password: decodeURIComponent(password),
+    connectString: `${hostname}:${port}${pathname}`,
+  });
+  return {
+    async ejecutar(script: string) {
+      for (const x of sentenciasOracle(script)) await conexion.execute(x);
+    },
+    cerrar: () => conexion.close(),
+  };
+}
+
+/** Una consulta con otra cuenta. */
+export async function consultarComo(
+  motor: MotorSql,
+  direccion: string,
+  { base, esquema }: { base: string; esquema: string },
+  { usuario, contrasena }: { usuario: string; contrasena: string },
+  sql: string,
+) {
+  const { hostname: host, port, pathname } = new URL(direccion);
+  const datos = { host, port: Number(port), user: usuario, password: contrasena, database: base };
+  if (motor === 'postgresql') {
+    const cliente = new pg.Client(datos);
+    await cliente.connect();
+    return cliente.query(sql).finally(() => cliente.end());
+  }
+  if (motor === 'sqlserver') {
+    const { host: server, ...resto } = datos;
+    const conexion = new mssql.ConnectionPool({
+      ...resto,
+      server,
+      options: { trustServerCertificate: true },
+    });
+    await conexion.connect();
+    return conexion.query(sql).finally(() => conexion.close());
+  }
+  if (motor === 'oracle') {
+    const conexion = await oracledb.getConnection({
+      user: usuario,
+      password: contrasena,
+      connectString: `${host}:${port}${pathname}`,
+    });
+    await conexion.execute(`ALTER SESSION SET CURRENT_SCHEMA = "${esquema}"`);
+    return conexion.execute(sql).finally(() => conexion.close());
+  }
+  const ssl = motor === 'mysql' && { ssl: { rejectUnauthorized: false } };
+  const conexion = await createConnection({ ...datos, ...ssl });
+  return conexion.query(sql).finally(() => conexion.end());
+}
 
 /** Hace algo en una base nueva, y la borra al terminar. */
 export async function enBaseDePaso(

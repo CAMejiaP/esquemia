@@ -164,6 +164,7 @@ test('la demo dice qué pasa cuando el navegador no la deja guardar', async ({ p
 test('la demo lee un archivo de SQLite, y lo recuerda', async ({ page }) => {
   const peticiones: string[] = [];
   await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('link', { name: 'Tienda en SQLite' }).click();
   page.on('request', (r) => peticiones.push(r.url()));
   await page.getByRole('button', { name: 'Base real' }).click();

@@ -3,6 +3,7 @@ import {
   type ContenidoDiagrama,
   comparar,
   contenidoDiagrama,
+  cuentaDeLectura,
   defectoCanonico,
   defectoDe,
   diagramaVacio,
@@ -23,6 +24,8 @@ import { type Cambio, filaDe } from '../../nucleo/test/casos-cambios.ts';
 import { crearEntorno } from './ayuda.ts';
 import {
   type BaseDePaso,
+  comoSistema,
+  consultarComo,
   crearDiagrama,
   enBaseDePaso,
   leerFoto,
@@ -136,6 +139,60 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
       }
     });
   });
+}
+
+const QUITAR_CUENTA: Record<MotorConConexion, (usuario: string, rol: string) => string> = {
+  mysql: (x) => `DROP USER '${x}'@'%';`,
+  mariadb: (x) => `DROP USER '${x}'@'%';`,
+  postgresql: (x) => `DROP ROLE ${x};`,
+  sqlserver: (x) => `DROP USER ${x}; DROP LOGIN ${x};`,
+  oracle: (x) => `DROP USER ${x};`,
+  mongodb: (x, rol) => `db.dropUser("${x}"); db.dropRole("${rol}");`,
+};
+
+/** La cuenta que Esquemia propone crear ve toda la estructura, y nada de lo que guardan las tablas. */
+export function probarCuenta(motor: MotorConConexion, direcciones: string[], c: ContenidoDiagrama) {
+  describe.each(direcciones)(
+    `una cuenta que solo ve la estructura en ${motor}: %s`,
+    (direccion) => {
+      test('lee lo mismo que quien administra, y no lee datos', { timeout: 60_000 }, async () => {
+        const diagrama = sinCrearBase(c);
+        const usuario = `lectora_${Date.now()}`;
+        const rol = `rol_${Date.now()}`;
+        const contrasena = `Una'clave_"1`.replace(motor === 'oracle' ? /["']/g : '', '');
+        await enBaseDePaso(motor, direccion, async (base) => {
+          await crearDiagrama(motor, base, diagrama);
+          const completa = await base.leer();
+          const suya = cuentaDeLectura(motor, completa.base, contrasena)
+            // El nombre de la base también empieza así.
+            .replace(/(?<!`)\besquemia\b/g, usuario)
+            .replace(/\bver_estructura\b/g, rol);
+          const raiz = motor === 'oracle' ? await comoSistema(direccion) : base;
+          await raiz.ejecutar(suya);
+          const datos = {
+            usuario,
+            contrasena,
+            esquema: motor === 'mongodb' ? completa.base : completa.esquema,
+            // MySQL 8.4 no recibe una contraseña sin cifrar.
+            cifrado: motor === 'mysql' ? ('sin verificar' as const) : ('no' as const),
+          };
+          try {
+            expect(await base.leer(datos)).toEqual(completa);
+            const [tabla] = diagrama.tablas;
+            if (motor !== 'mongodb' && tabla) {
+              const sql = `SELECT * FROM ${NOMBRAR[motor](tabla.nombre)}`;
+              await expect(consultarComo(motor, direccion, completa, datos, sql)).rejects.toThrow(
+                /denied|denegado|does not exist|insufficient|ORA-/i,
+              );
+            }
+          } finally {
+            await raiz.ejecutar(QUITAR_CUENTA[motor](usuario, rol));
+            if (raiz !== base) await raiz.cerrar();
+          }
+        });
+      });
+    },
+  );
 }
 
 const NOMBRAR: Record<MotorSql, (x: string) => string> = {
