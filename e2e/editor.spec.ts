@@ -542,3 +542,51 @@ test('una relación se crea de círculo a círculo y se edita desde sus burbujas
   await tarjeta(page).getByRole('button', { name: 'Borrar relación' }).click();
   await expect(linea).toHaveCount(1);
 });
+
+test('importa un script pegado, y otro desde un archivo junto a lo que ya había', async ({
+  page,
+}) => {
+  await abrirDiagrama(page, 'importar@x.com');
+  await page.getByRole('button', { name: 'Importar un script SQL' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Importar un script SQL' });
+  const importar = dialogo.getByRole('button', { name: 'Importar', exact: true });
+  await expect(importar).toBeDisabled();
+  await dialogo.getByLabel('Script SQL').fill('SELECT 1');
+  await expect(dialogo.getByRole('status')).toHaveText(/No encontré ningún CREATE TABLE/);
+  await dialogo.getByLabel('Script SQL').fill(`
+    CREATE TABLE rol (id INT PRIMARY KEY, nombre VARCHAR(50));
+    CREATE TABLE usuario (id INT PRIMARY KEY, rol_id INT, FOREIGN KEY (rol_id) REFERENCES rol (id));
+    CREATE VIEW v AS SELECT * FROM rol;`);
+  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación');
+  await expect(dialogo.getByRole('listitem')).toHaveText(/1 vista/);
+  await importar.click();
+  await expect(nodo(page, 'usuario')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.relacion')).toHaveCount(1);
+  await guardado(page);
+
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  const script = 'CREATE TABLE rol (x INT); CREATE TABLE año (rol_id INT REFERENCES rol (id));';
+  await dialogo.getByLabel('Archivo del script').setInputFiles({
+    name: 'copia.sql',
+    mimeType: 'application/sql',
+    // Como lo guarda PowerShell.
+    buffer: Buffer.from(`\ufeff${script}`, 'utf16le'),
+  });
+  await expect(dialogo.getByText('copia.sql')).toBeVisible();
+  await expect(dialogo.getByRole('status')).toHaveText('1 tabla nueva, 1 relación');
+  await expect(dialogo.getByRole('listitem')).toHaveText(/rol ya está en el diagrama/);
+  await importar.click();
+  await expect(page.locator('.relacion')).toHaveCount(2);
+  await expect(nodo(page, 'año')).toBeInViewport({ ratio: 1 });
+  const separadas = await distancia(nodo(page, 'rol'), nodo(page, 'año'));
+  expect(separadas[0]).toBeGreaterThan(0);
+
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await dialogo.getByLabel('Reemplazar todo el diagrama').check();
+  await dialogo.getByLabel('Script SQL').fill('CREATE TABLE sola (id INT PRIMARY KEY)');
+  await expect(dialogo.getByRole('status')).toHaveText('1 tabla nueva');
+  await importar.click();
+  await expect(page.locator('.nodo')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.locator('.nodo')).toHaveCount(3);
+});

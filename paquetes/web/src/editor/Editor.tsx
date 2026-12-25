@@ -22,6 +22,7 @@ import {
   envolver,
   relacionar,
   revisar,
+  seImporta,
   seTocan,
   sitioEnArea,
 } from '@esquemia/nucleo';
@@ -34,6 +35,7 @@ import {
   CloudUpload,
   CodeXml,
   Eye,
+  FileInput,
   History,
   ImageDown,
   LayoutDashboard,
@@ -59,6 +61,7 @@ import {
   type Editor as TipoEditor,
 } from './contexto.ts';
 import { DialogoImagen } from './DialogoImagen.tsx';
+import { DialogoImportar } from './DialogoImportar.tsx';
 import { Estructura } from './Estructura.tsx';
 import { Historial } from './Historial.tsx';
 import { ordenar } from './ordenar.ts';
@@ -129,6 +132,7 @@ function Contenido({ diagrama, recargar }: Props) {
   const [buscando, setBuscando] = useState(false);
   const [conImagen, setConImagen] = useState(false);
   const [conHistorial, setConHistorial] = useState(false);
+  const [importando, setImportando] = useState(false);
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
@@ -437,6 +441,18 @@ function Contenido({ diagrama, recargar }: Props) {
               <span className="solo-ancho">Problemas</span>
               {problemas.length > 0 && <b>{problemas.length}</b>}
             </button>
+            {!soloVer && seImporta(motor) && (
+              <button
+                type="button"
+                className="boton boton-suave"
+                aria-label="Importar"
+                title="Dibujar las tablas de un script SQL"
+                onClick={() => setImportando(true)}
+              >
+                <FileInput />
+                <span className="solo-ancho">Importar</span>
+              </button>
+            )}
             <button
               type="button"
               className="boton boton-suave"
@@ -547,6 +563,7 @@ function Contenido({ diagrama, recargar }: Props) {
           {vacio && !soloVer && (
             <Comienzo
               crear={crearTablaAlCentro}
+              importar={seImporta(motor) ? () => setImportando(true) : undefined}
               alUsar={() => trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }))}
             />
           )}
@@ -564,6 +581,21 @@ function Contenido({ diagrama, recargar }: Props) {
         )}
       </div>
       {buscando && <Buscador cerrar={() => setBuscando(false)} />}
+      {importando && (
+        <DialogoImportar
+          cerrar={() => setImportando(false)}
+          alImportar={(ids) => {
+            seleccionar(NADA);
+            trasPintar(() =>
+              fitView({
+                ...(ids.length && { nodes: ids.map((id) => ({ id })) }),
+                maxZoom: 1,
+                padding: '10%',
+              }),
+            );
+          }}
+        />
+      )}
       {conImagen && <DialogoImagen nombre={diagrama.nombre} cerrar={() => setConImagen(false)} />}
     </ContextoEditor>
   );
