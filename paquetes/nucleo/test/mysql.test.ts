@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   type ContenidoDiagrama,
   cajaTabla,
+  cambiarBase,
   cambiarTabla,
   contenidoDiagrama,
   contiene,
@@ -10,6 +11,7 @@ import {
   relacionarTablas,
   revisarMysql,
   seTocan,
+  versionesMinimas,
 } from '../src/index.ts';
 import { conCampo, conTablas, INVALIDOS, VALIDOS } from './casos-mysql.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
@@ -21,14 +23,14 @@ test('genera las tablas y al final las claves foráneas', () => {
   expect(generarMysql(c)).toBe(`CREATE TABLE \`rol\` (
   \`id\` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   PRIMARY KEY (\`id\`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE \`usuario\` (
   \`id\` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   \`rol_id\` INT UNSIGNED NOT NULL,
   PRIMARY KEY (\`id\`),
   KEY \`ix_usuario_rol_id\` (\`rol_id\`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 ALTER TABLE \`usuario\`
   ADD CONSTRAINT \`fk_usuario_rol\` FOREIGN KEY (\`rol_id\`)
@@ -71,6 +73,36 @@ test('una condición no puede cerrar la tabla ni comentar el resto', () => {
   }
 });
 
+test('dice qué versión necesita, solo si el diagrama usa algo que la pide', () => {
+  const versiones = (c: ContenidoDiagrama) => versionesMinimas('mysql', c).map((v) => v.version);
+  const c = conCampo({ nombre: 'token', tipo: 'CHAR', parametros: '36', porDefecto: '(UUID())' });
+  expect(versiones(conTablas('a'))).toEqual([]);
+  expect(versiones(conCampo({ tipo: 'INT', porDefecto: '1' }))).toEqual([]);
+  expect(versionesMinimas('mysql', c)).toMatchObject([
+    { version: '8.0.13', mensaje: expect.stringContaining('a.token') },
+  ]);
+  expect(versiones(cambiarBase(c, { intercalacion: 'utf8mb4_bin' }))).toEqual(['8.0.13']);
+  expect(versiones(cambiarBase(conTablas('a'), { intercalacion: 'utf8mb4_0900_as_cs' }))).toEqual([
+    '8.0',
+  ]);
+  const restricciones = [{ id: 'r', nombre: '', expresion: 'id > 0' }];
+  expect(versiones(cambiarTabla(conTablas('a'), 't0', { restricciones }))).toEqual(['8.0.16']);
+});
+
+/** Lo que las versiones anteriores a la indicada aceptan, aunque sea un error en las demás. */
+const RECHAZADO_DESDE: Record<string, string> = {
+  'relación a media clave': '8.4',
+  'condición sobre una clave en cascada': '8.0.16',
+  'restricciones con el mismo nombre': '8.0.16',
+  'condición con un campo que no existe': '8.0.16',
+  'condición sobre un autoincremento': '8.0.16',
+  'condición con la fecha de hoy': '8.0.16',
+  'condición con una función variable': '8.0.16',
+};
+
+const alcanza = (actual: string, minima: string) =>
+  actual.localeCompare(minima, 'en', { numeric: true }) >= 0;
+
 // Direcciones separadas por comas, por ejemplo mysql://root@localhost:3306.
 const direcciones = process.env.MYSQL_URLS?.split(',') ?? [];
 
@@ -103,10 +135,23 @@ describe.each(direcciones)('en MySQL, %s', (direccion: string) => {
       await conexion.end();
     }
   }
+  async function version() {
+    const conexion = await createConnection({ uri: direccion });
+    const [filas] = await conexion.query('SELECT VERSION() AS v').finally(() => conexion.end());
+    return (filas as { v: string }[])[0]?.v ?? '';
+  }
+
   test.each([...Object.entries(VALIDOS), ...plantillas])('crea: %s', async (_, c) => {
-    expect(await ejecutar(c)).toBe(c.tablas.length);
+    const actual = await version();
+    // Las condiciones CHECK no estorban en una versión anterior: las ignora.
+    const falta = versionesMinimas('mysql', c).some(
+      (v) => v.version !== '8.0.16' && !alcanza(actual, v.version),
+    );
+    if (falta) await expect(ejecutar(c)).rejects.toThrow();
+    else expect(await ejecutar(c)).toBe(c.tablas.length);
   });
-  test.each(Object.entries(INVALIDOS))('rechaza: %s', async (_, c) => {
+  test.each(Object.entries(INVALIDOS))('rechaza: %s', async (caso, c) => {
+    if (!alcanza(await version(), RECHAZADO_DESDE[caso] ?? '0')) return;
     await expect(ejecutar(c)).rejects.toThrow();
   });
 });

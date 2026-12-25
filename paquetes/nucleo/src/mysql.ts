@@ -1,6 +1,8 @@
 import {
   type Campo,
   type ContenidoDiagrama,
+  INTERCALACION_INICIAL,
+  type Intercalacion,
   opcionesBase,
   type Relacion,
   type Tabla,
@@ -197,6 +199,13 @@ export function paresOrdenados(relacion: Relacion, destino: Tabla): Relacion['pa
   return [...relacion.pares].sort((a, b) => orden.indexOf(a.destino) - orden.indexOf(b.destino));
 }
 
+/**
+ * La inicial no se escribe: MySQL la usa igual, y las versiones que no la tienen (y MariaDB) la
+ * cambian por la suya en vez de rechazar el script.
+ */
+const collate = (intercalacion: Intercalacion) =>
+  intercalacion === INTERCALACION_INICIAL ? '' : ` COLLATE ${intercalacion}`;
+
 function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
   const nombres = new Map(t.campos.map((c) => [c.id, c.nombre]));
   const deIds = (ids: string[]) => ids.map((id) => nombres.get(id) ?? '');
@@ -249,7 +258,7 @@ function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
   }
   const { intercalacion } = opcionesBase(contenido);
   const comentario = t.comentario && ` COMMENT=${textoSql(t.comentario)}`;
-  return `CREATE TABLE ${nombreSql(t.nombre)} (\n  ${lineas.join(',\n  ')}\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=${intercalacion}${comentario};`;
+  return `CREATE TABLE ${nombreSql(t.nombre)} (\n  ${lineas.join(',\n  ')}\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4${collate(intercalacion)}${comentario};`;
 }
 
 const nombreGenerado = (base: string, usados: string[], clave?: (n: string) => string) =>
@@ -263,7 +272,7 @@ export function generarMysql(contenido: ContenidoDiagrama): string {
   if (base.crear) {
     const nombre = nombreSql(base.nombre);
     partes.push(
-      `CREATE DATABASE IF NOT EXISTS ${nombre}\n  DEFAULT CHARACTER SET utf8mb4 COLLATE ${base.intercalacion};\nUSE ${nombre};`,
+      `CREATE DATABASE IF NOT EXISTS ${nombre}\n  DEFAULT CHARACTER SET utf8mb4${collate(base.intercalacion)};\nUSE ${nombre};`,
     );
   }
   partes.push(...contenido.tablas.map((t) => tablaSql(contenido, t)));

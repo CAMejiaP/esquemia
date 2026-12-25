@@ -152,6 +152,8 @@ export const INTERCALACIONES = [
   'utf8mb4_0900_as_cs',
   'utf8mb4_bin',
 ] as const;
+/** La que usa MySQL desde la 8.0 si no se le pide otra. */
+export const INTERCALACION_INICIAL = 'utf8mb4_0900_ai_ci' satisfies Intercalacion;
 export type Intercalacion = (typeof INTERCALACIONES)[number];
 
 /** Opciones de la base que no se dibujan. */
@@ -222,4 +224,4 @@ export const diagramaVacio = (motor?: Motor): ContenidoDiagrama => ({
 });
 
 export const opcionesBase = (c: ContenidoDiagrama): OpcionesBase =>
-  c.base ?? { crear: false, nombre: '', intercalacion: 'utf8mb4_0900_ai_ci' };
+  c.base ?? { crear: false, nombre: '', intercalacion: INTERCALACION_INICIAL };

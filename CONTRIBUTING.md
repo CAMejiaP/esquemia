@@ -62,7 +62,7 @@ docker compose -f paquetes/servidor/test/directorios/compose.yaml up -d --build 
 AD_URL=ldaps://localhost:3636 AD_URL_STARTTLS=ldap://localhost:3389 OPENLDAP_URL=ldap://localhost:3390 npm test
 ```
 
-Las pruebas automáticas usan MySQL 8.4 y 9.7, PostgreSQL 15 y 19 y MongoDB 8.0 y 9.0.
+Las pruebas automáticas usan MySQL 5.7, 8.0, 8.4 y 9.7, PostgreSQL 14, 16 y 19 y MongoDB 7.0, 8.0 y 9.0.
 
 ## Publicar una versión
 

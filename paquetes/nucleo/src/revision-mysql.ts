@@ -131,7 +131,7 @@ function revisarParametros(c: Campo): string | null {
     : tr('admite de {minimo} a {maximo}', { minimo, maximo });
 }
 
-/** Busca lo que haría fallar el script en MySQL 8.4 y 9.7, y da algunos consejos. */
+/** Busca lo que haría fallar el script en MySQL, y da algunos consejos. */
 export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
   const problemas: Problema[] = [];
   const { tablas, relaciones } = contenido;

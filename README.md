@@ -11,7 +11,7 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 - **Everything is drawn:** create tables or collections and drag from one field to another to connect them. The foreign key, its type and its index are created for you. In MongoDB you choose between storing a reference and embedding one document in another.
 - **Start from what you already have:** paste or open a MySQL or PostgreSQL script and Esquemia draws its tables and relationships. It reads dumps from mysqldump, phpMyAdmin, MySQL Workbench and pg_dump, and tells you what is not imported.
 - **Complete for each engine:** keys, UNSIGNED, auto-increment, default values, CHECK and indexes in MySQL; arrays, `jsonb`, enums, schemas, and GIN, GiST and partial indexes in PostgreSQL; nested fields, arrays, validation and indexes in MongoDB.
-- **Tested scripts:** they run on real MySQL 8.4 and 9.7, PostgreSQL 15 and 19, and MongoDB 8.0 and 9.0 with every change to Esquemia.
+- **Tested scripts:** they run on real MySQL 5.7, 8.0, 8.4 and 9.7, PostgreSQL 14, 16 and 19, and MongoDB 7.0, 8.0 and 9.0 with every change to Esquemia.
 - **Warns you before it fails:** the problem list takes you to whatever would make the script fail.
 - **With history:** go back to any earlier version of the diagram, and name the ones you want to keep.
 - **For teams:** share a project with other accounts in your installation, to edit or just to view. People can work on the same diagram at the same time and see each other's changes and cursors.

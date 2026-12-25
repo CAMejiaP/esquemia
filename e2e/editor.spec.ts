@@ -335,6 +335,11 @@ test('los errores bloquean la descarga y se corrigen desde la lista', async ({ p
   await script.getByLabel('Crear también la base de datos').check();
   await expect(script.locator('code')).toContainText('CREATE DATABASE IF NOT EXISTS `Ventas`');
   await expect(script.getByRole('button', { name: 'Copiar' })).toBeEnabled();
+
+  // La versión solo se menciona si lo que se usa no está en todas.
+  await expect(script).not.toContainText('o posterior');
+  await script.getByLabel('Al comparar textos').selectOption('utf8mb4_0900_as_cs');
+  await expect(script).toContainText('necesita MySQL 8.0 o posterior');
 });
 
 test('una plantilla se ordena, se busca en ella y se descarga como imagen', async ({ page }) => {

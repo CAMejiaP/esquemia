@@ -24,3 +24,4 @@ export * from './revision-postgres.ts';
 export * from './tipos-mongo.ts';
 export * from './tipos-mysql.ts';
 export * from './tipos-postgres.ts';
+export * from './version-minima.ts';

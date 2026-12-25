@@ -96,6 +96,14 @@ export const nucleo = {
   'El script usa {otras}. En el diagrama todo queda con {intercalacion}, que puedes cambiar en Script, Opciones de la base.':
     'The script uses {otras}. In the diagram everything uses {intercalacion}, which you can change in Script, Database options.',
   ' y {mas} más': ' and {mas} more',
+  'La forma de comparar textos que elegiste necesita MySQL 8.0 o posterior.':
+    'The way of comparing text that you chose needs MySQL 8.0 or later.',
+  'Estos valores por defecto necesitan MySQL 8.0.13 o posterior: {campos}.':
+    'These default values need MySQL 8.0.13 or later: {campos}.',
+  'Las condiciones CHECK necesitan MySQL 8.0.16 o posterior. Las versiones anteriores las aceptan, pero no las comprueban.':
+    'CHECK conditions need MySQL 8.0.16 or later. Earlier versions accept them but do not enforce them.',
+  'Estos valores por defecto necesitan PostgreSQL 18 o posterior: {campos}.':
+    'These default values need PostgreSQL 18 or later: {campos}.',
   'Las tablas de todos los esquemas quedan juntas: {valor}.':
     'The tables of all the schemas are put together: {valor}.',
   'El diagrama solo guarda tablas. No se importa: {cuantas}.':

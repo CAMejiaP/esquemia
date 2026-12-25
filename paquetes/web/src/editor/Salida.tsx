@@ -12,6 +12,7 @@ import {
   type Problema,
   sinAcentos,
   tr,
+  versionesMinimas,
 } from '@esquemia/nucleo';
 import { CircleAlert, CircleCheck, Copy, Download, Lightbulb, X } from 'lucide-react';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
@@ -222,6 +223,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
           )}
         </p>
       )}
+      <Versiones />
       {script ? (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: así se puede desplazar con el teclado.
         <pre tabIndex={0}>
@@ -234,6 +236,18 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
       )}
     </>
   );
+}
+
+/** Lo que no funciona en todas las versiones del motor. Solo aparece si el diagrama lo usa. */
+function Versiones() {
+  const { motor, contenido } = useEditor();
+  const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
+  const minimas = useMemo(() => versionesMinimas(motor, diferido), [motor, diferido]);
+  return minimas.map((v) => (
+    <p key={v.version} className="nota">
+      {v.mensaje}
+    </p>
+  ));
 }
 
 function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
@@ -288,6 +302,7 @@ function Problemas({ problemas, ver }: Pick<Props, 'problemas' | 'ver'>) {
           ))}
         </ul>
       )}
+      <Versiones />
     </>
   );
 }

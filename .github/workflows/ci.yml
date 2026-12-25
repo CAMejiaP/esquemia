@@ -7,32 +7,51 @@ jobs:
   revisar:
     runs-on: ubuntu-latest
     services:
-      mysql84:
-        image: mysql:8.4
+      mysql57:
+        image: mysql:5.7
         env: &mysql
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-        ports: ["3384:3306"]
+        ports: ["3357:3306"]
         options: &listo --health-cmd "mysqladmin ping -h127.0.0.1" --health-interval 5s --health-retries 30
+      mysql80:
+        image: mysql:8.0
+        env: *mysql
+        ports: ["3380:3306"]
+        options: *listo
+      mysql84:
+        image: mysql:8.4
+        env: *mysql
+        ports: ["3384:3306"]
+        options: *listo
       mysql97:
         image: mysql:9.7
         env: *mysql
         ports: ["3397:3306"]
         options: *listo
-      postgres15:
-        image: postgres:15
+      postgres14:
+        image: postgres:14
         env: &postgres
           POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ["5415:5432"]
+        ports: ["5414:5432"]
         options: &listo_postgres --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 30
+      postgres16:
+        image: postgres:16
+        env: *postgres
+        ports: ["5416:5432"]
+        options: *listo_postgres
       postgres19:
         image: postgres:19
         env: *postgres
         ports: ["5419:5432"]
         options: *listo_postgres
+      mongo70:
+        image: mongo:7.0
+        ports: ["27070:27017"]
+        options: &listo_mongo --health-cmd "mongosh --quiet --eval 1" --health-interval 5s --health-retries 30
       mongo80:
         image: mongo:8.0
         ports: ["27080:27017"]
-        options: &listo_mongo --health-cmd "mongosh --quiet --eval 1" --health-interval 5s --health-retries 30
+        options: *listo_mongo
       mongo90:
         image: mongo:9.0
         ports: ["27090:27017"]
@@ -55,10 +74,10 @@ jobs:
           AD_URL: ldaps://localhost:3636
           AD_URL_STARTTLS: ldap://localhost:3389
           OPENLDAP_URL: ldap://localhost:3390
-          MYSQL_URLS: mysql://root@127.0.0.1:3384,mysql://root@127.0.0.1:3397
-          POSTGRES_URLS: postgres://postgres@127.0.0.1:5415/postgres,postgres://postgres@127.0.0.1:5419/postgres
-          MONGO_URLS: mongodb://127.0.0.1:27080,mongodb://127.0.0.1:27090
-          MONGOSH: docker exec ${{ job.services.mongo80.id }} mongosh --quiet,docker exec ${{ job.services.mongo90.id }} mongosh --quiet
+          MYSQL_URLS: mysql://root@127.0.0.1:3357,mysql://root@127.0.0.1:3380,mysql://root@127.0.0.1:3384,mysql://root@127.0.0.1:3397
+          POSTGRES_URLS: postgres://postgres@127.0.0.1:5414/postgres,postgres://postgres@127.0.0.1:5416/postgres,postgres://postgres@127.0.0.1:5419/postgres
+          MONGO_URLS: mongodb://127.0.0.1:27070,mongodb://127.0.0.1:27080,mongodb://127.0.0.1:27090
+          MONGOSH: docker exec ${{ job.services.mongo70.id }} mongosh --quiet,docker exec ${{ job.services.mongo80.id }} mongosh --quiet,docker exec ${{ job.services.mongo90.id }} mongosh --quiet
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
   instalar:
