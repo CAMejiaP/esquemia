@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { type Motor, nombreMotor, type PlanDePrueba, type Resultado, tr } from '@esquemia/nucleo';
 import { ErrorApi } from '../errores.ts';
 import {
@@ -25,15 +26,22 @@ const TALLERES: Record<MotorDePrueba, () => Promise<AbrirTaller>> = {
 export const SEGUNDOS = 10;
 /** Crear una base vacía toma un momento, y más si el motor está ocupado. */
 const SEGUNDOS_DE_PREPARAR = 40;
+/** Los motores de prueba tienen poca memoria: no conviene llenarlos. */
+const A_LA_VEZ = 2;
+/** Cuánto se espera a que termine otra prueba, o a que se borre la anterior, que en Oracle tarda. */
+const SEGUNDOS_DE_TURNO = 15;
 
 export type ConfigPruebas = Partial<Record<MotorDePrueba, DestinoPrueba>>;
 
 interface Opciones {
   segundos?: number;
+  turno?: number;
   /** Solo en las pruebas de Esquemia, que usan el mismo motor para otras cosas. */
   compartido?: boolean;
   alFallar?: (error: unknown) => void;
 }
+
+const detenida = () => new ErrorApi(499, tr('La prueba se detuvo.'));
 
 /** Lo que no se puede probar por algo que la persona no escribió. */
 const ocupado = () =>
@@ -62,7 +70,7 @@ export class Laboratorio {
     return this.#vivas.size;
   }
 
-  async probar(plan: PlanDePrueba, señal: AbortSignal, aLaVez = 2): Promise<Resultado> {
+  async probar(plan: PlanDePrueba, señal: AbortSignal): Promise<Resultado> {
     const motor = plan.motor as MotorDePrueba;
     const destino = Object.hasOwn(TALLERES, motor) ? this.#destinos[motor] : undefined;
     if (!destino) {
@@ -71,11 +79,10 @@ export class Laboratorio {
         tr('Esta instalación no tiene {motor} para probar.', { motor: nombreMotor(motor) }),
       );
     }
-    if (this.#vivas.size >= aLaVez) throw ocupado();
     // Del azar y sin nada de quien prueba: así tampoco dice de quién es.
     const nombre = `${PREFIJO}${randomBytes(6).toString('hex')}`;
     const clave = `Aa1_${randomBytes(18).toString('hex')}`;
-    this.#vivas.add(nombre);
+    await this.#tomarTurno(nombre, señal);
     let taller: Taller | undefined;
     let preparado: Promise<Puesto> | undefined;
     const borrar = async () => {
@@ -123,6 +130,17 @@ export class Laboratorio {
       // Nadie espera a que se borre, pero ocupa su lugar hasta entonces.
       void limpiar();
     }
+  }
+
+  async #tomarTurno(nombre: string, señal: AbortSignal) {
+    const tope = performance.now() + (this.#opciones.turno ?? SEGUNDOS_DE_TURNO) * 1000;
+    while (this.#vivas.size >= A_LA_VEZ) {
+      if (señal.aborted) throw detenida();
+      if (performance.now() >= tope) throw ocupado();
+      await esperar(100);
+    }
+    // Sin ninguna espera entre mirar y apuntarse, dos no toman el mismo lugar.
+    this.#vivas.add(nombre);
   }
 
   /** Si hay algo que Esquemia no creó, no es un motor solo para probar y no se toca. */
@@ -180,7 +198,7 @@ function sinNombre(r: Resultado, nombre: string): Resultado {
 
 async function conLimite<T>(tarea: Promise<T>, segundos: number, señal: AbortSignal): Promise<T> {
   const corte = Promise.withResolvers<never>();
-  const cortar = () => corte.reject(new ErrorApi(499, tr('La prueba se detuvo.')));
+  const cortar = () => corte.reject(detenida());
   const reloj = setTimeout(() => {
     corte.reject(
       new ErrorApi(

@@ -34,14 +34,19 @@ export function destinoDe(motor: MotorDePrueba, direccion: string): DestinoPrueb
 export const nadie = () => new AbortController().signal;
 
 /** El motor es el de las demás pruebas: tiene otras bases, y las de aquí se borran igual. */
-export function abrirLaboratorio(motor: MotorDePrueba, direccion: string, segundos = 10) {
+export function abrirLaboratorio(
+  motor: MotorDePrueba,
+  direccion: string,
+  segundos = 10,
+  turno = 60,
+) {
   const fallos: unknown[] = [];
   const laboratorio = new Laboratorio(
     { [motor]: destinoDe(motor, direccion) },
-    { compartido: true, segundos, alFallar: (e) => fallos.push(e) },
+    { compartido: true, segundos, turno, alFallar: (e) => fallos.push(e) },
   );
   const probar = async (c: ContenidoDiagrama, o: Objeto) =>
-    laboratorio.probar(planDe(motor, c, o), nadie(), 5);
+    laboratorio.probar(planDe(motor, c, o), nadie());
   /** Que no quede nada, ni se haya fallado al borrarlo. */
   const vacio = async () => {
     await vi.waitFor(() => expect(laboratorio.corriendo).toBe(0), { timeout: 20_000 });
@@ -102,7 +107,7 @@ export function probarLaboratorio(motor: MotorSqlDePrueba, casos: Casos) {
       test('las filas inventadas entran en las plantillas', async () => {
         const { laboratorio, vacio } = abrirLaboratorio(motor, direccion);
         for (const [nombre, c] of plantillasDe(motor)) {
-          const r = await laboratorio.probar(planearTodo(motor, c), nadie(), 5);
+          const r = await laboratorio.probar(planearTodo(motor, c), nadie());
           expect(r.fallo, nombre).toBeUndefined();
           expect(r.avisos, nombre).toEqual([]);
         }
@@ -157,6 +162,21 @@ export function probarLaboratorio(motor: MotorSqlDePrueba, casos: Casos) {
         const m = con('procedimiento', 'x', casos.mover.replace('mover', 'x'), casos.muchas);
         await expect(probar(m, objetoDe(m, 'x'))).rejects.toThrow(/Devolvió demasiados datos/);
         await vacio();
+      });
+
+      test('la tercera a la vez espera su turno, pero no para siempre', async () => {
+        const c = con('procedimiento', 'mover', casos.mover);
+        const o = objetoDe(c, 'mover');
+        const { probar, vacio } = abrirLaboratorio(motor, direccion);
+        const todas = await Promise.all([1, 2, 3].map(() => probar(c, o)));
+        expect(todas.map((r) => r.fallo)).toEqual([undefined, undefined, undefined]);
+        await vacio();
+
+        const lleno = abrirLaboratorio(motor, direccion, 10, 0);
+        const dos = Promise.all([1, 2].map(() => lleno.probar(c, o)));
+        await expect(lleno.probar(c, o)).rejects.toThrow(/Hay varias pruebas corriendo/);
+        await dos;
+        await lleno.vacio();
       });
 
       test('la cuenta de una prueba no sale de su base', async () => {
