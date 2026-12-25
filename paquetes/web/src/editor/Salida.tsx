@@ -210,7 +210,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
       {motor === 'mongodb' && script && (
         <p className="nota">
           {trNodos('Ejecútalo con {codigo}', {
-            codigo: <code>mongosh "mongodb://servidor/base" archivo.js</code>,
+            codigo: <code>{tr('mongosh "mongodb://servidor/base" archivo.js')}</code>,
           })}
         </p>
       )}
@@ -218,7 +218,7 @@ function Script({ nombre, problemas, ver }: Omit<Props, 'vista'>) {
         <p className="nota">
           {trNodos(
             'Ejecútalo con {codigo}. Se crea todo o nada: si algo falla, la base queda como estaba.',
-            { codigo: <code>psql -d base -f archivo.sql</code> },
+            { codigo: <code>{tr('psql -d base -f archivo.sql')}</code> },
           )}
         </p>
       )}

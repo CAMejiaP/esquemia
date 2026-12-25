@@ -694,7 +694,7 @@ kbd {
   position: absolute;
 }
 
-.barra {
+.flotante.barra {
   display: flex;
   gap: 0.4rem;
   align-items: center;
@@ -703,30 +703,30 @@ kbd {
   padding: 0.35rem 0.45rem;
 }
 
-.barra .boton-suave {
+.flotante.barra .boton-suave {
   padding: 0.35rem 0.6rem;
   color: var(--tinta);
   white-space: nowrap;
 }
 
-.barra input[type="text"] {
+.flotante.barra input[type="text"] {
   width: 10rem;
   padding: 0.3rem 0.5rem;
   font-weight: 600;
 }
 
-.barra .colores {
+.flotante.barra .colores {
   gap: 0.4rem;
   margin: 0;
   padding: 0 0.3rem;
 }
 
-.barra .colores input {
+.flotante.barra .colores input {
   width: 1.1rem;
   height: 1.1rem;
 }
 
-.barra > span:not(.separador) {
+.flotante.barra > span:not(.separador) {
   padding-left: 0.5rem;
 }
 
@@ -1667,7 +1667,7 @@ kbd {
     border-right: 0;
   }
 
-  .barra {
+  .flotante.barra {
     flex-wrap: wrap;
   }
 

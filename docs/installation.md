@@ -1,0 +1,210 @@
+# Installation guide
+
+[Español](instalacion.md) · **English**
+
+Run every command in the folder where you cloned Esquemia. If your user cannot use Docker directly, put `sudo` before each `docker`.
+
+- [Install](#install)
+- [Configure](#configure)
+- [Sign in with Active Directory or OpenLDAP](#sign-in-with-active-directory-or-openldap)
+- [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
+- [Update](#update)
+- [Backups](#backups)
+- [Restore a backup](#restore-a-backup)
+- [Move to another server](#move-to-another-server)
+- [Recover access without email](#recover-access-without-email)
+- [Uninstall](#uninstall)
+
+## Install
+
+You need Git and Docker with Docker Compose. Esquemia does not need MySQL, PostgreSQL or MongoDB: it only generates the scripts.
+
+```bash
+git clone https://github.com/CAMejiaP/esquemia
+cd esquemia
+docker compose up -d
+```
+
+Docker downloads the published image. If it cannot find it, it builds it from the code, which takes a few minutes.
+
+Open <http://localhost:3000>. The first account created is the admin, so create it before you share the address. After that you can close sign-up in **Administration**.
+
+At first Esquemia can only be opened from the server itself. To open it from another machine, the best option is to [put it behind HTTPS](#open-it-to-other-machines-over-https). On a trusted network it is enough to write `PUERTO_WEB=3000` in a `.env` file, run `docker compose up -d` and open `http://SERVER-IP:3000`.
+
+## Configure
+
+Everything is optional. Copy `.env.example` as `.env`, adjust what you need and apply the changes. The variable names and the comments in that file are in Spanish; this table explains each one:
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+| Variable           | What it is for                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `PUERTO_WEB`       | Port where it opens. Without it, `127.0.0.1:3000`: only from the server itself. With `3000`, from the whole network      |
+| `URL_PUBLICA`      | Address people use to open it, for example `https://esquemia.example.com`. It is used in links                           |
+| `CONFIAR_PROXY`    | `yes` when there is a reverse proxy that sends `X-Forwarded-For`. Without a proxy, leave it empty                        |
+| `SMTP_URL`         | Mail server, for example `smtps://user:password@smtp.example.com`. It also requires `URL_PUBLICA` and `CORREO_REMITENTE` |
+| `CORREO_REMITENTE` | Address the emails are sent from                                                                                         |
+| `IDIOMA`           | `en` for the server's commands and logs to be in English. Without it, Spanish. Each person's screen uses their browser's |
+
+With `SMTP_URL`, Esquemia confirms email addresses and sends the links to recover passwords. Without it, the admin creates those links in **Administration**, and signing up reveals whether an email already has an account.
+
+## Sign in with Active Directory or OpenLDAP
+
+People in your organization can sign in with the user they already have. This is optional, and accounts with an Esquemia password keep working even if the directory does not respond.
+
+Every change to Esquemia is tested with Samba as Active Directory and with OpenLDAP. It has not been tested with Windows Server yet: if you use it, [tell us how it went](https://github.com/CAMejiaP/esquemia/issues).
+
+1. Create the admin account in Esquemia, if it does not exist yet. That one always has its own password.
+2. In the directory, create a normal account, without special permissions, for Esquemia to look people up.
+3. Add this to `.env`. The single quotes avoid problems with symbols in the password:
+
+   ```
+   LDAP_URL='ldaps://dc.example.com'
+   LDAP_BASE='DC=example,DC=com'
+   LDAP_USUARIO='esquemia@example.com'
+   LDAP_CLAVE='password of that account'
+   LDAP_GRUPO_ADMIN='CN=Esquemia Admins,OU=Groups,DC=example,DC=com'
+   ```
+
+4. Apply the changes and test with someone's user:
+
+   ```bash
+   docker compose up -d
+   docker compose exec esquemia esquemia directory ana
+   ```
+
+   It shows their name, their email and whether they are an admin, or the reason it did not work.
+
+| Variable           | What it is for                                                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `LDAP_URL`         | Directory server. Use the name that appears in its certificate, not the IP                                             |
+| `LDAP_TIPO`        | Type of directory: `ad`, the usual one, or `openldap`                                                                  |
+| `LDAP_BASE`        | Where to look for people                                                                                               |
+| `LDAP_USUARIO`     | Account Esquemia searches with. In OpenLDAP it is its DN, such as `cn=esquemia,dc=example,dc=com`                      |
+| `LDAP_CLAVE`       | Password of that account                                                                                               |
+| `LDAP_GRUPO_ADMIN` | DN of the group that administers Esquemia. In Active Directory, groups nested inside it also count                     |
+| `LDAP_FILTRO`      | Condition to sign in, such as `(memberOf=CN=Team,OU=Groups,DC=example,DC=com)`. Without it, the whole organization can |
+| `LDAP_CA`          | Content of your authority's certificate, if it is internal. It can take several lines inside the quotes                |
+| `LDAP_SIN_CIFRAR`  | `yes` to use `ldap://` without encryption. Passwords travel in plain sight: only for testing                           |
+
+With `ldap://`, Esquemia encrypts the connection with StartTLS.
+
+If the test says the certificate is not trusted, it was signed by an internal authority. On the Windows certificate server, `certutil -ca.cert ca.cer` and `certutil -encode ca.cer ca.pem` leave in `ca.pem` what goes in `LDAP_CA`:
+
+```
+LDAP_CA='-----BEGIN CERTIFICATE-----
+MIID...
+-----END CERTIFICATE-----'
+```
+
+How it works:
+
+- **Accounts:** they are created the first time someone signs in, even if sign-up is closed. People sign in with their user or their email. The email comes from the directory; in Active Directory, if there is none, the user principal name is used (`ana@example.com`).
+- **People who already had an account** with the same email sign in with their Esquemia password and link it to their user in **Your account**.
+- **Administration:** the group grants the role at sign-in and removes it when the person leaves the group. People who received it inside Esquemia keep it.
+- **Departures:** every hour, the sessions of people who are no longer active in the directory are closed, also when their Active Directory account expired. If someone linked an account that had its own password, that password still works.
+
+If you stop using the directory, delete `LDAP_URL`. People who only signed in with it need a password link, which is created in **Administration**.
+
+## Open it to other machines over HTTPS
+
+Passwords travel over the network, so only publish Esquemia on the internet behind a proxy with HTTPS. With [Caddy](https://caddyserver.com) installed on the same server, this `Caddyfile` is enough:
+
+```
+esquemia.example.com {
+  reverse_proxy localhost:3000
+}
+```
+
+And in `.env`:
+
+```
+PUERTO_WEB=127.0.0.1:3000
+URL_PUBLICA=https://esquemia.example.com
+CONFIAR_PROXY=yes
+```
+
+Live editing uses WebSocket. Caddy and Tailscale Serve let it through without any configuration; with nginx, add this inside its `location`:
+
+```
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection "upgrade";
+```
+
+If the proxy does not allow it you can still work, but cursors are not shown and other people's changes take a few seconds.
+
+If anyone can reach the address, create your account and close sign-up in **Administration**.
+
+## Update
+
+Make a [backup](#backups) first: the database is upgraded at startup, and an earlier version can no longer open it.
+
+```bash
+git pull
+docker compose pull
+docker compose up -d
+```
+
+Before upgrading the database, Esquemia leaves the previous one in the volume as `esquemia-antes-de-actualizar.db`. It helps if something goes wrong during the update, but it is on the same disk: it does not replace your backup.
+
+## Backups
+
+This command saves all the data in one file. Esquemia can stay in use.
+
+```bash
+docker compose exec -T esquemia esquemia backup < /dev/null > esquemia-backup.db
+```
+
+It finishes in a few seconds. If it does not, stop it with Ctrl+C and copy the whole folder with Esquemia stopped:
+
+```bash
+docker compose stop
+docker compose cp esquemia:/datos ./data-backup
+docker compose up -d
+```
+
+The backup contains the emails, the password hashes and all the projects. Keep it off the server and somewhere private, together with your `.env`.
+
+To make one every night at 3 and keep the last 30 days, create the `backups` folder and add this with `crontab -e`, changing the path to yours:
+
+```
+0 3 * * * cd /path/to/esquemia && docker compose exec -T esquemia esquemia backup < /dev/null > backups/$(date +\%F).db && find backups -name '*.db' -mtime +30 -delete
+```
+
+## Restore a backup
+
+**All** the data is replaced with the data in the backup.
+
+```bash
+docker compose stop
+docker compose run --rm -T esquemia esquemia restore < esquemia-backup.db
+docker compose up -d
+```
+
+The command checks the backup before touching anything. The data that was there stays in the volume as `esquemia-anterior.db`, until the next restore. To recover it:
+
+```bash
+docker compose run --rm -T esquemia cat /datos/esquemia-anterior.db > previous.db
+```
+
+## Move to another server
+
+1. Make a backup on the old server and copy it to the new one, together with the `.env`.
+2. On the new one, clone Esquemia and [restore the backup](#restore-a-backup). There is no need to create an account first.
+
+## Recover access without email
+
+If nobody can sign in to create the link in **Administration**, create it on the server. It also works to give a password to an account that only signs in through the directory:
+
+```bash
+docker compose exec esquemia esquemia link ana@example.com
+```
+
+## Uninstall
+
+`docker compose down` stops Esquemia and keeps the data. `docker compose down -v` also **deletes all the data**.

@@ -10,6 +10,7 @@ services:
       CONFIAR_PROXY: ${CONFIAR_PROXY:-}
       SMTP_URL: ${SMTP_URL:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
+      IDIOMA: ${IDIOMA:-}
       LDAP_URL: ${LDAP_URL:-}
       LDAP_TIPO: ${LDAP_TIPO:-}
       LDAP_BASE: ${LDAP_BASE:-}

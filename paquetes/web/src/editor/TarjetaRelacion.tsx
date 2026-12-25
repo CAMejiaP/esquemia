@@ -165,7 +165,7 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
       etiqueta={Union}
     >
       <header>
-        <h2>{esMongo ? Union : EN_SQL[tipo]}</h2>
+        <h2>{esMongo ? Union : tr(EN_SQL[tipo])}</h2>
         {!soloVer && (
           <button
             type="button"

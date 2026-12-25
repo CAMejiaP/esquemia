@@ -564,4 +564,6 @@ export const web = {
   'Colecciones, validaciones y script para mongosh': 'Collections, validation and mongosh script',
   'Mapa del diagrama': 'Diagram map',
   '{nombre} ({orden}.º)': '{nombre} ({orden})',
+  'mongosh "mongodb://servidor/base" archivo.js': 'mongosh "mongodb://server/database" file.js',
+  'psql -d base -f archivo.sql': 'psql -d database -f file.sql',
 };
