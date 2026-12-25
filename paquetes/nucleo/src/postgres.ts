@@ -105,7 +105,8 @@ const conParametros = ({ tipo, parametros }: Campo) =>
 
 /** Si el número, ya redondeado a los decimales del campo, cabe en su precisión. */
 function cabe(numero: string, parametros: string): boolean {
-  if (!parametros) return true;
+  // Si la precisión está mal escrita, el revisor ya lo dice.
+  if (!/^\d+(,\d+)?$/.test(parametros)) return true;
   const [precision = 0, escala = 0] = parametros.split(',').map(Number);
   const [enteros = '', decimales = ''] = numero.replace(/^[+-]/, '').split('.');
   const guardado = BigInt(enteros + decimales.slice(0, escala).padEnd(escala, '0'));

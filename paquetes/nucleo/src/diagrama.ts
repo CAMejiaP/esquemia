@@ -159,46 +159,47 @@ const base = z.object({
   intercalacion: z.enum(INTERCALACIONES),
 });
 
-export const contenidoDiagrama = z
-  .object({
-    /** Solo en PostgreSQL: dice qué tipos llevan los campos nuevos. */
-    motor: z.literal('postgresql').optional(),
-    tablas: z.array(tabla).max(1000),
-    relaciones: z.array(relacion).max(5000),
-    base: base.optional(),
-    areas: z.array(area).max(500).optional(),
-    notas: z.array(nota).max(1000).optional(),
-  })
-  .refine(
-    ({ tablas, relaciones, areas = [], notas = [] }) => {
-      const ids = [
-        ...tablas.flatMap((t) => [t.id, ...t.campos.map((c) => c.id)]),
-        ...[...areas, ...notas].map((x) => x.id),
-      ];
-      if (new Set(ids).size !== ids.length) return false;
-      // Un campo anidado va después del objeto que lo contiene: así tampoco puede haber ciclos.
-      const anidados = tablas.every((t) => {
-        const objetos = new Set<string>();
-        return t.campos.every((c) => {
-          if (c.mongo?.padre && !objetos.has(c.mongo.padre)) return false;
-          if (c.mongo && c.tipo === 'object') objetos.add(c.id);
-          return true;
-        });
+/** La forma y los límites de un diagrama, sin comprobar que sus partes se correspondan. */
+export const formaDiagrama = z.object({
+  /** Solo en PostgreSQL: dice qué tipos llevan los campos nuevos. */
+  motor: z.literal('postgresql').optional(),
+  tablas: z.array(tabla).max(1000),
+  relaciones: z.array(relacion).max(5000),
+  base: base.optional(),
+  areas: z.array(area).max(500).optional(),
+  notas: z.array(nota).max(1000).optional(),
+});
+
+export const contenidoDiagrama = formaDiagrama.refine(
+  ({ tablas, relaciones, areas = [], notas = [] }) => {
+    const ids = [
+      ...tablas.flatMap((t) => [t.id, ...t.campos.map((c) => c.id)]),
+      ...[...areas, ...notas].map((x) => x.id),
+    ];
+    if (new Set(ids).size !== ids.length) return false;
+    // Un campo anidado va después del objeto que lo contiene: así tampoco puede haber ciclos.
+    const anidados = tablas.every((t) => {
+      const objetos = new Set<string>();
+      return t.campos.every((c) => {
+        if (c.mongo?.padre && !objetos.has(c.mongo.padre)) return false;
+        if (c.mongo && c.tipo === 'object') objetos.add(c.id);
+        return true;
       });
-      if (!anidados) return false;
-      const campos = new Map(tablas.map((t) => [t.id, new Set(t.campos.map((c) => c.id))]));
-      return (
-        new Set(relaciones.map((r) => r.id)).size === relaciones.length &&
-        relaciones.every((r) =>
-          r.pares.every(
-            (p) => campos.get(r.origen)?.has(p.origen) && campos.get(r.destino)?.has(p.destino),
-          ),
-        ) &&
-        tablas.every((t) => t.indices.every((i) => i.campos.every((c) => campos.get(t.id)?.has(c))))
-      );
-    },
-    { message: 'El diagrama tiene referencias que no existen.' },
-  );
+    });
+    if (!anidados) return false;
+    const campos = new Map(tablas.map((t) => [t.id, new Set(t.campos.map((c) => c.id))]));
+    return (
+      new Set(relaciones.map((r) => r.id)).size === relaciones.length &&
+      relaciones.every((r) =>
+        r.pares.every(
+          (p) => campos.get(r.origen)?.has(p.origen) && campos.get(r.destino)?.has(p.destino),
+        ),
+      ) &&
+      tablas.every((t) => t.indices.every((i) => i.campos.every((c) => campos.get(t.id)?.has(c))))
+    );
+  },
+  { message: 'El diagrama tiene referencias que no existen.' },
+);
 
 export type ContenidoDiagrama = z.infer<typeof contenidoDiagrama>;
 export type CampoMongo = z.infer<typeof campoMongo>;

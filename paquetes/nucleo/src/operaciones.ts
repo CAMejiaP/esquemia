@@ -119,22 +119,31 @@ export function tipoHeredado(clave: Campo, propio?: Campo): Partial<Campo> {
 
 /** Deja el diagrama coherente: una clave foránea siempre tiene el tipo del campo al que apunta. */
 export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
+  const vistos = new Set<string>();
   const contenido = {
     ...entrada,
-    tablas: entrada.tablas.map((t) =>
-      t.campos.some((c) => c.mongo) ? { ...t, campos: ordenarArbol(t.campos) } : t,
-    ),
+    tablas: entrada.tablas.map((t) => {
+      // Dos personas pueden mover a la vez los mismos campos a colecciones distintas.
+      const suyos = t.campos.filter((c) => !vistos.has(c.id) && vistos.add(c.id));
+      if (suyos.some((c) => c.mongo)) return { ...t, campos: ordenarArbol(suyos) };
+      return suyos.length === t.campos.length ? t : { ...t, campos: suyos };
+    }),
   };
   const campos = new Map<string, Campo>();
+  const tablaDe = new Map<string, string>();
   for (const t of contenido.tablas) {
     const variasClaves = t.campos.filter((c) => c.pk).length > 1;
-    for (const c of t.campos) campos.set(c.id, normalizarCampo(c, c.pk && !variasClaves));
+    for (const c of t.campos) {
+      campos.set(c.id, normalizarCampo(c, c.pk && !variasClaves));
+      tablaDe.set(c.id, t.id);
+    }
   }
 
-  const existe = new Set(contenido.tablas.map((t) => t.id));
   const relaciones = contenido.relaciones.flatMap((r) => {
-    const pares = r.pares.filter((p) => campos.has(p.origen) && campos.has(p.destino));
-    return existe.has(r.origen) && existe.has(r.destino) && pares.length ? [{ ...r, pares }] : [];
+    const pares = r.pares.filter(
+      (p) => tablaDe.get(p.origen) === r.origen && tablaDe.get(p.destino) === r.destino,
+    );
+    return pares.length ? [{ ...r, pares }] : [];
   });
 
   // El tipo puede pasar por varias relaciones seguidas. El tope evita dar vueltas en un ciclo.

@@ -151,37 +151,54 @@ function enLista(actual: ConId[], p: ParcheLista): ConId[] {
       const parte = cambiar.get(x.id);
       return parte ? ({ ...enObjeto(x, parte), id: x.id } as ConId) : x;
     });
-  for (const { valor, tras } of p.poner ?? []) {
-    const ya = lista.findIndex((x) => x.id === valor.id);
-    if (ya >= 0) {
-      lista[ya] = valor;
-      continue;
-    }
-    const antes = lista.findIndex((x) => x.id === tras);
-    lista.splice(tras === null ? 0 : antes < 0 ? lista.length : antes + 1, 0, valor);
+  const poner = p.poner?.length ? conNuevos(lista, p.poner) : lista;
+  return p.orden ? reordenar(poner, p.orden) : poner;
+}
+
+/** Pone cada elemento detrás de su vecino, sin recorrer la lista otra vez por cada uno. */
+function conNuevos(lista: ConId[], nuevos: NonNullable<ParcheLista['poner']>): ConId[] {
+  const valores = new Map(lista.map((x) => [x.id, x]));
+  // `null` va antes del primero, y el último no tiene siguiente.
+  const siguiente = new Map<string | null, string | undefined>();
+  let ultimo: string | null = null;
+  for (const { id } of lista) {
+    siguiente.set(ultimo, id);
+    ultimo = id;
   }
-  return p.orden ? reordenar(lista, p.orden) : lista;
+  for (const { valor, tras } of nuevos) {
+    const { id } = valor;
+    if (!valores.has(id)) {
+      const vecino: string | null = tras === null || valores.has(tras) ? tras : ultimo;
+      siguiente.set(id, siguiente.get(vecino));
+      siguiente.set(vecino, id);
+      if (vecino === ultimo) ultimo = id;
+    }
+    valores.set(id, valor);
+  }
+  const orden: ConId[] = [];
+  for (let id = siguiente.get(null); id !== undefined; id = siguiente.get(id)) {
+    orden.push(valores.get(id) as ConId);
+  }
+  return orden;
 }
 
 /** Lo que `orden` no conoce lo agregó otra persona: se queda detrás de su vecino. */
 function reordenar(lista: ConId[], orden: string[]): ConId[] {
   const porId = new Map(lista.map((x) => [x.id, x]));
   const conocidos = new Set(orden);
-  const detras = Map.groupBy(
-    lista.map((x, i) => {
-      let previo = i;
-      while (previo >= 0 && !conocidos.has(lista[previo]?.id ?? '')) previo--;
-      return { x, de: lista[previo]?.id ?? '' };
-    }),
-    ({ de }) => de,
-  );
-  const grupo = (id: string) =>
-    (detras.get(id) ?? []).filter(({ x }) => !conocidos.has(x.id)).map(({ x }) => x);
+  const detras = new Map<string, ConId[]>([['', []]]);
+  let vecino = '';
+  for (const x of lista) {
+    if (conocidos.has(x.id)) {
+      vecino = x.id;
+      detras.set(vecino, []);
+    } else detras.get(vecino)?.push(x);
+  }
   return [
-    ...grupo(''),
+    ...(detras.get('') ?? []),
     ...[...conocidos].flatMap((id) => {
       const x = porId.get(id);
-      return x ? [x, ...grupo(id)] : [];
+      return x ? [x, ...(detras.get(id) ?? [])] : [];
     }),
   ];
 }

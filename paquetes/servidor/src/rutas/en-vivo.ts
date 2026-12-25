@@ -1,10 +1,12 @@
 import {
+  aplicarParche,
   type ContenidoDiagrama,
   contenidoDiagrama,
   diferencia,
   envioCambio,
   estaVacio,
-  mezclar,
+  formaDiagrama,
+  normalizar,
   type PuestaAlDia,
   presencia,
   type Usuario,
@@ -57,10 +59,16 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
       const { desde, envio, parche, aparte } = leer(envioCambio, peticion.body);
 
       return salas.enTurno(id, async () => {
+        // Pudo perder el acceso mientras esperaba su turno.
+        await exigirDiagrama(base, id, usuario.id, 'editor');
         const { revision, contenido: actual } = await leerGuardado(id);
         const alDia = () => salas.faltan(id, desde, revision) ?? { revision, contenido: actual };
         if (salas.yaLlego(id, envio)) return alDia();
-        const mezclado = contenidoDiagrama.safeParse(mezclar(actual, parche));
+        // La forma se comprueba antes de reparar nada: el cambio puede traer cualquier cosa.
+        const forma = formaDiagrama.safeParse(aplicarParche(actual, parche));
+        const mezclado = forma.success
+          ? contenidoDiagrama.safeParse(normalizar(forma.data))
+          : forma;
         if (!mezclado.success) {
           throw new ErrorApi(
             422,
@@ -170,8 +178,10 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
   });
 
   // Quitar a alguien, cambiarle el rol, borrar algo o cerrar una sesión tiene efecto al momento.
-  app.addHook('onResponse', async (peticion) => {
+  app.addHook('onResponse', async (peticion, respuesta) => {
     if (peticion.method === 'GET' || peticion.url.endsWith('/cambios')) return;
+    // Lo que se rechazó no cambió nada, y cualquiera puede enviarlo sin tener cuenta.
+    if (respuesta.statusCode >= 400) return;
     await salas.revisar();
   });
   const latido = setInterval(() => {

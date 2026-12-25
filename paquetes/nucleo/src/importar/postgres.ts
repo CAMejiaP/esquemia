@@ -5,31 +5,35 @@ import type { Lector } from './lector.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
 /** Otros nombres con los que PostgreSQL conoce un tipo. */
-const ALIAS = new Map(Object.entries({
-  int: 'integer',
-  int2: 'smallint',
-  int4: 'integer',
-  int8: 'bigint',
-  oid: 'bigint',
-  decimal: 'numeric',
-  float: 'double precision',
-  float4: 'real',
-  float8: 'double precision',
-  bool: 'boolean',
-  character: 'char',
-  nchar: 'char',
-  bpchar: 'char',
-  name: 'text',
-}));
+const ALIAS = new Map(
+  Object.entries({
+    int: 'integer',
+    int2: 'smallint',
+    int4: 'integer',
+    int8: 'bigint',
+    oid: 'bigint',
+    decimal: 'numeric',
+    float: 'double precision',
+    float4: 'real',
+    float8: 'double precision',
+    bool: 'boolean',
+    character: 'char',
+    nchar: 'char',
+    bpchar: 'char',
+    name: 'text',
+  }),
+);
 
-const SERIALES = new Map(Object.entries({
-  serial: 'integer',
-  serial2: 'smallint',
-  serial4: 'integer',
-  serial8: 'bigint',
-  smallserial: 'smallint',
-  bigserial: 'bigint',
-}));
+const SERIALES = new Map(
+  Object.entries({
+    serial: 'integer',
+    serial2: 'smallint',
+    serial4: 'integer',
+    serial8: 'bigint',
+    smallserial: 'smallint',
+    bigserial: 'bigint',
+  }),
+);
 
 /** Palabras que terminan un valor por defecto, porque empiezan otro atributo del campo. */
 const ATRIBUTOS = [
