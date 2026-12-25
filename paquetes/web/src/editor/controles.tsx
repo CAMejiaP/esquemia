@@ -23,11 +23,12 @@ interface PropsTexto {
 
 export function Texto(props: PropsTexto) {
   const { etiqueta, valor, clave, cambio, compacto, varias, lista, alSalir } = props;
-  const { aplicar, terminarFusion } = useEditor();
+  const { aplicar, terminarFusion, soloVer } = useEditor();
   const id = useId();
   const atributos = {
     id,
     value: valor,
+    readOnly: soloVer,
     maxLength: props.maximo ?? 200,
     placeholder: props.marcador,
     'aria-label': compacto ? etiqueta : undefined,
@@ -79,13 +80,13 @@ interface PropsCasilla {
 }
 
 export function Casilla({ etiqueta, valor, cambio, desactivada }: PropsCasilla) {
-  const { aplicar } = useEditor();
+  const { aplicar, soloVer } = useEditor();
   return (
     <label className="opcion">
       <input
         type="checkbox"
         checked={valor}
-        disabled={desactivada}
+        disabled={desactivada || soloVer}
         onChange={(e) => aplicar(cambio(e.target.checked))}
       />
       {etiqueta}

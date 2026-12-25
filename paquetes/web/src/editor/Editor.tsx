@@ -33,6 +33,7 @@ import {
   CloudOff,
   CloudUpload,
   CodeXml,
+  Eye,
   History,
   ImageDown,
   LayoutDashboard,
@@ -95,6 +96,8 @@ const ICONO_ESTADO = {
 /** Espera a que el lienzo tenga su nuevo tamaño, después de abrir o cerrar un panel. */
 const trasPintar = (hacer: () => void) => requestAnimationFrame(() => requestAnimationFrame(hacer));
 
+const NO_APLICAR = () => {};
+
 const ALTO_NUEVA = ALTO_TITULO + ALTO_CAMPO;
 
 const escribiendo = (evento: KeyboardEvent) =>
@@ -112,7 +115,9 @@ function Contenido({ diagrama, recargar }: Props) {
   const { motor } = diagrama;
   const palabra = PALABRAS[motor];
   const historial = useHistorial(diagrama.contenido);
-  const { contenido, aplicar, terminarFusion, deshacer, rehacer } = historial;
+  const { contenido, terminarFusion, deshacer, rehacer } = historial;
+  const soloVer = diagrama.rol === 'lector';
+  const aplicar = soloVer ? NO_APLICAR : historial.aplicar;
   const { estado, guardar, separar, conservarEsta, descartar } = useGuardado(diagrama, contenido);
   const [elegido, setElegido] = useState<Seleccion>(NADA);
   const [nueva, setNueva] = useState<string | null>(null);
@@ -149,13 +154,14 @@ function Contenido({ diagrama, recargar }: Props) {
 
   const editar = (id: string, tabla = !!buscarTabla(contenido, id)) => {
     seleccionar({ nodos: [id], relacion: null });
-    setNueva(id);
+    if (!soloVer) setNueva(id);
     if (tabla) setConPanel(true);
     trasPintar(() => alCambiarSitio.current());
   };
 
   const crear = motor === 'mongodb' ? crearColeccion : crearTabla;
   const crearTablaEn = (x: number, y: number) => {
+    if (soloVer) return;
     const id = crearId();
     const sitio = { x: Math.round(x), y: Math.round(y), ancho: ANCHO_TABLA, alto: ALTO_NUEVA };
     // Dentro de un área toma su color.
@@ -326,6 +332,7 @@ function Contenido({ diagrama, recargar }: Props) {
   const editor: TipoEditor = {
     motor,
     contenido,
+    soloVer,
     aplicar,
     terminarFusion,
     seleccion,
@@ -372,31 +379,42 @@ function Contenido({ diagrama, recargar }: Props) {
             <span aria-hidden="true">/</span>
             <h1>{diagrama.nombre}</h1>
           </div>
-          <span className="editor-estado" role="status" data-estado={estado.tipo}>
-            <IconoEstado />
-            <span>{TEXTO_ESTADO[estado.tipo]}</span>
-          </span>
+          {soloVer ? (
+            <span className="editor-estado" title="Quien es dueño del proyecto te dejó verlo">
+              <Eye />
+              <span>Solo lectura</span>
+            </span>
+          ) : (
+            <span className="editor-estado" role="status" data-estado={estado.tipo}>
+              <IconoEstado />
+              <span>{TEXTO_ESTADO[estado.tipo]}</span>
+            </span>
+          )}
           <div className="editor-acciones">
-            <button
-              type="button"
-              className="boton-icono"
-              aria-label="Deshacer"
-              title="Deshacer (Ctrl+Z)"
-              disabled={!historial.puedeDeshacer}
-              onClick={deshacer}
-            >
-              <Undo2 />
-            </button>
-            <button
-              type="button"
-              className="boton-icono"
-              aria-label="Rehacer"
-              title="Rehacer (Ctrl+Mayús+Z)"
-              disabled={!historial.puedeRehacer}
-              onClick={rehacer}
-            >
-              <Redo2 />
-            </button>
+            {!soloVer && (
+              <>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label="Deshacer"
+                  title="Deshacer (Ctrl+Z)"
+                  disabled={!historial.puedeDeshacer}
+                  onClick={deshacer}
+                >
+                  <Undo2 />
+                </button>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label="Rehacer"
+                  title="Rehacer (Ctrl+Mayús+Z)"
+                  disabled={!historial.puedeRehacer}
+                  onClick={rehacer}
+                >
+                  <Redo2 />
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="boton-icono"
@@ -445,7 +463,9 @@ function Contenido({ diagrama, recargar }: Props) {
 
         {estado.tipo === 'conflicto' && (
           <div className="editor-aviso" role="alert">
-            <p>Este diagrama cambió en otra pestaña o dispositivo. Elige con qué versión seguir.</p>
+            <p>
+              Este diagrama cambió en otro lugar mientras lo editabas. Elige con qué versión seguir.
+            </p>
             <button
               type="button"
               className="boton"
@@ -486,37 +506,45 @@ function Contenido({ diagrama, recargar }: Props) {
                 </button>
               </Panel>
             )}
-            <Panel position="bottom-center" className="herramientas">
-              <button type="button" className="boton boton-suave" onClick={crearTablaAlCentro}>
-                <Table2 />
-                Nueva {palabra.una}
-              </button>
-              <button
-                type="button"
-                className="boton boton-suave"
-                title={`Agrupa a la vista las ${palabra.varias} que elijas`}
-                onClick={crearAreaNueva}
-              >
-                <SquareDashed />
-                Nueva área
-              </button>
-              <button type="button" className="boton boton-suave" onClick={crearNotaNueva}>
-                <StickyNote />
-                Nueva nota
-              </button>
-              <button
-                type="button"
-                className="boton boton-suave"
-                title="Acomoda todo sin encimar nada"
-                disabled={vacio}
-                onClick={ordenarTodo}
-              >
-                <LayoutDashboard />
-                Ordenar
-              </button>
-            </Panel>
+            {!soloVer && (
+              <Panel position="bottom-center" className="herramientas">
+                <button type="button" className="boton boton-suave" onClick={crearTablaAlCentro}>
+                  <Table2 />
+                  Nueva {palabra.una}
+                </button>
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  title={`Agrupa a la vista las ${palabra.varias} que elijas`}
+                  onClick={crearAreaNueva}
+                >
+                  <SquareDashed />
+                  Nueva área
+                </button>
+                <button type="button" className="boton boton-suave" onClick={crearNotaNueva}>
+                  <StickyNote />
+                  Nueva nota
+                </button>
+                <button
+                  type="button"
+                  className="boton boton-suave"
+                  title="Acomoda todo sin encimar nada"
+                  disabled={vacio}
+                  onClick={ordenarTodo}
+                >
+                  <LayoutDashboard />
+                  Ordenar
+                </button>
+              </Panel>
+            )}
           </Lienzo>
-          {vacio && (
+          {vacio && soloVer && (
+            <section className="comienzo" aria-label="Diagrama vacío">
+              <h2>Este diagrama está vacío</h2>
+              <p>Todavía no tiene {palabra.varias}.</p>
+            </section>
+          )}
+          {vacio && !soloVer && (
             <Comienzo
               crear={crearTablaAlCentro}
               alUsar={() => trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }))}

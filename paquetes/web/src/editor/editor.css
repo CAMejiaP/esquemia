@@ -614,11 +614,7 @@ kbd {
   flex: none;
 }
 
-.solo-ver .react-flow__handle {
-  visibility: hidden;
-}
-
-.solo-ver :is(.area, .relacion) {
+.vista-previa :is(.area, .relacion) {
   cursor: inherit;
 }
 
@@ -1721,4 +1717,26 @@ kbd {
 .indice-campo .boton-icono {
   width: 1.8rem;
   height: 1.8rem;
+}
+
+/* --- Solo lectura --- */
+
+/* Deshabilita de una vez todo lo que hay dentro, sin verse. */
+.tarjeta-cuerpo {
+  display: contents;
+}
+
+.propiedades[data-solo-ver] :is(.boton, .enlace, .acciones, .boton-borrar, .colores),
+.propiedades[data-solo-ver] .indice + select,
+.propiedades[data-solo-ver] summary ~ select {
+  display: none;
+}
+
+.propiedades[data-solo-ver] .indice-campo .boton-icono {
+  pointer-events: none;
+}
+
+/* Los círculos invitan a arrastrar, y un lector no puede. */
+.editor .solo-ver .react-flow__handle {
+  visibility: hidden;
 }

@@ -58,8 +58,9 @@ export function Lienzo({ children }: { children?: ReactNode }) {
   const editor = useEditor();
   const {
     motor,
-    soloVer = false,
     contenido,
+    soloVer,
+    vistaPrevia = false,
     aplicar,
     seleccion,
     seleccionar,
@@ -279,12 +280,12 @@ export function Lienzo({ children }: { children?: ReactNode }) {
   return (
     <ReactFlow
       // Puede haber dos a la vez, y sus identificadores no deben repetirse.
-      id={soloVer ? 'solo-ver' : 'editor'}
+      id={vistaPrevia ? 'vista-previa' : 'editor'}
       nodesDraggable={!soloVer}
       nodesConnectable={!soloVer}
-      nodesFocusable={!soloVer}
-      edgesFocusable={!soloVer}
-      elementsSelectable={!soloVer}
+      nodesFocusable={!vistaPrevia}
+      edgesFocusable={!vistaPrevia}
+      elementsSelectable={!vistaPrevia}
       nodes={nodos}
       edges={aristas}
       nodeTypes={NODOS}
@@ -293,7 +294,15 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       onEdgesChange={alCambiarAristas}
       onConnectStart={() => setConectando(true)}
       onConnectEnd={alConectar}
-      className={soloVer ? 'solo-ver' : conectando ? 'conectando' : undefined}
+      className={
+        vistaPrevia
+          ? 'solo-ver vista-previa'
+          : soloVer
+            ? 'solo-ver'
+            : conectando
+              ? 'conectando'
+              : undefined
+      }
       onNodeDoubleClick={(_, nodo) => {
         if (nodo.type !== 'area') editar(nodo.id);
       }}

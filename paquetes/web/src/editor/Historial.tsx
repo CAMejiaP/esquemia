@@ -24,7 +24,7 @@ const tituloDe = (v: ResumenVersion) => v.nombre || momento(v.fecha);
 
 /** Las versiones guardadas del diagrama, para verlas y volver a una. */
 export function Historial({ id, guardar, volverA, cerrar }: Props) {
-  const { motor } = useEditor();
+  const { motor, soloVer } = useEditor();
   const [versiones, setVersiones] = useState<ResumenVersion[]>();
   const [elegida, setElegida] = useState<number>();
   const [vista, setVista] = useState<{ id: number; contenido: ContenidoDiagrama }>();
@@ -113,33 +113,35 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
           <section className="version-vista" aria-label={`Versión ${tituloDe(version)}`}>
             {contenido && <Vista key={version.id} contenido={contenido} />}
           </section>
-          <div className="version-acciones">
-            <form className="version-nombre" key={version.id} onSubmit={nombrar}>
-              <label className="campo">
-                <strong>Nombre</strong>
-                <input
-                  type="text"
-                  name="nombre"
-                  defaultValue={version.nombre}
-                  maxLength={120}
-                  placeholder="Con nombre no se borra"
-                />
-              </label>
-              <button type="submit" className="boton">
-                Guardar nombre
-              </button>
-            </form>
-            {!esActual && (
-              <button
-                type="button"
-                className="boton boton-principal"
-                disabled={!contenido}
-                onClick={() => contenido && volverA(contenido, tituloDe(version))}
-              >
-                Volver a esta versión
-              </button>
-            )}
-          </div>
+          {!soloVer && (
+            <div className="version-acciones">
+              <form className="version-nombre" key={version.id} onSubmit={nombrar}>
+                <label className="campo">
+                  <strong>Nombre</strong>
+                  <input
+                    type="text"
+                    name="nombre"
+                    defaultValue={version.nombre}
+                    maxLength={120}
+                    placeholder="Con nombre no se borra"
+                  />
+                </label>
+                <button type="submit" className="boton">
+                  Guardar nombre
+                </button>
+              </form>
+              {!esActual && (
+                <button
+                  type="button"
+                  className="boton boton-principal"
+                  disabled={!contenido}
+                  onClick={() => contenido && volverA(contenido, tituloDe(version))}
+                >
+                  Volver a esta versión
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </Dialogo>
@@ -155,6 +157,7 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
     (): TipoEditor => ({
       motor,
       soloVer: true,
+      vistaPrevia: true,
       contenido,
       aplicar: nada,
       terminarFusion: nada,

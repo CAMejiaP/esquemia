@@ -14,9 +14,11 @@ export const NADA: Seleccion = { nodos: [], relacion: null };
 
 export interface Editor {
   motor: Motor;
-  /** El lienzo se recorre, pero nada cambia ni se elige. */
-  soloVer?: boolean;
   contenido: ContenidoDiagrama;
+  /** Quien es lector recorre y exporta el diagrama: `aplicar` no hace nada. */
+  soloVer: boolean;
+  /** Una versión del historial: el lienzo se recorre, pero nada se elige. */
+  vistaPrevia?: boolean;
   aplicar: (cambio: Cambio, fusion?: string | null) => void;
   terminarFusion: () => void;
   seleccion: Seleccion;

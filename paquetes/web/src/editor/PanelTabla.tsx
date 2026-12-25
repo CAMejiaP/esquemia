@@ -135,7 +135,7 @@ interface PropsCampo {
 
 function EditorCampo(props: PropsCampo) {
   const { tablaId, campo, sigueA, abierto } = props;
-  const { aplicar } = useEditor();
+  const { aplicar, soloVer } = useEditor();
   const tipo = tipoMysql(campo.tipo);
   const nombre = campo.nombre || 'campo sin nombre';
   const cambiar = (datos: Partial<Campo>) => (c: Parameters<typeof cambiarCampo>[0]) =>
@@ -157,7 +157,7 @@ function EditorCampo(props: PropsCampo) {
         <select
           aria-label={`Tipo de ${nombre}`}
           value={campo.tipo}
-          disabled={sigueA !== undefined}
+          disabled={soloVer || sigueA !== undefined}
           title={sigueA && `Sigue a ${sigueA}`}
           onChange={(e) => aplicar(cambiar({ tipo: e.target.value }))}
         >
@@ -174,6 +174,7 @@ function EditorCampo(props: PropsCampo) {
           aria-label={`${nombre}: clave primaria`}
           title="Clave primaria"
           checked={campo.pk}
+          disabled={soloVer}
           onChange={(e) => aplicar(cambiar({ pk: e.target.checked }))}
         />
         <input
@@ -181,7 +182,7 @@ function EditorCampo(props: PropsCampo) {
           aria-label={`${nombre}: acepta NULL`}
           title="Acepta NULL"
           checked={campo.nulo}
-          disabled={campo.pk || campo.autoincremento}
+          disabled={soloVer || campo.pk || campo.autoincremento}
           onChange={(e) => aplicar(cambiar({ nulo: e.target.checked }))}
         />
         <button

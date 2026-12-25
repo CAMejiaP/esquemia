@@ -26,7 +26,7 @@ test('la salud informa la versión de la base', async () => {
   const respuesta = await app.inject('/api/salud');
   expect(respuesta.statusCode).toBe(200);
   expect(respuesta.headers['cache-control']).toBe('no-store');
-  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 3 });
+  expect(respuesta.json()).toMatchObject({ estado: 'ok', versionBase: 4 });
   expect((await app.inject('/api/no-existe')).statusCode).toBe(404);
   await app.close();
   await base.destroy();

@@ -25,7 +25,7 @@ import { DISENO } from './trazo.ts';
 
 /** Todo el diagrama en un panel: las áreas, dentro sus tablas, y dentro de cada tabla sus campos. */
 export function Estructura({ buscar }: { buscar: () => void }) {
-  const { motor, contenido, seleccion, ir, crearArea } = useEditor();
+  const { motor, contenido, soloVer, seleccion, ir, crearArea } = useEditor();
   const palabra = PALABRAS[motor];
   const { tablas, relaciones, areas = [], notas = [] } = contenido;
   const [cerrados, setCerrados] = useState<ReadonlySet<string>>(new Set(['relaciones']));
@@ -84,11 +84,13 @@ export function Estructura({ buscar }: { buscar: () => void }) {
           {porArea.has(a.id) ? (
             lista(porArea.get(a.id) ?? [])
           ) : (
-            <p className="nota">Arrastra aquí tus {palabra.varias}.</p>
+            <p className="nota">
+              {soloVer ? `Sin ${palabra.varias}.` : `Arrastra aquí tus ${palabra.varias}.`}
+            </p>
           )}
         </Grupo>
       ))}
-      {areas.length === 0 && (
+      {areas.length === 0 && !soloVer && (
         <button type="button" className="estructura-sin-areas" onClick={crearArea}>
           <SquareDashed />
           <span>
@@ -211,7 +213,7 @@ function Grupo(props: PropsGrupo) {
 }
 
 function FilaTabla({ tabla: t, abierta }: { tabla: Tabla; abierta: boolean }) {
-  const { motor, seleccion, seleccionar, ir } = useEditor();
+  const { motor, soloVer, seleccion, seleccionar, ir } = useEditor();
   const fila = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const e = fila.current;
@@ -236,7 +238,7 @@ function FilaTabla({ tabla: t, abierta }: { tabla: Tabla; abierta: boolean }) {
         <ChevronRight />
       </button>
       {abierta && (
-        <div className="propiedades">
+        <div className="propiedades" data-solo-ver={soloVer || undefined}>
           {motor === 'mongodb' ? <PanelColeccion coleccion={t} /> : <PanelTabla tabla={t} />}
         </div>
       )}

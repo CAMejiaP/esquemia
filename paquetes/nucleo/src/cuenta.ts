@@ -43,7 +43,13 @@ export const restablecer = z.object({ token, contrasena: contrasenaNueva });
 export const perfil = z.object({ nombre: nombreUsuario });
 export const cambioContrasena = z.object({ actual: contrasenaActual, nueva: contrasenaNueva });
 export const cambioCorreo = z.object({ correo, contrasena: contrasenaActual });
-export const borradoCuenta = z.object({ contrasena: contrasenaActual });
+export const borradoCuenta = z.object({
+  contrasena: contrasenaActual,
+  /** Qué pasa con cada proyecto compartido: a quién se le deja, o `null` para borrarlo. */
+  proyectos: z
+    .array(z.object({ id: z.number().int(), pasarA: z.number().int().nullable() }))
+    .default([]),
+});
 export const ajustes = z.object({
   registroAbierto: z.boolean(),
   verificarCorreo: z.boolean(),

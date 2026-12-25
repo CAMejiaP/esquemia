@@ -1,5 +1,5 @@
 import type { ResumenProyecto } from '@esquemia/nucleo';
-import { Folder, Plus, Workflow } from 'lucide-react';
+import { Folder, Plus, Users, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { pedir } from '../api.ts';
@@ -70,6 +70,12 @@ export function Proyectos() {
             )}
             <small title={fecha(p.fechaModificacion)}>
               {cuantos(p.diagramas.length)} · {haceCuanto(p.fechaModificacion)}
+              {(p.rol !== 'dueno' || p.miembros > 0) && (
+                <span className="compartido">
+                  <Users aria-hidden="true" />
+                  {p.rol === 'dueno' ? `Compartido con ${p.miembros}` : `De ${p.dueno}`}
+                </span>
+              )}
             </small>
           </li>
         ))}
