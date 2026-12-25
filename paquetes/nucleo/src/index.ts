@@ -53,5 +53,6 @@ export * from './tipos-postgres.ts';
 export * from './tipos-sqlite.ts';
 export * from './tipos-sqlserver.ts';
 export * from './tuberia.ts';
+export * from './uso.ts';
 export * from './version-minima.ts';
 export * from './vistas.ts';

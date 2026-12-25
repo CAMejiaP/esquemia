@@ -202,6 +202,7 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
 
   const lineas = (x: string[]) => x.filter(Boolean).join('\n');
   const partes = [
+    lineas(plan.objetos.quitar),
     lineas(plan.foraneasQuitar.map((x) => quitarPieza(antesDe(x.pieza.tabla), x))),
     ...plan.tablas.map(({ cambio, quitar }) =>
       lineas(quitar.map((x) => quitarPieza(cambio.antes, x))),
@@ -265,9 +266,11 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
     }),
     lineas([...cmp.nuevas.flatMap(comentariosOracle), ...comentarios]),
     ...disparadores,
+    ...plan.objetos.poner,
   ].filter(Boolean);
 
   const borrar = [
+    ...plan.objetos.borrar,
     ...plan.tablas.flatMap((p) => {
       const sobran = plan.sobrantes(p).map((c) => nombreOracle(plan.nombreDe(c)));
       return sobran.length ? [`${enTabla(p.cambio.despues)} DROP (${sobran.join(', ')});`] : [];

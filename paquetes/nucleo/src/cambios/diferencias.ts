@@ -1,13 +1,16 @@
 import {
   type Campo,
+  type ClaseObjeto,
   type ContenidoDiagrama,
   type Indice,
+  type Objeto,
   opcionesBase,
   type Relacion,
   type Tabla,
 } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
+import { pasosEscritos, sqlDe } from '../objetos.ts';
 import { normalizar } from '../operaciones.ts';
 import { rutaCampo } from '../tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
@@ -17,7 +20,7 @@ import type { FotoBase } from './foto.ts';
 
 /** Lo que no es igual en la base y en el diagrama, para que la persona elija qué traer. */
 
-export type ClaseElemento = 'tabla' | 'campo' | 'indice' | 'condicion' | 'relacion';
+export type ClaseElemento = 'tabla' | 'campo' | 'indice' | 'condicion' | 'relacion' | 'objeto';
 /** `base` y `diagrama`: solo está ahí. `distinta`: está en los dos y no es igual. */
 export type EstadoDiferencia = 'base' | 'diagrama' | 'distinta';
 
@@ -25,7 +28,10 @@ export interface Diferencia {
   /** La clase y el id: `campo:abc`. */
   id: string;
   clase: ClaseElemento;
+  /** En las vistas, funciones, procedimientos y triggers, cuál de ellos es. */
+  objeto?: ClaseObjeto;
   estado: EstadoDiferencia;
+  /** Vacía en las vistas, funciones, procedimientos y triggers. */
   tabla: string;
   /** Cómo se llama su tabla. En las tablas, vacío. */
   de: string;
@@ -54,7 +60,7 @@ const buscar = <T extends { id: string }>(lista: T[] | undefined, id: string) =>
 
 /** Junta por elemento lo que la comparación da por partes. */
 function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] {
-  const { nuevas, borradas, cambiadas } = comparar(motor, foto, d);
+  const { nuevas, borradas, cambiadas, objetos } = comparar(motor, foto, d);
   const lista = new Map<string, Hallazgo>();
   const poner = (h: Hallazgo) => {
     if (!lista.has(idDe(h))) lista.set(idDe(h), h);
@@ -90,6 +96,10 @@ function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] 
       poner({ ...elemento, estado, tabla });
     }
   }
+  const objeto = { clase: 'objeto', tabla: '' } as const;
+  for (const o of objetos.sobran) poner({ ...objeto, id: o.id, estado: 'base' });
+  for (const o of objetos.nuevos) poner({ ...objeto, id: o.id, estado: 'diagrama' });
+  for (const { despues: o } of objetos.cambian) poner({ ...objeto, id: o.id, estado: 'distinta' });
   return [...lista.values()];
 }
 
@@ -117,7 +127,7 @@ export function diferencias(
         choca: enBase.has(id) && enDiagrama.has(id),
       };
     })
-    .sort((a, b) => (orden.get(a.tabla) ?? 0) - (orden.get(b.tabla) ?? 0));
+    .sort((a, b) => (orden.get(a.tabla) ?? orden.size) - (orden.get(b.tabla) ?? orden.size));
 }
 
 function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDiagrama) {
@@ -219,6 +229,16 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
     ...(guardaComentarios(motor) ? ([[tr('comentario'), t.comentario]] as [string, string][]) : []),
   ];
 
+  const deObjeto = (c: ContenidoDiagrama, o: Objeto): [string, string][] => [
+    [tr('nombre'), o.nombre],
+    ...(motor === 'mongodb'
+      ? ([
+          [tr('colección'), buscar(c.tablas, o.coleccion ?? o.armado?.tabla ?? '')?.nombre ?? '?'],
+        ] as [string, string][])
+      : []),
+    [tr('texto'), motor === 'mongodb' ? pasosEscritos(c, o) : sqlDe(motor, c, o)],
+  ];
+
   /** Cómo es un elemento en uno de los lados: su nombre y lo que lleva. */
   const ver = (
     c: ContenidoDiagrama,
@@ -226,6 +246,10 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
   ): { nombre: string; partes: [string, string][] } => {
     const t = buscar(c.tablas, h.tabla);
     const nada = { nombre: '', partes: [] };
+    if (h.clase === 'objeto') {
+      const o = buscar(c.objetos, h.id);
+      return o ? { nombre: o.nombre, partes: deObjeto(c, o) } : nada;
+    }
     if (h.clase === 'relacion') {
       const r = buscar(c.relaciones, h.id);
       const partes = r ? deRelacion(c, r) : [];
@@ -253,7 +277,7 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
       : nada;
   };
 
-  return (h: Hallazgo): Pick<Diferencia, 'de' | 'nombre' | 'detalle' | 'cambios'> => {
+  return (h: Hallazgo): Pick<Diferencia, 'de' | 'nombre' | 'detalle' | 'cambios' | 'objeto'> => {
     const [enBase, enDiagrama] = [ver(base, h), ver(diagrama, h)];
     const t = buscar(diagrama.tablas, h.tabla) ?? buscar(base.tablas, h.tabla);
     const solo = h.estado === 'base' ? enBase : enDiagrama;
@@ -267,7 +291,9 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
         diagrama: valor(enDiagrama.partes, que),
       }))
       .filter((x) => x.base !== x.diagrama);
+    const objeto = (buscar(diagrama.objetos, h.id) ?? buscar(base.objetos, h.id))?.clase;
     return {
+      ...(h.clase === 'objeto' && objeto && { objeto }),
       de: h.clase === 'tabla' ? '' : (t?.nombre ?? ''),
       nombre: (h.estado === 'distinta' ? enDiagrama.nombre || enBase.nombre : solo.nombre) || '?',
       detalle:
@@ -307,7 +333,7 @@ function insertar<T extends { id: string }>(lista: T[], x: T, orden: T[]): T[] {
   return lista.toSpliced(donde, 0, x);
 }
 
-/** Deja en el diagrama lo elegido tal como está en la base. Dice qué tablas son nuevas. */
+/** Deja en el diagrama lo elegido tal como está en la base. Dice qué tablas y qué vistas o rutinas son nuevas. */
 export function traer(
   motor: Motor,
   foto: FotoBase,
@@ -347,6 +373,10 @@ export function traer(
     for (const c of t.campos.toReversed()) {
       if (c.mongo?.padre && elegidos.has(`campo:${c.id}`)) exigir(t.id, [c.mongo.padre]);
     }
+  }
+
+  for (const o of base.objetos ?? []) {
+    if (o.coleccion && llega('objeto', o.id)) exigir(o.coleccion, []);
   }
 
   const nuevas = base.tablas.filter((t) => pedido('tabla', t.id, 'base'));
@@ -416,9 +446,19 @@ export function traer(
     (motor === 'mysql' || motor === 'mariadb') && !diagrama.tablas.length && nuevas.length
       ? { base: { ...opcionesBase(diagrama), intercalacion: opcionesBase(base).intercalacion } }
       : {};
+  const objetos = [
+    ...(diagrama.objetos ?? [])
+      .filter((o) => !pedido('objeto', o.id, 'diagrama'))
+      .map((o) => {
+        const otro = pedido('objeto', o.id, 'distinta') && buscar(base.objetos, o.id);
+        return otro ? { ...otro, x: o.x, y: o.y } : o;
+      }),
+    ...(base.objetos ?? []).filter((o) => pedido('objeto', o.id, 'base')),
+  ];
   const contenido = normalizar({
     ...diagrama,
     ...suya,
+    ...((diagrama.objetos || objetos.length) && { objetos }),
     tablas: [...tablas, ...nuevas],
     relaciones,
   });
@@ -441,7 +481,10 @@ export function traer(
         return cojos.size ? { ...t, indices: t.indices.filter((i) => !cojos.has(i.id)) } : t;
       }),
     },
-    nuevas: nuevas.map((t) => t.id),
+    nuevas: [
+      ...nuevas.map((t) => t.id),
+      ...(base.objetos ?? []).filter((o) => pedido('objeto', o.id, 'base')).map((o) => o.id),
+    ],
   };
 }
 

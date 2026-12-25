@@ -38,7 +38,10 @@ test('una vista se arma eligiendo tablas y campos, y se termina a mano', async (
     .getByLabel('Juntar con otra tabla')
     .selectOption({ label: 'pedido (cliente_id)' });
   await expect(consulta).toContainText('LEFT JOIN `pedido`');
-  await dialogo(page).getByRole('group', { name: 'pedido' }).getByRole('checkbox', { name: 'total' }).check();
+  await dialogo(page)
+    .getByRole('group', { name: 'pedido' })
+    .getByRole('checkbox', { name: 'total' })
+    .check();
   await dialogo(page).getByLabel('Qué muestra de total').selectOption('Sumar');
   await expect(consulta).toContainText('SUM(`pedido`.`total`) AS `total_total`');
   await expect(consulta).toContainText('GROUP BY');

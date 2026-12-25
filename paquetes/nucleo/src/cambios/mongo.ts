@@ -13,7 +13,9 @@ import { nombreLibre } from '../operaciones.ts';
 import { exacto, opcionesColeccion } from '../operaciones-mongo.ts';
 import { antepasados, rutaCampo } from '../tipos-mongo.ts';
 import type { CambioTabla, Comparacion } from './comparar.ts';
+import { sinDibujar } from './foto.ts';
 import { SIN_VALIDADOR } from './leer-mongo.ts';
+import { cambiosObjetos } from './objetos.ts';
 import { type Advertencia, escribirScript, resumir, type ScriptCambios } from './plan.ts';
 
 const coleccion = (nombre: string) => `db.getCollection(${escribirTexto(nombre)})`;
@@ -109,6 +111,10 @@ export function cambiosMongo(cmp: Comparacion): ScriptCambios {
   const borrar: string[] = [];
 
   // Primero los nombres de las colecciones. Las que ya no están en el diagrama ceden el suyo.
+  const objetos = cambiosObjetos(cmp);
+  for (const x of objetos.avisos) advertir(x);
+  partes.push(...objetos.quitar);
+  borrar.push(...objetos.borrar);
   const deBase = [...foto.contenido.tablas.map((t) => t.nombre), ...reales.ocupados];
   const finales = despues.tablas.map((t) => t.nombre);
   const apartadas = borradas.map((t): Renombre => {
@@ -130,16 +136,18 @@ export function cambiosMongo(cmp: Comparacion): ScriptCambios {
     borrar.push(...suya.borrar);
   }
   for (const t of nuevas) partes.push(coleccionMongo(despues, t));
+  partes.push(...objetos.poner);
   for (const { a } of apartadas) borrar.push(`${coleccion(a)}.drop();`);
 
   const mueve = comunes.some(
     (t) => t.nombre || t.quitados.length || t.campos.some((c) => c.nombre),
   );
-  if (reales.ocupados.length && (mueve || borradas.length)) {
+  const ocultos = sinDibujar(foto);
+  if (ocultos.length && (mueve || borradas.length)) {
     advertir(
       tr(
         'La base tiene vistas o índices que Esquemia no dibuja ({nombres}). Revisa si usan algo de lo que cambia.',
-        { nombres: resumir(reales.ocupados) },
+        { nombres: resumir(ocultos) },
       ),
     );
   }

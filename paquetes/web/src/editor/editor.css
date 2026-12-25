@@ -2004,6 +2004,10 @@ kbd {
   padding-bottom: 0.4rem;
 }
 
+.diferencia {
+  flex-wrap: wrap;
+}
+
 .diferencia > label {
   flex: 1;
 }
@@ -2027,6 +2031,18 @@ kbd {
   width: 12rem;
   padding-block: 0.25rem;
   font-size: 0.87rem;
+}
+
+/* Una función o una vista, como está en cada lado. */
+.diferencia-textos {
+  flex-basis: 100%;
+}
+
+.diferencia-textos pre {
+  max-height: 10rem;
+  overflow: auto;
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.75rem;
 }
 
 /* Con muchas diferencias, lo que se hace con ellas sigue a la vista. */

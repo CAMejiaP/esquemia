@@ -53,7 +53,11 @@ function leerSqlite(piezas: PiezaSqlite[]) {
     .sort((a, b) => ORDEN.indexOf(a.type) - ORDEN.indexOf(b.type));
   const script = propias.map((p) => `${p.sql};`).join('\n');
   const { contenido, reales, avisos } = importarSql('sqlite', script, diagramaVacio('sqlite'));
-  const nombres = new Set(Object.values(reales.nombres).map((x) => x.toLowerCase()));
+  const nombres = new Set(
+    [...Object.values(reales.nombres), ...(contenido.objetos ?? []).map((o) => o.nombre)].map((x) =>
+      x.toLowerCase(),
+    ),
+  );
   const tablas = new Map(contenido.tablas.map((t) => [t.nombre.toLowerCase(), t.id]));
   for (const { type, name, tbl_name, sql } of propias) {
     const id = tablas.get(tbl_name.toLowerCase());

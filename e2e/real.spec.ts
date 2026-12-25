@@ -59,8 +59,7 @@ test('de un archivo de SQLite al script de cambios, y de vuelta', async ({ page 
   };
   await page.getByRole('button', { name: 'Leer una base que ya existe' }).click();
   await page.getByLabel('Archivo de la base').setInputFiles(archivo);
-  await expect(dialogo(page)).toContainText('tienda.db tiene 2 tablas y 1 relación');
-  await expect(dialogo(page)).toContainText('1 vista');
+  await expect(dialogo(page)).toContainText('tienda.db tiene 2 tablas, 1 relación, 1 vista');
   await page.getByRole('button', { name: 'Dibujarla' }).click();
   await expect(nodo(page, 'pedido')).toBeVisible();
 
@@ -71,8 +70,6 @@ test('de un archivo de SQLite al script de cambios, y de vuelta', async ({ page 
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Solo los cambios' })).toBeChecked();
   await expect(script(page)).toContainText('credito');
-  await page.getByText('que revisar antes de ejecutarlo').click();
-  await expect(page.locator('.advertencias')).toContainText('ver');
   await page.getByRole('radio', { name: 'Crear todo' }).check();
   await expect(script(page)).toContainText('CREATE TABLE');
   await page.getByRole('radio', { name: 'Solo los cambios' }).check();

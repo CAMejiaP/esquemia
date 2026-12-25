@@ -318,7 +318,6 @@ GO`,
     'Empleado: sus índices no llevan los campos de INCLUDE.',
     'Empleado, Otra: sus campos únicos pasan a aceptar varias filas sin valor.',
     'Las tablas de todos los esquemas quedan juntas: rh.',
-    'El diagrama solo guarda tablas. No se importa: 1 vista, 1 procedimiento, 1 disparador.',
   ]);
 });
 

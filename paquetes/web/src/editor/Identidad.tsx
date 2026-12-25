@@ -1,4 +1,4 @@
-import { borrarNodos, cambiarTabla, type Tabla, tr } from '@esquemia/nucleo';
+import { borrarNodos, cambiarTabla, type Tabla, terminarNombreTabla, tr } from '@esquemia/nucleo';
 import { Trash2 } from 'lucide-react';
 import { palabras, useEditor } from './contexto.ts';
 import { Colores, Texto } from './controles.tsx';
@@ -17,7 +17,8 @@ export function Identidad({ tabla: t, alEntrar }: { tabla: Tabla; alEntrar: () =
           valor={t.nombre}
           clave={`${t.id}:nombre`}
           enfocar={nueva === t.id}
-          cambio={(nombre) => (c) => cambiarTabla(c, t.id, { nombre })}
+          cambio={(nombre) => (c) => cambiarTabla(c, t.id, { nombre }, { escribiendo: true })}
+          alTerminar={(antes) => (c) => terminarNombreTabla(c, t.id, antes)}
         />
         <button
           type="button"

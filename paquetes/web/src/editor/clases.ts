@@ -1,4 +1,13 @@
-import type { ClaseObjeto, Frase } from '@esquemia/nucleo';
+import {
+  CLASES_OBJETO,
+  type ClaseObjeto,
+  type ContenidoDiagrama,
+  cajasDe,
+  type Frase,
+  nombreClase,
+  type Objeto,
+  tr,
+} from '@esquemia/nucleo';
 import { Eye, type LucideIcon, SquareFunction, SquareTerminal, Zap } from 'lucide-react';
 
 /** Cómo se ve cada clase de objeto en el editor. */
@@ -22,3 +31,16 @@ export const PARA_QUE: Record<ClaseObjeto, Frase> = {
   procedimiento: 'Hace varios pasos al llamarlo',
   trigger: 'Se ejecuta solo cuando cambia una tabla',
 };
+
+/** «2 vistas», «1 función»: cuántos hay de cada clase. */
+export const contarClases = (objetos: Objeto[]): string[] =>
+  CLASES_OBJETO.flatMap((clase) => {
+    const n = objetos.filter((o) => o.clase === clase).length;
+    return n ? `${n} ${(n === 1 ? nombreClase(clase) : tr(VARIOS[clase])).toLowerCase()}` : [];
+  });
+
+/** De estos ids, los que se ven en el lienzo. */
+export function enLienzo(c: ContenidoDiagrama, ids: string[]): string[] {
+  const cajas = new Set(cajasDe(c).map((x) => x.id));
+  return ids.filter((id) => cajas.has(id));
+}

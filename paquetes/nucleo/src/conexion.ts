@@ -131,6 +131,13 @@ export interface PiezaSqlite {
   sql: string | null;
 }
 
+/** Una vista de MongoDB. Los pasos vienen como JSON, con los tipos propios dichos aparte. */
+export interface VistaLeida {
+  nombre: string;
+  coleccion: string;
+  pasos: unknown[];
+}
+
 /** Lo que se lee de una base: un script que la describe, o sus colecciones. */
 export type Lectura = {
   base: string;
@@ -141,5 +148,5 @@ export type Lectura = {
 } & (
   | { script: string }
   | { piezas: PiezaSqlite[] }
-  | { colecciones: ColeccionLeida[]; vistas: string[] }
+  | { colecciones: ColeccionLeida[]; vistas: VistaLeida[] }
 );

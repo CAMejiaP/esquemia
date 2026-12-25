@@ -118,10 +118,7 @@ DELIMITER ;
 CREATE TABLE \`b\` (\`id\` int NOT NULL);`);
   expect(contenido.tablas.map((t) => t.nombre)).toEqual(['a', 'b']);
   expect(contenido.base).toMatchObject({ crear: true, nombre: 'tienda' });
-  expect(avisos).toEqual([
-    { mensaje: 'a: sus particiones no se importan.' },
-    { mensaje: 'El diagrama solo guarda tablas. No se importa: 1 disparador, 1 vista.' },
-  ]);
+  expect(avisos).toEqual([{ mensaje: 'a: sus particiones no se importan.' }]);
 });
 
 test('lee un script escrito a mano, en minúsculas y con claves en los campos', () => {

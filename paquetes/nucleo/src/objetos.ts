@@ -61,7 +61,7 @@ export function cabeceraDe(piezas: Pieza[]): Cabecera | null {
 }
 
 /** El cuerpo `BEGIN ATOMIC … END` de PostgreSQL trae sus propios puntos y comas. */
-function juntarAtomicas(partes: Pieza[][]): Pieza[][] {
+export function juntarAtomicas(partes: Iterable<Pieza[]>): Pieza[][] {
   const juntas: Pieza[][] = [];
   let abierta: Pieza[] | null = null;
   for (const piezas of partes) {
@@ -147,6 +147,10 @@ export function sqlDe(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): string 
   return consulta && `${crear} VIEW ${NOMBRAR[motor](o.nombre)} AS\n${consulta}`;
 }
 
+/** Los pasos de una vista de MongoDB como van en el script. */
+export const pasosEscritos = (c: ContenidoDiagrama, o: Objeto): string =>
+  o.armado ? escribirValor(pasosDe(c, o.armado)) : o.sql;
+
 /** La orden de mongosh que crea una vista, o vacía si sus pasos no se pueden leer. */
 export function vistaMongo(c: ContenidoDiagrama, o: Objeto): string {
   const origen = c.tablas.find((t) => t.id === (o.armado?.tabla ?? o.coleccion));
@@ -204,8 +208,8 @@ function delimitador(sql: string): string {
   return fin;
 }
 
-/** Con qué termina un objeto en el script. */
-function cerrar(motor: MotorSql, o: Objeto, sql: string): string {
+/** Un objeto como va en el script, con lo que necesita para terminar. */
+export function cerrar(motor: MotorSql, o: Objeto, sql: string): string {
   if ((motor === 'mysql' || motor === 'mariadb') && o.clase !== 'vista') {
     const fin = delimitador(sql);
     return `DELIMITER ${fin}\n${sql}${fin}\nDELIMITER ;`;
@@ -252,15 +256,23 @@ export const escribirObjeto = (motor: Motor, c: ContenidoDiagrama, id: string, s
     return { ...o, sql, nombre: nombre ?? o.nombre };
   });
 
+/** El texto con otro nombre. SQL Server guarda el de antes cuando algo cambia de nombre. */
+export function conNombre(
+  motor: MotorSql,
+  sql: string,
+  clase: ClaseObjeto,
+  nombre: string,
+): string {
+  const cabecera = leerCabecera(motor, sql, clase);
+  if (!cabecera || cabecera.nombre === nombre) return sql;
+  return sql.slice(0, cabecera.desde) + NOMBRAR[motor](nombre) + sql.slice(cabecera.hasta);
+}
+
 /** Cambia el nombre, también donde está escrito en el texto. */
 export const renombrarObjeto = (motor: Motor, c: ContenidoDiagrama, id: string, nombre: string) =>
   cambiarObjeto(c, id, (o) => {
     if (motor === 'mongodb' || o.armado) return { ...o, nombre };
-    const cabecera = leerCabecera(motor, o.sql, o.clase);
-    if (!cabecera) return { ...o, nombre };
-    const sql =
-      o.sql.slice(0, cabecera.desde) + NOMBRAR[motor](nombre) + o.sql.slice(cabecera.hasta);
-    return { ...o, nombre, sql };
+    return { ...o, nombre, sql: conNombre(motor, o.sql, o.clase, nombre) };
   });
 
 /** Deja de armar una vista con el ratón, para escribirla a mano desde donde estaba. */

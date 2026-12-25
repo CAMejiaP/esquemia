@@ -100,4 +100,14 @@ export const objetos = {
     'Stop building it with the mouse: carry on from this query',
   'Cargando…': 'Loading…',
   Código: 'Code',
+  'Ver los dos textos': 'See both texts',
+  'En la base': 'In the database',
+  'En el diagrama': 'In the diagram',
+  texto: 'text',
+  'Tienen algo que corregir, y no van en el script: {nombres}.':
+    'They have something to fix, and are not in the script: {nombres}.',
+  'Ya están en la base, pero la lectura no pudo ver cómo están hechos, y el script no los toca: {nombres}.':
+    'They are already in the database, but the reading could not see how they are made, and the script does not touch them: {nombres}.',
+  'El script quita y vuelve a crear {nombres}: después hay que darles otra vez sus permisos, y sus índices si tenían.':
+    'The script drops and recreates {nombres}: afterwards, give them their permissions again, and their indexes if they had any.',
 } as const;

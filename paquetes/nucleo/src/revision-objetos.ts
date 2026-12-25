@@ -72,6 +72,11 @@ function ordenDelCliente(motor: MotorSql, sql: string, partes: Pieza[][]): strin
       )?.valor ?? null
     );
   }
+  // psql obedece una barra en cualquier parte fuera de un texto, no solo al empezar la línea.
+  if (motor === 'postgresql') {
+    const barra = piezas.find((p) => p.clase === 'signo' && p.valor === '\\');
+    return barra ? (/^\\\S*/.exec(sql.slice(barra.desde))?.[0] ?? '\\') : null;
+  }
   if (motor === 'sqlite') {
     const punto = piezas.find(
       (p) => p.clase === 'signo' && p.valor === '.' && abreLinea(sql, p.desde),

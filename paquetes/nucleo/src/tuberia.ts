@@ -20,8 +20,17 @@ const NIVELES = 60;
 const PALABRA = /[A-Za-z_$][\w$]*/y;
 const NUMERO = /-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?![\w$])/iy;
 const LITERAL = /\(\s*("[^"\n]*"|'[^'\n]*'|[+-]?\d+)\s*\)/y;
+const PATRON = /\/((?:[^/\\\n\r[]|\\[^\n\r]|\[(?:[^\]\\\n\r]|\\[^\n\r])*\])+)\/([imsu]*)(?![\w$])/y;
 const BLANCO = /(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/y;
 const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v' };
+
+function esPatron(cuerpo: string, opciones: string): boolean {
+  try {
+    return !!new RegExp(cuerpo, opciones);
+  } catch {
+    return false;
+  }
+}
 
 export function leerValorMongo(texto: string): Valor {
   let i = 0;
@@ -104,6 +113,9 @@ export function leerValorMongo(texto: string): Valor {
     const numero = coincidir(NUMERO)?.[0];
     if (numero) return new Codigo(numero);
     const inicio = i;
+    const [patron, cuerpo = '', opciones = ''] = coincidir(PATRON) ?? [];
+    if (patron && esPatron(cuerpo, opciones)) return new Codigo(patron);
+    i = inicio;
     const palabra = coincidir(PALABRA)?.[0];
     if (palabra === 'true' || palabra === 'false') return palabra === 'true';
     if (palabra === 'null') return new Codigo('null');
@@ -143,3 +155,45 @@ export function leerTuberia(texto: string): Paso[] {
     return x as Paso;
   });
 }
+
+const CON_TIPO: Record<string, string> = {
+  $oid: 'ObjectId',
+  $date: 'ISODate',
+  $numberLong: 'NumberLong',
+  $numberInt: 'NumberInt',
+  $numberDecimal: 'NumberDecimal',
+};
+
+/** Un valor que llegó como JSON, con sus tipos propios aparte: `{"$numberLong": "5"}`. */
+export function desdeJson(x: unknown): Valor {
+  if (x === null) return new Codigo('null');
+  if (typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean') return x;
+  if (Array.isArray(x)) return x.map(desdeJson);
+  const datos = Object.entries(x as object);
+  const [clave = '', dentro] = datos[0] ?? [];
+  const tipo = datos.length === 1 && CON_TIPO[clave];
+  if (tipo) {
+    const escrito = JSON.stringify(dentro);
+    if (LITERALES[tipo]?.test(escrito)) return new Codigo(`${tipo}(${escrito})`);
+  }
+  if (datos.length === 1 && clave === '$regularExpression') {
+    const { pattern = '', options = '' } = dentro as { pattern?: string; options?: string };
+    // Una barra suelta cerraría el patrón antes de tiempo.
+    const cuerpo = pattern.replace(/\\[\s\S]|\//g, (m) => (m === '/' ? '\\/' : m));
+    const leido = leerValorMongo(`/${cuerpo}/${options}`);
+    if (leido instanceof Codigo) return leido;
+  }
+  if (tipo || SIN_ESCRIBIR.has(clave)) throw new ErrorLectura(tr('Falta algo al final'), 0);
+  return Object.fromEntries(datos.map(([k, v]) => [k, desdeJson(v)]));
+}
+
+/** Tipos que en una vista casi no se usan, y que el editor no admite. */
+const SIN_ESCRIBIR = new Set([
+  '$binary',
+  '$timestamp',
+  '$minKey',
+  '$maxKey',
+  '$code',
+  '$symbol',
+  '$dbPointer',
+]);

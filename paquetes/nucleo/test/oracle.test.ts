@@ -326,7 +326,7 @@ CREATE VIEW v AS SELECT 1 AS uno FROM dual;`,
     'EMP: su numeración empieza en 1, y no en 100.',
     'EMP: sus campos quedan sin COLLATE USING_NLS_COMP.',
     'EMP: sus índices con DESC quedan en el orden normal.',
-    'El diagrama solo guarda tablas. No se importa: 1 secuencia, 1 disparador, 1 paquete, 1 vista.',
+    'Lo que el diagrama no guarda, no se importa: 1 secuencia, 1 paquete.',
   ]);
 });
 

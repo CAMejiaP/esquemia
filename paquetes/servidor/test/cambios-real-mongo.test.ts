@@ -12,6 +12,7 @@ import { describe, expect, test } from 'vitest';
 import { type Cambio, cadena } from '../../nucleo/test/casos-cambios.ts';
 import { CAMBIOS_MONGO } from '../../nucleo/test/casos-cambios-mongo.ts';
 import { VALIDOS } from '../../nucleo/test/casos-mongo.ts';
+import { cambiosDeVistasMongo } from '../../nucleo/test/casos-objetos.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import {
   type BaseDePaso,
@@ -93,6 +94,7 @@ async function llenar(base: BaseDePaso, c: ContenidoDiagrama) {
 
 const casos: Record<string, Cambio> = {
   ...CAMBIOS_MONGO,
+  ...cambiosDeVistasMongo(),
   ...cadena({ ...VALIDOS, ...Object.fromEntries(plantillasDe('mongodb')) }),
 };
 

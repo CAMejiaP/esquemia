@@ -3,6 +3,7 @@ import {
   type AccionFk,
   accionesDe,
   type Campo,
+  type ClaseObjeto,
   type ContenidoDiagrama,
   contenidoDiagrama,
   type Indice,
@@ -12,6 +13,7 @@ import {
 } from '../diagrama.ts';
 import { type Frase, tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
+import { juntarAtomicas } from '../objetos.ts';
 import {
   crearId,
   iniciales,
@@ -23,11 +25,13 @@ import {
 } from '../operaciones.ts';
 import { tablasPuente } from '../operaciones-relacion.ts';
 import { recibeRelacion } from '../sqlserver.ts';
+import type { MotorSql } from '../tipos.ts';
 import { admiteIndice, campoPostgres } from '../tipos-postgres.ts';
 import { ATRIBUTOS } from './comun.ts';
 import { Lector } from './lector.ts';
-import { ErrorLectura, type Lexico, sentencias } from './lexico.ts';
+import { ErrorLectura, type Lexico, type Pieza, sentencias } from './lexico.ts';
 import { dialectoMysql } from './mysql.ts';
+import { Recolector, sinTexto } from './objetos.ts';
 import { dialectoOracle } from './oracle.ts';
 import { dialectoPostgres } from './postgres.ts';
 import { dialectoSqlite } from './sqlite.ts';
@@ -98,6 +102,8 @@ export interface Importacion {
   /** Cuántas de las que ya estaban cambia el script con ALTER TABLE. */
   cambiadas: number;
   relaciones: number;
+  /** Ids de las vistas, funciones, procedimientos y triggers nuevos. */
+  objetos: string[];
   avisos: AvisoImportacion[];
   /** Cómo se llama en la base cada cosa importada, y lo que el diagrama no guarda. */
   reales: Reales;
@@ -140,6 +146,14 @@ const RUTINAS: Record<string, [Frase, Frase]> = {
   RULE: ['regla', 'reglas'],
 };
 
+const SE_BORRAN: Record<string, ClaseObjeto> = {
+  VIEW: 'vista',
+  FUNCTION: 'funcion',
+  PROC: 'procedimiento',
+  PROCEDURE: 'procedimiento',
+  TRIGGER: 'trigger',
+};
+
 const METODOS = ['btree', 'gin', 'gist'] as const;
 const PARTICION = 'PARTITION';
 
@@ -157,6 +171,9 @@ class Importador implements Mesa {
   /** Cómo se llama en el script cada índice, y si es una restricción de la tabla. */
   private readonly indicesNuevos = new Map<string, { nombre: string; restriccion: boolean }>();
   private readonly reales = sinReales();
+  private readonly objetos: Recolector;
+  /** La sentencia que se está leyendo. */
+  private actual: Pieza[] = [];
   private readonly rutinas = new Map<string, Set<string>>();
   /** Esquemas de PostgreSQL que crea el script. */
   private readonly esquemas = new Set<string>();
@@ -167,13 +184,19 @@ class Importador implements Mesa {
   private readonly grupos = new Map<string, Tabla[]>();
   private readonly avisos: { mensaje: string; posicion?: number }[] = [];
 
-  constructor(script: string, dialecto: Dialecto, base: ContenidoDiagrama) {
+  constructor(motor: MotorSql, script: string, dialecto: Dialecto, base: ContenidoDiagrama) {
     this.script = script;
     this.dialecto = dialecto;
     this.base = base;
     this.c = structuredClone(base);
     this.vacio = !base.tablas.length;
     this.tablas = new Map(this.c.tablas.map((t) => [this.clave(t.nombre), t]));
+    this.objetos = new Recolector(
+      motor,
+      base,
+      (x) => this.clave(x),
+      (mensaje, posicion) => this.avisar(mensaje, posicion),
+    );
   }
 
   avisar(mensaje: string, posicion?: number) {
@@ -230,9 +253,14 @@ class Importador implements Mesa {
   }
 
   importar(): Importacion {
-    const interesa = (p: string) => /^(CREATE|ALTER|DROP|RENAME|COMMENT|EXEC|EXECUTE)$/.test(p);
+    const { lexico } = this.dialecto;
+    // En PostgreSQL, `BEGIN ATOMIC … END` trae varias sentencias que son de la misma función.
+    const interesa = (p: string) =>
+      /^(CREATE|ALTER|DROP|RENAME|COMMENT|EXEC|EXECUTE)$/.test(p) || (lexico.psql && p === 'END');
+    const todas = sentencias(this.script, lexico, interesa);
     this.intentar(() => {
-      for (const piezas of sentencias(this.script, this.dialecto.lexico, interesa)) {
+      for (const piezas of lexico.psql ? juntarAtomicas(todas) : todas) {
+        this.actual = piezas;
         this.intentar(() => this.sentencia(new Lector(this.script, piezas)));
       }
     });
@@ -311,9 +339,13 @@ class Importador implements Mesa {
       // En PostgreSQL suelen ser las que numeran un campo, que ya se importa como autoincremento.
       if (tipo === 'SEQUENCE' && this.c.motor === 'postgresql') return;
       if (tipo) {
+        if (tipo === 'VIEW' && l.palabra() === 'LOG') return;
         if (tipo === 'VIRTUAL') l.tomar('TABLE');
         l.tomar('IF', 'NOT', 'EXISTS');
-        this.contar(tipo === 'PROC' ? 'PROCEDURE' : tipo, l.nombreTabla());
+        const nombre = l.nombreTabla();
+        if (SE_BORRAN[tipo] && this.objetos.leer(this.script, this.actual))
+          this.ocupar(tipo, nombre);
+        else this.contar(tipo === 'PROC' ? 'PROCEDURE' : tipo, nombre);
         return;
       }
       l.avanzar();
@@ -323,6 +355,10 @@ class Importador implements Mesa {
   /** Algo que no es una tabla. Lo que el script le haga después se pasa por alto. */
   private contar(tipo: string, nombre: string) {
     this.rutinas.set(tipo, (this.rutinas.get(tipo) ?? new Set()).add(this.clave(nombre)));
+    this.ocupar(tipo, nombre);
+  }
+
+  private ocupar(tipo: string, nombre: string) {
     this.reales.ocupados.push(nombre);
     if (tipo === 'VIEW' || tipo === 'VIRTUAL' || tipo === PARTICION)
       this.omitidas.add(this.clave(nombre));
@@ -391,6 +427,13 @@ class Importador implements Mesa {
       const nombre = l.nombre();
       const t = l.tomar('ON') && this.tabla(l);
       if (t) this.borrarIndice(t, nombre);
+      return;
+    }
+    const clase = SE_BORRAN[l.palabra()];
+    if (clase) {
+      l.avanzar();
+      l.tomar('IF', 'EXISTS');
+      this.objetos.borrar(clase, l.nombreTabla());
       return;
     }
     if (!l.tomar('TABLE')) return;
@@ -1283,11 +1326,14 @@ class Importador implements Mesa {
         return `${nombres.size} ${tr(nombres.size === 1 ? una : varias)}`;
       });
       this.avisar(
-        tr('El diagrama solo guarda tablas. No se importa: {cuantas}.', {
+        tr('Lo que el diagrama no guarda, no se importa: {cuantas}.', {
           cuantas: cuantas.join(', '),
         }),
       );
     }
+    const objetos = this.objetos.terminar();
+    if (objetos.length) this.c.objetos = [...(this.c.objetos ?? []), ...objetos];
+    if (this.objetos.sinTexto.size) this.avisar(sinTexto(this.objetos.sinTexto));
 
     const contenido = normalizar(this.c);
     const tipoSql = (c: Campo) =>
@@ -1322,6 +1368,7 @@ class Importador implements Mesa {
         nuevas: [],
         cambiadas: 0,
         relaciones: 0,
+        objetos: [],
         avisos: [{ mensaje }],
         reales: sinReales(),
       };
@@ -1334,6 +1381,7 @@ class Importador implements Mesa {
         (t) => antesDe.has(t.id) && antesDe.get(t.id) !== JSON.stringify(t),
       ).length,
       relaciones: final.relaciones.length - antes,
+      objetos: objetos.map((o) => o.id),
       avisos: this.conLineas(),
       reales: this.reales,
     };
@@ -1364,5 +1412,5 @@ class Importador implements Mesa {
 export function importarSql(motor: Motor, script: string, base: ContenidoDiagrama): Importacion {
   const dialecto = DIALECTOS[motor];
   if (!dialecto) throw new Error(tr('No se puede importar un script de {motor}', { motor }));
-  return new Importador(script, dialecto(), base).importar();
+  return new Importador(motor as MotorSql, script, dialecto(), base).importar();
 }

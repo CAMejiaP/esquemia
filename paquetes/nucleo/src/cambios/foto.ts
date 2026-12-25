@@ -86,6 +86,12 @@ export const fotoVacia = (contenido: ContenidoDiagrama): FotoBase => ({
   fecha: new Date().toISOString(),
 });
 
+/** Lo que hay en la base y no se pudo llevar al diagrama. */
+export function sinDibujar({ contenido, reales }: FotoBase): string[] {
+  const dibujados = new Set((contenido.objetos ?? []).map((o) => o.nombre.toLowerCase()));
+  return reales.ocupados.filter((x) => !dibujados.has(x.toLowerCase()));
+}
+
 /** Todos los nombres que tiene en la base algo que en el diagrama es una sola cosa. */
 export function nombresReales({ nombres }: Reales, llave: string): string[] {
   const lista: string[] = [];

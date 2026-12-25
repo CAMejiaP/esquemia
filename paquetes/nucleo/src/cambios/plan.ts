@@ -3,7 +3,8 @@ import { foraneaSql, listaDe, type Nombrar, nombreGenerado } from '../generar-co
 import { tr } from '../idioma.ts';
 import type { MotorSql } from '../tipos.ts';
 import type { CambioCampo, CambioTabla, Comparacion } from './comparar.ts';
-import { type FotoBase, nombresReales } from './foto.ts';
+import { type FotoBase, nombresReales, sinDibujar } from './foto.ts';
+import { type CambiosObjetos, cambiosObjetos } from './objetos.ts';
 import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
 
 /** Lo que comparten los scripts de cambios: qué quitar, qué poner, qué revisar y con qué nombres. */
@@ -90,6 +91,8 @@ export class Plan {
   /** Cada campo que cambia, por su id. */
   readonly tocados: Map<string, CambioCampo>;
   readonly cmp: Comparacion;
+  /** Las vistas, funciones, procedimientos y triggers. */
+  readonly objetos: CambiosObjetos;
   readonly #reglas: Reglas;
 
   constructor(cmp: Comparacion, reglas: Reglas) {
@@ -114,6 +117,8 @@ export class Plan {
     );
     this.tablas = cmp.comunes.map((cambio) => this.#planear(cambio));
     this.#planearForaneas();
+    this.objetos = cambiosObjetos(cmp);
+    for (const x of this.objetos.avisos) this.advertir(x);
     this.#apartar(cmp.borradas, this.despues.tablas, []);
     for (const { copian, cambio } of this.tablas) {
       const { antes, despues, quitados } = cambio;
@@ -563,11 +568,12 @@ export class Plan {
     const quitaONombra = this.tablas.some(
       ({ cambio: c }) => c.nombre || c.quitados.length || c.campos.some((x) => x.nombre || x.tipo),
     );
-    if (reales.ocupados.length && (quitaONombra || this.cmp.borradas.length)) {
+    const ocultos = sinDibujar(this.cmp.foto);
+    if (ocultos.length && (quitaONombra || this.cmp.borradas.length)) {
       this.advertir(
         tr(
           'La base tiene vistas, funciones o triggers que Esquemia no dibuja ({nombres}). Revisa si usan algo de lo que cambia.',
-          { nombres: resumir(reales.ocupados) },
+          { nombres: resumir(ocultos) },
         ),
       );
     }

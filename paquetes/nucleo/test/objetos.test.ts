@@ -23,6 +23,8 @@ import {
   soltarArmado,
   sqlDe,
 } from '../src/index.ts';
+import { escribirValor } from '../src/mongo.ts';
+import { desdeJson } from '../src/tuberia.ts';
 import { campoDe, conEsqueletos, resumenPorCliente, tienda } from './casos-objetos.ts';
 import { interpretar } from './servidor-mongo.ts';
 import { trozosMysql } from './servidor-mysql.ts';
@@ -204,12 +206,16 @@ test('los pasos de MongoDB se leen como datos, y nunca como código', () => {
     leerTuberia(`[
       { $match: { fecha: { $gte: ISODate("2026-01-01") }, 'a.b': null, n: -1.5e3 } }, // desde enero
       { "$sort": { _id: 1 }, },
+      { $match: { nombre: /^a[/]b\\/c/i } },
     ]`),
   ).not.toThrow();
   for (const malo of [
     '[{ $match: process.exit() }]',
     '[{ $match: { a: ObjectId("x") } }]',
     '[{ $match: {} }]; db.dropDatabase()',
+    '[{ $match: { a: /x/.exec(1) } }]',
+    '[{ $match: { a: /x/g } }]',
+    '[{ $match: { a: /(/ } }]',
     '[{ $match: `a` }]',
     '[{ a: 1 }]',
     '{ $match: {} }',
@@ -217,6 +223,16 @@ test('los pasos de MongoDB se leen como datos, y nunca como código', () => {
     '['.repeat(500),
   ]) {
     expect(() => leerTuberia(malo), malo).toThrow();
+  }
+});
+
+test('un patrón que viene de la base no puede salirse de sus barras', () => {
+  const leer = (pattern: string, options = '') =>
+    escribirValor(desdeJson({ $regularExpression: { pattern, options } }));
+  expect(leer('^a', 'i')).toBe('/^a/i');
+  expect(leer('a/ }}]; process.exit //')).toBe('/a\\/ }}]; process.exit \\/\\//');
+  for (const [malo, opciones] of [['a\nb'], [''], ['\\'], ['*/'], ['a', 'x']]) {
+    expect(() => leer(malo ?? '', opciones), malo).toThrow();
   }
 });
 

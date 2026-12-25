@@ -16,6 +16,7 @@ import { renombrarEnTabla } from './renombrar.ts';
 import { type MotorSql, tipoSqlDe } from './tipos.ts';
 import { normalizarCampoMongo, ordenarArbol } from './tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
+import { renombrarEnObjetos } from './uso.ts';
 
 /**
  * Cambios sobre un diagrama. Ninguna función modifica lo que recibe: devuelven un contenido nuevo,
@@ -302,11 +303,19 @@ export function crearTabla(c: ContenidoDiagrama, x: number, y: number, id = crea
   return { ...c, tablas: [...c.tablas, tabla] };
 }
 
-export const cambiarTabla = (
+export function cambiarTabla(
   c: ContenidoDiagrama,
   id: string,
   datos: Partial<Omit<Tabla, 'id' | 'campos'>>,
-) => cambiarTablas(c, id, (t) => ({ ...t, ...datos }));
+  /** El nombre todavía se está escribiendo: al terminar hay que llamar a `terminarNombreTabla`. */
+  { escribiendo = false } = {},
+): ContenidoDiagrama {
+  const viejo = c.tablas.find((t) => t.id === id)?.nombre;
+  const cambiado = cambiarTablas(c, id, (t) => ({ ...t, ...datos }));
+  return escribiendo || datos.nombre === undefined || !viejo
+    ? cambiado
+    : renombrarEnObjetos(cambiado, { tabla: id, viejo });
+}
 
 // --- Áreas y notas ---
 
@@ -400,11 +409,16 @@ export function terminarNombre(
   campoId: string,
   viejo: string,
 ) {
-  return cambiarTablas(c, tablaId, (t) => {
+  const cambiado = cambiarTablas(c, tablaId, (t) => {
     const nuevo = t.campos.find((x) => x.id === campoId)?.nombre ?? '';
     return renombrarEnTabla(c.motor ?? 'mysql', t, campoId, viejo, nuevo);
   });
+  return renombrarEnObjetos(cambiado, { tabla: tablaId, campo: campoId, viejo });
 }
+
+/** Lo mismo con el nombre de una tabla. */
+export const terminarNombreTabla = (c: ContenidoDiagrama, tabla: string, viejo: string) =>
+  renombrarEnObjetos(c, { tabla, viejo });
 
 export function cambiarCampo(
   c: ContenidoDiagrama,
@@ -420,7 +434,10 @@ export function cambiarCampo(
       ? t
       : renombrarEnTabla(c.motor ?? 'mysql', t, campoId, viejo, datos.nombre ?? viejo);
   };
-  return cambiarTablas(c, tablaId, (t) => ({
+  const viejo = c.tablas
+    .find((t) => t.id === tablaId)
+    ?.campos.find((x) => x.id === campoId)?.nombre;
+  const cambiado = cambiarTablas(c, tablaId, (t) => ({
     ...cambiada(t),
     campos: t.campos.map((campo) => {
       if (campo.id !== campoId) {
@@ -441,6 +458,9 @@ export function cambiarCampo(
       return nuevo;
     }),
   }));
+  return escribiendo || datos.nombre === undefined || !viejo
+    ? cambiado
+    : renombrarEnObjetos(cambiado, { tabla: tablaId, campo: campoId, viejo });
 }
 
 export const borrarCampo = (c: ContenidoDiagrama, tablaId: string, campoId: string) =>

@@ -72,7 +72,7 @@ export const web = {
   'Agregar a lo que ya hay': 'Add to what is already there',
   'Reemplazar todo el diagrama': 'Replace the whole diagram',
   'No hay nada que dibujar.': 'There is nothing to draw.',
-  'No encontré ningún CREATE TABLE en este script.': 'No CREATE TABLE was found in this script.',
+  'No encontré nada que dibujar en este script.': 'Nothing to draw was found in this script.',
   'Lo que cambia o no se importa': 'What changes or is not imported',
   'Línea {linea}.': 'Line {linea}.',
   'Y {resto} avisos más.': 'And {resto} more notices.',

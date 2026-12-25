@@ -193,6 +193,7 @@ export function cambiosSqlite(cmp: Comparacion): ScriptCambios {
   const enSitio = plan.tablas.filter((p) => !rehechas.has(p.cambio.antes.id));
   const deNuevo = plan.tablas.filter((p) => rehechas.has(p.cambio.antes.id));
   const partes = [
+    lineas(plan.objetos.quitar),
     lineas(enSitio.flatMap(quitar)),
     lineas([
       ...plan
@@ -226,6 +227,7 @@ export function cambiosSqlite(cmp: Comparacion): ScriptCambios {
     ]),
     ...cmp.nuevas.flatMap((t) => disparadoresSqlite(t, usados)),
     ...enSitio.flatMap((p) => disparadores(p, false)),
+    ...plan.objetos.poner,
   ].filter(Boolean);
 
   const campos = plan.tablas.flatMap((p) =>
@@ -240,6 +242,7 @@ export function cambiosSqlite(cmp: Comparacion): ScriptCambios {
     plan.despues.relaciones.some((r) => r.origen === t.id),
   );
   const borrar = [
+    ...plan.objetos.borrar,
     ...(tablas.length ? ['PRAGMA foreign_keys = OFF;'] : []),
     ...tablas,
     ...(campos.length

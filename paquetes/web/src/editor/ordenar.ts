@@ -5,6 +5,7 @@ import {
   cajasDe,
   contiene,
   envolver,
+  nombresEn,
   vistasDe,
 } from '@esquemia/nucleo';
 
@@ -100,7 +101,12 @@ export function ordenar(c: ContenidoDiagrama): ContenidoDiagrama {
   const lineas = c.relaciones.map((r): [string, string] => [r.destino, r.origen]);
   // Una vista queda después de la tabla de la que parte.
   for (const o of vistasDe(c)) {
-    if (o.armado && cajas.has(o.armado.tabla)) lineas.push([o.armado.tabla, o.id]);
+    const usa = o.armado ? null : nombresEn(o.sql);
+    const origen =
+      o.armado?.tabla ??
+      o.coleccion ??
+      c.tablas.find((t) => usa?.has(t.nombre.toLowerCase()) && cajas.has(t.id))?.id;
+    if (origen && cajas.has(origen)) lineas.push([origen, o.id]);
   }
   const suelto = ({ ancho, alto }: Caja, id: string): Bloque => ({
     cajas: new Map([[id, { x: 0, y: 0, ancho, alto }]]),
@@ -157,18 +163,29 @@ export function ordenar(c: ContenidoDiagrama): ContenidoDiagrama {
   };
 }
 
-/** Acomoda las tablas recién importadas a la derecha de lo que ya había, sin moverlo. */
+/** Acomoda las tablas y las vistas recién importadas a la derecha de lo que ya había, sin moverlo. */
 export function colocarNuevas(c: ContenidoDiagrama, nuevas: string[]): ContenidoDiagrama {
   const ids = new Set(nuevas);
   const antes = [...cajasDe(c).filter((x) => !ids.has(x.id)), ...(c.areas ?? [])];
   const ordenadas = ordenar({
     tablas: c.tablas.filter((t) => ids.has(t.id)),
     relaciones: c.relaciones.filter((r) => ids.has(r.origen) && ids.has(r.destino)),
-  }).tablas;
+    ...(c.objetos && { objetos: c.objetos.filter((o) => ids.has(o.id)) }),
+  });
   const caja = antes.length ? envolver(antes) : null;
   const [x, y] = caja
     ? [Math.round(caja.x + caja.ancho) + SEPARACION * 2, Math.round(caja.y)]
     : [0, 0];
-  const porId = new Map(ordenadas.map((t) => [t.id, { ...t, x: t.x + x, y: t.y + y }]));
-  return { ...c, tablas: c.tablas.map((t) => porId.get(t.id) ?? t) };
+  const lugares = new Map(
+    [...ordenadas.tablas, ...(ordenadas.objetos ?? [])].map((t) => [
+      t.id,
+      { x: t.x + x, y: t.y + y },
+    ]),
+  );
+  const poner = <T extends { id: string }>(t: T): T => ({ ...t, ...lugares.get(t.id) });
+  return {
+    ...c,
+    tablas: c.tablas.map(poner),
+    ...(c.objetos && { objetos: c.objetos.map(poner) }),
+  };
 }

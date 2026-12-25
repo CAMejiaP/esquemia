@@ -1,4 +1,4 @@
-import { guardadoOracle, type Lectura, tr } from '@esquemia/nucleo';
+import { guardadoOracle, type Lectura, nombresEn, tr } from '@esquemia/nucleo';
 import oracledb from 'oracledb';
 import {
   type Destino,
@@ -188,20 +188,53 @@ export async function leerOracle(
         )
       ).map((x) => [`${x.indice}\0${x.posicion}`, x.expresion]),
     );
-    const disparadores = await deTablas<{
-      tabla: string;
-      nombre: string;
-      descripcion: string;
-      cuerpo: string;
-    }>(
-      `SELECT g.table_name AS tabla, g.trigger_name AS nombre, g.description AS descripcion, g.trigger_body AS cuerpo
-       FROM $_triggers g WHERE g.owner = :esquema AND g.table_owner = :esquema ORDER BY g.trigger_name`,
-    );
     const otros = await consultar<{ nombre: string; tipo: string }>(
-      `SELECT o.object_name AS nombre, REPLACE(o.object_type, 'MATERIALIZED ', '') AS tipo
+      `SELECT o.object_name AS nombre, o.object_type AS tipo
        FROM $_objects o WHERE o.owner = :esquema AND o.generated = 'N' AND o.object_type IN
          ('VIEW', 'MATERIALIZED VIEW', 'PROCEDURE', 'FUNCTION', 'PACKAGE')
        ORDER BY o.object_name`,
+    );
+    const consultas = new Map(
+      [
+        ...(await consultar<{ nombre: string; texto: string | null }>(
+          'SELECT v.view_name AS nombre, v.text AS texto FROM $_views v WHERE v.owner = :esquema',
+        )),
+        ...(await consultar<{ nombre: string; texto: string | null }>(
+          'SELECT m.mview_name AS nombre, m.query AS texto FROM $_mviews m WHERE m.owner = :esquema',
+        )),
+      ].map((x) => [x.nombre, x.texto?.trim() ?? '']),
+    );
+    const deVistas = porTabla(
+      (
+        await consultar<{ tabla: string; nombre: string }>(
+          `SELECT c.table_name AS tabla, c.column_name AS nombre FROM $_tab_columns c
+           WHERE c.owner = :esquema ORDER BY c.table_name, c.column_id`,
+        )
+      ).filter((x) => consultas.has(x.tabla)),
+    );
+    const disparadores = (
+      await consultar<{ tabla: string; nombre: string }>(
+        `SELECT g.table_name AS tabla, g.trigger_name AS nombre FROM $_triggers g
+         WHERE g.owner = :esquema AND g.table_owner = :esquema ORDER BY g.trigger_name`,
+      )
+    ).filter((x) => nombres.has(x.tabla) || consultas.has(x.tabla));
+    const fuentes = new Map(
+      [
+        ...Map.groupBy(
+          await consultar<{ nombre: string; tipo: string; texto: string | null }>(
+            `SELECT s.name AS nombre, s.type AS tipo, s.text AS texto FROM $_source s
+             WHERE s.owner = :esquema AND s.type IN ('FUNCTION', 'PROCEDURE', 'TRIGGER')
+             ORDER BY s.type, s.name, s.line`,
+          ),
+          (x) => `${x.tipo}\0${x.nombre}`,
+        ),
+      ].map(([cual, filas]) => [
+        cual,
+        filas
+          .map((x) => x.texto ?? '')
+          .join('')
+          .trim(),
+      ]),
     );
 
     const redactor = new Redactor();
@@ -274,14 +307,29 @@ export async function leerOracle(
         );
       }
     }
-    for (const x of disparadores) {
-      redactor.poner(`CREATE OR REPLACE TRIGGER ${x.descripcion.trim()}\n${x.cuerpo.trim()}`, '/');
-    }
-    for (const x of otros) {
+    for (const { tipo, nombre } of [
+      ...disparadores.map((x) => ({ tipo: 'TRIGGER', nombre: x.nombre })),
+      ...otros,
+    ]) {
+      if (/VIEW/.test(tipo)) {
+        const consulta = consultas.get(nombre);
+        const suyas = (deVistas.get(nombre) ?? []).map((x) => x.nombre);
+        // La base no guarda la lista de columnas: hace falta si la consulta no las nombra.
+        const escritos = nombresEn(consulta ?? '');
+        const columnas = suyas.every((x) => escritos.has(x.toLowerCase()))
+          ? ''
+          : ` ${lista(suyas)}`;
+        redactor.poner(
+          // Puede terminar en un comentario, que se llevaría el punto y coma.
+          `CREATE ${tipo} ${nombrar(nombre)}${consulta ? `${columnas} AS\n${consulta}\n` : ''};`,
+        );
+        continue;
+      }
+      const fuente = fuentes.get(`${tipo}\0${nombre}`);
+      // Una rutina puede estar guardada de forma que nadie la lea.
+      const visible = fuente && !/^\w+\s+\S+\s+wrapped\b/i.test(fuente);
       redactor.poner(
-        x.tipo === 'VIEW'
-          ? `CREATE VIEW ${nombrar(x.nombre)} AS SELECT 1 FROM dual;`
-          : `CREATE ${x.tipo} ${nombrar(x.nombre)} AS BEGIN NULL; END;\n/`,
+        visible ? `CREATE OR REPLACE ${fuente}\n/` : `CREATE ${tipo} ${nombrar(nombre)};\n/`,
       );
     }
     return { script: redactor.texto, base: d.base, esquema };

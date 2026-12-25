@@ -1,4 +1,4 @@
-import type { ColeccionLeida, Lectura } from '@esquemia/nucleo';
+import type { ColeccionLeida, Lectura, VistaLeida } from '@esquemia/nucleo';
 import { BSON, MongoClient } from 'mongodb';
 import {
   DemasiadoGrande,
@@ -50,7 +50,7 @@ export async function leerMongo(
   await cliente.connect();
   try {
     const base = cliente.db(d.base);
-    const vistas: string[] = [];
+    const vistas: VistaLeida[] = [];
     const colecciones: ColeccionLeida[] = [];
     const lista = await base
       .listCollections({}, { nameOnly: false, promoteLongs: false })
@@ -60,7 +60,11 @@ export async function leerMongo(
     for (const c of lista.sort((a, b) => a.name.localeCompare(b.name))) {
       if (c.name.startsWith('system.')) continue;
       if (c.type !== 'collection') {
-        vistas.push(c.name);
+        const { viewOn = '', pipeline = [] } = ('options' in c && c.options) || {};
+        const pasos = BSON.EJSON.stringify(conLargos(pipeline), { relaxed: true });
+        largo += pasos.length;
+        if (largo > MAXIMO_SCRIPT) throw new DemasiadoGrande();
+        vistas.push({ nombre: c.name, coleccion: String(viewOn), pasos: JSON.parse(pasos) });
         continue;
       }
       const opciones = ('options' in c && c.options) || {};

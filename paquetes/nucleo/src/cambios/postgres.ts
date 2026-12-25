@@ -164,6 +164,7 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
 
   const lineas = (x: string[]) => x.filter(Boolean).join('\n');
   const partes = [
+    lineas(plan.objetos.quitar),
     lineas([
       ...plan.foraneasQuitar.map((x) => quitarPieza(antesDe(x.pieza.tabla), x)),
       ...plan.tablas.flatMap(({ cambio, quitar }) =>
@@ -221,6 +222,7 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
     }),
     ...disparadoresPostgres(marcas, reales.ocupados),
     lineas([...cmp.nuevas.flatMap(comentariosPostgres), ...comentarios]),
+    ...plan.objetos.poner,
     // Una función o una vista puede usar un tipo sin que se sepa: entonces lo decide la persona.
     reales.ocupados.length ? '' : lineas(sobran.map((x) => `DROP TYPE ${x};`)),
   ].filter(Boolean);
@@ -233,6 +235,7 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
       : [],
   );
   const borrar = [
+    ...plan.objetos.borrar,
     ...quitados,
     ...(cmp.borradas.length
       ? [`DROP TABLE ${cmp.borradas.map((t) => nombrePostgres(plan.nombreDe(t))).join(', ')};`]

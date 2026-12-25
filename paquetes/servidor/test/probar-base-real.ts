@@ -41,8 +41,14 @@ export function direccionesDe(variable: string): string[] {
 }
 
 /** Lo que cambia, en pocas letras: así se entiende por qué falla una prueba. */
-export function resumir({ motor, nuevas, borradas, cambiadas }: Comparacion): string[] {
+export function resumir({ motor, nuevas, borradas, cambiadas, objetos }: Comparacion): string[] {
   return [
+    ...objetos.nuevos.map((o) => `+ ${o.clase} ${o.nombre}`),
+    ...objetos.sobran.map((o) => `- ${o.clase} ${o.nombre}`),
+    ...objetos.ilegibles.map((o) => `? ${o.clase} ${o.nombre}`),
+    ...objetos.cambian.map(
+      ({ antes, despues }) => `${antes.clase} ${antes.nombre}:\n${antes.sql}\n=>\n${despues.sql}`,
+    ),
     ...nuevas.map((t) => `+ ${t.nombre}`),
     ...borradas.map((t) => `- ${t.nombre}`),
     ...cambiadas.flatMap((t) => [

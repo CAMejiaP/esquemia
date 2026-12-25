@@ -12,6 +12,21 @@ import {
 
 const citar = (nombre: string) => `\`${nombre.replaceAll('`', '``')}\``;
 
+/** En qué columna viene el texto de cada cosa. */
+const TEXTOS: Record<string, string> = {
+  VIEW: 'Create View',
+  FUNCTION: 'Create Function',
+  PROCEDURE: 'Create Procedure',
+  TRIGGER: 'SQL Original Statement',
+};
+
+/** El cuerpo de una rutina tiene sus propios puntos y comas. */
+function conDelimitador(sql: string): string {
+  let fin = '$$';
+  for (let n = 1; sql.includes(fin); n++) fin = `$fin${n}$`;
+  return `DELIMITER ${fin}\n${sql}\n${fin}\nDELIMITER ;`;
+}
+
 /** MySQL y MariaDB escriben ellos mismos el CREATE TABLE de cada tabla. */
 export async function leerMysql(
   d: Destino,
@@ -65,9 +80,6 @@ export async function leerMysql(
       const [fila] = await consultar(`SHOW CREATE TABLE ${citar(d.base)}.${citar(nombre)}`);
       redactor.poner(`${fila?.['Create Table'] ?? ''};`);
     }
-    for (const x of objetos.filter((x) => /VIEW/.test(x.tipo ?? ''))) {
-      redactor.poner(`CREATE VIEW ${citar(x.nombre ?? '')} AS SELECT 1;`);
-    }
     const otros = await consultar(
       `SELECT ROUTINE_TYPE AS tipo, ROUTINE_NAME AS nombre FROM information_schema.ROUTINES
          WHERE ROUTINE_SCHEMA = ?
@@ -76,10 +88,28 @@ export async function leerMysql(
        UNION ALL SELECT 'EVENT', EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ?`,
       [d.base, d.base, d.base],
     );
-    for (const x of otros.filter((x) =>
-      /^(FUNCTION|PROCEDURE|TRIGGER|EVENT)$/.test(x.tipo ?? ''),
-    )) {
-      redactor.poner(`CREATE ${x.tipo} ${citar(x.nombre ?? '')};`);
+    // Ver cómo está hecha una vista o un trigger pide permisos que no se le piden a la cuenta: si no
+    // los tiene, queda solo el nombre.
+    const sinPermiso = () => [] as Record<string, string>[];
+    const todos: Record<string, string>[] = [
+      ...objetos.filter((x) => /VIEW/.test(x.tipo ?? '')).map((x) => ({ ...x, tipo: 'VIEW' })),
+      ...otros,
+    ];
+    for (const { tipo = '', nombre = '' } of todos) {
+      const columna = TEXTOS[tipo];
+      if (!columna) {
+        if (tipo === 'EVENT') redactor.poner(`CREATE EVENT ${citar(nombre)};`);
+        continue;
+      }
+      const [fila] = await consultar(`SHOW CREATE ${tipo} ${citar(d.base)}.${citar(nombre)}`).catch(
+        sinPermiso,
+      );
+      const sql = fila?.[columna];
+      redactor.poner(
+        sql
+          ? conDelimitador(sql.replaceAll(`${citar(d.base)}.`, ''))
+          : `CREATE ${tipo} ${citar(nombre)};`,
+      );
     }
     return {
       script: redactor.texto,

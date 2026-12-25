@@ -1,4 +1,4 @@
-import { type Lectura, tr } from '@esquemia/nucleo';
+import { type ClaseObjeto, conNombre, type Lectura, tr } from '@esquemia/nucleo';
 import sql from 'mssql';
 import {
   type Destino,
@@ -41,6 +41,13 @@ function tipoDe({ tipo, largo, precision, escala }: Columna): string {
   if (/^(datetime2|datetimeoffset|time)$/.test(tipo)) return `${tipo}(${escala})`;
   return tipo === 'float' && precision <= 24 ? 'real' : tipo;
 }
+
+const CLASES: Record<string, ClaseObjeto> = {
+  VIEW: 'vista',
+  FUNCTION: 'funcion',
+  PROCEDURE: 'procedimiento',
+  TRIGGER: 'trigger',
+};
 
 const ACCION = (campo: string) => `REPLACE(${campo}, '_', ' ')`;
 
@@ -182,11 +189,14 @@ export async function leerSqlserver(
        JOIN sys.objects x ON x.object_id = y.object_id ${deHija}
        LEFT JOIN sys.sql_modules m ON m.object_id = x.object_id ORDER BY x.object_id`,
     );
-    const otros = await consultar<{ nombre: string; tipo: string }>(
-      `SELECT x.name AS nombre, CASE WHEN x.type = 'V' THEN 'VIEW' WHEN x.type IN ('P', 'PC') THEN 'PROCEDURE'
-         WHEN x.type = 'SO' THEN 'SEQUENCE' ELSE 'FUNCTION' END AS tipo
+    const otros = await consultar<{ nombre: string; tipo: string; definicion: string | null }>(
+      `SELECT x.name AS nombre, m.definition AS definicion, CASE WHEN x.type = 'V' THEN 'VIEW' WHEN x.type IN ('P', 'PC') THEN 'PROCEDURE'
+         WHEN x.type = 'SO' THEN 'SEQUENCE' WHEN x.type = 'TR' THEN 'TRIGGER' ELSE 'FUNCTION' END AS tipo
        FROM sys.objects x JOIN sys.schemas s ON s.schema_id = x.schema_id AND s.name = @esquema
-       WHERE x.is_ms_shipped = 0 AND x.type IN ('V', 'P', 'PC', 'SO', 'FN', 'IF', 'TF', 'FS', 'FT')
+       LEFT JOIN sys.sql_modules m ON m.object_id = x.object_id
+       WHERE x.is_ms_shipped = 0 AND (x.type IN ('V', 'P', 'PC', 'SO', 'FN', 'IF', 'TF', 'FS', 'FT')
+         -- Los de las tablas ya se leyeron: estos son los de las vistas.
+         OR x.type = 'TR' AND EXISTS (SELECT 1 FROM sys.views v WHERE v.object_id = x.parent_object_id))
        ORDER BY x.object_id`,
     );
 
@@ -256,13 +266,16 @@ export async function leerSqlserver(
       }
     }
     redactor.poner('GO');
-    for (const x of disparadores) {
+    // Sin su texto (está cifrado o la cuenta no puede verlo), queda solo el nombre.
+    for (const x of [...disparadores.map((y) => ({ ...y, tipo: 'TRIGGER' })), ...otros]) {
+      const clase = CLASES[x.tipo];
       redactor.poner(
-        x.definicion ?? `CREATE TRIGGER ${citar(x.nombre)} ON x AFTER UPDATE AS`,
+        clase && x.definicion
+          ? conNombre('sqlserver', x.definicion.trim(), clase, x.nombre)
+          : `CREATE ${x.tipo} ${citar(x.nombre)};`,
         'GO',
       );
     }
-    for (const x of otros) redactor.poner(`CREATE ${x.tipo} ${citar(x.nombre)} AS SELECT 1;`, 'GO');
     return { script: redactor.texto, base: d.base, esquema };
   } finally {
     enchufe.destroy();

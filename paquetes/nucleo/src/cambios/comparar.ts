@@ -1,4 +1,4 @@
-import type { Campo, ContenidoDiagrama, Tabla } from '../diagrama.ts';
+import type { Campo, ContenidoDiagrama, Objeto, Tabla } from '../diagrama.ts';
 import { reglasCampo } from '../mongo.ts';
 import type { Motor } from '../motor.ts';
 import { opcionesColeccion } from '../operaciones-mongo.ts';
@@ -11,6 +11,7 @@ import {
   tipoCanonico,
 } from './campos.ts';
 import type { FotoBase } from './foto.ts';
+import { mismoObjeto } from './huella.ts';
 import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
 
 /** Qué cambia entre lo que tiene una base y lo que dice el diagrama. */
@@ -44,6 +45,17 @@ export interface CambioTabla {
   iguales: { vieja: Pieza; nueva: Pieza }[];
 }
 
+/** Las vistas, funciones, procedimientos y triggers. */
+export interface CambioObjetos {
+  nuevos: Objeto[];
+  /** Los que solo están en la base. */
+  sobran: Objeto[];
+  cambian: { antes: Objeto; despues: Objeto }[];
+  iguales: { antes: Objeto; despues: Objeto }[];
+  /** Están en la base, pero no se pudo leer cómo están hechos: no se tocan. */
+  ilegibles: Objeto[];
+}
+
 export interface Comparacion {
   motor: Motor;
   foto: FotoBase;
@@ -53,6 +65,7 @@ export interface Comparacion {
   cambiadas: CambioTabla[];
   /** Todas las que están en los dos lados, cambien o no. */
   comunes: CambioTabla[];
+  objetos: CambioObjetos;
 }
 
 /** Si dos nombres son el mismo para el motor. */
@@ -219,7 +232,29 @@ export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagram
     borradas: antes.tablas.filter((t) => !nuevas.has(t.id)),
     cambiadas: comunes.filter((c) => !esIgual(c)),
     comunes,
+    objetos: compararObjetos(motor, foto, despues),
   };
+}
+
+function compararObjetos(motor: Motor, foto: FotoBase, despues: ContenidoDiagrama): CambioObjetos {
+  const antes = new Map((foto.contenido.objetos ?? []).map((o) => [o.id, o]));
+  const clave = (x: string) => x.toLowerCase();
+  const leidos = new Set([...antes.values()].map((o) => clave(o.nombre)));
+  const ocupados = new Set(foto.reales.ocupados.map(clave).filter((x) => !leidos.has(x)));
+  const r: CambioObjetos = { nuevos: [], sobran: [], cambian: [], iguales: [], ilegibles: [] };
+  for (const o of despues.objetos ?? []) {
+    const suyo = antes.get(o.id);
+    antes.delete(o.id);
+    if (!suyo) (ocupados.has(clave(o.nombre)) ? r.ilegibles : r.nuevos).push(o);
+    else {
+      const igual =
+        mismoNombre(motor, suyo.nombre, o.nombre) &&
+        mismoObjeto(motor, [foto.contenido, suyo], [despues, o]);
+      (igual ? r.iguales : r.cambian).push({ antes: suyo, despues: o });
+    }
+  }
+  r.sobran.push(...antes.values());
+  return r;
 }
 
 const esIgual = (c: CambioTabla) =>
@@ -228,5 +263,10 @@ const esIgual = (c: CambioTabla) =>
   !c.opciones &&
   ![c.agregados, c.quitados, c.campos, c.quitar, c.poner, c.renombrar].some((x) => x.length);
 
-export const sinCambios = ({ nuevas, borradas, cambiadas }: Comparacion) =>
-  !nuevas.length && !borradas.length && !cambiadas.length;
+export const sinCambios = ({ nuevas, borradas, cambiadas, objetos }: Comparacion) =>
+  !nuevas.length &&
+  !borradas.length &&
+  !cambiadas.length &&
+  !objetos.nuevos.length &&
+  !objetos.sobran.length &&
+  !objetos.cambian.length;

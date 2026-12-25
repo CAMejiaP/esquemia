@@ -16,6 +16,7 @@ import { createConnection } from 'mysql2/promise';
 import oracledb from 'oracledb';
 import pg from 'pg';
 import { interpretar } from '../../nucleo/test/servidor-mongo.ts';
+import { trozosMysql } from '../../nucleo/test/servidor-mysql.ts';
 import { sentenciasOracle } from '../../nucleo/test/servidor-oracle.ts';
 import { lotes } from '../../nucleo/test/servidor-sqlserver.ts';
 import type { Destino } from '../src/lectores/comun.ts';
@@ -59,7 +60,9 @@ const enMysql =
     const conexion = await createConnection({ uri: direccion, multipleStatements: true });
     await conexion.query(`CREATE DATABASE ${base}; USE ${base}`);
     return {
-      ejecutar: async (script) => void (await conexion.query(script)),
+      ejecutar: async (script) => {
+        for (const trozo of trozosMysql(script)) await conexion.query(trozo);
+      },
       consultar: async (sql) => minusculas((await conexion.query(sql))[0] as object[]),
       leer: (datos) => leerDestino({ ...destinoDe(motor, direccion, base), ...datos }),
       cerrar: async () => {
@@ -164,6 +167,10 @@ const ABRIR: Record<MotorConConexion | 'sqlite', Abrir> = {
     });
     const limpiar = () =>
       conexion.execute(`BEGIN
+        FOR o IN (SELECT object_name AS n, object_type AS t FROM user_objects
+                  WHERE object_type IN ('VIEW', 'FUNCTION', 'PROCEDURE')) LOOP
+          EXECUTE IMMEDIATE 'DROP ' || o.t || ' "' || o.n || '"';
+        END LOOP;
         FOR t IN (SELECT table_name AS n FROM user_tables) LOOP
           EXECUTE IMMEDIATE 'DROP TABLE "' || t.n || '" CASCADE CONSTRAINTS PURGE';
         END LOOP;

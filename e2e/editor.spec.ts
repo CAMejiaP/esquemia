@@ -670,13 +670,12 @@ test('importa un script pegado, y otro desde un archivo junto a lo que ya había
   const importar = dialogo.getByRole('button', { name: 'Importar', exact: true });
   await expect(importar).toBeDisabled();
   await dialogo.getByLabel('Script SQL').fill('SELECT 1');
-  await expect(dialogo.getByRole('status')).toHaveText(/No encontré ningún CREATE TABLE/);
+  await expect(dialogo.getByRole('status')).toHaveText(/No encontré nada que dibujar/);
   await dialogo.getByLabel('Script SQL').fill(`
     CREATE TABLE rol (id INT PRIMARY KEY, nombre VARCHAR(50));
     CREATE TABLE usuario (id INT PRIMARY KEY, rol_id INT, FOREIGN KEY (rol_id) REFERENCES rol (id));
     CREATE VIEW v AS SELECT * FROM rol;`);
-  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación');
-  await expect(dialogo.getByRole('listitem')).toHaveText(/1 vista/);
+  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación, 1 vista');
   await importar.click();
   await expect(nodo(page, 'usuario')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.relacion')).toHaveCount(1);
@@ -706,7 +705,7 @@ test('importa un script pegado, y otro desde un archivo junto a lo que ya había
   await importar.click();
   await expect(page.locator('.nodo')).toHaveCount(1);
   await page.getByRole('button', { name: 'Deshacer' }).click();
-  await expect(page.locator('.nodo')).toHaveCount(3);
+  await expect(page.locator('.nodo')).toHaveCount(4);
 });
 
 test('importa un script de PostgreSQL con su enum y su referencia', async ({ page }) => {

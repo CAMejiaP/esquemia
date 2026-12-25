@@ -95,9 +95,7 @@ CREATE TRIGGER tocar BEFORE UPDATE ON ventas."Pedido" FOR EACH ROW EXECUTE FUNCT
 ALTER TABLE ONLY ventas.linea
     ADD CONSTRAINT linea_fk FOREIGN KEY (pedido_id) REFERENCES ventas."Pedido"(id) ON DELETE CASCADE;
 \unrestrict abc`);
-  expect(avisos).toEqual([
-    { mensaje: 'El diagrama solo guarda tablas. No se importa: 1 función, 1 vista.' },
-  ]);
+  expect(avisos).toEqual([]);
   expect(revisarPostgres(contenido).filter((p) => p.nivel === 'error')).toEqual([]);
   expect(generarPostgres(contenido)).toBe(`BEGIN;
 
@@ -139,6 +137,10 @@ $$;
 
 CREATE TRIGGER set_modificado BEFORE UPDATE ON "Pedido"
   FOR EACH ROW EXECUTE FUNCTION set_modificado();
+
+CREATE FUNCTION otra() RETURNS integer LANGUAGE sql AS $_$ SELECT 1; CREATE TABLE no (); $_$;
+
+CREATE VIEW v AS SELECT 1 AS id;
 
 COMMENT ON COLUMN "Pedido".nota IS 'Lo que dijo; el cliente';
 
