@@ -1,4 +1,5 @@
-FROM node:26-slim AS construccion
+# Lo que se instala y se compila sirve en cualquier procesador: se hace una vez, sin emular.
+FROM --platform=$BUILDPLATFORM node:26-slim AS construccion
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY paquetes/nucleo/package.json paquetes/nucleo/
