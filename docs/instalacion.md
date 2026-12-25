@@ -143,7 +143,7 @@ Saca antes una [copia de seguridad](#copias-de-seguridad): la base se pone al d√
 
 ```bash
 git pull
-docker compose build --pull
+docker compose pull
 docker compose up -d
 ```
 

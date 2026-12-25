@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Esquemia</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Diseña bases de datos MySQL y MongoDB en un diagrama y descarga el script que las crea. De código abierto y en tu propio servidor.">
+<meta name="description" content="Diseña bases de datos MySQL, PostgreSQL y MongoDB en un diagrama y descarga el script que las crea. De código abierto y en tu propio servidor.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es">
-<meta property="og:title" content="Esquemia: bases de datos MySQL y MongoDB en un diagrama">
+<meta property="og:title" content="Esquemia: bases de datos MySQL, PostgreSQL y MongoDB en un diagrama">
 <meta property="og:description" content="Dibuja tu base de datos y descarga el script que la crea. De código abierto y en tu propio servidor.">
 <meta property="og:url" content="https://camejiap.github.io/esquemia/">
 <meta property="og:image" content="https://camejiap.github.io/esquemia/pagina/compartir.png">
@@ -186,7 +186,7 @@ header a:not(.marca):hover {
   text-decoration: underline;
 }
 
-/* La misma tienda en los dos motores */
+/* La misma tienda en los tres motores */
 .muestra {
   position: relative;
 }
@@ -217,11 +217,13 @@ header a:not(.marca):hover {
   cursor: pointer;
 }
 #ver-mysql:checked ~ .motores [for="ver-mysql"],
+#ver-postgresql:checked ~ .motores [for="ver-postgresql"],
 #ver-mongodb:checked ~ .motores [for="ver-mongodb"] {
   color: #0b4a3e;
   background: #fff;
 }
 #ver-mysql:focus-visible ~ .motores [for="ver-mysql"],
+#ver-postgresql:focus-visible ~ .motores [for="ver-postgresql"],
 #ver-mongodb:focus-visible ~ .motores [for="ver-mongodb"] {
   outline: 3px solid var(--menta);
   outline-offset: 2px;
@@ -230,6 +232,7 @@ header a:not(.marca):hover {
   display: none;
 }
 #ver-mysql:checked ~ .mysql,
+#ver-postgresql:checked ~ .postgresql,
 #ver-mongodb:checked ~ .mongodb {
   display: block;
 }
@@ -411,7 +414,7 @@ footer span {
   </header>
   <main>
     <div class="lema">
-      <h1>Dibuja tu base de datos, en MySQL o en MongoDB</h1>
+      <h1>Dibuja tu base de datos, en MySQL, PostgreSQL o MongoDB</h1>
       <div>
         <p>Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Esquemia es de código abierto y funciona en tu propio servidor.</p>
         <div class="botones">
@@ -422,10 +425,12 @@ footer span {
     </div>
     <div class="muestra">
       <input type="radio" name="motor" id="ver-mysql" checked>
+      <input type="radio" name="motor" id="ver-postgresql">
       <input type="radio" name="motor" id="ver-mongodb">
       <div class="motores">
         <div>
           <label for="ver-mysql">MySQL</label>
+          <label for="ver-postgresql">PostgreSQL</label>
           <label for="ver-mongodb">MongoDB</label>
         </div>
         <span>La misma tienda en cada motor</span>
@@ -438,6 +443,15 @@ footer span {
           <img src="pagina/mysql-claro.webp" width="2720" height="1700" alt="Editor de Esquemia con seis tablas de MySQL unidas por relaciones de uno a muchos y de muchos a muchos">
         </picture>
         <figcaption>Al unir dos tablas, la clave foránea, su tipo y su índice se crean solos.</figcaption>
+      </figure>
+      <figure class="postgresql">
+        <picture>
+          <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="pagina/postgresql-oscuro-movil.webp" width="1000" height="1060">
+          <source media="(max-width: 560px)" srcset="pagina/postgresql-claro-movil.webp" width="1000" height="1060">
+          <source media="(prefers-color-scheme: dark)" srcset="pagina/postgresql-oscuro.webp">
+          <img src="pagina/postgresql-claro.webp" width="2720" height="1700" loading="lazy" alt="Editor de Esquemia con las mismas seis tablas en PostgreSQL, con sus propios tipos">
+        </picture>
+        <figcaption>Con lo propio de PostgreSQL: <code>jsonb</code>, listas, enums e índices GIN, GiST y parciales.</figcaption>
       </figure>
       <figure class="mongodb">
         <picture>
@@ -454,7 +468,7 @@ footer span {
 
 <section class="franja">
   <h2>Cada motor se diseña a su manera</h2>
-  <p class="entrada"><span>Eliges el motor al crear el diagrama y Esquemia te ofrece lo que ese motor tiene. Así quedan los productos de un pedido en cada script:</span></p>
+  <p class="entrada"><span>Eliges el motor al crear el diagrama y Esquemia te ofrece lo que ese motor tiene. Así quedan los productos de un pedido en MySQL y en MongoDB; en PostgreSQL también van en una tabla intermedia, con sus propios tipos.</span></p>
   <div class="lados">
     <article>
       <h3>MySQL: una tabla intermedia</h3>
@@ -491,11 +505,14 @@ footer span {
   <h2>Del primer boceto al script</h2>
   <dl>
     <div><dt>Empieza con una plantilla</dt><dd>Tienda en línea, blog o agenda de citas. También puedes partir de un lienzo en blanco.</dd></div>
+    <div><dt>Trae lo que ya tienes</dt><dd>Pega o abre un script de MySQL o PostgreSQL y se dibujan sus tablas y relaciones.</dd></div>
+    <div><dt>Diseñen a la vez</dt><dd>Comparte un proyecto para verlo o editarlo. Los cambios y los cursores de cada quien se ven al momento.</dd></div>
     <div><dt>Ordena por áreas</dt><dd>Agrupa las tablas por tema y muévelas juntas. Un botón acomoda todo el diagrama.</dd></div>
     <div><dt>Corrige antes de ejecutar</dt><dd>La lista de problemas te lleva a lo que haría fallar el script.</dd></div>
-    <div><dt>Scripts probados</dt><dd>Cada cambio de Esquemia se prueba en MySQL 8.4 y 9.7 y en MongoDB 8.0 y 9.0 reales.</dd></div>
-    <div><dt>Comparte el diagrama</dt><dd>Descárgalo como imagen PNG o SVG para tu documentación.</dd></div>
-    <div><dt>Tus datos, en tu servidor</dt><dd>Cada persona tiene su cuenta y sus proyectos. Todo se guarda en tu instalación.</dd></div>
+    <div><dt>Scripts probados</dt><dd>Cada cambio de Esquemia se prueba en MySQL 8.4 y 9.7, PostgreSQL 15 y 19 y MongoDB 8.0 y 9.0 reales.</dd></div>
+    <div><dt>Vuelve atrás</dt><dd>El historial guarda versiones del diagrama, y puedes ponerles nombre.</dd></div>
+    <div><dt>Descárgalo como imagen</dt><dd>En PNG o SVG, para tu documentación.</dd></div>
+    <div><dt>Tus datos, en tu servidor</dt><dd>Con cuentas propias o de Active Directory y OpenLDAP. Todo se guarda en tu instalación.</dd></div>
   </dl>
 </section>
 
@@ -503,7 +520,7 @@ footer span {
   <div class="instalar">
     <div>
       <h2>Instálala con Docker</h2>
-      <p class="entrada"><span>Necesitas Git y Docker con Docker Compose. No hace falta tener MySQL ni MongoDB.</span></p>
+      <p class="entrada"><span>Necesitas Git y Docker con Docker Compose. No hace falta tener MySQL, PostgreSQL ni MongoDB.</span></p>
       <p>Al terminar, abre <code>http://localhost:3000</code> en ese mismo equipo y crea tu cuenta. La primera es la administradora.</p>
       <p><a href="https://github.com/CAMejiaP/esquemia/blob/main/docs/instalacion.md">Guía de instalación</a>: HTTPS, acceso desde otros equipos y copias de seguridad.</p>
     </div>
