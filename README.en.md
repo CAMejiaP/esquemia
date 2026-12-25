@@ -4,7 +4,7 @@
 
 A self-hosted, open source web tool to design databases in a diagram and export the script that creates them, for MySQL, PostgreSQL or MongoDB.
 
-[Website](https://camejiap.github.io/esquemia/en/) · [Install](#install) · [Donate](https://ko-fi.com/esquemia)
+[Website](https://camejiap.github.io/esquemia/en/) · [Try it online](https://camejiap.github.io/esquemia/demo/) · [Install](#install) · [Donate](https://ko-fi.com/esquemia)
 
 ![Esquemia editor with the diagram of a store](docs/editor-en.png)
 
