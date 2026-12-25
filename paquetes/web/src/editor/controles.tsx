@@ -1,7 +1,7 @@
 import { COLORES, type Color } from '@esquemia/nucleo';
 import { type FocusEvent, useId } from 'react';
 import { useEditor } from './contexto.ts';
-import type { Cambio } from './useHistorial.ts';
+import type { Cambio } from './documento.ts';
 
 interface PropsTexto {
   etiqueta: string;

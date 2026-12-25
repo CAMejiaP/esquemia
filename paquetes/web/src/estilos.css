@@ -1184,6 +1184,10 @@ dialog {
   width: min(40rem, 100% - 2rem);
 }
 
+.dialogo-maximo {
+  width: min(72rem, 100% - 2rem);
+}
+
 dialog[open] {
   display: grid;
   gap: 1.1rem;

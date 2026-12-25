@@ -10,7 +10,8 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Completo por motor:** claves, UNSIGNED, autoincremento, valores por defecto, CHECK e índices en MySQL; campos anidados, listas, validaciones e índices en MongoDB.
 - **Scripts probados:** se ejecutan en MySQL 8.4 y 9.7 y en MongoDB 8.0 y 9.0 reales con cada cambio de Esquemia.
 - **Avisa antes de fallar:** la lista de problemas te lleva a lo que haría fallar el script.
-- **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean.
+- **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean. Pueden trabajar a la vez en el mismo diagrama, con los cambios y los cursores de cada quien a la vista.
+- **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **Tuya:** cuentas propias, varios proyectos y todos los datos en tu servidor.
 
 ## Instalar

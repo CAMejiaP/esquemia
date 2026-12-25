@@ -1,6 +1,7 @@
 import {
   type ContenidoDiagrama,
   cambioDiagrama,
+  cambioVersion,
   crearMiniatura,
   type Diagrama,
   datosDiagrama,
@@ -9,12 +10,15 @@ import {
   PLANTILLAS,
   type Proyecto,
   type ResumenProyecto,
+  type ResumenVersion,
   VERSION_FORMATO,
 } from '@esquemia/nucleo';
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'kysely';
 import { alAlcance, exigirDiagrama, exigirProyecto, marcarModificado, rolDe } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
-import { leer } from '../errores.ts';
+import { leer, noEncontrado } from '../errores.ts';
+import { anotarVersion } from '../versiones.ts';
 
 export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Contexto) {
   const tocarProyecto = (id: number, fecha: string) => marcarModificado(base, id, fecha);
@@ -130,6 +134,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
     const proyecto = await exigirProyecto(base, idDe(peticion), usuario.id, 'editor');
     const datos = leer(datosDiagrama, peticion.body);
     const plantilla = PLANTILLAS.find((p) => p.id === datos.plantilla && p.motor === datos.motor);
+    const contenido = plantilla ? plantilla.crear() : diagramaVacio();
     const ahora = new Date().toISOString();
     const { id } = await base
       .insertInto('diagrama')
@@ -137,12 +142,13 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
         proyecto_id: proyecto.id,
         nombre: datos.nombre,
         motor: datos.motor,
-        contenido: JSON.stringify(plantilla ? plantilla.crear() : diagramaVacio()),
+        contenido: JSON.stringify(contenido),
         version_formato: VERSION_FORMATO,
         fecha_modificacion: ahora,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    if (plantilla) await anotarVersion(base, id, contenido, ahora);
     await tocarProyecto(proyecto.id, ahora);
     return respuesta.code(201).send({ id });
   });
@@ -164,6 +170,47 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones }: Context
       revision,
       contenido: JSON.parse(contenido),
     };
+  });
+
+  /** De la más reciente, que es el diagrama tal como está, a la más antigua. */
+  app.get('/api/diagramas/:id/versiones', async (peticion): Promise<ResumenVersion[]> => {
+    const usuario = await sesiones.exigir(peticion);
+    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
+    const versiones = await base
+      .selectFrom('version_diagrama')
+      .select(['id', 'nombre', 'fecha'])
+      .select(sql<number>`json_array_length(contenido, '$.tablas')`.as('tablas'))
+      .where('diagrama_id', '=', id)
+      .orderBy('id', 'desc')
+      .execute();
+    return versiones.map((v) => ({ ...v, nombre: v.nombre ?? '' }));
+  });
+
+  app.get('/api/diagramas/:id/versiones/:version', async (peticion): Promise<ContenidoDiagrama> => {
+    const usuario = await sesiones.exigir(peticion);
+    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'lector');
+    const version = await base
+      .selectFrom('version_diagrama')
+      .select('contenido')
+      .where('id', '=', idDe(peticion, 'version'))
+      .where('diagrama_id', '=', id)
+      .executeTakeFirst();
+    if (!version) throw noEncontrado();
+    return JSON.parse(version.contenido);
+  });
+
+  app.put('/api/diagramas/:id/versiones/:version', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    const { id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
+    const { nombre } = leer(cambioVersion, peticion.body);
+    const { numUpdatedRows } = await base
+      .updateTable('version_diagrama')
+      .set({ nombre: nombre || null })
+      .where('id', '=', idDe(peticion, 'version'))
+      .where('diagrama_id', '=', id)
+      .executeTakeFirst();
+    if (!numUpdatedRows) throw noEncontrado();
+    return respuesta.code(204).send();
   });
 
   app.put('/api/diagramas/:id', async (peticion, respuesta) => {

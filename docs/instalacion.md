@@ -65,6 +65,17 @@ URL_PUBLICA=https://esquemia.ejemplo.com
 CONFIAR_PROXY=si
 ```
 
+La edición en vivo usa WebSocket. Caddy y Tailscale Serve lo dejan pasar sin configurar nada; con nginx, agrega esto dentro de su `location`:
+
+```
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection "upgrade";
+```
+
+Si el proxy no lo permite se puede seguir trabajando, pero no se ven los cursores y los cambios de los demás tardan unos segundos.
+
 Si cualquiera puede llegar a la dirección, crea tu cuenta y cierra el registro en **Administración**.
 
 ## Actualizar

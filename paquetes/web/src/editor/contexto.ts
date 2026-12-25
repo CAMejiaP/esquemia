@@ -1,6 +1,7 @@
 import type { Area, ContenidoDiagrama, Motor } from '@esquemia/nucleo';
 import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
-import type { Cambio } from './useHistorial.ts';
+import type { Cambio } from './documento.ts';
+import type { Gente } from './gente.ts';
 
 export interface Seleccion {
   /** Tablas, áreas y notas. */
@@ -14,9 +15,14 @@ export const NADA: Seleccion = { nodos: [], relacion: null };
 
 export interface Editor {
   motor: Motor;
+  /** El lienzo se recorre, pero tampoco se elige nada. */
+  vistaPrevia?: boolean;
   contenido: ContenidoDiagrama;
   /** Quien es lector recorre y exporta el diagrama: `aplicar` no hace nada. */
   soloVer: boolean;
+  /** Hay cambios que los demás todavía no ven. */
+  pendiente: boolean;
+  gente: Gente;
   aplicar: (cambio: Cambio, fusion?: string | null) => void;
   terminarFusion: () => void;
   seleccion: Seleccion;

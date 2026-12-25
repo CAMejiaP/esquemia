@@ -16,6 +16,7 @@ import { type Contexto, idDe } from '../app.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
 import { Salas } from '../salas.ts';
 import { MINUTO } from '../seguridad.ts';
+import { anotarVersion } from '../versiones.ts';
 
 /** Mensajes de presencia por segundo. El editor manda como mucho 20. */
 const MAXIMO_PRESENCIA = 40;
@@ -51,7 +52,7 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
     async (peticion): Promise<PuestaAlDia> => {
       const usuario = await sesiones.exigir(peticion);
       const { id, proyecto_id } = await exigirDiagrama(base, idDe(peticion), usuario.id, 'editor');
-      const { desde, envio, parche } = leer(envioCambio, peticion.body);
+      const { desde, envio, parche, aparte } = leer(envioCambio, peticion.body);
 
       return salas.enTurno(id, async () => {
         const { revision, contenido: actual } = await leerGuardado(id);
@@ -84,6 +85,7 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones }: Contexto) 
             })
             .where('id', '=', id)
             .execute();
+          await anotarVersion(tx, id, contenido, ahora, aparte);
           await marcarModificado(tx, proyecto_id, ahora);
         });
         salas.anotar(id, cambio, contenido);

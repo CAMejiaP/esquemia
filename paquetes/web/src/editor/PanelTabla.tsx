@@ -30,11 +30,12 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
   const claves = t.campos.filter((c) => c.pk).length;
   const foraneas = clavesForaneas(contenido);
   const nombres = t.campos.map((c) => c.nombre);
-  /** Posición del campo recién agregado, que recibe el foco. */
-  const [agregado, setAgregado] = useState(-1);
+  /** El campo recién agregado, que recibe el foco. */
+  const [agregado, setAgregado] = useState('');
   const agregar = () => {
-    setAgregado(t.campos.length);
-    aplicar((c) => agregarCampo(c, t.id));
+    const id = crearId();
+    setAgregado(id);
+    aplicar((c) => agregarCampo(c, t.id, { id }));
   };
 
   return (
@@ -59,7 +60,7 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
               sigueA={foraneas.get(campo.id)}
               primero={i === 0}
               ultimo={i === t.campos.length - 1}
-              nuevo={i === agregado}
+              nuevo={campo.id === agregado}
               agregar={agregar}
               abierto={abierto === campo.id}
               alternar={() =>

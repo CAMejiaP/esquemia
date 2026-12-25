@@ -34,6 +34,7 @@ import {
   CloudUpload,
   CodeXml,
   Eye,
+  History,
   ImageDown,
   LayoutDashboard,
   PanelLeft,
@@ -50,6 +51,7 @@ import { Link } from 'react-router';
 import { Marca } from '../componentes/Marca.tsx';
 import { Buscador } from './Buscador.tsx';
 import { Comienzo } from './Comienzo.tsx';
+import { AquiAhora, Cursores } from './Cursores.tsx';
 import {
   ContextoEditor,
   NADA,
@@ -59,12 +61,12 @@ import {
 } from './contexto.ts';
 import { DialogoImagen } from './DialogoImagen.tsx';
 import { Estructura } from './Estructura.tsx';
+import { Historial } from './Historial.tsx';
 import { ordenar } from './ordenar.ts';
 import './editor.css';
 import { Lienzo } from './Lienzo.tsx';
 import { Salida, type Vista } from './Salida.tsx';
-import { type EstadoGuardado, useGuardado } from './useGuardado.ts';
-import { useHistorial } from './useHistorial.ts';
+import { type EstadoGuardado, useEnVivo } from './useEnVivo.ts';
 
 interface Props {
   diagrama: Diagrama;
@@ -80,14 +82,12 @@ export const Editor = (props: Props) => (
 const TEXTO_ESTADO: Record<EstadoGuardado['tipo'], string> = {
   guardado: 'Guardado',
   guardando: 'Guardando…',
-  conflicto: 'Sin guardar',
   error: 'Sin guardar',
 };
 
 const ICONO_ESTADO = {
   guardado: CloudCheck,
   guardando: CloudUpload,
-  conflicto: CloudOff,
   error: CloudOff,
 };
 
@@ -112,20 +112,24 @@ function cajaDe(c: ContenidoDiagrama, id: string): Caja | undefined {
 function Contenido({ diagrama, recargar }: Props) {
   const { motor } = diagrama;
   const palabra = PALABRAS[motor];
-  const historial = useHistorial(diagrama.contenido);
-  const { contenido, terminarFusion, deshacer, rehacer } = historial;
   const soloVer = diagrama.rol === 'lector';
-  const aplicar = soloVer ? NO_APLICAR : historial.aplicar;
-  const { estado, guardar, conservarEsta, descartar } = useGuardado(diagrama, contenido);
+  const [aviso, setAviso] = useState('');
+  const { doc, documento, gente, estado, guardar, separar } = useEnVivo(diagrama, {
+    alCambiarAcceso: recargar,
+    alDescartar: (motivo) => setAviso(`Tus últimos cambios se deshicieron. ${motivo}`),
+  });
+  const { contenido } = documento;
+  const { terminarFusion, deshacer, rehacer } = doc;
+  const aplicar = soloVer ? NO_APLICAR : doc.aplicar;
   const [elegido, setElegido] = useState<Seleccion>(NADA);
   const [nueva, setNueva] = useState<string | null>(null);
-  const [aviso, setAviso] = useState('');
   const [vista, setVista] = useState<Vista | null>(null);
   const diferido = useDeferredValue(contenido);
   const problemas = useMemo(() => revisar(motor, diferido), [motor, diferido]);
   const errores = problemas.filter((p) => p.nivel === 'error').length;
   const [buscando, setBuscando] = useState(false);
   const [conImagen, setConImagen] = useState(false);
+  const [conHistorial, setConHistorial] = useState(false);
   const [conPanel, setConPanel] = useState(() => matchMedia('(width >= 64rem)').matches);
   const { screenToFlowPosition, flowToScreenPosition, fitView, getViewport, setViewport } =
     useReactFlow();
@@ -142,6 +146,11 @@ function Contenido({ diagrama, recargar }: Props) {
     }),
     [elegido, contenido],
   );
+
+  useEffect(() => {
+    const elegidos = seleccion.relacion ? [seleccion.relacion] : seleccion.nodos;
+    gente.mostrar({ elegidos: elegidos.slice(0, 100) });
+  }, [gente, seleccion]);
 
   const seleccionar = useCallback<TipoEditor['seleccionar']>((s) => {
     setNueva(null);
@@ -243,6 +252,15 @@ function Contenido({ diagrama, recargar }: Props) {
     fitView({ maxZoom: 1, padding: '10%' });
   };
 
+  const volverA = (version: ContenidoDiagrama, cual: string) => {
+    separar();
+    aplicar(() => version);
+    seleccionar(NADA);
+    setConHistorial(false);
+    setAviso(`Volviste a la versión «${cual}». Lo que tenías sigue en el historial.`);
+    trasPintar(() => fitView({ maxZoom: 1, padding: '10%' }));
+  };
+
   const ir = (s: Seleccion) => {
     seleccionar(s);
     const relacion = contenido.relaciones.find((r) => r.id === s.relacion);
@@ -321,6 +339,8 @@ function Contenido({ diagrama, recargar }: Props) {
     motor,
     contenido,
     soloVer,
+    pendiente: documento.pendiente,
+    gente,
     aplicar,
     terminarFusion,
     seleccion,
@@ -378,6 +398,7 @@ function Contenido({ diagrama, recargar }: Props) {
               <span>{TEXTO_ESTADO[estado.tipo]}</span>
             </span>
           )}
+          <AquiAhora gente={gente} />
           <div className="editor-acciones">
             {!soloVer && (
               <>
@@ -386,7 +407,7 @@ function Contenido({ diagrama, recargar }: Props) {
                   className="boton-icono"
                   aria-label="Deshacer"
                   title="Deshacer (Ctrl+Z)"
-                  disabled={!historial.puedeDeshacer}
+                  disabled={!documento.puedeDeshacer}
                   onClick={deshacer}
                 >
                   <Undo2 />
@@ -396,14 +417,23 @@ function Contenido({ diagrama, recargar }: Props) {
                   className="boton-icono"
                   aria-label="Rehacer"
                   title="Rehacer (Ctrl+Mayús+Z)"
-                  disabled={!historial.puedeRehacer}
+                  disabled={!documento.puedeRehacer}
                   onClick={rehacer}
                 >
                   <Redo2 />
                 </button>
-                <span className="separador" />
               </>
             )}
+            <button
+              type="button"
+              className="boton-icono"
+              aria-label="Historial"
+              title="Historial de versiones"
+              onClick={() => setConHistorial(true)}
+            >
+              <History />
+            </button>
+            <span className="separador" />
             <button
               type="button"
               className="boton boton-suave"
@@ -440,26 +470,6 @@ function Contenido({ diagrama, recargar }: Props) {
           </div>
         </header>
 
-        {estado.tipo === 'conflicto' && (
-          <div className="editor-aviso" role="alert">
-            <p>
-              Este diagrama cambió en otro lugar mientras lo editabas. Elige con qué versión seguir.
-            </p>
-            <button
-              type="button"
-              className="boton"
-              onClick={() => {
-                descartar();
-                recargar();
-              }}
-            >
-              Abrir la otra versión
-            </button>
-            <button type="button" className="boton" onClick={conservarEsta}>
-              Quedarme con esta
-            </button>
-          </div>
-        )}
         {estado.tipo === 'error' && (
           <div className="editor-aviso" role="alert">
             <p>No se pudo guardar. {estado.mensaje}</p>
@@ -470,8 +480,16 @@ function Contenido({ diagrama, recargar }: Props) {
         )}
 
         {conPanel && <Estructura buscar={() => setBuscando(true)} />}
-        <div className="editor-lienzo" ref={lienzo}>
+        <div
+          className="editor-lienzo"
+          ref={lienzo}
+          onPointerMove={(e) =>
+            gente.mostrar({ cursor: screenToFlowPosition({ x: e.clientX, y: e.clientY }) })
+          }
+          onPointerLeave={() => gente.mostrar({ cursor: null })}
+        >
           <Lienzo>
+            <Cursores />
             {aviso && (
               <Panel position="top-center" className="editor-pista">
                 <p role="alert">{aviso}</p>
@@ -532,6 +550,14 @@ function Contenido({ diagrama, recargar }: Props) {
         </div>
         {vista && (
           <Salida nombre={diagrama.nombre} vista={vista} problemas={problemas} ver={setVista} />
+        )}
+        {conHistorial && (
+          <Historial
+            id={diagrama.id}
+            guardar={guardar}
+            volverA={volverA}
+            cerrar={() => setConHistorial(false)}
+          />
         )}
       </div>
       {buscando && <Buscador cerrar={() => setBuscando(false)} />}

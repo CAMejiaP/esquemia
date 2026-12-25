@@ -59,6 +59,15 @@ export interface Tablas {
     revision: Generated<number>;
     fecha_modificacion: string;
   };
+  version_diagrama: {
+    id: Generated<number>;
+    diagrama_id: number;
+    nombre: string | null;
+    contenido: string;
+    version_formato: number;
+    fecha_inicio: string;
+    fecha: string;
+  };
 }
 
 export type Base = Kysely<Tablas>;

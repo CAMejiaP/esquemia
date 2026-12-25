@@ -54,6 +54,8 @@ export const envioCambio = z.object({
   /** Identifica el envío, por si se repite al perderse la respuesta. */
   envio: texto.min(1),
   parche: esquemaParche,
+  /** Conserva en el historial lo que había, aunque se guardara hace un momento. */
+  aparte: z.boolean().default(false),
 });
 
 export const estaVacio = (p: Parche | ParcheLista) =>
