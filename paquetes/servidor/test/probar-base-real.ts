@@ -177,9 +177,9 @@ const correr = async (base: BaseDePaso, script: string) => {
 };
 
 /** Quita el `-- ` de lo que borra, como haría quien está seguro. */
-const activar = (script: string) => {
-  const [, borrar = ''] = script.split('-- Esto borra datos y no se puede deshacer:\n');
-  return borrar.replace(/^-- ?/gm, '');
+export const activar = (script: string, marca = '--') => {
+  const [, borrar = ''] = script.split(`${marca} Esto borra datos y no se puede deshacer:\n`);
+  return borrar.replace(new RegExp(`^${marca} ?`, 'gm'), '');
 };
 
 /**

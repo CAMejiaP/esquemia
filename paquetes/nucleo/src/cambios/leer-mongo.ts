@@ -10,6 +10,9 @@ import { type AvisoImportacion, type Reales, sinReales } from './foto.ts';
  * documentos no se leen; una colección sin validador solo muestra los que usan sus índices.
  */
 
+/** Lo que se anota de una colección sin reglas para sus campos. */
+export const SIN_VALIDADOR = 'sin validador';
+
 type Esquema = Record<string, unknown>;
 
 const esObjeto = (x: unknown): x is Esquema =>
@@ -138,7 +141,8 @@ export function leerMongo(
     const [clave] = posicion < 0 ? [] : campos.splice(posicion, 1);
     campos.unshift(
       clave ??
-        nuevoCampo({ nombre: '_id', tipo: 'objectId', pk: true, nulo: false, mongo: SIN_LIMITES }),
+        // Todos los documentos tienen `_id`, y aquí la base no dice de qué tipo es.
+        nuevoCampo({ nombre: '_id', tipo: 'mixed', pk: true, nulo: false, mongo: SIN_LIMITES }),
     );
 
     /** El campo de una ruta como `direccion.ciudad`. Si no estaba, se agrega sin limitar su tipo. */
@@ -239,6 +243,7 @@ export function leerMongo(
     }
 
     if (!esquema) {
+      reales.opciones[id] = SIN_VALIDADOR;
       avisos.add(
         tr('{nombre} no tiene validador: solo se dibujan los campos de sus índices.', { nombre }),
       );

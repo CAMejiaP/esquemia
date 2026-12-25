@@ -17,14 +17,14 @@ class Codigo {
     this.texto = texto;
   }
 }
-type Valor = string | number | boolean | Codigo | Valor[] | { [clave: string]: Valor };
+export type Valor = string | number | boolean | Codigo | Valor[] | { [clave: string]: Valor };
 
 const ANCHO = 90;
 const escribirClave = (clave: string) =>
   /^[A-Za-z_$][\w$]*$/.test(clave) ? clave : escribirTexto(clave);
 
 /** JSON deja pasar dos saltos de línea raros que en un script antiguo cortan el texto. */
-const escribirTexto = (texto: string) =>
+export const escribirTexto = (texto: string) =>
   JSON.stringify(texto).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 
 /** Escribe un valor en una línea si cabe; si no, un dato por línea. */

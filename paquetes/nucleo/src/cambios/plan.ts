@@ -3,7 +3,7 @@ import { foraneaSql, listaDe, type Nombrar, nombreGenerado } from '../generar-co
 import { tr } from '../idioma.ts';
 import type { MotorSql } from '../tipos.ts';
 import type { CambioCampo, CambioTabla, Comparacion } from './comparar.ts';
-import { nombresReales } from './foto.ts';
+import { type FotoBase, nombresReales } from './foto.ts';
 import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
 
 /** Lo que comparten los scripts de cambios: qué quitar, qué poner, qué revisar y con qué nombres. */
@@ -589,50 +589,62 @@ export class Plan {
     }
   }
 
-  /** Junta todo en un script, con lo que hay que revisar al principio y lo que borra al final. */
-  escribir(
-    partes: string[],
-    borrar: string[],
-    {
-      antes = [],
-      numerar = false,
-      notas = [],
-    }: { antes?: string[]; numerar?: boolean; notas?: string[] } = {},
-  ) {
-    const llenas = partes
-      .filter(Boolean)
-      .map((x, i, { length }) =>
-        numerar ? `${comentar(tr('Paso {n} de {total}', { n: i + 1, total: length }))}\n${x}` : x,
-      );
-    if (!llenas.length && !borrar.length) return '';
-    const cabecera = [
-      tr('Cambios para {base}', { base: this.cmp.foto.base || this.cmp.foto.origen }),
-      ...CABECERAS.map((x) => tr(x)),
-      ...notas,
-      ...(numerar && llenas.length
-        ? [
-            tr(
-              'Cada paso queda guardado apenas termina: si uno falla, corrige lo que diga y sigue desde ahí.',
-            ),
-          ]
-        : []),
-    ];
-    const revisar = this.advertencias.flatMap((a, i) => [
-      '',
-      `${i + 1}. ${a.mensaje}`,
-      ...(a.consulta ? [`   ${a.consulta}`] : []),
-    ]);
-    return `${[
-      comentar([...cabecera, ...revisar].join('\n')),
-      ...antes,
-      ...llenas,
-      ...(borrar.length
-        ? [comentar([tr('Esto borra datos y no se puede deshacer:'), ...borrar].join('\n'))]
-        : []),
-    ].join('\n\n')}\n`;
+  escribir(partes: string[], borrar: string[], opciones?: OpcionesScript) {
+    return escribirScript(this.cmp.foto, this.advertencias, partes, borrar, opciones);
   }
 
   lista = (t: Tabla, ids: string[]) => listaDe(this.#reglas.nombrar, this.nombresDe(t, ids));
+}
+
+export interface OpcionesScript {
+  antes?: string[];
+  numerar?: boolean;
+  notas?: string[];
+  /** Con qué empieza un comentario. */
+  marca?: '--' | '//';
+}
+
+/** Junta todo en un script, con lo que hay que revisar al principio y lo que borra al final. */
+export function escribirScript(
+  foto: FotoBase,
+  advertencias: Advertencia[],
+  partes: string[],
+  borrar: string[],
+  { antes = [], numerar = false, notas = [], marca = '--' }: OpcionesScript = {},
+): string {
+  const llenas = partes
+    .filter(Boolean)
+    .map((x, i, { length }) =>
+      numerar
+        ? `${comentar(tr('Paso {n} de {total}', { n: i + 1, total: length }), marca)}\n${x}`
+        : x,
+    );
+  if (!llenas.length && !borrar.length) return '';
+  const cabecera = [
+    tr('Cambios para {base}', { base: foto.base || foto.origen }),
+    ...CABECERAS.map((x) => tr(x)),
+    ...notas,
+    ...(numerar && llenas.length
+      ? [
+          tr(
+            'Cada paso queda guardado apenas termina: si uno falla, corrige lo que diga y sigue desde ahí.',
+          ),
+        ]
+      : []),
+  ];
+  const revisar = advertencias.flatMap((a, i) => [
+    '',
+    `${i + 1}. ${a.mensaje}`,
+    ...(a.consulta ? [a.consulta.replace(/^/gm, '   ')] : []),
+  ]);
+  return `${[
+    comentar([...cabecera, ...revisar].join('\n'), marca),
+    ...antes,
+    ...llenas,
+    ...(borrar.length
+      ? [comentar([tr('Esto borra datos y no se puede deshacer:'), ...borrar].join('\n'), marca)]
+      : []),
+  ].join('\n\n')}\n`;
 }
 
 /** Si lo que había en la base ya obligaba a lo mismo. */
@@ -649,14 +661,14 @@ const conDonde = (p: Pieza) => p.clase === 'unico' && JSON.parse(p.firma)[3] !==
 /** Dónde está en `reales.detalles` lo que un índice tiene de más. */
 export const detalleDe = (p: Pieza) => (p.elemento.clase === 'indice' ? p.elemento.id : p.llave);
 
-/** Cada línea detrás de `--`, para que ningún nombre raro se ejecute. */
-export const comentar = (texto: string) =>
+/** Cada línea detrás de `--` o `//`, para que ningún nombre raro se ejecute. */
+export const comentar = (texto: string, marca = '--') =>
   texto
-    .split(/\r\n|[\r\n]/)
-    .map((x) => `-- ${x}`.trimEnd())
+    .split(/\r\n|[\r\n\u2028\u2029]/)
+    .map((x) => `${marca} ${x}`.trimEnd())
     .join('\n');
 
-const resumir = (nombres: string[]) => {
+export const resumir = (nombres: string[]) => {
   const unicos = [...new Set(nombres)];
   return unicos.length > 10 ? `${unicos.slice(0, 10).join(', ')}…` : unicos.join(', ');
 };

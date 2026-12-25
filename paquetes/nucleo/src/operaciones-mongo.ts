@@ -14,7 +14,7 @@ import { SIN_LIMITES } from './tipos-mongo.ts';
 /** Cambios propios de MongoDB. Los demás están en `operaciones.ts` y sirven para todos los motores. */
 
 /** MongoDB distingue mayúsculas en todos los nombres. */
-const exacto = (nombre: string) => nombre;
+export const exacto = (nombre: string) => nombre;
 
 const campoId = () =>
   nuevoCampo({

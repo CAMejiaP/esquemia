@@ -141,4 +141,22 @@ export const baseReal = {
   'una condición': 'a condition',
   'un trigger': 'a trigger',
   'un índice': 'an index',
+  'La base tiene vistas o índices que Esquemia no dibuja ({nombres}). Revisa si usan algo de lo que cambia.':
+    'The database has views or indexes that Esquemia does not draw ({nombres}). Check whether they use anything that changes.',
+  'Es para mongosh, conectado al servidor donde está la base.':
+    'Run it with mongosh, connected to the server that holds the database.',
+  'Con el índice {indice}, MongoDB borra por su cuenta los documentos de {coleccion} que ya caducaron. Por eso está al final, comentado.':
+    'With the index {indice}, MongoDB deletes the expired documents in {coleccion} on its own. That is why it is at the end, commented out.',
+  '{campo} cambia de objeto. El script no mueve sus valores: hazlo a mano.':
+    '{campo} moves to another object. The script does not move its values: do it by hand.',
+  '{campo} pasa a llamarse {nombre}: el script modifica todos los documentos que lo tienen, menos los que ya tengan los dos.':
+    '{campo} is now called {nombre}: the script changes every document that has it, except those that already have both.',
+  '{coleccion} no tenía validador, y el script le pone uno.':
+    '{coleccion} had no validator, and the script adds one.',
+  'El validador de {coleccion} queda sin {detalle}, que Esquemia no guarda.':
+    'The validator of {coleccion} loses {detalle}, which Esquemia does not store.',
+  '{coleccion} cambia sus reglas. Los documentos guardados no se revisan, pero los que no las cumplan ya no se podrán modificar. Después de ejecutar el script, esto los cuenta:':
+    '{coleccion} changes its rules. Stored documents are not checked, but the ones that break them can no longer be modified. After running the script, this counts them:',
+  '{coleccion} cambia sus reglas. Los documentos guardados no se revisan, pero los que no las cumplan ya no se podrán modificar. Esto los cuenta:':
+    '{coleccion} changes its rules. Stored documents are not checked, but the ones that break them can no longer be modified. This counts them:',
 } as const;

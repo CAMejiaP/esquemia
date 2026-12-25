@@ -33,7 +33,7 @@ const reales = z.object({
   ocupados: z.array(z.string().max(1000)).max(100_000),
   /** En SQLite, los índices y disparadores de cada tabla que no están en el diagrama. */
   otros: z.record(z.string().max(60), z.array(z.string().max(100_000)).max(1000)),
-  /** En SQLite, lo que va después de los campos, como STRICT. */
+  /** En SQLite, lo que va después de los campos, como STRICT. En MongoDB, si no hay validador. */
   opciones: textos,
 });
 export type Reales = z.infer<typeof reales>;
