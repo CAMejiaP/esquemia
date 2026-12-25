@@ -1,6 +1,7 @@
 export * from './cuenta.ts';
 export * from './diagrama.ts';
 export * from './geometria.ts';
+export * from './importar/sql.ts';
 export * from './miniatura.ts';
 export * from './mongo.ts';
 export * from './motor.ts';

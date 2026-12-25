@@ -1,0 +1,772 @@
+import {
+  type AccionFk,
+  type Campo,
+  type ContenidoDiagrama,
+  contenidoDiagrama,
+  INTERCALACIONES,
+  opcionesBase,
+  type Tabla,
+} from '../diagrama.ts';
+import type { Motor } from '../motor.ts';
+import { crearId, mismoTipo, nombreLibre, normalizar, nuevoCampo } from '../operaciones.ts';
+import { tablasPuente } from '../operaciones-relacion.ts';
+import { Lector } from './lector.ts';
+import { ErrorLectura, type Lexico, sentencias } from './lexico.ts';
+import { DIALECTO_MYSQL } from './mysql.ts';
+
+/**
+ * Lee los CREATE TABLE, ALTER TABLE y CREATE INDEX de un script y los convierte en un diagrama.
+ * Lo que el diagrama no puede guardar se cuenta en los avisos: nada se pierde en silencio.
+ */
+
+/** Lo que cambia de un motor a otro. Lo demás de SQL es común. */
+export interface Dialecto {
+  lexico: Lexico;
+  /** Lee el tipo de un campo, con sus parámetros. */
+  tipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo>;
+  /** Lee lo que sigue a DEFAULT, y lo deja como lo escribiría una persona en el editor. */
+  defecto(l: Lector, campo: Campo): string | null;
+  /** Lee un atributo propio del motor. Devuelve falso si no lo conoce. */
+  atributo(l: Lector, campo: Campo): boolean;
+  /** Devuelve verdadero si la condición ya queda dicha de otra forma en la tabla. */
+  condicion(expresion: string, tabla: Tabla): boolean;
+}
+
+/** Motores de los que se puede importar un script. */
+const DIALECTOS: Partial<Record<Motor, Dialecto>> = { mysql: DIALECTO_MYSQL };
+
+export const seImporta = (motor: Motor): boolean => !!DIALECTOS[motor];
+
+export interface AvisoImportacion {
+  mensaje: string;
+  linea?: number;
+}
+
+export interface Importacion {
+  /** El diagrama con lo nuevo. Las tablas nuevas están todas en el origen, sin acomodar. */
+  contenido: ContenidoDiagrama;
+  /** Ids de las tablas nuevas. */
+  nuevas: string[];
+  /** Cuántas de las que ya estaban cambia el script con ALTER TABLE. */
+  cambiadas: number;
+  relaciones: number;
+  avisos: AvisoImportacion[];
+}
+
+interface Foranea {
+  nombre: string;
+  tabla: Tabla;
+  campos: string[];
+  destino: string;
+  camposDestino: string[];
+  alBorrar: AccionFk;
+  alActualizar: AccionFk;
+  posicion: number;
+}
+
+const clave = (nombre: string) => nombre.toLowerCase();
+const buscarCampo = (t: Tabla, nombre: string) =>
+  t.campos.find((c) => clave(c.nombre) === clave(nombre));
+
+const RESTRICCIONES = [
+  'CONSTRAINT',
+  'PRIMARY',
+  'UNIQUE',
+  'KEY',
+  'INDEX',
+  'FULLTEXT',
+  'SPATIAL',
+  'FOREIGN',
+  'CHECK',
+];
+
+const RUTINAS: Record<string, [string, string]> = {
+  VIEW: ['vista', 'vistas'],
+  TRIGGER: ['disparador', 'disparadores'],
+  PROCEDURE: ['procedimiento', 'procedimientos'],
+  FUNCTION: ['función', 'funciones'],
+  EVENT: ['evento', 'eventos'],
+};
+
+class Importador {
+  private readonly script: string;
+  private readonly dialecto: Dialecto;
+  private readonly base: ContenidoDiagrama;
+  private readonly c: ContenidoDiagrama;
+  private readonly vacio: boolean;
+  private readonly tablas: Map<string, Tabla>;
+  private readonly nuevas = new Set<string>();
+  /** Tablas del script que ya estaban en el diagrama: lo que el script les haga se pasa por alto. */
+  private readonly omitidas = new Set<string>();
+  private readonly foraneas: Foranea[] = [];
+  private readonly indicesNuevos = new Set<string>();
+  private readonly rutinas = new Map<string, Set<string>>();
+  private readonly intercalaciones = new Set<string>();
+  /** Cuántas tablas usan cada una. */
+  private readonly deTablas = new Map<string, number>();
+  /** Lo que les pasa a muchas tablas se dice una sola vez. */
+  private readonly grupos = new Map<string, Tabla[]>();
+  private readonly avisos: { mensaje: string; posicion?: number }[] = [];
+
+  constructor(script: string, dialecto: Dialecto, base: ContenidoDiagrama) {
+    this.script = script;
+    this.dialecto = dialecto;
+    this.base = base;
+    this.c = structuredClone(base);
+    this.vacio = !base.tablas.length;
+    this.tablas = new Map(this.c.tablas.map((t) => [clave(t.nombre), t]));
+  }
+
+  private avisar(mensaje: string, posicion?: number) {
+    this.avisos.push(posicion === undefined ? { mensaje } : { mensaje, posicion });
+  }
+
+  private agrupar(mensaje: string, t: Tabla) {
+    this.grupos.set(mensaje, [...(this.grupos.get(mensaje) ?? []), t]);
+  }
+
+  /** Lo que no se entiende se salta, y el resto se sigue leyendo. */
+  private intentar(hacer: () => void, donde = '') {
+    try {
+      hacer();
+    } catch (e) {
+      if (!(e instanceof ErrorLectura)) throw e;
+      this.avisar(`${e.message}${donde && ` en ${donde}`}. Esa parte no se importa.`, e.posicion);
+    }
+  }
+
+  importar(): Importacion {
+    const interesa = (p: string) => /^(CREATE|ALTER|DROP|RENAME)$/.test(p);
+    this.intentar(() => {
+      for (const piezas of sentencias(this.script, this.dialecto.lexico, interesa)) {
+        this.intentar(() => this.sentencia(new Lector(this.script, piezas)));
+      }
+    });
+    return this.terminar();
+  }
+
+  private sentencia(l: Lector) {
+    if (l.tomar('ALTER')) {
+      l.una('ONLINE', 'IGNORE');
+      if (l.tomar('TABLE')) this.alterar(l);
+    } else if (l.tomar('DROP')) this.borrar(l);
+    else if (l.tomar('RENAME', 'TABLE')) {
+      for (const parte of l.partes()) {
+        const t = this.tabla(parte);
+        if (t && parte.tomar('TO')) this.renombrar(t, parte.nombreTabla());
+      }
+    } else if (l.tomar('CREATE')) this.crear(l);
+  }
+
+  // --- CREATE y DROP ---
+
+  private crear(l: Lector) {
+    if (l.una('DATABASE', 'SCHEMA')) {
+      l.tomar('IF', 'NOT', 'EXISTS');
+      const nombre = l.nombre();
+      if (this.vacio) this.c.base = { ...opcionesBase(this.c), crear: true, nombre };
+      this.opciones(l);
+      return;
+    }
+    l.tomar('OR', 'REPLACE');
+    if (l.tomar('TABLE')) {
+      this.crearTabla(l);
+      return;
+    }
+    if (l.una('TEMPORARY', 'TEMP') && l.tomar('TABLE')) {
+      l.tomar('IF', 'NOT', 'EXISTS');
+      this.avisar(`${l.nombreTabla()} es una tabla temporal, y no se importa.`, l.posicion);
+      return;
+    }
+    l.una('ONLINE', 'OFFLINE');
+    const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL');
+    if (l.tomar('INDEX')) {
+      l.tomar('IF', 'NOT', 'EXISTS');
+      const nombre = l.nombre();
+      if (l.tomar('USING')) l.avanzar();
+      if (!l.tomar('ON')) throw new ErrorLectura('Falta la tabla del índice', l.posicion);
+      const t = this.tabla(l);
+      if (t) this.indice(l, t, nombre, especial);
+      return;
+    }
+    // Una vista o una rutina puede traer antes su DEFINER y otras opciones.
+    while (!l.fin) {
+      const tipo = l.una(...Object.keys(RUTINAS));
+      if (tipo) {
+        l.tomar('IF', 'NOT', 'EXISTS');
+        const nombres = this.rutinas.get(tipo) ?? new Set();
+        this.rutinas.set(tipo, nombres.add(clave(l.nombreTabla())));
+        return;
+      }
+      l.avanzar();
+    }
+  }
+
+  private crearTabla(l: Lector) {
+    l.tomar('IF', 'NOT', 'EXISTS');
+    const { posicion } = l;
+    const nombre = l.nombreTabla();
+    if (this.tablas.has(clave(nombre))) {
+      const repetida = this.nuevas.has(this.tablas.get(clave(nombre))?.id ?? '');
+      if (!repetida) this.omitidas.add(clave(nombre));
+      this.avisar(
+        repetida
+          ? `${nombre} aparece más de una vez en el script. Queda la primera.`
+          : `${nombre} ya está en el diagrama, y no se cambia.`,
+        posicion,
+      );
+      return;
+    }
+    const cuerpo = l.esSigno('(') ? l.grupo() : null;
+    if (!cuerpo || cuerpo.una('LIKE', 'SELECT')) {
+      this.avisar(`${nombre} copia a otra tabla o consulta, y no se importa.`, posicion);
+      return;
+    }
+    const t: Tabla = {
+      id: crearId(),
+      nombre,
+      x: 0,
+      y: 0,
+      color: 'verde',
+      comentario: '',
+      campos: [],
+      indices: [],
+      restricciones: [],
+    };
+    this.c.tablas.push(t);
+    this.tablas.set(clave(nombre), t);
+    this.nuevas.add(t.id);
+    // Una clave puede estar escrita antes que sus campos.
+    const [campos, restricciones] = [[], []] as [Lector[], Lector[]];
+    for (const parte of cuerpo.partes()) {
+      (RESTRICCIONES.includes(parte.palabra()) ? restricciones : campos).push(parte);
+    }
+    for (const parte of campos) this.intentar(() => this.agregarCampo(parte, t), nombre);
+    for (const parte of restricciones) this.intentar(() => this.restriccion(parte, t), nombre);
+    this.opciones(l, t);
+  }
+
+  private borrar(l: Lector) {
+    l.tomar('TEMPORARY');
+    if (l.tomar('INDEX')) {
+      l.tomar('IF', 'EXISTS');
+      const nombre = l.nombre();
+      const t = l.tomar('ON') && this.tabla(l);
+      if (t) this.borrarIndice(t, nombre);
+      return;
+    }
+    if (!l.tomar('TABLE')) return;
+    l.tomar('IF', 'EXISTS');
+    for (const parte of l.partes()) {
+      const nombre = clave(parte.nombreTabla());
+      const t = this.tablas.get(nombre);
+      // Los scripts suelen borrar cada tabla antes de crearla: las del diagrama no se tocan.
+      if (!t || !this.nuevas.has(t.id)) continue;
+      this.tablas.delete(nombre);
+      this.nuevas.delete(t.id);
+      this.c.tablas.splice(this.c.tablas.indexOf(t), 1);
+      this.quitarForaneas((f) => f.tabla === t);
+    }
+  }
+
+  /** Opciones que van después de los campos de una tabla, o del nombre de la base. */
+  private opciones(l: Lector, t?: Tabla) {
+    let juego = '';
+    let intercalacion = '';
+    while (!l.fin) {
+      const { posicion } = l;
+      if (l.tomar('PARTITION')) {
+        this.avisar(`${t?.nombre}: sus particiones no se importan.`, posicion);
+        break;
+      }
+      const opcion = l.tomar('CHARACTER', 'SET')
+        ? 'CHARSET'
+        : l.una('COMMENT', 'CHARSET', 'COLLATE', 'ENGINE');
+      if (!opcion) {
+        l.avanzar();
+        continue;
+      }
+      l.signo('=');
+      const { valor } = l.avanzar();
+      if (opcion === 'COMMENT' && t) t.comentario = valor.slice(0, 2000);
+      if (opcion === 'CHARSET') juego = valor;
+      if (opcion === 'COLLATE') intercalacion = valor;
+      if (opcion === 'ENGINE' && t && !/^innodb$/i.test(valor)) {
+        this.agrupar(`${valor} pasa a InnoDB`, t);
+      }
+    }
+    const usada = intercalacion || (/^utf8mb4$/i.test(juego) ? '' : juego);
+    this.anotarIntercalacion(usada);
+    this.deTablas.set(clave(usada), (this.deTablas.get(clave(usada)) ?? 0) + 1);
+  }
+
+  private anotarIntercalacion(nombre: string) {
+    if (nombre) this.intercalaciones.add(nombre.toLowerCase());
+  }
+
+  // --- ALTER TABLE ---
+
+  /** La tabla que nombra una sentencia, si está y es de las que se importan. */
+  private tabla(l: Lector): Tabla | undefined {
+    const { posicion } = l;
+    const nombre = l.nombreTabla();
+    if (this.omitidas.has(clave(nombre))) return undefined;
+    const t = this.tablas.get(clave(nombre));
+    if (!t) this.avisar(`El script cambia ${nombre}, pero no la crea.`, posicion);
+    return t;
+  }
+
+  private alterar(l: Lector) {
+    l.tomar('IF', 'EXISTS');
+    const t = this.tabla(l);
+    if (!t) return;
+    for (const parte of l.partes()) this.intentar(() => this.cambio(parte, t), t.nombre);
+  }
+
+  private cambio(l: Lector, t: Tabla) {
+    const { posicion } = l;
+    if (l.tomar('ADD')) {
+      if (RESTRICCIONES.includes(l.palabra())) {
+        this.restriccion(l, t);
+        return;
+      }
+      if (l.tomar('PARTITION')) return;
+      l.tomar('COLUMN');
+      l.tomar('IF', 'NOT', 'EXISTS');
+      if (l.esSigno('(')) for (const parte of l.grupo().partes()) this.agregarCampo(parte, t);
+      else this.agregarCampo(l, t);
+    } else if (l.una('MODIFY', 'CHANGE')) {
+      const cambia = l.ver(-1)?.valor.toUpperCase() === 'CHANGE';
+      l.tomar('COLUMN');
+      l.tomar('IF', 'EXISTS');
+      const viejo = buscarCampo(t, cambia ? l.nombre() : (l.ver()?.valor ?? ''));
+      if (!viejo) throw new ErrorLectura('Se cambia un campo que no existe', posicion);
+      this.agregarCampo(l, t, viejo);
+    } else if (l.tomar('DROP')) this.quitar(l, t);
+    else if (l.tomar('ALTER')) {
+      l.tomar('COLUMN');
+      const campo = buscarCampo(t, l.nombre());
+      if (campo && l.tomar('SET', 'DEFAULT')) campo.porDefecto = this.dialecto.defecto(l, campo);
+      else if (campo && l.tomar('DROP', 'DEFAULT')) campo.porDefecto = null;
+    } else if (l.tomar('RENAME')) {
+      const cual = l.una('COLUMN', 'INDEX', 'KEY');
+      if (!cual) {
+        l.una('TO', 'AS');
+        this.renombrar(t, l.nombreTabla());
+        return;
+      }
+      const viejo = l.nombre();
+      l.tomar('TO');
+      const nuevo = l.nombre();
+      if (cual === 'COLUMN') {
+        const campo = buscarCampo(t, viejo);
+        if (campo) this.renombrarCampo(t, campo, nuevo);
+      } else {
+        const indice = t.indices.find((i) => clave(i.nombre) === clave(viejo));
+        if (indice) indice.nombre = nuevo;
+      }
+    } else this.opciones(l, t);
+  }
+
+  private quitar(l: Lector, t: Tabla) {
+    if (l.tomar('PRIMARY', 'KEY')) {
+      for (const c of t.campos) c.pk = false;
+      return;
+    }
+    const foranea = l.tomar('FOREIGN', 'KEY');
+    const cual = foranea ? 'FOREIGN' : l.una('INDEX', 'KEY', 'CONSTRAINT', 'CHECK', 'COLUMN');
+    l.tomar('IF', 'EXISTS');
+    const nombre = l.nombre();
+    if (cual === 'INDEX' || cual === 'KEY') this.borrarIndice(t, nombre);
+    else if (cual && cual !== 'COLUMN') {
+      this.quitarForaneas((f) => f.tabla === t && clave(f.nombre) === clave(nombre));
+      if (foranea) return;
+      t.restricciones = t.restricciones.filter((r) => clave(r.nombre) !== clave(nombre));
+      this.borrarIndice(t, nombre);
+    } else {
+      const campo = buscarCampo(t, nombre);
+      if (!campo) return;
+      t.campos.splice(t.campos.indexOf(campo), 1);
+      for (const i of t.indices) i.campos = i.campos.filter((id) => id !== campo.id);
+      t.indices = t.indices.filter((i) => i.campos.length);
+      this.quitarForaneas((f) => f.tabla === t && f.campos.includes(campo.id));
+    }
+  }
+
+  private quitarForaneas(cuales: (f: Foranea) => boolean) {
+    const quedan = this.foraneas.filter((f) => !cuales(f));
+    this.foraneas.splice(0, this.foraneas.length, ...quedan);
+  }
+
+  private borrarIndice(t: Tabla, nombre: string) {
+    t.indices = t.indices.filter((i) => clave(i.nombre) !== clave(nombre));
+  }
+
+  private renombrar(t: Tabla, nombre: string) {
+    const vieja = clave(t.nombre);
+    this.tablas.delete(vieja);
+    this.tablas.set(clave(nombre), t);
+    for (const f of this.foraneas) if (clave(f.destino) === vieja) f.destino = nombre;
+    t.nombre = nombre;
+  }
+
+  private renombrarCampo(t: Tabla, campo: Campo, nombre: string) {
+    const viejo = clave(campo.nombre);
+    for (const f of this.foraneas) {
+      if (clave(f.destino) !== clave(t.nombre)) continue;
+      f.camposDestino = f.camposDestino.map((x) => (clave(x) === viejo ? nombre : x));
+    }
+    campo.nombre = nombre;
+  }
+
+  // --- Campos ---
+
+  /** Agrega un campo, o cambia la definición de `viejo` y conserva sus claves. */
+  private agregarCampo(l: Lector, t: Tabla, viejo?: Campo) {
+    const { posicion } = l;
+    const nombre = l.nombre();
+    const lugar = `${t.nombre}.${nombre}`;
+    const avisar = (mensaje: string) => this.avisar(`${lugar}: ${mensaje}.`, posicion);
+    const campo = nuevoCampo({ nombre, ...this.dialecto.tipo(l, avisar) });
+    if (viejo) {
+      this.renombrarCampo(t, viejo, nombre);
+      const { id, pk, unico } = viejo;
+      Object.assign(viejo, campo, { id, pk, unico: unico || campo.unico });
+    } else t.campos.push(campo);
+    const actual = viejo ?? campo;
+    if (actual.unico) {
+      // Como índice hasta el final, para que el script pueda borrarlo por su nombre.
+      actual.unico = false;
+      this.agregarIndice(t, nombre, [actual.id], true);
+    }
+
+    let restriccion = '';
+    while (!l.fin) {
+      if (l.tomar('NOT', 'NULL')) actual.nulo = false;
+      else if (l.tomar('NULL')) actual.nulo = true;
+      else if (l.tomar('DEFAULT')) actual.porDefecto = this.dialecto.defecto(l, actual);
+      else if (l.tomar('PRIMARY', 'KEY') || l.tomar('KEY')) actual.pk = true;
+      else if (l.tomar('UNIQUE')) {
+        l.tomar('KEY');
+        this.agregarIndice(t, restriccion || nombre, [actual.id], true);
+      } else if (l.tomar('CONSTRAINT')) {
+        restriccion = l.palabra() === 'CHECK' ? '' : l.nombre();
+      } else if (l.tomar('CHECK')) this.condicion(l, t, restriccion);
+      else if (l.palabra() === 'REFERENCES') this.foranea(l, t, [actual.id], restriccion);
+      else if (l.tomar('COLLATE')) this.anotarIntercalacion(l.avanzar().valor);
+      else if (l.tomar('CHARSET') || l.tomar('CHARACTER', 'SET')) {
+        const { valor } = l.avanzar();
+        if (!/^utf8mb4$/i.test(valor) && l.palabra() !== 'COLLATE') this.anotarIntercalacion(valor);
+      } else if (l.tomar('GENERATED', 'ALWAYS', 'AS') || l.tomar('AS')) {
+        l.grupo();
+        l.una('STORED', 'VIRTUAL', 'PERSISTENT');
+        avisar('es un campo calculado, y queda como uno normal');
+      } else if (l.tomar('FIRST')) this.mover(t, actual, 0);
+      else if (l.tomar('AFTER')) {
+        const anterior = buscarCampo(t, l.nombre());
+        if (anterior && anterior !== actual) {
+          this.mover(t, actual, 0);
+          this.mover(t, actual, t.campos.indexOf(anterior) + 1);
+        }
+      } else if (!this.dialecto.atributo(l, actual)) {
+        avisar(`no se importa «${l.avanzar().valor}», que Esquemia no conoce`);
+        if (l.esSigno('(')) l.grupo();
+      }
+    }
+    actual.comentario = actual.comentario.slice(0, 2000);
+  }
+
+  private mover(t: Tabla, campo: Campo, hasta: number) {
+    const desde = t.campos.indexOf(campo);
+    t.campos.splice(desde, 1);
+    t.campos.splice(hasta > desde ? hasta - 1 : hasta, 0, campo);
+  }
+
+  // --- Claves, índices y condiciones ---
+
+  private restriccion(l: Lector, t: Tabla) {
+    let nombre = '';
+    if (l.tomar('CONSTRAINT') && !RESTRICCIONES.includes(l.palabra())) nombre = l.nombre();
+    l.tomar('IF', 'NOT', 'EXISTS');
+    if (l.tomar('PRIMARY', 'KEY')) {
+      // MySQL admite un nombre aquí, y no lo usa.
+      if (!l.esSigno('(') && l.palabra() !== 'USING') l.nombre();
+      const campos = this.camposIndice(l, t)?.campos ?? [];
+      for (const c of t.campos) c.pk = campos.includes(c.id);
+      const enOrden = t.campos.filter((c) => c.pk).map((c) => c.id);
+      if (enOrden.join() !== campos.join()) {
+        this.agrupar('la clave primaria queda en el orden de los campos', t);
+      }
+    } else if (l.tomar('FOREIGN', 'KEY')) {
+      l.tomar('IF', 'NOT', 'EXISTS');
+      if (!l.esSigno('(')) nombre ||= l.nombre();
+      const campos = l
+        .grupo()
+        .partes()
+        .map((p) => this.exigirCampo(p, t));
+      this.foranea(l, t, campos, nombre);
+    } else if (l.tomar('CHECK')) this.condicion(l, t, nombre);
+    else {
+      const especial = l.una('UNIQUE', 'FULLTEXT', 'SPATIAL');
+      l.una('INDEX', 'KEY');
+      l.tomar('IF', 'NOT', 'EXISTS');
+      if (!l.esSigno('(') && l.palabra() !== 'USING') nombre = l.nombre();
+      this.indice(l, t, nombre, especial);
+    }
+  }
+
+  private exigirCampo(l: Lector, t: Tabla): string {
+    const { posicion } = l;
+    const nombre = l.nombre();
+    const campo = buscarCampo(t, nombre);
+    if (!campo) throw new ErrorLectura(`Falta el campo ${nombre}`, posicion);
+    return campo.id;
+  }
+
+  /** Nulo si se indexa una expresión y no solo campos. */
+  private camposIndice(l: Lector, t: Tabla): { campos: string[]; recortados: string[] } | null {
+    if (l.tomar('USING')) l.avanzar();
+    const partes = l.grupo().partes();
+    if (partes.some((p) => p.esSigno('('))) return null;
+    const campos = partes.map((p) => this.exigirCampo(p, t));
+    // `nombre(20)` indexa solo las primeras 20 letras.
+    return { campos, recortados: campos.filter((_, i) => partes[i]?.esSigno('(')) };
+  }
+
+  private indice(l: Lector, t: Tabla, nombre: string, especial: string) {
+    const { posicion } = l;
+    const lugar = `${t.nombre}: el índice ${nombre}`.trimEnd();
+    if (especial === 'FULLTEXT' || especial === 'SPATIAL') {
+      this.avisar(`${lugar} es ${especial}, y no se importa.`, posicion);
+      return;
+    }
+    const leido = this.camposIndice(l, t);
+    if (!leido) {
+      this.avisar(`${lugar} usa una expresión, y no se importa.`, posicion);
+      return;
+    }
+    if (leido.recortados.length) {
+      const largo = t.campos.some(
+        (c) => leido.recortados.includes(c.id) && /TEXT$|BLOB$/.test(c.tipo),
+      );
+      this.avisar(
+        largo
+          ? `${lugar} cubre solo el principio de un texto largo, y no se importa.`
+          : `${lugar} cubre solo el principio de un campo, y pasa a cubrirlo entero.`,
+        posicion,
+      );
+      if (largo) return;
+    }
+    this.agregarIndice(t, nombre, leido.campos, especial === 'UNIQUE');
+  }
+
+  private agregarIndice(t: Tabla, nombre: string, campos: string[], unico: boolean) {
+    const id = crearId();
+    const nombres = campos.map((x) => t.campos.find((c) => c.id === x)?.nombre);
+    const libre = nombreLibre(
+      nombre || [unico ? 'uq' : 'ix', t.nombre, ...nombres].join('_').slice(0, 59),
+      t.indices.map((i) => i.nombre),
+    );
+    t.indices.push({ id, nombre: libre, campos, unico });
+    this.indicesNuevos.add(id);
+  }
+
+  private condicion(l: Lector, t: Tabla, nombre: string) {
+    const { posicion } = l;
+    const expresion = l.grupo().expresion();
+    if (l.tomar('NOT', 'ENFORCED')) {
+      this.avisar(
+        `${t.nombre}: la condición ${expresion} está desactivada, y no se importa.`,
+        posicion,
+      );
+      return;
+    }
+    l.tomar('ENFORCED');
+    if (this.dialecto.condicion(expresion, t)) return;
+    // MySQL numera las que no tienen nombre: se deja que lo vuelva a hacer.
+    const automatico = clave(nombre).startsWith(`${clave(t.nombre)}_chk_`);
+    t.restricciones.push({ id: crearId(), nombre: automatico ? '' : nombre, expresion });
+  }
+
+  private foranea(l: Lector, t: Tabla, campos: string[], nombre: string) {
+    const { posicion } = l;
+    if (!l.tomar('REFERENCES')) throw new ErrorLectura('Falta REFERENCES', posicion);
+    const destino = l.nombreTabla();
+    const camposDestino = l.esSigno('(')
+      ? l
+          .grupo()
+          .partes()
+          .map((p) => p.nombre())
+      : [];
+    const f: Foranea = {
+      nombre,
+      tabla: t,
+      campos,
+      destino,
+      camposDestino,
+      alBorrar: 'RESTRICT',
+      alActualizar: 'RESTRICT',
+      posicion,
+    };
+    for (;;) {
+      if (l.tomar('MATCH')) l.avanzar();
+      else if (l.tomar('ON', 'DELETE')) f.alBorrar = this.accion(l);
+      else if (l.palabra() === 'ON' && l.palabra(1) === 'UPDATE') {
+        l.tomar('ON', 'UPDATE');
+        f.alActualizar = this.accion(l);
+      } else break;
+    }
+    this.foraneas.push(f);
+  }
+
+  private accion(l: Lector): AccionFk {
+    if (l.tomar('SET', 'NULL')) return 'SET NULL';
+    if (l.tomar('NO', 'ACTION')) return 'NO ACTION';
+    if (l.tomar('SET', 'DEFAULT')) {
+      this.avisar('SET DEFAULT queda como RESTRICT, porque InnoDB no lo admite.', l.posicion);
+      return 'RESTRICT';
+    }
+    return l.una('CASCADE', 'RESTRICT') === 'CASCADE' ? 'CASCADE' : 'RESTRICT';
+  }
+
+  // --- Final ---
+
+  private relacionar() {
+    for (const f of this.foraneas) {
+      const destino = this.tablas.get(clave(f.destino));
+      const lugar = `${f.tabla.nombre} apunta a ${f.destino}`;
+      if (!destino) {
+        this.avisar(`${lugar}, que no está en el script. Esa relación no se importa.`, f.posicion);
+        continue;
+      }
+      const claves = f.camposDestino.length
+        ? f.camposDestino.map((n) => buscarCampo(destino, n)?.id)
+        : destino.campos.filter((c) => c.pk).map((c) => c.id);
+      const pares = f.campos.flatMap((origen, i) => {
+        const id = claves[i];
+        return id ? [{ origen, destino: id }] : [];
+      });
+      if (!pares.length || pares.length !== claves.length || pares.length !== f.campos.length) {
+        this.avisar(
+          `${lugar}, pero no encontré sus campos. Esa relación no se importa.`,
+          f.posicion,
+        );
+        continue;
+      }
+      const repetida = this.c.relaciones.some(
+        (r) => r.origen === f.tabla.id && JSON.stringify(r.pares) === JSON.stringify(pares),
+      );
+      if (repetida) continue;
+      this.c.relaciones.push({
+        id: crearId(),
+        origen: f.tabla.id,
+        destino: destino.id,
+        pares,
+        alBorrar: f.alBorrar,
+        alActualizar: f.alActualizar,
+      });
+    }
+  }
+
+  /** Deja los índices como los guarda el editor. */
+  private ordenarIndices() {
+    const deForaneas = new Set(this.c.relaciones.map((r) => r.pares.map((p) => p.origen).join()));
+    for (const t of this.c.tablas) {
+      t.indices = t.indices.filter((i) => {
+        if (!this.indicesNuevos.has(i.id)) return true;
+        const [unico, ...mas] = i.campos;
+        const campo = !mas.length && i.unico && t.campos.find((c) => c.id === unico);
+        if (campo) campo.unico = true;
+        // El índice de una clave foránea lo pone el generador.
+        return !campo && (i.unico || !deForaneas.has(i.campos.join()));
+      });
+    }
+  }
+
+  private elegirIntercalacion() {
+    const veces = (x: string) => this.deTablas.get(x) ?? 0;
+    const conocida = INTERCALACIONES.filter(veces).sort((a, b) => veces(b) - veces(a))[0];
+    if (this.vacio && conocida) {
+      this.c.base = { ...opcionesBase(this.c), intercalacion: conocida };
+    }
+    const { intercalacion } = opcionesBase(this.c);
+    const otras = [...this.intercalaciones].filter((x) => x !== intercalacion);
+    if (otras.length) {
+      this.avisar(
+        `El script usa ${otras.join(', ')}. En el diagrama todo queda con ${intercalacion}, que puedes cambiar en Script, Opciones de la base.`,
+      );
+    }
+  }
+
+  private terminar(): Importacion {
+    const antes = this.c.relaciones.length;
+    this.relacionar();
+    this.ordenarIndices();
+    this.elegirIntercalacion();
+    for (const [mensaje, tablas] of this.grupos) {
+      const nombres = tablas.slice(0, 3).map((t) => t.nombre);
+      const mas = tablas.length - nombres.length;
+      this.avisar(`${nombres.join(', ')}${mas ? ` y ${mas} más` : ''}: ${mensaje}.`);
+    }
+    if (this.rutinas.size) {
+      const cuantas = [...this.rutinas].map(([tipo, nombres]) => {
+        const [una, varias] = RUTINAS[tipo] as [string, string];
+        return `${nombres.size} ${nombres.size === 1 ? una : varias}`;
+      });
+      this.avisar(`El diagrama solo guarda tablas. No se importa: ${cuantas.join(', ')}.`);
+    }
+
+    const contenido = normalizar(this.c);
+    const tipoSql = (c: Campo) =>
+      `${c.tipo}${c.parametros && `(${c.parametros})`}${c.sinSigno ? ' UNSIGNED' : ''}`;
+    contenido.tablas.forEach((t, i) => {
+      t.campos.forEach((c, j) => {
+        const leido = this.c.tablas[i]?.campos[j];
+        if (!leido || mismoTipo(leido, c)) return;
+        this.avisar(
+          `${t.nombre}.${c.nombre} pasa de ${tipoSql(leido)} a ${tipoSql(c)}, como el campo al que apunta.`,
+        );
+      });
+    });
+    const puentes = tablasPuente(contenido);
+    const final: ContenidoDiagrama = {
+      ...contenido,
+      tablas: contenido.tablas.map((t) =>
+        this.nuevas.has(t.id) && puentes.has(t.id) ? { ...t, color: 'gris' } : t,
+      ),
+    };
+    const avisos = this.avisos.map(({ mensaje, posicion }) =>
+      posicion === undefined
+        ? { mensaje }
+        : { mensaje, linea: this.script.slice(0, posicion).split('\n').length },
+    );
+    if (!contenidoDiagrama.safeParse(final).success) {
+      const mensaje =
+        'El script pasa de lo que admite un diagrama: 1000 tablas y 1000 campos por tabla.';
+      return {
+        contenido: this.base,
+        nuevas: [],
+        cambiadas: 0,
+        relaciones: 0,
+        avisos: [{ mensaje }],
+      };
+    }
+    const antesDe = new Map(this.base.tablas.map((t) => [t.id, JSON.stringify(t)]));
+    return {
+      contenido: final,
+      nuevas: [...this.nuevas],
+      cambiadas: final.tablas.filter(
+        (t) => antesDe.has(t.id) && antesDe.get(t.id) !== JSON.stringify(t),
+      ).length,
+      relaciones: final.relaciones.length - antes,
+      avisos,
+    };
+  }
+}
+
+/** Agrega a un diagrama las tablas de un script. Las que ya estaban se quedan como están. */
+export function importarSql(motor: Motor, script: string, base: ContenidoDiagrama): Importacion {
+  const dialecto = DIALECTOS[motor];
+  if (!dialecto) throw new Error(`No se puede importar un script de ${motor}`);
+  return new Importador(script, dialecto, base).importar();
+}

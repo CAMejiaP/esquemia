@@ -12,7 +12,7 @@ import {
   seTocan,
 } from '@esquemia/nucleo';
 import { expect, test } from 'vitest';
-import { ordenar } from '../src/editor/ordenar.ts';
+import { colocarNuevas, ordenar } from '../src/editor/ordenar.ts';
 
 const elementos = (c: ContenidoDiagrama) => [
   ...c.tablas.map((t) => ({ id: t.id, ...cajaTabla(t) })),
@@ -68,4 +68,22 @@ test('un diagrama vacío queda igual, y las tablas encimadas se separan', () => 
   expect(ordenar(diagramaVacio())).toEqual(diagramaVacio());
   const c = crearTabla(crearTabla(diagramaVacio(), 0, 0, 'a'), 0, 0, 'b');
   comprobar(moverNodos(c, { a: { x: 5, y: 5 } }));
+});
+
+test('las tablas importadas no tapan ni mueven lo que ya había', () => {
+  let c = crearArea(crearTabla(diagramaVacio(), 40, 50, 'a'), {
+    x: 0,
+    y: 0,
+    ancho: 500,
+    alto: 400,
+  });
+  for (const id of ['b', 'c', 'd']) c = crearTabla(c, 0, 0, id);
+  c = relacionarTablas(relacionarTablas(c, 'uno-muchos', 'a', 'b'), 'uno-muchos', 'b', 'c');
+  const final = colocarNuevas(c, ['b', 'c', 'd']);
+  expect(final.tablas[0]).toEqual(c.tablas[0]);
+  expect(final.areas).toEqual(c.areas);
+  const cajas = [...final.tablas.slice(1).map(cajaTabla), ...(final.areas ?? [])];
+  cajas.forEach((a, i) => {
+    for (const b of cajas.slice(i + 1)) expect(seTocan(a, b)).toBe(false);
+  });
 });

@@ -147,3 +147,23 @@ export function ordenar(c: ContenidoDiagrama): ContenidoDiagrama {
     }),
   };
 }
+
+/** Acomoda las tablas recién importadas a la derecha de lo que ya había, sin moverlo. */
+export function colocarNuevas(c: ContenidoDiagrama, nuevas: string[]): ContenidoDiagrama {
+  const ids = new Set(nuevas);
+  const antes = [
+    ...c.tablas.filter((t) => !ids.has(t.id)).map(cajaTabla),
+    ...(c.areas ?? []),
+    ...(c.notas ?? []),
+  ];
+  const ordenadas = ordenar({
+    tablas: c.tablas.filter((t) => ids.has(t.id)),
+    relaciones: c.relaciones.filter((r) => ids.has(r.origen) && ids.has(r.destino)),
+  }).tablas;
+  const caja = antes.length ? envolver(antes) : null;
+  const [x, y] = caja
+    ? [Math.round(caja.x + caja.ancho) + SEPARACION * 2, Math.round(caja.y)]
+    : [0, 0];
+  const porId = new Map(ordenadas.map((t) => [t.id, { ...t, x: t.x + x, y: t.y + y }]));
+  return { ...c, tablas: c.tablas.map((t) => porId.get(t.id) ?? t) };
+}
