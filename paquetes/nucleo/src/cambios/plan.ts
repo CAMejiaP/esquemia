@@ -264,6 +264,8 @@ export class Plan {
   #planearForaneas() {
     const porTabla = new Map(this.tablas.map((p) => [p.cambio.antes.id, p]));
     const estorba = (p: Pieza) => {
+      // En SQLite van dentro de su tabla, y no estorban para cambiar otra.
+      if (this.motor === 'sqlite') return false;
       const r = this.antes.relaciones.find((x) => x.id === p.elemento.id);
       if (!r) return false;
       if (
@@ -588,7 +590,15 @@ export class Plan {
   }
 
   /** Junta todo en un script, con lo que hay que revisar al principio y lo que borra al final. */
-  escribir(partes: string[], borrar: string[], { antes = [] as string[], numerar = false } = {}) {
+  escribir(
+    partes: string[],
+    borrar: string[],
+    {
+      antes = [],
+      numerar = false,
+      notas = [],
+    }: { antes?: string[]; numerar?: boolean; notas?: string[] } = {},
+  ) {
     const llenas = partes
       .filter(Boolean)
       .map((x, i, { length }) =>
@@ -598,6 +608,7 @@ export class Plan {
     const cabecera = [
       tr('Cambios para {base}', { base: this.cmp.foto.base || this.cmp.foto.origen }),
       ...CABECERAS.map((x) => tr(x)),
+      ...notas,
       ...(numerar && llenas.length
         ? [
             tr(

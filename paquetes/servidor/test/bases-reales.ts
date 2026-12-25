@@ -6,7 +6,9 @@ import {
   type Lectura,
   type Motor,
   type MotorConConexion,
+  type PiezaSqlite,
 } from '@esquemia/nucleo';
+import Sqlite from 'better-sqlite3';
 import { MongoClient } from 'mongodb';
 import mssql from 'mssql';
 import { createConnection } from 'mysql2/promise';
@@ -66,7 +68,30 @@ const enMysql =
     };
   };
 
-const ABRIR: Record<MotorConConexion, Abrir> = {
+const ABRIR: Record<MotorConConexion | 'sqlite', Abrir> = {
+  async sqlite() {
+    const db = new Sqlite(':memory:');
+    return {
+      ejecutar: async (script) => {
+        try {
+          db.exec(script);
+        } catch (e) {
+          if (db.inTransaction) db.exec('ROLLBACK');
+          throw e;
+        }
+      },
+      consultar: async (sql) => minusculas(db.prepare(sql).all() as object[]),
+      leer: async () => ({
+        piezas: db
+          .prepare('SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY rowid')
+          .all() as PiezaSqlite[],
+        base: '',
+        esquema: '',
+      }),
+      cerrar: async () => db.close(),
+    };
+  },
+
   mysql: enMysql('mysql'),
   mariadb: enMysql('mariadb'),
 
@@ -198,7 +223,7 @@ const ABRIR: Record<MotorConConexion, Abrir> = {
 
 /** Hace algo en una base nueva, y la borra al terminar. */
 export async function enBaseDePaso(
-  motor: MotorConConexion,
+  motor: Motor,
   direccion: string,
   hacer: (base: BaseDePaso) => Promise<void>,
 ) {

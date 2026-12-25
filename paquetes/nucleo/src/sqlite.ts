@@ -26,7 +26,8 @@ export const nombreSqlite = (nombre: string) =>
     ? nombre
     : `"${nombre.replaceAll('"', '""')}"`;
 
-const textoSql = (texto: string) => `'${texto.replaceAll('\0', '').replaceAll("'", "''")}'`;
+export const textoSqlite = (texto: string) =>
+  `'${texto.replaceAll('\0', '').replaceAll("'", "''")}'`;
 const lista = (nombres: string[]) => listaDe(nombreSqlite, nombres);
 
 export function tipoSqlite(c: Campo): string {
@@ -46,13 +47,13 @@ export const FUNCIONES_SQLITE: ReglasDefecto['funciones'] = {
 };
 
 const REGLAS: ReglasDefecto = {
-  texto: textoSql,
+  texto: textoSqlite,
   // TRUE y FALSE solo se entienden desde SQLite 3.23.
   booleano: { si: '1', no: '0' },
-  fecha: textoSql,
-  hora: textoSql,
+  fecha: textoSqlite,
+  hora: textoSqlite,
   // Con el mismo formato que CURRENT_TIMESTAMP, para que se puedan ordenar y comparar.
-  momento: (texto) => textoSql(texto.replace('T', ' ')),
+  momento: (texto) => textoSqlite(texto.replace('T', ' ')),
   binario: (bytes) => `X'${bytes}'`,
   funciones: FUNCIONES_SQLITE,
   tipo: tipoSqlite,
@@ -67,7 +68,7 @@ export function defectoSqlite(campo: Campo): Defecto {
 /** El CHECK que hace de tipo donde SQLite no tiene uno. */
 function comprobacion(c: Campo): string {
   const nombre = nombreSqlite(c.nombre);
-  if (c.tipo === 'ENUM') return `CHECK (${nombre} IN (${c.valores.map(textoSql).join(', ')}))`;
+  if (c.tipo === 'ENUM') return `CHECK (${nombre} IN (${c.valores.map(textoSqlite).join(', ')}))`;
   return c.tipo === 'JSON' ? `CHECK (json_valid(${nombre}))` : '';
 }
 
@@ -78,25 +79,39 @@ const comentar = (texto: string, margen = '') =>
     .map((linea) => `${margen}-- ${linea}`.trimEnd())
     .join('\n');
 
-function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
+/** El valor por defecto como va en el script, o vacío. */
+export function clausulaDefectoSqlite(c: Campo): string {
+  const defecto = defectoSqlite(c);
+  // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
+  return 'sql' in defecto ? defecto.sql : `DEFAULT ${textoSqlite(c.porDefecto ?? '')}`;
+}
+
+/** `tipo` es el que va en el script, si no es el del diagrama. */
+export const definicionSqlite = (c: Campo, unicaClave = false, tipo = tipoSqlite(c)) =>
+  [
+    nombreSqlite(c.nombre),
+    tipo,
+    // Un INTEGER PRIMARY KEY nunca es NULL; las demás claves lo aceptarían.
+    !c.nulo && !(unicaClave && c.tipo === 'INTEGER') && 'NOT NULL',
+    unicaClave && 'PRIMARY KEY',
+    c.autoincremento && 'AUTOINCREMENT',
+    clausulaDefectoSqlite(c),
+    c.unico && 'UNIQUE',
+    comprobacion(c),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+export function tablaSqlite(
+  contenido: ContenidoDiagrama,
+  t: Tabla,
+  /** Cómo se escribe un campo, y lo que va al final: `STRICT`, por ejemplo. */
+  { definir = definicionSqlite, opciones = '' } = {},
+): string {
   const pk = t.campos.filter((c) => c.pk);
   const lineas = t.campos.map((c) => {
-    const defecto = defectoSqlite(c);
-    const unicaClave = c.pk && pk.length === 1;
-    const partes = [
-      nombreSqlite(c.nombre),
-      tipoSqlite(c),
-      // Un INTEGER PRIMARY KEY nunca es NULL; las demás claves lo aceptarían.
-      !c.nulo && !(unicaClave && c.tipo === 'INTEGER') && 'NOT NULL',
-      unicaClave && 'PRIMARY KEY',
-      c.autoincremento && 'AUTOINCREMENT',
-      // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
-      'sql' in defecto ? defecto.sql : `DEFAULT ${textoSql(c.porDefecto ?? '')}`,
-      c.unico && 'UNIQUE',
-      comprobacion(c),
-    ];
     const comentario = c.comentario && `${comentar(c.comentario, '  ')}\n`;
-    return `${comentario}  ${partes.filter(Boolean).join(' ')}`;
+    return `${comentario}  ${definir(c, c.pk && pk.length === 1)}`;
   });
   if (pk.length > 1) lineas.push(`  PRIMARY KEY ${lista(pk.map((c) => c.nombre))}`);
   for (const r of t.restricciones) {
@@ -110,11 +125,11 @@ function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
       lineas.push(`  ${foranea.sql}\n    ON DELETE ${r.alBorrar} ON UPDATE ${r.alActualizar}`);
   }
   const comentario = t.comentario && `${comentar(t.comentario)}\n`;
-  return `${comentario}CREATE TABLE ${nombreSqlite(t.nombre)} (\n${lineas.join(',\n')}\n);`;
+  return `${comentario}CREATE TABLE ${nombreSqlite(t.nombre)} (\n${lineas.join(',\n')}\n)${opciones && ` ${opciones}`};`;
 }
 
 /** Un disparador por cada campo que guarda cuándo cambió su fila. */
-function disparadoresSql(t: Tabla, usados: string[]): string[] {
+export function disparadoresSqlite(t: Tabla, usados: string[]): string[] {
   return t.campos
     .filter((c) => campoPostgres(c).actualizar)
     .map((c) => {
@@ -136,9 +151,9 @@ export function generarSqlite(contenido: ContenidoDiagrama): string {
   // Tablas, índices y disparadores comparten los nombres.
   const usados = tablas.flatMap((t) => [t.nombre, ...t.indices.map((i) => i.nombre)]);
   const partes = [
-    ...tablas.map((t) => tablaSql(contenido, t)),
+    ...tablas.map((t) => tablaSqlite(contenido, t)),
     tablas.flatMap((t) => indicesSql(contenido, t, usados, { nombrar: nombreSqlite })).join('\n'),
-    ...tablas.flatMap((t) => disparadoresSql(t, usados)),
+    ...tablas.flatMap((t) => disparadoresSqlite(t, usados)),
   ].filter(Boolean);
   // También se deshace la creación de tablas: o se crea todo, o nada.
   return `PRAGMA foreign_keys = ON;\n\nBEGIN;\n\n${partes.join('\n\n')}\n\nCOMMIT;\n`;

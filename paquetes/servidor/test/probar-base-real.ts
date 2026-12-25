@@ -187,7 +187,7 @@ const activar = (script: string) => {
  * script falle por las filas si antes lo avisó.
  */
 async function comprobarCambios(
-  motor: MotorSql & MotorConConexion,
+  motor: MotorSql,
   direccion: string,
   crear: (base: BaseDePaso) => Promise<void>,
   antes: ContenidoDiagrama | null,
@@ -268,7 +268,7 @@ async function comprobarCambios(
 
 /** De un diagrama a otro. */
 export function probarCambios(
-  motor: MotorSql & MotorConConexion,
+  motor: MotorSql,
   direcciones: string[],
   casos: Record<string, Cambio>,
   { desdeScript = false } = {},
@@ -298,7 +298,7 @@ export function probarCambios(
 
 /** De una base que no creó Esquemia a su diagrama con algún cambio. */
 export function probarCambiosDesde(
-  motor: MotorSql & MotorConConexion,
+  motor: MotorSql,
   direcciones: string[],
   casos: Record<string, [script: string, cambiar: (c: ContenidoDiagrama) => ContenidoDiagrama]>,
 ) {

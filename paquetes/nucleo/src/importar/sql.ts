@@ -755,6 +755,8 @@ class Importador implements Mesa {
       colaciones[campo.id] = `${colaciones[campo.id] ?? ''} ${texto}`.trim().slice(0, 4000);
     } else if (/^(GENERATED\s+ALWAYS\s+)?AS\b(?!\s+(IDENTITY|ROW))/i.test(texto)) {
       calculados.push(campo.id);
+      // En SQLite, cambiar algo de la tabla obliga a escribirlo de nuevo.
+      if (this.c.motor === 'sqlite') this.detallar(campo.id, texto);
     } else if (/^DEFAULT\s.*\bnextval\s*\(/is.test(texto)) seriales.push(campo.id);
     else if (
       /^(INVISIBLE|COLUMN_FORMAT|STORAGE|SRID|ZEROFILL|MASKED|SPARSE|ROWGUIDCOL|GENERATED\s+ALWAYS\s+AS\s+ROW)\b/i.test(

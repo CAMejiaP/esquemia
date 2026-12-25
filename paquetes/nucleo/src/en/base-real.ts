@@ -117,6 +117,16 @@ export const baseReal = {
     'This MySQL version accepts conditions (CHECK) but does not store them: they are not compared.',
   'Al copiar los valores se ejecutan los triggers que {tabla} tenga y Esquemia no dibuje.':
     'Copying the values fires any triggers on {tabla} that Esquemia does not draw.',
+  'SQLite no puede cambiar {tabla} en su sitio: el script crea una nueva, copia las filas y deja la anterior como {nombre} hasta que la borres. Lo que Esquemia no dibuja de sus campos no pasa a la nueva.':
+    'SQLite cannot change {tabla} in place: the script creates a new one, copies the rows and keeps the old one as {nombre} until you delete it. Whatever Esquemia does not draw about its fields is not carried over.',
+  '{tabla} tiene índices o triggers que Esquemia no dibuja, y el script les cambia los nombres nuevos: revísalos.':
+    '{tabla} has indexes or triggers that Esquemia does not draw, and the script updates the new names in them: check them.',
+  'Con el programa sqlite3, úsalo con -bail para que pare si algo falla.':
+    'With the sqlite3 program, use -bail so it stops if something fails.',
+  'Para borrar un campo hace falta SQLite 3.35 o posterior.':
+    'Deleting a field needs SQLite 3.35 or later.',
+  'Si esto muestra algo, hay filas que apuntan a otras que no existen:':
+    'If this shows anything, some rows point to others that do not exist:',
   'Paso {n} de {total}': 'Step {n} of {total}',
   'Cada paso queda guardado apenas termina: si uno falla, corrige lo que diga y sigue desde ahí.':
     'Each step is saved as soon as it ends: if one fails, fix what it says and continue from there.',
