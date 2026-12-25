@@ -194,7 +194,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
   ];
   const usar = foto.base ? [`USE ${nombreMysql(foto.base)};`] : [];
   return {
-    script: plan.escribir(partes, borrar, { antes: usar }),
+    script: plan.escribir(partes, borrar, { antes: usar, numerar: true }),
     advertencias: plan.advertencias,
   };
 }

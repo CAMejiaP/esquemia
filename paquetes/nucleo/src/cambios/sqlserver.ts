@@ -43,6 +43,8 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
   const nombrarTabla = (nombre: string) =>
     `${esquema === 'dbo' ? '' : `${nombreSqlserver(esquema)}.`}${nombreSqlserver(nombre)}`;
   const otroNombre = new Set(cmp.comunes.filter((c) => c.nombre).map((c) => c.antes.id));
+  const copia = (c: CambioCampo) =>
+    !c.despues.autoincremento && (c.autoincremento || !directo(c.antes, c.despues));
   const tablaDe = (id: string) => foto.contenido.tablas.find((t) => t.id === id);
 
   /** Un único que admite filas sin valor es un índice aunque en el diagrama sea del campo. */
@@ -55,7 +57,7 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     maximo: LARGO_NOMBRE_SQLSERVER,
     largo: (campo) => `LEN(${campo})`,
     busca: (p) => p.clase !== 'check' && p.clase !== 'disparador',
-    copia: (c) => !c.despues.autoincremento && (c.autoincremento || !directo(c.antes, c.despues)),
+    copia,
     estorba: (p, tocados) => {
       const deja = (c: CambioCampo) => c.autoincremento && c.antes.autoincremento;
       const cambia = (id: string) => {
@@ -68,6 +70,9 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
       };
       const t = tablaDe(p.tabla);
       if (p.clase === 'disparador') {
+        // Copiar un campo cambia sus filas, y eso no debe mover sus fechas.
+        const suya = cmp.comunes.find((c) => c.antes.id === p.tabla);
+        if (suya?.campos.some(copia)) return true;
         // Lo que ejecuta dice los nombres de la tabla, del campo y de la clave.
         const suyos = [...p.campos, ...(t?.campos.filter((c) => c.pk).map((c) => c.id) ?? [])];
         return otroNombre.has(p.tabla) || suyos.some(cambia);

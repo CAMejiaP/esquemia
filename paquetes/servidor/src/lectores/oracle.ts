@@ -229,7 +229,9 @@ export async function leerOracle(
       const apagada = r.estado === 'DISABLED' ? ' DISABLE' : '';
       if (r.clase === 'P' || r.clase === 'U') {
         if (apagada) continue;
-        if (r.indice) conRestriccion.add(r.indice);
+        // Puede usar uno que ya estaba y que tiene más campos: ese no es solo suyo.
+        const indice = r.indice ?? '';
+        if (deIndice.get(indice)?.length === suyas.length) conRestriccion.add(indice);
         redactor.poner(`${agregar} ${r.clase === 'P' ? 'PRIMARY KEY' : 'UNIQUE'} ${lista(suyas)};`);
       } else if (r.clase === 'C') {
         // Un campo obligatorio también es una condición, y ya quedó dicho.

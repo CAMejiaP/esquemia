@@ -274,10 +274,7 @@ export function cambiosDe(motor: MotorSql): Record<string, Cambio> {
     ),
     'clave compuesta': con('ped', 'cantidad', { pk: true }),
   };
-  // Lo que no todos los motores pueden cambiar en una tabla que ya existe.
-  if (motor !== 'oracle') {
-    casos['deja de numerarse'] = con('ped', 'id', { autoincremento: false });
-  }
+  casos['deja de numerarse'] = con('ped', 'id', { autoincremento: false });
   if (!/^(sqlite|oracle|sqlserver)$/.test(motor)) {
     const sin = con('ped', 'id', { autoincremento: false });
     casos['deja de numerarse y cambia de tipo'] = cambiarCampo(sin, 'ped', de('ped', 'id'), {

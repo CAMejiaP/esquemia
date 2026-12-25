@@ -123,10 +123,20 @@ export class Plan {
         this.apartados.set(c.id, nombre);
         this.advertir(
           tr(
-            '{campo} cambia a un tipo al que la base no lo puede pasar directamente: el script copia sus valores a un campo nuevo, y deja el anterior como {nombre} hasta que lo borres.',
+            '{campo} cambia de una forma que la base no admite en un campo que ya existe: el script copia sus valores a uno nuevo, y deja el anterior como {nombre} hasta que lo borres.',
             { campo: `${antes.nombre}.${nuevo.nombre}`, nombre },
           ),
         );
+        if (cmp.foto.reales.ocupados.length) {
+          this.advertir(
+            tr(
+              'Al copiar los valores se ejecutan los triggers que {tabla} tenga y Esquemia no dibuje.',
+              {
+                tabla: antes.nombre,
+              },
+            ),
+          );
+        }
       }
     }
   }
@@ -422,6 +432,24 @@ export class Plan {
               ? `SELECT ${nombres.join(', ')}, COUNT(*) FROM ${nombrarTabla(antes.nombre)} WHERE ${llenos} GROUP BY ${nombres.join(', ')} HAVING COUNT(*) > 1;`
               : undefined,
           );
+        } else if (pieza.clase === 'tipo') {
+          const c = despues.campos.find((x) => x.id === pieza.elemento.id);
+          const previo = antes.campos.find((x) => x.id === pieza.elemento.id);
+          if (!c || !previo || this.tocados.get(c.id)?.tipo) continue;
+          const sobran = previo.valores.filter((v) => !c.valores.includes(v));
+          if (c.valores.length && previo.valores.length && !sobran.length) continue;
+          const lista = (x: string[]) => x.map((v) => `'${v.replaceAll("'", "''")}'`).join(', ');
+          this.advertir(
+            tr(
+              '{campo} solo va a admitir lo que permite su tipo: falla si alguna fila tiene otra cosa.',
+              {
+                campo: lugar(previo),
+              },
+            ),
+            c.valores.length
+              ? contar(antes, `${nombrar(previo.nombre)} NOT IN (${lista(c.valores)})`)
+              : undefined,
+          );
         } else if (pieza.clase === 'check') {
           const r = despues.restricciones.find((x) => x.id === pieza.elemento.id);
           const iguales = pieza.campos.every((id) => !this.tocados.get(id)?.nombre);
@@ -560,16 +588,23 @@ export class Plan {
   }
 
   /** Junta todo en un script, con lo que hay que revisar al principio y lo que borra al final. */
-  escribir(
-    partes: string[],
-    borrar: string[],
-    { antes = [] as string[], despues = [] as string[] } = {},
-  ) {
-    const llenas = partes.filter(Boolean);
+  escribir(partes: string[], borrar: string[], { antes = [] as string[], numerar = false } = {}) {
+    const llenas = partes
+      .filter(Boolean)
+      .map((x, i, { length }) =>
+        numerar ? `${comentar(tr('Paso {n} de {total}', { n: i + 1, total: length }))}\n${x}` : x,
+      );
     if (!llenas.length && !borrar.length) return '';
     const cabecera = [
       tr('Cambios para {base}', { base: this.cmp.foto.base || this.cmp.foto.origen }),
       ...CABECERAS.map((x) => tr(x)),
+      ...(numerar && llenas.length
+        ? [
+            tr(
+              'Cada paso queda guardado apenas termina: si uno falla, corrige lo que diga y sigue desde ahí.',
+            ),
+          ]
+        : []),
     ];
     const revisar = this.advertencias.flatMap((a, i) => [
       '',
@@ -580,7 +615,6 @@ export class Plan {
       comentar([...cabecera, ...revisar].join('\n')),
       ...antes,
       ...llenas,
-      ...despues,
       ...(borrar.length
         ? [comentar([tr('Esto borra datos y no se puede deshacer:'), ...borrar].join('\n'))]
         : []),

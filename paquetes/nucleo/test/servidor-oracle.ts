@@ -9,8 +9,8 @@ export function sentenciasOracle(script: string): string[] {
   const sentencias: string[] = [];
   let actual: string[] = [];
   for (const linea of script.split('\n')) {
-    if (!actual.length && (!linea.trim() || linea.startsWith('SET '))) continue;
-    const plsql = /^CREATE OR REPLACE TRIGGER/.test(actual[0] ?? linea);
+    if (!actual.length && (!linea.trim() || /^(SET |--)/.test(linea))) continue;
+    const plsql = /^(CREATE OR REPLACE TRIGGER|BEGIN)/.test(actual[0] ?? linea);
     const barra = /^\s*\/\s*$/.test(linea);
     if (!barra) actual.push(linea);
     if (!barra && (plsql || !/;\s*$/.test(linea))) continue;

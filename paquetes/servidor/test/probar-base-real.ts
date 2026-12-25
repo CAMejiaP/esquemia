@@ -244,8 +244,14 @@ async function comprobarCambios(
           const viejos = foto.contenido.tablas.find((x) => x.id === t.id)?.campos ?? [];
           for (const c of viejos) {
             const otro = t.campos.find((x) => x.id === c.id);
-            if (!otro || tipoCanonico(motor, otro) !== tipoCanonico(motor, c)) continue;
+            if (!otro) continue;
             const valores = (x: typeof ahora) => x.map((f) => f[c.id]).sort();
+            if (tipoCanonico(motor, otro) !== tipoCanonico(motor, c)) {
+              // Escritos de otra forma, pero ninguno se pierde.
+              const llenos = (x: typeof ahora) => valores(x).filter((v) => v !== 'null').length;
+              expect(llenos(ahora), `${t.nombre}.${c.nombre}\n${script}`).toBe(llenos(suyas));
+              continue;
+            }
             expect(valores(ahora), `${t.nombre}.${c.nombre}\n${script}`).toEqual(valores(suyas));
           }
         }

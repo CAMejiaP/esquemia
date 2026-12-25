@@ -3,6 +3,7 @@ import type { Motor } from '../motor.ts';
 import { type Comparacion, comparar } from './comparar.ts';
 import type { FotoBase } from './foto.ts';
 import { cambiosMysql } from './mysql.ts';
+import { cambiosOracle } from './oracle.ts';
 import type { ScriptCambios } from './plan.ts';
 import { cambiosPostgres } from './postgres.ts';
 import { cambiosSqlserver } from './sqlserver.ts';
@@ -12,6 +13,7 @@ const GENERADORES: Partial<Record<Motor, (cmp: Comparacion) => ScriptCambios>> =
   mariadb: cambiosMysql,
   postgresql: cambiosPostgres,
   sqlserver: cambiosSqlserver,
+  oracle: cambiosOracle,
 };
 
 /** El script que deja la base de la foto como el diagrama. Vacío si ya son iguales. */

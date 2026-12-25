@@ -155,8 +155,23 @@ const ABRIR: Record<MotorConConexion, Abrir> = {
       },
       consultar: async (sql) =>
         minusculas(
-          ((await conexion.execute(sql, {}, { outFormat: oracledb.OUT_FORMAT_OBJECT })).rows ??
-            []) as object[],
+          ((
+            await conexion.execute(
+              sql,
+              {},
+              {
+                outFormat: oracledb.OUT_FORMAT_OBJECT,
+                // La misma consulta trae otros campos después de cambiar la tabla.
+                keepInStmtCache: false,
+                fetchTypeHandler: ({ dbType }) =>
+                  dbType === oracledb.DB_TYPE_CLOB || dbType === oracledb.DB_TYPE_NCLOB
+                    ? { type: oracledb.STRING }
+                    : dbType === oracledb.DB_TYPE_BLOB
+                      ? { type: oracledb.BUFFER }
+                      : undefined,
+              },
+            )
+          ).rows ?? []) as object[],
         ),
       leer: (datos) => leerDestino({ ...d, ...datos }),
       async cerrar() {

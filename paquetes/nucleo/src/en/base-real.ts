@@ -103,8 +103,8 @@ export const baseReal = {
     '{campo} is computed by the database. The script does not change it: do it by hand.',
   '{campo} lo calcula la base a partir de otros campos. Si usa alguno de los que cambian, el script puede fallar.':
     '{campo} is computed by the database from other fields. If it uses one of those that change, the script may fail.',
-  '{campo} cambia a un tipo al que la base no lo puede pasar directamente: el script copia sus valores a un campo nuevo, y deja el anterior como {nombre} hasta que lo borres.':
-    '{campo} changes to a type the database cannot convert it to directly: the script copies its values to a new field, and keeps the old one as {nombre} until you delete it.',
+  '{campo} cambia de una forma que la base no admite en un campo que ya existe: el script copia sus valores a uno nuevo, y deja el anterior como {nombre} hasta que lo borres.':
+    '{campo} changes in a way the database does not allow on an existing field: the script copies its values to a new one, and keeps the old one as {nombre} until you delete it.',
   '{campo} empieza a numerarse solo, y {motor} no lo permite en un campo que ya existe: el script no lo cambia.':
     '{campo} becomes auto-increment, and {motor} does not allow that on an existing field: the script does not change it.',
   'El índice {indice} vuelve sin {detalle}, que Esquemia no guarda.':
@@ -115,6 +115,13 @@ export const baseReal = {
     '{campo} is no longer in the diagram, but it is still required in the database: until you delete it, no rows can be added without it.',
   'Esta versión de MySQL acepta las condiciones (CHECK), pero no las guarda: no se comparan.':
     'This MySQL version accepts conditions (CHECK) but does not store them: they are not compared.',
+  'Al copiar los valores se ejecutan los triggers que {tabla} tenga y Esquemia no dibuje.':
+    'Copying the values fires any triggers on {tabla} that Esquemia does not draw.',
+  'Paso {n} de {total}': 'Step {n} of {total}',
+  'Cada paso queda guardado apenas termina: si uno falla, corrige lo que diga y sigue desde ahí.':
+    'Each step is saved as soon as it ends: if one fails, fix what it says and continue from there.',
+  '{campo} solo va a admitir lo que permite su tipo: falla si alguna fila tiene otra cosa.':
+    '{campo} will only allow what its type permits: it fails if any row has something else.',
   'Cambios para {base}': 'Changes for {base}',
   'Revisa este script y prueba primero en una copia de la base.':
     'Review this script and try it first on a copy of the database.',
