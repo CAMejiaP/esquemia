@@ -106,9 +106,13 @@ export function Bases({ proyecto, crearDiagrama }: Props) {
       {conSueltas && (
         <>
           <p className="nota">
-            {tr(
-              'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve: para usarlas, pásalas a un proyecto.',
-            )}
+            {conectaBases
+              ? tr(
+                  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve: para usarlas, pásalas a un proyecto.',
+                )
+              : tr(
+                  'Tus conexiones sin proyecto. Las creaste antes de la versión 1.4.1 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.',
+                )}
           </p>
           <ul className="bases">
             {sueltas.map((c) => (

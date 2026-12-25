@@ -53,7 +53,8 @@ export function FormularioConexion({ motor: fijo, conexion, boton, enviar, cance
         }
         const contrasena = d.contrasena ?? '';
         const datos: ConexionNueva = {
-          nombre: d.nombre?.trim() || (d.base ?? '').trim().slice(0, 100),
+          // Nunca vacío: es opcional, y el error diría que falta este en vez del que falta.
+          nombre: d.nombre?.trim() || (d.base ?? '').trim().slice(0, 100) || nombreMotor(motor),
           motor,
           servidor: d.servidor ?? '',
           puerto: Number(d.puerto),

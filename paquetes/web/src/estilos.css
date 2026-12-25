@@ -883,6 +883,11 @@ textarea {
   overflow-x: auto;
 }
 
+/* En un teléfono la tabla se desliza: el nivel no se encoge hasta no leerse. */
+td select {
+  min-width: 10rem;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -1313,7 +1318,7 @@ a.boton {
 .bases {
   display: grid;
   gap: 0.6rem;
-  margin: 0;
+  margin: 1rem 0 0;
   padding: 0;
   list-style: none;
 }
