@@ -46,4 +46,28 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      etiquetas: ${{ steps.datos.outputs.tags }}
     steps: *pasos
+  # Copia a Docker Hub la misma imagen ya publicada. Sin la variable DOCKERHUB_USUARIO no se ejecuta,
+  # y si falla, la de ghcr.io queda publicada igual.
+  # Sin etiqueta solo comprueba que la clave sirva.
+  docker-hub:
+    needs: publicar
+    if: ${{ !cancelled() && vars.DOCKERHUB_USUARIO != '' && (github.ref_type != 'tag' || needs.publicar.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USUARIO }}
+          password: ${{ secrets.DOCKERHUB_CLAVE }}
+      - name: Copiar la imagen
+        if: github.ref_type == 'tag'
+        env:
+          DESTINO: docker.io/${{ vars.DOCKERHUB_USUARIO }}/esquemia
+          ETIQUETAS: ${{ needs.publicar.outputs.etiquetas }}
+        run: |
+          mapfile -t origen <<< "$ETIQUETAS"
+          docker buildx imagetools create "${origen[@]/#*:/--tag=${DESTINO,,}:}" "${origen[0]}"
