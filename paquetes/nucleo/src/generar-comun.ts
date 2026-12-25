@@ -10,6 +10,12 @@ export type Nombrar = (nombre: string) => string;
 export const listaDe = (nombrar: Nombrar, nombres: string[]) =>
   `(${nombres.map(nombrar).join(', ')})`;
 
+/**
+ * Un nombre con saltos de línea puede dejar un `GO` o una barra solos, y ahí algunos programas
+ * cortan el script y ejecutan lo que siga. El revisor los marca; aquí quedan en una línea.
+ */
+export const enUnRenglon = (nombre: string) => nombre.replace(/[\r\n\0]+/g, ' ');
+
 const nombresDe = (t: Tabla, ids: string[]) =>
   ids.map((id) => t.campos.find((c) => c.id === id)?.nombre ?? '');
 
@@ -38,6 +44,8 @@ export interface OpcionesIndices {
   omitir?: Indice[];
   /** Condición con la que un índice único deja repetir las filas sin valor. */
   sinNulos?(campos: string[]): string;
+  /** Cómo escribe el motor una condición. */
+  condicion?(expresion: string): string;
 }
 
 /** Recorta un nombre generado, y le deja sitio al número que evita repetirlo. */
@@ -60,10 +68,10 @@ export function indicesSql(
   contenido: ContenidoDiagrama,
   t: Tabla,
   usados: string[],
-  { nombrar, maximo, medir, omitir, sinNulos }: OpcionesIndices,
+  { nombrar, maximo, medir, omitir, sinNulos, condicion = (x) => x }: OpcionesIndices,
 ): string[] {
   const crear = (nombre: string, campos: string[], unico: boolean, donde: string) =>
-    `CREATE ${unico ? 'UNIQUE ' : ''}INDEX ${nombrar(nombre)} ON ${nombrar(t.nombre)} ${listaDe(nombrar, nombresDe(t, campos))}${donde && ` WHERE ${donde}`};`;
+    `CREATE ${unico ? 'UNIQUE ' : ''}INDEX ${nombrar(nombre)} ON ${nombrar(t.nombre)} ${listaDe(nombrar, nombresDe(t, campos))}${donde && ` WHERE ${condicion(donde)}`};`;
   const generar = (prefijo: string, campos: string[]) => {
     const nombre = nombreGenerado(
       [prefijo, t.nombre, ...nombresDe(t, campos)].join('_'),

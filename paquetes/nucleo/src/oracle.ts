@@ -1,6 +1,7 @@
 import { defectoComun, expresionCerradaComun, type ReglasDefecto } from './defecto-comun.ts';
 import type { Campo, ContenidoDiagrama, Tabla } from './diagrama.ts';
-import { foraneaSql, indicesSql, listaDe, nombreGenerado } from './generar-comun.ts';
+import { enUnRenglon, foraneaSql, indicesSql, listaDe, nombreGenerado } from './generar-comun.ts';
+import { tr } from './idioma.ts';
 import type { Defecto } from './mysql.ts';
 import { letrasLista, TIPOS_ORACLE } from './tipos-oracle.ts';
 import { campoPostgres } from './tipos-postgres.ts';
@@ -32,7 +33,8 @@ const sinComillas = (nombre: string) =>
   /^[A-Za-zÀ-ÖØ-Þà-öø-þ][A-Za-zÀ-ÖØ-Þà-öø-þ0-9_]*$/.test(nombre) &&
   !RESERVADAS.has(nombre.toLowerCase());
 
-export const nombreOracle = (nombre: string) => (sinComillas(nombre) ? nombre : `"${nombre}"`);
+export const nombreOracle = (nombre: string) =>
+  sinComillas(nombre) ? nombre : `"${enUnRenglon(nombre).replaceAll('"', '')}"`;
 
 /** El nombre como queda guardado, que es como hay que escribirlo entre comillas. */
 export const guardadoOracle = (nombre: string) =>
@@ -110,11 +112,18 @@ const REGLAS: ReglasDefecto = {
   cerrada: (expresion) => expresionCerradaComun(expresion, 'dobles'),
 };
 
+const esGuid = (d: Defecto) => 'sql' in d && d.sql === 'DEFAULT SYS_GUID()';
+
 export function defectoOracle(campo: Campo): Defecto {
   const tipo = TIPOS_ORACLE.find((t) => t.nombre === campo.tipo);
   if (!tipo) return { sql: '' };
-  if (campo.tipo !== 'DATE') return defectoComun(campo, tipo, REGLAS);
-  return defectoComun(campo, tipo, { ...REGLAS, funciones: { momento: ahora('SYSDATE') } });
+  const reglas =
+    campo.tipo === 'DATE' ? { ...REGLAS, funciones: { momento: ahora('SYSDATE') } } : REGLAS;
+  const defecto = defectoComun(campo, tipo, reglas);
+  if (campo.tipo === 'RAW' && +campo.parametros < 16 && esGuid(defecto)) {
+    return { error: tr('no cabe en {tipoSql}', { tipoSql: tipoSql(campo) }) };
+  }
+  return 'sql' in defecto ? { sql: enLinea(defecto.sql) } : defecto;
 }
 
 function comprobacion(c: Campo): string {

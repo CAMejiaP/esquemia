@@ -48,6 +48,10 @@ const DATOS: Datos = {
 
 const VALIDOS: Record<string, ContenidoDiagrama> = {
   ...casosValidos('sqlite', DATOS),
+  'lista y JSON con comillas en su nombre': conCampo(
+    { nombre: 'b"c]d', tipo: 'JSON' },
+    conCampo({ nombre: 'd]e"f', tipo: 'ENUM', valores: ['a', "b'c"] }),
+  ),
   'índice parcial': conIndice(conCampo({ tipo: 'BOOLEAN' }), ['x'], {
     unico: true,
     postgres: { metodo: 'btree', donde: 'x = 1 AND id > 5' },

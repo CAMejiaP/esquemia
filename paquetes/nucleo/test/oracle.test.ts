@@ -114,7 +114,7 @@ const VALIDOS: Record<string, ContenidoDiagrama> = {
 
 const INVALIDOS: Record<string, ContenidoDiagrama> = {
   ...casosInvalidos('oracle', DATOS),
-  'nombre con comillas': conTablas('a"b'),
+
   'nombre muy largo': conTablas('ñ'.repeat(65)),
   'CLOB único': conCampo({ tipo: 'CLOB', unico: true }),
   'BLOB en un índice': conIndice(conCampo({ tipo: 'BLOB' }), ['x']),
@@ -142,6 +142,28 @@ const INVALIDOS: Record<string, ContenidoDiagrama> = {
     'number > 0',
   ),
   'comillas que no son como se guardó': conCheck(conCampo(DATOS.entero), '"x" > 0'),
+  'símbolos de otro lenguaje en una condición': conCheck(conCampo(DATOS.entero), 'x > :x'),
+  'nombre con # sin comillas': conCheck(conCampo({ ...DATOS.entero, nombre: '#x' }), '#x > 0'),
+  'nombre que empieza con un número': conCheck(
+    conCampo({ ...DATOS.entero, nombre: '9n' }),
+    '9n > 0',
+  ),
+  'tipo donde iría un campo': conCheck(conTablas('a'), 'number IS NULL'),
+  'fecha que se actualiza en una tabla llamada timestamp': conCampo(
+    { tipo: 'DATE', postgres: actualizar },
+    conTablas('timestamp'),
+  ),
+  'dos autoincrementos': (() => {
+    const c = conCampo(DATOS.entero);
+    const [t] = c.tablas;
+    if (!t) throw new Error();
+    const campos = t.campos.map((x) => ({ ...x, autoincremento: true, nulo: false }));
+    return { ...c, tablas: [{ ...t, campos }] };
+  })(),
+  'dos relaciones iguales': (() => {
+    const c = relacionarTablas(conTablas('a', 'b'), 'uno-muchos', 't0', 't1');
+    return { ...c, relaciones: c.relaciones.flatMap((r) => [r, { ...r, id: 'otra' }]) };
+  })(),
   'texto demasiado largo': conCampo({ tipo: 'VARCHAR2', parametros: '4001' }),
 };
 
@@ -151,6 +173,7 @@ const DEFECTOS_MALOS: [Partial<Campo>, string][] = [
   [{ tipo: 'VARCHAR2', parametros: '1' }, 'ab'],
   [{ tipo: 'NVARCHAR2', parametros: '1' }, '😀'],
   [{ tipo: 'RAW', parametros: '1' }, '0x1f2e'],
+  [{ tipo: 'RAW', parametros: '15' }, 'SYS_GUID()'],
   [{ tipo: 'BOOLEAN' }, '2'],
   [{ tipo: 'JSON' }, '{'],
   [{ ...texto, nulo: false }, "''"],
@@ -238,6 +261,28 @@ test('avisa de una clave que no cabe y de un texto vacío entre los valores', ()
   const [p] = revisarOracle(lista);
   expect(p?.nivel).toBe('aviso');
   expect(p?.arreglo?.aplicar(lista).tablas[0]?.campos[1]?.valores).toEqual(['a']);
+});
+
+test('lo que se escriba no puede cortar el script y ejecutar otra cosa', () => {
+  const malo = 'x\n/\nDROP TABLE b;\n';
+  let c = conCheck(
+    conCampo({ nombre: malo, ...texto, comentario: malo, porDefecto: malo }),
+    "x <> 'a;\nDROP TABLE b;\n'",
+    malo,
+  );
+  c = conCampo({ ...texto, nombre: 'y', porDefecto: "('a;\nDROP TABLE b;\n')" }, c);
+  c = cambiarTabla(c, 't0', { nombre: 'a" (x INT);\nDROP TABLE b;\n', comentario: malo });
+  expect(generarOracle(c)).not.toMatch(/^\s*(DROP|\/)/m);
+  expect(errores(c).length).toBeGreaterThan(0);
+});
+
+test('un campo no se relaciona con él mismo', () => {
+  const c = relacionarTablas(conTablas('a', 'b'), 'uno-muchos', 't0', 't1');
+  const [r] = c.relaciones;
+  const [par] = r?.pares ?? [];
+  if (!r || !par) throw new Error();
+  const solo = { ...r, origen: 't0', pares: [{ origen: par.destino, destino: par.destino }] };
+  expect(errores({ ...c, relaciones: [solo] })).toHaveLength(1);
 });
 
 test('Oracle no cambia las claves foráneas al cambiar la clave a la que apuntan', () => {
@@ -476,7 +521,7 @@ describe.skipIf(!direcciones.length).each(direcciones)('en %s', (direccion) => {
     const [fila] = await ejecutar(
       script,
       `SELECT d.*, TO_CHAR(c16, 'YYYY-MM-DD HH24:MI') AS momento, TO_CHAR(c18) AS fino,
-         (SELECT comments FROM user_tab_comments WHERE comments IS NOT NULL) AS comentario
+         (SELECT comments FROM user_tab_comments WHERE table_name = 'DEFECTOS') AS comentario
        FROM defectos d`,
     );
     expect(fila).toMatchObject({

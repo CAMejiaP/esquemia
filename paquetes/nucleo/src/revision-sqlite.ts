@@ -12,7 +12,7 @@ const REGLAS: ReglasRevision = {
   nombrar: nombreSqlite,
   nombre: (nombre) => {
     if (/^sqlite_/i.test(nombre)) return tr('no puede empezar con sqlite_, que es de SQLite');
-    return nombre.includes('\0')
+    return /[\0\r\n]/.test(nombre)
       ? tr('tiene símbolos que {motor} no admite', { motor: 'SQLite' })
       : null;
   },

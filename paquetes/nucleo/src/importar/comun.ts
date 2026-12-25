@@ -74,6 +74,14 @@ export function leerDefectoComun(l: Lector, campo: Campo, lectura: Lectura): str
   return `(${entero})`;
 }
 
+/** Un nombre sin sus comillas ni corchetes. */
+export const sinCitar = (nombre: string) => {
+  const cierre = /^["[]/.test(nombre) ? (nombre.at(-1) ?? '') : '';
+  return cierre ? nombre.slice(1, -1).replaceAll(cierre + cierre, cierre) : nombre;
+};
+
+const minusculas = (texto: string) => texto.toLowerCase();
+
 /** Un campo con `CHECK (campo IN ('a', 'b'))` es una lista de valores, y así se dibuja. */
 export function comoLista(
   expresion: string,
@@ -81,17 +89,18 @@ export function comoLista(
   esTexto: (campo: Campo) => boolean,
 ): { campo: Campo; valores: string[] } | null {
   const [, nombre = '', dentro = ''] =
-    /^(?:"([^"]+)"|\[([^\]]+)\]|([\p{L}_][\p{L}\p{N}_$#]*))\s+IN\s*\((.*)\)$/isu
-      .exec(expresion)
-      ?.filter((x) => x !== undefined) ?? [];
+    /^("(?:[^"]|"")+"|\[(?:[^\]]|\]\])+\]|[\p{L}_][\p{L}\p{N}_$#]*)\s+IN\s*\((.*)\)$/isu.exec(
+      expresion,
+    ) ?? [];
   // SQL Server guarda la misma lista como `[x]='b' OR [x]='a'`, al revés de como se escribió.
   const partes = nombre
     ? []
-    : [...expresion.matchAll(/(?:^|\s+OR\s+)\[([^\]]+)\]\s*=\s*N?('(?:[^']|'')*')/gis)];
+    : [...expresion.matchAll(/(?:^|\s+OR\s+)(\[(?:[^\]]|\]\])+\])\s*=\s*N?('(?:[^']|'')*')/gis)];
   const entera = partes.map((m) => m[0]).join('') === expresion;
   const cual = nombre || (entera && partes.every((m) => m[1] === partes[0]?.[1]) && partes[0]?.[1]);
-  const campo = tabla.campos.find((c) => c.nombre.toLowerCase() === String(cual).toLowerCase());
-  if (!cual || !campo || !esTexto(campo)) return null;
+  const campo =
+    cual && tabla.campos.find((c) => minusculas(c.nombre) === minusculas(sinCitar(cual)));
+  if (!campo || !esTexto(campo)) return null;
   const textos = nombre
     ? /^\s*N?'(?:[^']|'')*'(?:\s*,\s*N?'(?:[^']|'')*')*\s*$/s.test(dentro)
       ? [...dentro.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1] ?? '')

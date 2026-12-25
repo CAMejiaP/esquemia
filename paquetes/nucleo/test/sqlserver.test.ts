@@ -91,6 +91,10 @@ const enCirculo = () => {
 
 const VALIDOS: Record<string, ContenidoDiagrama> = {
   ...casosValidos('sqlserver', DATOS),
+  'lista y JSON con comillas en su nombre': conCampo(
+    { nombre: 'b"c]d', tipo: 'json' },
+    conCampo({ nombre: 'd]e"f', tipo: 'enum', valores: ['a', "b'c"] }),
+  ),
   'índice con filtro': conIndice(conCampo({ tipo: 'bit' }), ['x'], {
     unico: true,
     postgres: donde("x = 1 AND (id > 5 AND id IN (6, 7)) AND id <> CAST('8' AS int)"),
@@ -124,6 +128,21 @@ const INVALIDOS: Record<string, ContenidoDiagrama> = {
   ...casosInvalidos('sqlserver', DATOS),
   'nombre muy largo': conTablas('x'.repeat(129)),
   'texto sin límite único': conCampo({ tipo: 'nvarchar', unico: true }),
+  'clave de largo fijo que no cabe': conCampo({ tipo: 'nchar', parametros: '900', unico: true }),
+  'índice que compara dos valores': conIndice(conCampo({ tipo: 'int' }), ['x'], {
+    postgres: donde('1 = 1'),
+  }),
+  'índice que filtra por una forma': conIndice(
+    conCampo({ nombre: 'y z', tipo: 'geography' }, conCampo({ tipo: 'int' })),
+    ['x'],
+    { postgres: donde('[y z] IS NOT NULL') },
+  ),
+  'restricción que empieza con #': conCheck(conTablas('a'), 'id > 0', '#r'),
+  'variable en una condición': conCheck(conTablas('a'), 'id > @x'),
+  'fecha que se actualiza en una tabla llamada inserted': conCampo(
+    { tipo: 'datetime2', postgres: { lista: false, actualizar: true } },
+    conTablas('inserted'),
+  ),
   'xml en un índice': conIndice(conCampo({ tipo: 'xml' }), ['x']),
   'dos caminos en cascada': dosCaminos(),
   'cascada hacia la misma tabla': enCirculo(),
@@ -242,6 +261,18 @@ test('avisa de una clave que puede pasar del máximo y de un único que no se pu
   expect(nivel(conCampo({ tipo: 'nvarchar', parametros: '851', unico: true }))).toEqual(['aviso']);
   expect(nivel(conCampo({ tipo: 'nvarchar', parametros: '850', unico: true }))).toEqual([]);
   expect(nivel(haciaUnico({ tipo: 'int' }))).toEqual(['aviso']);
+});
+
+test('un nombre no puede cortar el script y ejecutar otra cosa', () => {
+  const c = conCampo({ nombre: 'x\nGO\nDROP TABLE b;\nGO\n', tipo: 'int' });
+  expect(generarSqlserver(c)).not.toMatch(/^DROP/m);
+  expect(errores(c).length).toBeGreaterThan(0);
+  expect(errores(conCampo({ nombre: '$(x)', tipo: 'int' }))).toHaveLength(1);
+  // En una condición, `$(x)` se escribe sin que sqlcmd lo tome por una variable.
+  const script = generarSqlserver(conCheck(conCampo({ tipo: 'varchar' }), "x <> '$(x)'"));
+  expect(script).toContain("x <> '$\\\n(x)'");
+  const { contenido } = importarSql('sqlserver', script, diagramaVacio('sqlserver'));
+  expect(contenido.tablas[0]?.restricciones[0]?.expresion).toBe("x <> '$(x)'");
 });
 
 test('una tabla temporal no es parte del diseño', () => {

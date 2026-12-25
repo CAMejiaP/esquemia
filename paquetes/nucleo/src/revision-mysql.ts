@@ -193,7 +193,14 @@ export function revisarMysql(contenido: ContenidoDiagrama): Problema[] {
   const checks = tablas.flatMap((t) => t.restricciones.map((r) => ({ t, r })));
   const clave = ({ t, r }: (typeof checks)[number]) =>
     r.nombre && `${porTabla ? t.id : ''}.${minusculas(r.nombre)}`;
-  for (const { t, r } of repetidos(checks, clave)) {
+  // Y ahí una restricción tampoco puede llamarse como un índice único.
+  const comoIndice = checks.filter(
+    ({ t, r }) =>
+      porTabla &&
+      r.nombre &&
+      t.indices.some((i) => i.unico && minusculas(i.nombre) === minusculas(r.nombre)),
+  );
+  for (const { t, r } of new Set([...repetidos(checks, clave), ...comoIndice])) {
     agregar({
       nivel: 'error',
       mensaje: porTabla
@@ -345,6 +352,21 @@ function revisarTabla(
     }
     fila += /^VAR/.test(c.tipo) ? bytes(c) + (bytes(c) > 255 ? 2 : 1) : bytes(c);
   }
+  const solos = t.campos.filter((c) => c.autoincremento);
+  for (const c of solos.slice(1)) {
+    error(
+      tr('{tabla} tiene más de un autoincremento, y {motor} admite uno: {campos}.', {
+        tabla,
+        motor,
+        campos: solos.map((x) => x.nombre).join(', '),
+      }),
+      {
+        campo: c.id,
+        arreglo: arreglarCampo(c, tr('Quitar el autoincremento'), { autoincremento: false }),
+      },
+    );
+  }
+
   if (fila > BYTES_FILA) {
     error(
       tr(
@@ -581,6 +603,17 @@ export function revisarRelacion(
   const origen = contenido.tablas.find((t) => t.id === r.origen);
   const destino = contenido.tablas.find((t) => t.id === r.destino);
   if (!origen || !destino) return;
+  if (r.pares.every((p) => p.origen === p.destino)) {
+    agregar({
+      nivel: 'error',
+      mensaje: tr('{nombre} tiene una relación de un campo con él mismo.', {
+        nombre: origen.nombre,
+      }),
+      relacion: r.id,
+      arreglo: { etiqueta: tr('Borrar la relación'), aplicar: (c) => borrarRelacion(c, r.id) },
+    });
+    return;
+  }
   const ids = r.pares.map((p) => p.destino);
   const iguales = (campos: string[]) =>
     campos.length === ids.length && ids.every((id) => campos.includes(id));

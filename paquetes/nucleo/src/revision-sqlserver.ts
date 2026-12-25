@@ -1,4 +1,5 @@
 import { cascadasQueChocan } from './cascadas.ts';
+import { sinTextosComun } from './defecto-comun.ts';
 import type { ContenidoDiagrama, Tabla } from './diagrama.ts';
 import { tr } from './idioma.ts';
 import { agregarClave, cambiarAcciones, cambiarCampo, cambiarTabla } from './operaciones.ts';
@@ -10,7 +11,7 @@ import {
   nombreSqlserver,
   recibeRelacion,
 } from './sqlserver.ts';
-import { campoPostgres } from './tipos-postgres.ts';
+import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
 import { bytesSqlserver, TIPOS_SQLSERVER } from './tipos-sqlserver.ts';
 
 const BYTES_FILA = 8060;
@@ -35,6 +36,18 @@ function revisarLargos(t: Tabla, agregar: (p: Problema) => void): void {
   for (const { nombre, campos, maximo } of claves) {
     const bytes = campos.reduce((n, c) => n + bytesSqlserver(c).bytes, 0);
     if (bytes <= maximo) continue;
+    const fijos = campos.map(bytesSqlserver).reduce((n, x) => n + (x.fijo ? x.bytes : 0), 0);
+    if (fijos > maximo) {
+      agregar({
+        nivel: 'error',
+        mensaje: tr(
+          '{tabla}: {nombre} ocupa siempre {bytes} bytes, y {motor} admite hasta {maximo}.',
+          { tabla: t.nombre, nombre, bytes: fijos, motor: 'SQL Server', maximo },
+        ),
+        tabla: t.id,
+      });
+      continue;
+    }
     agregar({
       nivel: 'aviso',
       mensaje: tr(
@@ -87,8 +100,58 @@ function propio(contenido: ContenidoDiagrama, agregar: (p: Problema) => void): v
         },
       });
     }
+    for (const r of t.restricciones.filter((r) => r.nombre.startsWith('#'))) {
+      const quitar = (x: typeof r) =>
+        x.id === r.id ? { ...x, nombre: x.nombre.replace(/^#+/, '') } : x;
+      agregar({
+        nivel: 'error',
+        mensaje: tr('{tabla}: la restricción {nombre} no puede empezar con #.', {
+          tabla: t.nombre,
+          nombre: r.nombre,
+        }),
+        tabla: t.id,
+        arreglo: {
+          etiqueta: tr('Quitar el #'),
+          aplicar: (c) => cambiarTabla(c, t.id, { restricciones: t.restricciones.map(quitar) }),
+        },
+      });
+    }
+    for (const i of t.indices) {
+      const usados: string[] = [];
+      const citar = (n: string) => ` ${usados.push(n.toLowerCase()) && ''} `;
+      const filtro = sinTextosComun(indicePostgres(i).donde, 'corchetes', citar);
+      usados.push(...filtro.toLowerCase().split(/[\s()<>=!,]+/));
+      const forma = t.campos.find(
+        (c) => c.tipo.startsWith('geo') && usados.includes(c.nombre.toLowerCase()),
+      );
+      if (!forma) continue;
+      agregar({
+        nivel: 'error',
+        mensaje: tr(
+          '{tabla}: el filtro del índice {nombre} no puede usar {campo}, que es {tipo}.',
+          {
+            tabla: t.nombre,
+            nombre: i.nombre,
+            campo: forma.nombre,
+            tipo: forma.tipo,
+          },
+        ),
+        tabla: t.id,
+      });
+    }
     revisarLargos(t, agregar);
     const sola = t.campos.find((c) => campoPostgres(c).actualizar);
+    if (sola && /^(inserted|deleted)$/i.test(t.nombre)) {
+      agregar({
+        nivel: 'error',
+        mensaje: tr(
+          '{tabla}.{campo} no puede actualizarse sola: en un disparador de SQL Server, {tabla} son las filas que cambiaron.',
+          { tabla: t.nombre, campo: sola.nombre },
+        ),
+        tabla: t.id,
+        campo: sola.id,
+      });
+    }
     if (sola && t.campos.every((c) => !c.pk)) {
       agregar({
         nivel: 'error',
@@ -133,7 +196,7 @@ const REGLAS: ReglasRevision = {
     if (nombre.length > LARGO_NOMBRE_SQLSERVER) {
       return tr('tiene un nombre de más de {maximo} letras', { maximo: LARGO_NOMBRE_SQLSERVER });
     }
-    return nombre.includes('\0')
+    return /[\0\r\n]|\$\(/.test(nombre)
       ? tr('tiene símbolos que {motor} no admite', { motor: 'SQL Server' })
       : null;
   },
@@ -142,7 +205,7 @@ const REGLAS: ReglasRevision = {
   variable: /\bselect\b/i,
   // El filtro de un índice solo compara un campo, a la izquierda, con un valor fijo.
   variableIndice:
-    /\b(?:or|like|between|case|select|collate|not(?!\s+null\b))\b|(?:[=<>]|\bis\b(?=\s+distinct))\s*null\b|(?<![\p{L}\p{N}_])(?!(?:in|and|cast|convert)\s*\()[\p{L}_][\p{L}\p{N}_]*\s*\(|[+*/%]|[=<>]\s*(?!(?:N''|cast\b|convert\b))[\p{L}_]/iu,
+    /\b(?:or|like|between|case|select|collate|not(?!\s+null\b))\b|(?:[=<>]|\bis\b(?=\s+distinct))\s*null\b|(?<![\p{L}\p{N}_])(?!(?:in|and|cast|convert)\s*\()[\p{L}_][\p{L}\p{N}_]*\s*\(|[+*/%]|(?:^|\band\b|\()\s*(?:[\d.]+|N?'')\s*[=<>]|[=<>]\s*(?!(?:N''|cast\b|convert\b))[\p{L}_]/iu,
   restriccionesEnTodaLaBase: true,
   restriccionesComoTablas: true,
   conBase: true,

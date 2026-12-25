@@ -86,6 +86,13 @@ test('dice qué versión necesita, solo si el diagrama usa algo que la pide', ()
     '8.0',
   ]);
   expect(versiones(conCampo({ tipo: 'TIMESTAMP', nulo: false }))).toEqual(['8.0']);
+  const dos = conCampo(
+    { tipo: 'TIMESTAMP', nulo: false },
+    conCampo({ nombre: 'y', tipo: 'TIMESTAMP', nulo: false }),
+  );
+  expect(versionesMinimas('mysql', dos)).toEqual([
+    { version: '8.0', mensaje: expect.stringContaining('solo el primer TIMESTAMP') },
+  ]);
   const restricciones = [{ id: 'r', nombre: '', expresion: 'id > 0' }];
   expect(versiones(cambiarTabla(conTablas('a'), 't0', { restricciones }))).toEqual(['8.0.16']);
 });

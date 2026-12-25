@@ -1,15 +1,35 @@
-import type { ContenidoDiagrama } from './diagrama.ts';
+import type { ContenidoDiagrama, Relacion } from './diagrama.ts';
 import { tr } from './idioma.ts';
-import { cambiarCampo } from './operaciones.ts';
+import { borrarRelacion, cambiarCampo } from './operaciones.ts';
 import { BYTES_NOMBRE_ORACLE, defectoOracle, guardadoOracle, nombreOracle } from './oracle.ts';
-import type { Problema } from './problema.ts';
+import { type Problema, repetidos } from './problema.ts';
 import { type ReglasRevision, revisarComun } from './revision-comun.ts';
 import { bytesOracle, TIPOS_ORACLE } from './tipos-oracle.ts';
+import { campoPostgres } from './tipos-postgres.ts';
 
 /** Con bloques de 8 KB, que es lo normal. Las versiones más nuevas admiten más. */
 const BYTES_CLAVE = 6398;
 
 function propio(contenido: ContenidoDiagrama, agregar: (p: Problema) => void): void {
+  const nombreDe = (id: string) => contenido.tablas.find((t) => t.id === id)?.nombre ?? '';
+  const pares = (r: Relacion) => [
+    r.origen,
+    ...r.pares.map((p) => `${p.origen} ${p.destino}`).sort(),
+  ];
+  for (const r of repetidos(contenido.relaciones, (r) => pares(r).join())) {
+    agregar({
+      nivel: 'error',
+      mensaje: tr('{origen} → {destino}: ya hay otra relación con los mismos campos.', {
+        origen: nombreDe(r.origen),
+        destino: nombreDe(r.destino),
+      }),
+      relacion: r.id,
+      arreglo: {
+        etiqueta: tr('Borrar la relación'),
+        aplicar: (c) => borrarRelacion(c, r.id),
+      },
+    });
+  }
   for (const t of contenido.tablas) {
     const claves = [
       { nombre: tr('la clave primaria'), campos: t.campos.filter((c) => c.pk) },
@@ -28,6 +48,18 @@ function propio(contenido: ContenidoDiagrama, agregar: (p: Problema) => void): v
           { tabla: t.nombre, nombre, bytes, maximo: BYTES_CLAVE },
         ),
         tabla: t.id,
+      });
+    }
+    const sola = t.campos.find((c) => campoPostgres(c).actualizar);
+    if (sola && guardadoOracle(t.nombre) === 'TIMESTAMP') {
+      agregar({
+        nivel: 'error',
+        mensaje: tr(
+          '{tabla}.{campo} no puede actualizarse sola: Oracle no admite disparadores en una tabla llamada TIMESTAMP.',
+          { tabla: t.nombre, campo: sola.nombre },
+        ),
+        tabla: t.id,
+        campo: sola.id,
       });
     }
     for (const c of t.campos) {
@@ -80,7 +112,7 @@ const REGLAS: ReglasRevision = {
         maximo: BYTES_NOMBRE_ORACLE,
       });
     }
-    return /["\0]/.test(nombre)
+    return /["\0\r\n]/.test(nombre)
       ? tr('tiene símbolos que {motor} no admite', { motor: 'Oracle' })
       : null;
   },

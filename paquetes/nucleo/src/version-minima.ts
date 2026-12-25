@@ -1,4 +1,10 @@
-import { type ContenidoDiagrama, INTERCALACION_INICIAL, opcionesBase } from './diagrama.ts';
+import {
+  type Campo,
+  type ContenidoDiagrama,
+  INTERCALACION_INICIAL,
+  opcionesBase,
+  type Tabla,
+} from './diagrama.ts';
 import { tr } from './idioma.ts';
 import { type Motor, nombreMotor } from './motor.ts';
 import { defectoSql } from './mysql.ts';
@@ -13,12 +19,9 @@ export interface VersionMinima {
 
 const MAXIMO_CAMPOS = 3;
 
-function camposCon(
-  c: ContenidoDiagrama,
-  cumple: (campo: ContenidoDiagrama['tablas'][number]['campos'][number]) => boolean,
-): string {
+function camposCon(c: ContenidoDiagrama, cumple: (campo: Campo, tabla: Tabla) => boolean): string {
   const lugares = c.tablas.flatMap((t) =>
-    t.campos.filter(cumple).map((x) => `${t.nombre}.${x.nombre}`),
+    t.campos.filter((x) => cumple(x, t)).map((x) => `${t.nombre}.${x.nombre}`),
   );
   const mas = lugares.length - MAXIMO_CAMPOS;
   return lugares.slice(0, MAXIMO_CAMPOS).join(', ') + (mas > 0 ? tr(' y {mas} más', { mas }) : '');
@@ -26,10 +29,25 @@ function camposCon(
 
 /** Antes, una fecha obligatoria sin valor se llenaba sola con la de ese momento. */
 function timestampObligatorio(c: ContenidoDiagrama, version: string): VersionMinima[] {
-  const campos = camposCon(
+  const sinValor = (x: Campo) =>
+    x.tipo === 'TIMESTAMP' && !x.nulo && /^\s*(on\s+update\b.*)?$/i.test(x.porDefecto ?? '');
+  // Eso solo pasaba con el primer TIMESTAMP de la tabla: los demás hacen fallar el script.
+  const otros = camposCon(
     c,
-    (x) => x.tipo === 'TIMESTAMP' && !x.nulo && /^\s*(on\s+update\b.*)?$/i.test(x.porDefecto ?? ''),
+    (x, t) => sinValor(x) && x !== t.campos.find((y) => y.tipo === 'TIMESTAMP' && !y.nulo),
   );
+  if (otros) {
+    return [
+      {
+        version,
+        mensaje: tr(
+          'Antes de {motor} {version}, solo el primer TIMESTAMP obligatorio de una tabla puede ir sin valor por defecto: {campos}.',
+          { motor: nombreMotor(c.motor), version, campos: otros },
+        ),
+      },
+    ];
+  }
+  const campos = camposCon(c, sinValor);
   return campos
     ? [
         {

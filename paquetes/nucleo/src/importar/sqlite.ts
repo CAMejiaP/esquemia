@@ -2,7 +2,7 @@ import type { Campo } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { defectoSqlite, FUNCIONES_SQLITE } from '../sqlite.ts';
 import { TIPOS_SQLITE } from '../tipos-sqlite.ts';
-import { ATRIBUTOS, comoLista, leerDefectoComun, pasarALista } from './comun.ts';
+import { ATRIBUTOS, comoLista, leerDefectoComun, pasarALista, sinCitar } from './comun.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
@@ -24,7 +24,8 @@ function leerTipo(l: Lector, avisar: (mensaje: string) => void): Partial<Campo> 
   if (/^(DATETIME|TIMESTAMP)/.test(escrito)) return { tipo: 'DATETIME' };
   if (/^(DATE|TIME)$/.test(escrito)) return { tipo: escrito };
   if (escrito === 'JSON') return { tipo: 'JSON' };
-  if (/CHAR/.test(escrito) && largo) return { tipo: 'VARCHAR', parametros: largo };
+  if (escrito === 'VARCHAR' || (/CHAR/.test(escrito) && largo))
+    return { tipo: 'VARCHAR', parametros: largo };
   if (/CHAR|CLOB|TEXT/.test(escrito)) return { tipo: 'TEXT' };
   if (/BLOB/.test(escrito)) return { tipo: 'BLOB' };
   if (/REAL|FLOA|DOUB/.test(escrito)) return { tipo: 'REAL' };
@@ -97,8 +98,10 @@ export const dialectoSqlite = (): Dialecto => ({
       pasarALista(lista.campo, 'ENUM', lista.valores);
       return true;
     }
-    const [, nombre] = /^json_valid\s*\(\s*"?([^"]+?)"?\s*\)$/i.exec(expresion) ?? [];
-    const campo = tabla.campos.find((c) => c.nombre === nombre && c.tipo === 'TEXT');
+    const [, nombre] = /^json_valid\s*\(\s*("(?:[^"]|"")+"|[^"\s]+)\s*\)$/i.exec(expresion) ?? [];
+    const campo = tabla.campos.find(
+      (c) => nombre && c.nombre === sinCitar(nombre) && c.tipo === 'TEXT',
+    );
     if (campo) campo.tipo = 'JSON';
     return !!campo;
   },

@@ -131,7 +131,8 @@ export class Lector {
         const desde = this.i;
         if (this.esSigno('(')) this.grupo();
         else this.i++;
-        partes.at(-1)?.push(...this.piezas.slice(desde, this.i));
+        // Una condición puede traer miles de piezas, más de las que admite una sola llamada.
+        for (const pieza of this.piezas.slice(desde, this.i)) partes.at(-1)?.push(pieza);
       }
     }
     return partes.filter((p) => p.length).map((p) => new Lector(this.script, p));

@@ -2,7 +2,7 @@ import type { Campo } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { defectoSqlserver, FUNCIONES_CON_ZONA, FUNCIONES_SQLSERVER } from '../sqlserver.ts';
 import { largoLista, TIPOS_SQLSERVER } from '../tipos-sqlserver.ts';
-import { ATRIBUTOS, comoLista, leerDefectoComun, pasarALista } from './comun.ts';
+import { ATRIBUTOS, comoLista, leerDefectoComun, pasarALista, sinCitar } from './comun.ts';
 import type { Lector } from './lector.ts';
 import type { Dialecto, Mesa } from './sql.ts';
 
@@ -91,12 +91,13 @@ function leerComentario(l: Lector, mesa: Mesa): void {
 function leerDisparador(l: Lector, mesa: Mesa): boolean {
   const nombre = String.raw`(\[(?:[^\]]|\]\])+\]|[\p{L}_][\p{L}\p{N}_]*)`;
   const m = new RegExp(
-    String.raw`^CREATE\s+TRIGGER\s.*\sON\s+${nombre}\s+AFTER\s+UPDATE\s+AS\s+BEGIN\s+SET\s+NOCOUNT\s+ON;\s+IF\s+UPDATE\(${nombre}\)\s+RETURN;\s+UPDATE\s+t\s+SET\s+${nombre}\s*=\s*(?:CURRENT_TIMESTAMP|GETDATE\(\)|SYSDATETIMEOFFSET\(\))\s+FROM\s[^;]*;\s*END;?$`,
+    String.raw`^CREATE\s+TRIGGER\s.*\sON\s+${nombre}\s+AFTER\s+UPDATE\s+AS\s+BEGIN\s+SET\s+NOCOUNT\s+ON;\s+IF\s+UPDATE\(${nombre}\)\s+RETURN;\s+UPDATE\s+t\s+SET\s+${nombre}\s*=\s*(?:CURRENT_TIMESTAMP|GETDATE\(\)|SYSDATETIMEOFFSET\(\))\s+FROM\s.*;\s*END;?$`,
     'isu',
   ).exec(l.expresion());
-  const limpiar = (x = '') => (x.startsWith('[') ? x.slice(1, -1).replaceAll(']]', ']') : x);
-  const cual = limpiar(m?.[2]).toLowerCase();
-  const campo = mesa.buscar(limpiar(m?.[1]))?.campos.find((c) => c.nombre.toLowerCase() === cual);
+  const cual = sinCitar(m?.[2] ?? '').toLowerCase();
+  const campo = mesa
+    .buscar(sinCitar(m?.[1] ?? ''))
+    ?.campos.find((c) => c.nombre.toLowerCase() === cual);
   if (!campo || !TIPOS_SQLSERVER.find((x) => x.nombre === campo.tipo)?.fecha) return false;
   campo.postgres = { lista: false, actualizar: true };
   return true;
@@ -178,17 +179,20 @@ export function dialectoSqlserver(): Dialecto {
       return true;
     },
 
+    // La barra al final de una línea la une con la siguiente.
+    expresion: (texto) => texto.replace(/\\\r?\n/g, ''),
+
     condicion(expresion, tabla) {
       const lista = comoLista(expresion, tabla, (c) => c.tipo === 'nvarchar');
       if (lista && String(largoLista(lista.valores)) === lista.campo.parametros) {
         pasarALista(lista.campo, 'enum', lista.valores);
         return true;
       }
-      const [, entre, suelto] =
-        /^isjson\s*\(\s*(?:\[([^\]]+)\]|([\p{L}\p{N}_]+))\s*\)\s*(?:=\s*\(?\s*1|>\s*\(?\s*0)\s*\)?$/iu.exec(
+      const [, escrito = ''] =
+        /^isjson\s*\(\s*(\[(?:[^\]]|\]\])+\]|[\p{L}\p{N}_]+)\s*\)\s*(?:=\s*\(?\s*1|>\s*\(?\s*0)\s*\)?$/iu.exec(
           expresion,
         ) ?? [];
-      const nombre = (entre ?? suelto ?? '').toLowerCase();
+      const nombre = sinCitar(escrito).toLowerCase();
       const campo = tabla.campos.find((c) => c.nombre.toLowerCase() === nombre);
       if (campo?.tipo !== 'nvarchar' || campo.parametros) return false;
       campo.tipo = 'json';

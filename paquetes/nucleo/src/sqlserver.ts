@@ -1,6 +1,6 @@
 import { defectoComun, expresionCerradaComun, type ReglasDefecto } from './defecto-comun.ts';
 import { type Campo, type ContenidoDiagrama, opcionesBase, type Tabla } from './diagrama.ts';
-import { foraneaSql, indicesSql, listaDe, nombreGenerado } from './generar-comun.ts';
+import { enUnRenglon, foraneaSql, indicesSql, listaDe, nombreGenerado } from './generar-comun.ts';
 import { tr } from './idioma.ts';
 import type { Defecto } from './mysql.ts';
 import { campoPostgres } from './tipos-postgres.ts';
@@ -31,7 +31,7 @@ const RESERVADAS = new Set(
 export const nombreSqlserver = (nombre: string) =>
   /^[A-Za-zÀ-ÖØ-öø-ÿ_][A-Za-zÀ-ÖØ-öø-ÿ0-9_]*$/.test(nombre) && !RESERVADAS.has(nombre.toLowerCase())
     ? nombre
-    : `[${nombre.replaceAll(']', ']]')}]`;
+    : `[${enUnRenglon(nombre).replaceAll(']', ']]')}]`;
 
 /**
  * Dentro de un texto, una barra al final de una línea la une con la siguiente: hay que escribirla de
@@ -54,6 +54,9 @@ function valorSql(texto: string): string {
   const partes = texto.split(/(?<=\\)(?=\r?\n)/).map(textoSql);
   return partes.length > 1 ? `(${partes.join(' + ')})` : textoSql(texto);
 }
+
+/** Lo mismo con `$(` en una condición o en un valor calculado, donde solo puede ir en un texto. */
+const sinVariables = (expresion: string) => expresion.trim().replaceAll('$(', '$\\\n(');
 
 const lista = (nombres: string[]) => listaDe(nombreSqlserver, nombres);
 
@@ -127,7 +130,8 @@ export function defectoSqlserver(campo: Campo): Defecto {
     campo.tipo === 'datetime' &&
     'sql' in defecto &&
     /^DEFAULT '(0|1[0-6]|17[0-4]|175[0-2])/.test(defecto.sql);
-  return antigua ? { error: tr('datetime empieza en 1753') } : defecto;
+  if (antigua) return { error: tr('datetime empieza en 1753') };
+  return 'sql' in defecto ? { sql: sinVariables(defecto.sql) } : defecto;
 }
 
 function comprobacion(c: Campo): string {
@@ -180,7 +184,7 @@ function tablaSql(contenido: ContenidoDiagrama, t: Tabla): string {
   if (pk.length > 1) lineas.push(`PRIMARY KEY ${lista(pk.map((c) => c.nombre))}`);
   for (const r of t.restricciones) {
     const nombre = r.nombre && `CONSTRAINT ${nombreSqlserver(r.nombre)} `;
-    lineas.push(`${nombre}CHECK (${r.expresion.trim()})`);
+    lineas.push(`${nombre}CHECK (${sinVariables(r.expresion)})`);
   }
   return `CREATE TABLE ${nombreSqlserver(t.nombre)} (\n  ${lineas.join(',\n  ')}\n);`;
 }
@@ -250,6 +254,7 @@ export function generarSqlserver(contenido: ContenidoDiagrama): string {
         nombrar: nombreSqlserver,
         maximo: LARGO_NOMBRE_SQLSERVER,
         sinNulos: sinNulos(contenido, t),
+        condicion: sinVariables,
       },
     ),
   );

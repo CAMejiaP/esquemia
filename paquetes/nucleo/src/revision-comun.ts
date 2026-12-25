@@ -75,12 +75,20 @@ const PALABRAS = new Set(
   ),
 );
 
+/** `:x`, `@x`, `$x` y `?` esperan un valor que nadie da. Y sin comillas, un nombre no empieza con un número ni lleva un emoji. */
+const PARAMETRO =
+  /(?<![\p{L}\p{N}_$#@])(?:[?:]|[@$](?=[\p{L}_@]))[\p{L}\p{N}_$#@]*|(?<![\p{L}\p{N}_$#@.])\d+(?!e[+-]?\d|x[\da-f])(?=[\p{L}_])[\p{L}\p{N}_]*|\p{So}/iu;
+
 interface Usado {
   usado: string;
   citado: boolean;
   /** También es una palabra de SQL: solo cuenta si hay un campo que se llama así. */
   palabra?: boolean;
 }
+
+/** Lo que se puede comparar con algo sin ser un campo. */
+const CON_VALOR =
+  /^(?:and|or|not|null|true|false|unknown|end|current_date|current_time|current_timestamp|sysdate|systimestamp|year|month|day|hour|minute|second|distinct|from|is|like|collate)$/i;
 
 /** Nombres que una condición usa como campos. */
 function camposUsados(expresion: string, comillas: Comillas): Usado[] {
@@ -341,6 +349,21 @@ function revisarTabla(
     }
   }
 
+  const solos = t.campos.filter((c) => c.autoincremento);
+  for (const c of solos.slice(1)) {
+    error(
+      tr('{tabla} tiene más de un autoincremento, y {motor} admite uno: {campos}.', {
+        tabla,
+        motor,
+        campos: solos.map((x) => x.nombre).join(', '),
+      }),
+      {
+        campo: c.id,
+        arreglo: arreglarCampo(c, tr('Quitar el autoincremento'), { autoincremento: false }),
+      },
+    );
+  }
+
   revisarIndices(contenido, t, reglas, problemaNombre, error, agregar);
 
   if (!reglas.restriccionesEnTodaLaBase) {
@@ -392,7 +415,9 @@ function revisarCondicion(
     return [tr('tiene paréntesis o comillas sin cerrar, o un comentario')];
   }
   const limpia = sinTextosComun(expresion, comillas);
-  const [variable] = prohibido?.exec(limpia) ?? [];
+  // Solo SQL Server admite `#x` como nombre.
+  const almohadilla = motor === 'sqlserver' ? null : /(?<![\p{L}\p{N}_$])#\S*/u.exec(limpia);
+  const [variable] = prohibido?.exec(limpia) ?? PARAMETRO.exec(limpia) ?? almohadilla ?? [];
   if (variable) {
     return [
       tr('usa {usa}, y {motor} no lo admite ahí', {
@@ -403,7 +428,7 @@ function revisarCondicion(
   }
   const malos = camposUsados(expresion, comillas).flatMap(({ usado, citado, palabra }) => {
     const campo = t.campos.find((c) => minusculas(c.nombre) === minusculas(usado));
-    if (!campo && palabra) return [];
+    if (!campo && palabra && CON_VALOR.test(usado)) return [];
     if (!campo) return [tr('usa {usado}, que no es un campo de la tabla', { usado })];
     const escrito = nombrar(campo.nombre);
     const bien = citado
@@ -472,16 +497,18 @@ function revisarIndices(
         }),
         {
           campo: malo.id,
-          ...(tipoDe(malo)?.inicial && {
-            arreglo: {
-              etiqueta: tr('Usar {tipo}({inicial})', {
-                tipo: malo.tipo,
-                inicial: tipoDe(malo)?.inicial,
-              }),
-              aplicar: (c) =>
-                cambiarCampo(c, t.id, malo.id, { parametros: tipoDe(malo)?.inicial ?? '' }),
-            },
-          }),
+          // El tipo de una clave foránea lo pone el campo al que apunta: se arregla allí.
+          ...(!clavesForaneas(contenido).has(malo.id) &&
+            tipoDe(malo)?.inicial && {
+              arreglo: {
+                etiqueta: tr('Usar {tipo}({inicial})', {
+                  tipo: malo.tipo,
+                  inicial: tipoDe(malo)?.inicial,
+                }),
+                aplicar: (c) =>
+                  cambiarCampo(c, t.id, malo.id, { parametros: tipoDe(malo)?.inicial ?? '' }),
+              },
+            }),
         },
       );
     }

@@ -22,6 +22,24 @@ export const nucleo = {
   '{origen} → {destino}: SQL Server no admite que un mismo cambio llegue a una tabla por dos caminos, ni que vuelva a la tabla donde empezó.':
     '{origen} → {destino}: SQL Server does not allow a change to reach a table through two paths, or to come back to the table where it started.',
   'Usar NO ACTION en esta relación': 'Use NO ACTION in this relationship',
+  '{tabla}: el filtro del índice {nombre} no puede usar {campo}, que es {tipo}.':
+    '{tabla}: the filter of index {nombre} cannot use {campo}, which is {tipo}.',
+  '{tabla} tiene más de un autoincremento, y {motor} admite uno: {campos}.':
+    '{tabla} has more than one auto-increment, and {motor} allows one: {campos}.',
+  '{nombre} tiene una relación de un campo con él mismo.':
+    '{nombre} has a relationship from a field to itself.',
+  'Antes de {motor} {version}, solo el primer TIMESTAMP obligatorio de una tabla puede ir sin valor por defecto: {campos}.':
+    'Before {motor} {version}, only the first required TIMESTAMP of a table can go without a default value: {campos}.',
+  '{tabla}.{campo} no puede actualizarse sola: en un disparador de SQL Server, {tabla} son las filas que cambiaron.':
+    '{tabla}.{campo} cannot update itself: in a SQL Server trigger, {tabla} means the rows that changed.',
+  '{tabla}.{campo} no puede actualizarse sola: Oracle no admite disparadores en una tabla llamada TIMESTAMP.':
+    '{tabla}.{campo} cannot update itself: Oracle does not allow triggers on a table called TIMESTAMP.',
+  '{origen} → {destino}: ya hay otra relación con los mismos campos.':
+    '{origen} → {destino}: there is already another relationship with the same fields.',
+  '{tabla}: la restricción {nombre} no puede empezar con #.':
+    '{tabla}: the constraint {nombre} cannot start with #.',
+  '{tabla}: {nombre} ocupa siempre {bytes} bytes, y {motor} admite hasta {maximo}.':
+    '{tabla}: {nombre} always takes {bytes} bytes, and {motor} allows up to {maximo}.',
   '{tabla} empieza con #, y sería una tabla temporal.':
     '{tabla} starts with #, so it would be a temporary table.',
   'Quitar el #': 'Remove the #',
