@@ -115,7 +115,10 @@ export function alinear(
   const candidatas = foto.contenido.tablas.map((t) => {
     const suyos = rutas(t, clave);
     const nombre = clave(t.nombre);
-    const opciones = [deAntes.get(nombre), deAhora.get(nombre)]
+    const [antes, ahora] = [deAntes.get(nombre), deAhora.get(nombre)];
+    // Si aquella tabla ya no está en el diagrama y hay otra con su nombre, es esa.
+    const cuales = antes && ahora && !enDiagrama.has(antes.id) ? [ahora] : [antes, ahora];
+    const opciones = cuales
       .filter((x) => x !== undefined)
       .map((x, i) => {
         // Si el diagrama le cambió algo, la base puede tener ya ese cambio o todavía no.
@@ -139,6 +142,10 @@ export function alinear(
     const ahora = enDiagrama.get(id);
     const viejos = antes ? rutas(antes, clave) : new Map<string, Campo>();
     const actuales = ahora ? rutas(ahora, clave) : new Map<string, Campo>();
+    const siguen = new Set(ahora?.campos.map((c) => c.id));
+    for (const [ruta, c] of viejos) {
+      if (!siguen.has(c.id) && actuales.has(ruta)) viejos.delete(ruta);
+    }
     // Si ya tiene los mismos campos que el diagrama, los cambios de nombre ya se aplicaron.
     const aplicado = parecido(suyos, actuales) > parecido(suyos, viejos);
     const orden = aplicado ? [actuales, viejos] : [viejos, actuales];
@@ -147,7 +154,15 @@ export function alinear(
     }
     const de = (x: string) => ids.get(x) ?? x;
     const condicion = (x: string) => expresionCanonica(x, opcionesDe(motor));
-    for (const otra of [antes, ahora]) {
+    const suyas = new Set(
+      [...(ahora?.indices ?? []), ...(ahora?.restricciones ?? [])].map((x) => x.id),
+    );
+    // Primero lo de antes que sigue en el diagrama, después lo del diagrama y al final lo demás.
+    const vigentes = antes && {
+      indices: antes.indices.filter((x) => suyas.has(x.id)),
+      restricciones: antes.restricciones.filter((x) => suyas.has(x.id)),
+    };
+    for (const otra of [vigentes, ahora, antes]) {
       if (!otra) continue;
       for (const igual of [true, false]) {
         for (const i of t.indices) {
@@ -176,7 +191,11 @@ export function alinear(
       .map((p) => `${de(p.origen)}>${de(p.destino)}`)
       .sort()
       .join();
-  for (const otro of [anterior, diagrama]) {
+  const suyas = new Set(diagrama.relaciones.map((r) => r.id));
+  const vigentes = anterior && {
+    relaciones: anterior.relaciones.filter((r) => suyas.has(r.id)),
+  };
+  for (const otro of [vigentes, diagrama, anterior]) {
     const porPares = new Map(
       (otro?.relaciones ?? []).map((r) => [
         r.pares

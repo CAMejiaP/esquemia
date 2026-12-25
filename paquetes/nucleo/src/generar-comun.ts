@@ -54,10 +54,11 @@ export function nombreGenerado(
   usados: string[],
   maximo = Number.MAX_SAFE_INTEGER,
   medir = (nombre: string) => nombre.length,
+  clave?: (nombre: string) => string,
 ): string {
   const letras = [...base];
   while (medir(letras.join('')) > maximo - 5) letras.pop();
-  return nombreLibre(letras.join(''), usados);
+  return nombreLibre(letras.join(''), usados, clave);
 }
 
 /**

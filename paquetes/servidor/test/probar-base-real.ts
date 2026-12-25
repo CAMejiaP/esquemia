@@ -5,13 +5,26 @@ import {
   contenidoDiagrama,
   defectoCanonico,
   defectoDe,
+  type FotoBase,
+  generarCambios,
   type MotorConConexion,
+  type MotorSql,
+  nombreOracle,
+  nombreSqlite,
   sinCambios,
+  type Tabla,
   tipoCanonico,
 } from '@esquemia/nucleo';
 import { describe, expect, test } from 'vitest';
+import { type Cambio, filaDe } from '../../nucleo/test/casos-cambios.ts';
 import { crearEntorno } from './ayuda.ts';
-import { crearDiagrama, enBaseDePaso, leerFoto, sinCrearBase } from './bases-reales.ts';
+import {
+  type BaseDePaso,
+  crearDiagrama,
+  enBaseDePaso,
+  leerFoto,
+  sinCrearBase,
+} from './bases-reales.ts';
 
 export const direccionesDe = (variable: string) => process.env[variable]?.split(',') ?? [];
 
@@ -118,6 +131,124 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
       } finally {
         await e.cerrar();
       }
+    });
+  });
+}
+
+const NOMBRAR: Record<MotorSql, (x: string) => string> = {
+  mysql: (x) => `\`${x.replaceAll('`', '``')}\``,
+  mariadb: (x) => `\`${x.replaceAll('`', '``')}\``,
+  postgresql: (x) => `"${x.replaceAll('"', '""')}"`,
+  sqlite: nombreSqlite,
+  sqlserver: (x) => `[${x.replaceAll(']', ']]')}]`,
+  oracle: nombreOracle,
+};
+
+/** Dos filas por tabla. Una tabla cuyas condiciones no lo dejen se queda sin ellas. */
+async function llenar(motor: MotorSql, base: BaseDePaso, c: ContenidoDiagrama) {
+  let faltan = c.tablas;
+  for (let vuelta = 0; faltan.length && vuelta < 5; vuelta++) {
+    const quedan: typeof faltan = [];
+    for (const t of faltan) {
+      try {
+        for (const n of [1, 2]) await base.ejecutar(`${filaDe(motor, t, n, NOMBRAR[motor])};`);
+      } catch {
+        quedan.push(t);
+      }
+    }
+    faltan = quedan;
+  }
+}
+
+/** Las filas de una tabla con sus valores por id de campo. */
+async function filasDe(motor: MotorSql, base: BaseDePaso, t: Tabla) {
+  const filas = await base.consultar(`SELECT * FROM ${NOMBRAR[motor](t.nombre)}`);
+  return filas.map((f) =>
+    Object.fromEntries(t.campos.map((c) => [c.id, JSON.stringify(f[c.nombre.toLowerCase()])])),
+  );
+}
+
+/** Un script vacío quiere decir que no hay nada que cambiar. */
+const correr = async (base: BaseDePaso, script: string) => {
+  if (script.replace(/^\s*--.*$/gm, '').trim()) await base.ejecutar(script);
+};
+
+/** Quita el `-- ` de lo que borra, como haría quien está seguro. */
+const activar = (script: string) => {
+  const [, borrar = ''] = script.split('-- Esto borra datos y no se puede deshacer:\n');
+  return borrar.replace(/^-- ?/gm, '');
+};
+
+/**
+ * Una base con filas, creada con el primer diagrama, tiene que quedar como el segundo sin perder
+ * ninguna. Solo se admite que el script falle por las filas si antes lo avisó.
+ */
+export function probarCambios(
+  motor: MotorSql & MotorConConexion,
+  direcciones: string[],
+  casos: Record<string, Cambio>,
+) {
+  describe.each(direcciones)(`cambiar una base de ${motor}: %s`, (direccion) => {
+    test.each(Object.entries(casos))('%s', { timeout: 60_000 }, async (_, [a, b]) => {
+      const [antes, despues] = [sinCrearBase(a), sinCrearBase(b)];
+      await enBaseDePaso(motor, direccion, async (base) => {
+        if (antes.tablas.length) await crearDiagrama(motor, base, antes);
+        await llenar(motor, base, antes);
+        const primera = await leerFoto(motor, base, antes);
+        const foto = await leerFoto(motor, base, despues, primera);
+        const filas = new Map<string, Record<string, string>[]>();
+        for (const t of foto.contenido.tablas) filas.set(t.id, await filasDe(motor, base, t));
+
+        const { script, advertencias } = generarCambios(motor, foto, despues);
+        try {
+          await correr(base, script);
+        } catch (e) {
+          if (!advertencias.length) throw new Error(`${(e as Error).message}\n${script}`);
+          // Era por las filas: sin ellas tiene que funcionar.
+          await enBaseDePaso(motor, direccion, async (vacia) => {
+            await crearDiagrama(motor, vacia, antes);
+            const suya = await leerFoto(motor, vacia, despues, primera);
+            const otro = generarCambios(motor, suya, despues).script;
+            await correr(vacia, otro).catch((e) => {
+              throw new Error(`Sin filas: ${e.message}\n${otro}`);
+            });
+            await comprobar(vacia, suya, otro);
+          });
+          return;
+        }
+        await comprobar(base, foto, script);
+
+        async function comprobar(donde: BaseDePaso, inicial: FotoBase, script: string) {
+          const nueva = await leerFoto(motor, donde, despues, { ...inicial, contenido: despues });
+          const falta = resumir(comparar(motor, nueva, despues)).filter(
+            (x) => !/^- |^.+ - \w/.test(x),
+          );
+          expect(falta, script).toEqual([]);
+          if (donde === base) {
+            for (const t of nueva.contenido.tablas) {
+              const suyas = filas.get(t.id);
+              if (!suyas) continue;
+              const ahora = await filasDe(motor, donde, t);
+              expect(ahora.length, `${t.nombre}\n${script}`).toBe(suyas.length);
+              const viejos = foto.contenido.tablas.find((x) => x.id === t.id)?.campos ?? [];
+              for (const c of viejos) {
+                const otro = t.campos.find((x) => x.id === c.id);
+                if (!otro || tipoCanonico(motor, otro) !== tipoCanonico(motor, c)) continue;
+                const valores = (x: typeof ahora) => x.map((f) => f[c.id]).sort();
+                expect(valores(ahora), `${t.nombre}.${c.nombre}\n${script}`).toEqual(
+                  valores(suyas),
+                );
+              }
+            }
+          }
+          await correr(donde, activar(script)).catch((e) => {
+            throw new Error(`Al borrar: ${e.message}\n${script}`);
+          });
+          const final = await leerFoto(motor, donde, despues, nueva);
+          expect(resumir(comparar(motor, final, despues)), script).toEqual([]);
+          expect(generarCambios(motor, final, despues).script).toBe('');
+        }
+      });
     });
   });
 }

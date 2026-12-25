@@ -40,6 +40,8 @@ export interface CambioTabla {
   poner: Pieza[];
   /** Los que solo cambian de nombre. */
   renombrar: { pieza: Pieza; real: string; nombre: string }[];
+  /** Las que no cambian: cómo están en la base y en el diagrama. */
+  iguales: { vieja: Pieza; nueva: Pieza }[];
 }
 
 export interface Comparacion {
@@ -49,6 +51,8 @@ export interface Comparacion {
   nuevas: Tabla[];
   borradas: Tabla[];
   cambiadas: CambioTabla[];
+  /** Todas las que están en los dos lados, cambien o no. */
+  comunes: CambioTabla[];
 }
 
 /** Si dos nombres son el mismo para el motor. */
@@ -104,10 +108,11 @@ function compararPiezas(
   despues: Pieza[],
   faltan: Pieza[],
   foto: FotoBase,
-): Pick<CambioTabla, 'quitar' | 'poner' | 'renombrar'> {
+): Pick<CambioTabla, 'quitar' | 'poner' | 'renombrar' | 'iguales'> {
   const quitar = new Set(antes);
   const poner = new Set(despues);
   const renombrar: CambioTabla['renombrar'] = [];
+  const iguales: CambioTabla['iguales'] = [];
   const nombreReal = (p: Pieza) => foto.reales.nombres[p.llave] ?? p.nombre;
   const igualar = (vieja: Pieza, nueva: Pieza) => {
     const real = nombreReal(vieja);
@@ -115,6 +120,7 @@ function compararPiezas(
     const otro = nueva.nombre && real && !mismoNombre(motor, real, nueva.nombre);
     if (otro && (nueva.clase === 'check' || motor === 'mongodb')) return;
     if (otro) renombrar.push({ pieza: vieja, real, nombre: nueva.nombre });
+    iguales.push({ vieja, nueva });
     quitar.delete(vieja);
     poner.delete(nueva);
   };
@@ -140,7 +146,7 @@ function compararPiezas(
       poner.delete(nueva);
     }
   }
-  return { quitar: [...quitar], poner: [...poner], renombrar };
+  return { quitar: [...quitar], poner: [...poner], renombrar, iguales };
 }
 
 export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagrama): Comparacion {
@@ -157,7 +163,7 @@ export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagram
       return (campo && nombresNuevos.get(campo.id)) ?? nombre;
     };
   };
-  const cambiadas = antes.tablas.flatMap((vieja): CambioTabla[] => {
+  const comunes = antes.tablas.flatMap((vieja): CambioTabla[] => {
     const nueva = nuevas.get(vieja.id);
     if (!nueva) return [];
     const campos = new Map(nueva.campos.map((c) => [c.id, c]));
@@ -201,13 +207,7 @@ export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagram
       }),
       ...compararPiezas(motor, hay, piezasDe(motor, despues, nueva), faltan, foto),
     };
-    const igual =
-      !cambio.nombre &&
-      !cambio.comentario &&
-      !cambio.opciones &&
-      ![cambio.agregados, cambio.quitados, cambio.campos].some((x) => x.length) &&
-      ![cambio.quitar, cambio.poner, cambio.renombrar].some((x) => x.length);
-    return igual ? [] : [cambio];
+    return [cambio];
   });
   return {
     motor,
@@ -215,9 +215,16 @@ export function comparar(motor: Motor, foto: FotoBase, despues: ContenidoDiagram
     despues,
     nuevas: despues.tablas.filter((t) => !viejas.has(t.id)),
     borradas: antes.tablas.filter((t) => !nuevas.has(t.id)),
-    cambiadas,
+    cambiadas: comunes.filter((c) => !esIgual(c)),
+    comunes,
   };
 }
+
+const esIgual = (c: CambioTabla) =>
+  !c.nombre &&
+  !c.comentario &&
+  !c.opciones &&
+  ![c.agregados, c.quitados, c.campos, c.quitar, c.poner, c.renombrar].some((x) => x.length);
 
 export const sinCambios = ({ nuevas, borradas, cambiadas }: Comparacion) =>
   !nuevas.length && !borradas.length && !cambiadas.length;
