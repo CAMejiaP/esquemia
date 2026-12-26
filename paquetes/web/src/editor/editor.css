@@ -2101,7 +2101,7 @@
     padding: 0 0.35rem;
   }
 
-  .editor-lugar :is(a, span:not(.icono-motor, .editor-protegido)),
+  .editor-lugar :is(a:first-child, a:first-child + span),
   .editor-acciones .separador {
     display: none;
   }
@@ -3113,47 +3113,32 @@
   display: none;
 }
 
-.revision {
-  display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(20rem, 26rem) minmax(0, 1fr);
-  height: 100dvh;
-  overflow: hidden;
-  font-size: 14px;
-}
-
-.revision .editor-lienzo {
-  grid-row: 2;
-}
-
 .revision-vacia {
   padding: 2rem;
   text-align: center;
 }
 
-.revision-panel {
-  display: flex;
-  flex-direction: column;
-  grid-row: 2;
-  min-height: 0;
-  background: var(--hoja);
-  border-right: 1px solid var(--borde);
+.revision .panel-derecho {
+  width: 352px;
 }
 
 .revision-titulo {
   display: grid;
-  flex: none;
-  gap: 0.3rem;
-  max-height: 30%;
-  padding: 0.8rem 1rem 0.5rem;
-  overflow-y: auto;
+  gap: 0.35rem;
+  justify-items: start;
+  padding: 12px 14px;
 }
 
 .revision-titulo h1 {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
+}
+
+.revision-titulo .insignia {
+  margin: 0;
 }
 
 .revision-atrasada {
-  padding: 0.4rem 1rem;
+  padding: 0 14px 12px;
 }
 
 .choques {
@@ -3196,21 +3181,21 @@
 }
 
 .revision-pestanas {
-  display: flex;
-  flex: none;
-  gap: 0.3rem;
-  padding: 0.3rem 0.6rem 0.5rem;
-  border-bottom: 1px solid var(--borde);
+  margin: 0 14px;
 }
 
 .revision-pestanas button {
-  padding: 0.35rem 0.7rem;
+  flex: 1;
+  height: 28px;
+  padding: 0;
   color: var(--tenue);
-  font-weight: 500;
   background: none;
   border: 0;
-  border-radius: 5px;
   cursor: pointer;
+}
+
+.revision-pestanas button + button {
+  border-left: 1px solid var(--borde-control);
 }
 
 .revision-pestanas button:hover {
@@ -3222,14 +3207,18 @@
   background: var(--acento-suave);
 }
 
+.revision-pestanas button:focus-visible {
+  outline-offset: -2px;
+}
+
 .revision-cuerpo {
-  display: flex;
-  flex: 1 1 8rem;
-  flex-direction: column;
+  display: grid;
   gap: 0.6rem;
-  min-height: 0;
-  padding: 0.7rem 1rem;
-  overflow-y: auto;
+  padding: 10px 14px 14px;
+}
+
+.revision-cuerpo > * {
+  min-width: 0;
 }
 
 .revision-cuerpo pre {
@@ -3252,7 +3241,7 @@
 }
 
 .revision-cambios {
-  margin: 0 -1rem;
+  margin: 0 -14px;
 }
 
 .revision-cambios > li {
@@ -3342,21 +3331,15 @@
   display: block;
 }
 
-.revision-pie {
-  display: grid;
-  flex: none;
-  gap: 0.5rem;
-  padding: 0.7rem 1rem;
-  border-top: 1px solid var(--borde);
+.revision .panel-derecho > footer {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.revision-pie .boton {
+.revision .panel-derecho > footer .boton {
   flex: 1;
-  justify-content: center;
-  padding-inline: 0.5rem;
 }
 
-.revision-pie textarea {
+.revision .panel-derecho footer textarea {
   field-sizing: content;
   min-height: 2.4rem;
   max-height: 9rem;
@@ -3422,19 +3405,24 @@
   opacity: 0.8;
 }
 
-/* En un teléfono, el diagrama arriba y la revisión debajo. */
+/* Con poco ancho, el diagrama arriba y la revisión debajo. La lista no cabe. */
+@media (width < 64rem) {
+  .revision .estructura {
+    display: none;
+  }
+}
+
 @media (width < 50rem) {
-  .revision {
-    grid-template: auto minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
+  .editor.revision {
+    grid-template-rows: 44px 0 minmax(0, 2fr) minmax(0, 3fr) 28px;
   }
 
-  .revision .editor-lienzo {
+  .revision .panel-derecho {
+    position: static;
+    grid-row: 4;
     grid-column: 1;
-  }
-
-  .revision-panel {
-    grid-row: 3;
+    width: auto;
     border-top: 1px solid var(--borde);
-    border-right: 0;
+    box-shadow: none;
   }
 }

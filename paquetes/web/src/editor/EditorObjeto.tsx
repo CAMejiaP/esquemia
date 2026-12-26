@@ -45,8 +45,9 @@ interface Props {
   problemas: Problema[];
   /** Lo que la lista de la izquierda necesita saber de este código. Nulo al salir de él. */
   alUsar: Dispatch<SetStateAction<EnCodigo | null>>;
-  conDetalles: boolean;
-  verDetalles: () => void;
+  /** No están al revisar una propuesta. */
+  conDetalles?: boolean;
+  verDetalles?: () => void;
 }
 
 interface Aviso {
@@ -195,27 +196,31 @@ export function EditorObjeto({
       <header className="objeto-cabeza">
         <span>{clase}</span>
         <h2>{o.nombre || tr('Sin nombre')}</h2>
-        <button
-          type="button"
-          className="boton boton-suave al-final"
-          aria-pressed={conDetalles}
-          onClick={verDetalles}
-        >
-          <SlidersHorizontal />
-          {tr('Detalles')}
-        </button>
-        {!soloVer && (
-          <button
-            type="button"
-            className="boton"
-            aria-pressed={probando}
-            title={tr('Ejecutarlo en una base de prueba, con filas de ejemplo')}
-            onClick={() => setProbando(!probando)}
-          >
-            <FlaskConical />
-            {tr('Probar')}
-          </button>
-        )}
+        <div className="al-final">
+          {verDetalles && (
+            <button
+              type="button"
+              className="boton boton-suave"
+              aria-pressed={conDetalles}
+              onClick={verDetalles}
+            >
+              <SlidersHorizontal />
+              {tr('Detalles')}
+            </button>
+          )}
+          {!soloVer && (
+            <button
+              type="button"
+              className="boton"
+              aria-pressed={probando}
+              title={tr('Ejecutarlo en una base de prueba, con filas de ejemplo')}
+              onClick={() => setProbando(!probando)}
+            >
+              <FlaskConical />
+              {tr('Probar')}
+            </button>
+          )}
+        </div>
       </header>
       <div className="objeto-cuerpo" data-armado={!!armado || undefined}>
         {armado && <CamposArmados key="campos" vista={o} armado={armado} />}

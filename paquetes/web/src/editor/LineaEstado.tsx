@@ -139,7 +139,7 @@ function estadoDeBase(r: Revision | null): string {
     : tr('{base}: {n} diferencias', { base, n });
 }
 
-function Zoom() {
+export function Zoom() {
   const { zoom } = useViewport();
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   return (

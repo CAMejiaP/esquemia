@@ -495,9 +495,16 @@ html:has(.contenido) {
 }
 
 .ilustracion .ilustracion-clave {
-  fill: var(--clave);
+  fill: var(--tenue);
   font-size: 9px;
-  font-weight: 600;
+}
+
+.ilustracion [data-clave="pk"] {
+  fill: var(--clave);
+}
+
+.ilustracion .miniatura-titulo {
+  fill: color-mix(in srgb, var(--color-tabla) 22%, var(--hoja));
 }
 
 .ilustracion .ilustracion-tipo {

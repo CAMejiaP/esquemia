@@ -64,7 +64,7 @@ const etiquetas = () => {
   };
 };
 
-export function Lienzo({ children }: { children?: ReactNode }) {
+export function Lienzo({ children, conZoom }: { children?: ReactNode; conZoom?: boolean }) {
   const ayudas = useMemo(etiquetas, []);
   const editor = useEditor();
   const {
@@ -98,7 +98,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
   const mirar = useRef(seVeiaEntero);
   mirar.current = seVeiaEntero;
   useEffect(() => {
-    if (!caja.current || vistaPrevia) return;
+    if (!caja.current) return;
     let antes: DOMRectReadOnly | undefined;
     const observador = new ResizeObserver(([e]) => {
       const entero = antes && mirar.current(antes.width, antes.height);
@@ -107,7 +107,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     });
     observador.observe(caja.current);
     return () => observador.disconnect();
-  }, [vistaPrevia, fitView]);
+  }, [fitView]);
   // Mientras se arrastra, la posición vive aquí; al soltar pasa al diagrama como un solo cambio.
   const [arrastre, setArrastre] = useState<Record<string, Punto>>({});
   const ajeno = useSyncExternalStore(gente.escuchar, gente.arrastre);
@@ -368,8 +368,8 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       ariaLabelConfig={ayudas}
     >
       <Background gap={20} size={1} color="var(--punto)" />
-      {/* En el editor, el zoom está en la línea de abajo. */}
-      {vistaPrevia && <Controls showInteractive={false} fitViewOptions={ENTERO} />}
+      {/* Donde no hay línea de estado, el zoom va aquí. */}
+      {conZoom && <Controls showInteractive={false} fitViewOptions={ENTERO} />}
       {contenido.tablas.length > TABLAS_CON_MAPA && (
         <MiniMap<NodoLienzo>
           pannable

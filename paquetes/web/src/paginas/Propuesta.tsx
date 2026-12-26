@@ -1,11 +1,13 @@
 import {
   type ComentarioPropuesta,
+  cajaDe,
   cambiosMenores,
   conMarcas,
   type Diferencia,
   estaAbierta,
   type Frase,
   type Lado,
+  type Problema,
   type Propuesta,
   revisar,
   sinDibujo,
@@ -22,10 +24,16 @@ import { Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Inicial } from '../componentes/Inicial.tsx';
 import { Marca } from '../componentes/Marca.tsx';
+import { Menu } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
-import { claseDe, contarClases, enLienzo, esCorto } from '../editor/clases.ts';
-import { ContextoEditor } from '../editor/contexto.ts';
+import { claseDe, contarClases, esCorto } from '../editor/clases.ts';
+import { ContextoEditor, NADA, type Seleccion } from '../editor/contexto.ts';
+import { EditorObjeto } from '../editor/EditorObjeto.tsx';
+import { type EnCodigo, Estructura } from '../editor/Estructura.tsx';
 import { editorFijo } from '../editor/editorFijo.ts';
+import { Zoom } from '../editor/LineaEstado.tsx';
+import { PanelDerecho } from '../editor/PanelDerecho.tsx';
+import { Pestanas } from '../editor/Pestanas.tsx';
 import '../editor/editor.css';
 import { Lienzo } from '../editor/Lienzo.tsx';
 import { esperarGuardado } from '../editor/useEnVivo.ts';
@@ -83,6 +91,9 @@ function Cargar({ id }: { id: number }) {
   );
 }
 
+const SIN_LINEA = {};
+const SIN_PROBLEMAS: Problema[] = [];
+
 const PESTANAS = ['cambios', 'script', 'comentarios'] as const;
 type Pestana = (typeof PESTANAS)[number];
 
@@ -110,6 +121,11 @@ function Revision({
     PESTANAS.find((x) => x === parametros.get('ver')) ?? 'cambios',
   );
   const [elegido, setElegido] = useState<string | null>(null);
+  const [verOriginal, setVerOriginal] = useState(false);
+  const [seleccion, setSeleccion] = useState(NADA);
+  const [pestanas, setPestanas] = useState<string[]>([]);
+  const [abierto, setAbierto] = useState<{ id: string; linea?: number } | null>(null);
+  const [enCodigo, setEnCodigo] = useState<EnCodigo | null>(null);
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -135,29 +151,54 @@ function Revision({
   );
   const cambio = cambios.find((d) => d.id === elegido);
 
-  const editor = useMemo(() => {
-    const id = cambio?.id.slice(cambio.clase.length + 1) ?? null;
-    return editorFijo(p.id, motor, contenido, {
-      marcas,
-      seleccion: {
-        nodos: cambio && cambio.clase !== 'relacion' ? [cambio.tabla || (id ?? '')] : [],
-        relacion: cambio?.clase === 'relacion' ? id : null,
-      },
-    });
-  }, [p.id, motor, contenido, marcas, cambio]);
+  const visto = verOriginal ? antes : contenido;
+  const objetoDe = (id: string | undefined) => visto.objetos?.find((o) => o.id === id);
+  const objeto = objetoDe(abierto?.id);
+  const buscador = useRef<HTMLInputElement>(null);
+
+  const abrirObjeto = (id: string, linea?: number) => {
+    setPestanas((antes) => (antes.includes(id) ? antes : [...antes, id]));
+    setAbierto({ id, ...(linea && { linea }) });
+  };
+  const cerrarObjeto = (id: string) => {
+    setPestanas(pestanas.filter((x) => x !== id));
+    if (abierto?.id === id) setAbierto(null);
+  };
+  /** Lo elige y lo lleva a la vista. Un objeto se abre en su pestaña. */
+  const ir = (s: Seleccion) => {
+    const [solo] = s.nodos;
+    if (solo && objetoDe(solo)) return abrirObjeto(solo);
+    setAbierto(null);
+    setSeleccion(s);
+    const relacion = visto.relaciones.find((r) => r.id === s.relacion);
+    const ids = relacion
+      ? [relacion.origen, relacion.destino]
+      : s.nodos.filter((id) => cajaDe(visto, id));
+    if (ids.length) {
+      fitView({ nodes: ids.map((id) => ({ id })), maxZoom: 1, padding: '15%', duration: 250 });
+    }
+  };
+  const editor = editorFijo(p.id, motor, visto, {
+    marcas: verOriginal ? undefined : marcas,
+    seleccion,
+    seleccionar: setSeleccion,
+    ir,
+    abrirObjeto,
+    conPanel: true,
+  });
 
   const elegir = (d: Diferencia) => {
-    if (d.id === elegido) return setElegido(null);
-    setElegido(d.id);
-    const id = d.id.slice(d.clase.length + 1);
-    const relacion = d.clase === 'relacion' && contenido.relaciones.find((r) => r.id === id);
-    const nodos = enLienzo(
-      contenido,
-      relacion ? [relacion.origen, relacion.destino] : [d.tabla || id],
-    );
-    if (nodos.length) {
-      fitView({ nodes: nodos.map((id) => ({ id })), maxZoom: 1, padding: '15%', duration: 250 });
+    if (d.id === elegido) {
+      setElegido(null);
+      setSeleccion(NADA);
+      return;
     }
+    setElegido(d.id);
+    setVerOriginal(false);
+    const id = d.id.slice(d.clase.length + 1);
+    if (d.clase === 'relacion') ir({ nodos: [], relacion: id });
+    else if (d.clase === 'objeto') abrirObjeto(id);
+    else ir({ nodos: [d.tabla || id], relacion: null });
   };
 
   const hacer = async (paso: string, datos: object, despues?: () => void) => {
@@ -176,7 +217,7 @@ function Revision({
       setOcupado(false);
     }
   };
-  const visto = { revision: p.revision, revisionDestino: p.revisionDestino };
+  const vista = { revision: p.revision, revisionDestino: p.revisionDestino };
   const limpio = texto.trim();
   const comentar = () =>
     hacer('comentarios', { texto: limpio, elemento: cambio?.id ?? null }, () => {
@@ -195,7 +236,7 @@ function Revision({
     });
   };
   const aprobar = async () => {
-    if (await hacer('aprobar', { ...visto, texto: limpio })) {
+    if (await hacer('aprobar', { ...vista, texto: limpio })) {
       navegar(`/diagramas/${p.diagrama.id}`, {
         state: { aprobada: { id: p.id, titulo: p.titulo } },
       });
@@ -207,270 +248,336 @@ function Revision({
   const pedida = p.comentarios.findLast((c) => c.clase === 'pide');
 
   return (
-    <div className="revision">
-      <title>{`${tituloPropuesta(p)} · Esquemia`}</title>
-      <header className="editor-barra">
-        <Link to="/" className="editor-marca" aria-label={tr('Esquemia: todos los proyectos')}>
-          <Marca />
-        </Link>
-        <div className="editor-lugar">
-          <Link to={`/proyectos/${p.proyecto.id}?ver=propuestas`} title={tr('Ver las propuestas')}>
-            {p.proyecto.nombre}
+    <ContextoEditor value={editor}>
+      <div className="editor revision">
+        <title>{`${tituloPropuesta(p)} · Esquemia`}</title>
+        <header className="editor-barra">
+          <Link to="/" className="editor-marca" aria-label={tr('Esquemia: todos los proyectos')}>
+            <Marca />
           </Link>
-          <span aria-hidden="true">/</span>
-          <Link to={`/diagramas/${p.diagrama.id}`} title={tr('Abrir este diagrama')}>
-            {p.diagrama.nombre}
-          </Link>
-          <IconoMotor motor={motor} conNombre={marcaMotor(motor)} />
-        </div>
-        <Estado estado={p.estado} enBase={p.enBase} />
-        <div className="editor-acciones">
-          {p.puedeCerrar && (
-            <button
-              type="button"
-              className="boton boton-suave"
-              title={tr('Descartar la propuesta sin cambiar el diagrama')}
-              onClick={() => setCerrando(true)}
-            >
-              <X />
-              <span className="solo-ancho">{tr('Cerrar propuesta')}</span>
-            </button>
-          )}
-          {abierta && p.esMia && p.rol !== 'lector' && (
+          <div className="editor-lugar">
             <Link
-              className={p.estado === 'revision' ? 'boton boton-suave' : 'boton boton-principal'}
-              to={`/diagramas/${p.id}`}
+              to={`/proyectos/${p.proyecto.id}?ver=propuestas`}
+              title={tr('Ver las propuestas')}
             >
-              <Pencil />
-              {p.estado === 'cambios' ? tr('Corregir') : tr('Seguir editando')}
+              {p.proyecto.nombre}
             </Link>
-          )}
-        </div>
-      </header>
-
-      <aside className="revision-panel">
-        <div className="revision-titulo">
-          <h1>{tituloPropuesta(p)}</h1>
-          <small>
-            {tr('De {nombre}', { nombre: p.autor?.nombre ?? tr('alguien que ya no tiene cuenta') })}
-            {' · '}
-            <span title={momento(pedida?.fecha ?? p.fechaModificacion)}>
-              {haceCuanto(pedida?.fecha ?? p.fechaModificacion)}
-            </span>
-            {p.estado === 'revision' &&
-              p.revisores.length > 0 &&
-              ` · ${tr('La revisa {nombres}', { nombres: p.revisores.map((r) => r.nombre).join(', ') })}`}
-          </small>
-          {p.motivo && <p className="texto-libre">{p.motivo}</p>}
-          {p.estado === 'aprobada' && (
-            <p className="nota">
-              {sola
-                ? tr('La aprobó quien la hizo. Nadie más la revisó.')
-                : p.aprobadaPor
-                  ? tr('La aprobó {nombre}. Los cambios ya están en el diagrama.', {
-                      nombre: p.aprobadaPor.nombre,
-                    })
-                  : tr('Los cambios ya están en el diagrama.')}
-            </p>
-          )}
-        </div>
-        {p.choques.length > 0 ? (
-          <Choques
-            key={`${p.revision}-${p.revisionDestino}`}
-            propuesta={p}
-            ocupado={ocupado}
-            traer={(elegidas: Record<string, Lado>) => hacer('traer', { ...visto, elegidas })}
-          />
-        ) : (
-          p.atrasada &&
-          p.esMia &&
-          p.rol !== 'lector' && (
-            <p className="revision-atrasada">
-              {tr('El diagrama cambió desde que empezaste.')}{' '}
-              <button
-                type="button"
-                className="enlace"
-                disabled={ocupado}
-                onClick={() => hacer('traer', { ...visto, elegidas: {} })}
+            <span aria-hidden="true">/</span>
+            <Link to={`/diagramas/${p.diagrama.id}`} title={tr('Abrir este diagrama')}>
+              {p.diagrama.nombre}
+            </Link>
+            <IconoMotor motor={motor} conNombre={marcaMotor(motor)} />
+          </div>
+          <div className="editor-acciones">
+            {abierta && p.esMia && p.rol !== 'lector' && (
+              <Link
+                className={p.estado === 'revision' ? 'boton boton-suave' : 'boton boton-principal'}
+                to={`/diagramas/${p.id}`}
               >
-                {tr('Traer lo nuevo')}
-              </button>
-            </p>
-          )
-        )}
-        <div className="revision-pestanas" role="tablist" aria-label={tr('Partes de la propuesta')}>
-          {(
-            [
-              ['cambios', tr('Cambios'), cambios.length],
-              ['script', tr('Script'), 0],
-              ['comentarios', tr('Comentarios'), dichos],
-            ] as const
-          ).map(([cual, nombre, n]) => (
-            <button
-              key={cual}
-              type="button"
-              role="tab"
-              id={`tab-${cual}`}
-              aria-selected={pestana === cual}
-              aria-controls="revision-cuerpo"
-              onClick={() => setPestana(cual)}
-            >
-              {nombre} {n > 0 && <small>{n}</small>}
-            </button>
-          ))}
-        </div>
-        <div
-          className="revision-cuerpo"
-          id="revision-cuerpo"
-          role="tabpanel"
-          aria-labelledby={`tab-${pestana}`}
-        >
-          {pestana === 'cambios' &&
-            (cambios.length || menores ? (
-              <>
-                <p className="nota">
-                  {[cambios.length > 0 && resumirCambios(cambios), menores]
-                    .filter(Boolean)
-                    .join(' ')}
-                </p>
-                <ul className="revision-cambios">
-                  {cambios.map((d) => (
-                    <Cambio
-                      key={d.id}
-                      d={d}
-                      clase={claseDe(motor, d)}
-                      elegido={d.id === elegido}
-                      elegir={() => elegir(d)}
-                      comentarios={p.comentarios.filter((c) => c.elemento === d.id)}
-                    />
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="nota">{tr('Esta propuesta no cambia nada en el diagrama.')}</p>
-            ))}
-          {pestana === 'script' && <ScriptPropuesta propuesta={{ ...p, antes, despues }} />}
-          {pestana === 'comentarios' &&
-            (p.comentarios.length ? (
-              <ul className="comentarios">
-                {p.comentarios.map((c) => (
-                  <Comentario key={c.id} c={c} conSobre />
-                ))}
-              </ul>
-            ) : (
-              <p className="nota">{tr('Todavía no hay comentarios.')}</p>
-            ))}
-        </div>
-        <div className="revision-pie">
-          {abierta && errores > 0 && (
-            <p className="revision-errores">
-              <TriangleAlert aria-hidden="true" />
-              {errores === 1
-                ? tr('Tiene un error que haría fallar el script.')
-                : tr('Tiene {n} errores que harían fallar el script.', { n: errores })}
-            </p>
-          )}
-          <textarea
-            ref={caja}
-            rows={1}
-            maxLength={4000}
-            value={texto}
-            aria-label={tr('Comentario')}
-            placeholder={
-              cambio
-                ? tr('Comenta {nombre}', { nombre: nombreDe(cambio) })
-                : tr('Escribe un comentario')
-            }
-            onChange={(e) => setTexto(e.target.value)}
-          />
-          {aviso && (
-            <p className="error" role="alert">
-              {aviso}
-            </p>
-          )}
-          <div className="acciones">
-            <button
-              type="button"
-              className="boton"
-              disabled={ocupado || !limpio}
-              onClick={comentar}
-            >
-              {tr('Comentar')}
-            </button>
-            {p.puedeAprobar && (
-              <>
-                {!p.esMia && (
-                  <button type="button" className="boton" disabled={ocupado} onClick={pedirCambios}>
-                    {tr('Pedir cambios')}
-                  </button>
-                )}
+                <Pencil />
+                {p.estado === 'cambios' ? tr('Corregir') : tr('Seguir editando')}
+              </Link>
+            )}
+            {p.puedeCerrar && (
+              <Menu etiqueta={tr('Más opciones')}>
                 <button
                   type="button"
-                  className="boton boton-principal"
-                  disabled={ocupado || p.choques.length > 0 || !(cambios.length || menores)}
-                  onClick={aprobar}
+                  title={tr('Descartar la propuesta sin cambiar el diagrama')}
+                  onClick={() => setCerrando(true)}
                 >
-                  {tr('Aprobar')}
+                  <X />
+                  {tr('Cerrar propuesta')}
                 </button>
-              </>
+              </Menu>
             )}
           </div>
-          {p.puedeAprobar && (
-            <small>
-              {p.esMia
-                ? tr(
-                    'Al aprobarla, los cambios pasan al diagrama y queda anotado que nadie más la revisó.',
-                  )
-                : tr('Al aprobarla, los cambios pasan al diagrama.')}
-            </small>
-          )}
-        </div>
-      </aside>
+        </header>
 
-      <section className="editor-lienzo" aria-label={tr('El diagrama con los cambios marcados')}>
-        {sinDibujo(contenido) ? (
-          <p className="nota revision-vacia">
-            {contenido.objetos?.length
-              ? tr('No tiene nada dibujado, solo {cosas}.', {
-                  cosas: contarClases(contenido.objetos).join(', '),
-                })
-              : tr('Este diagrama está vacío')}
-          </p>
-        ) : (
-          <ContextoEditor value={editor}>
-            <Lienzo />
-          </ContextoEditor>
-        )}
-      </section>
+        <Estructura objeto={objeto} enCodigo={enCodigo} crear={() => {}} buscador={buscador} />
 
-      {cerrando && (
-        <Dialogo
-          titulo={tr('¿Cerrar {nombre}?', { nombre: tituloPropuesta(p) })}
-          cerrar={() => setCerrando(false)}
-        >
-          <p>
-            {tr(
-              'El diagrama queda como está. La propuesta se guarda, pero ya no se puede abrir otra vez.',
+        <main className="editor-centro">
+          <Pestanas
+            abiertos={pestanas.flatMap((id) => objetoDe(id) ?? [])}
+            activo={objeto?.id}
+            ver={(id) => (id ? abrirObjeto(id) : setAbierto(null))}
+            cerrar={cerrarObjeto}
+          >
+            <fieldset className="modos">
+              <legend className="oculto">{tr('Qué se ve')}</legend>
+              {[true, false].map((x) => (
+                <label key={String(x)}>
+                  <input
+                    type="radio"
+                    name="que-se-ve"
+                    checked={verOriginal === x}
+                    onChange={() => setVerOriginal(x)}
+                  />
+                  {x ? tr('Original') : tr('Con los cambios')}
+                </label>
+              ))}
+            </fieldset>
+          </Pestanas>
+          <div className="editor-hoja">
+            {objeto && (
+              <EditorObjeto
+                key={objeto.id}
+                objeto={objeto}
+                destino={abierto ?? SIN_LINEA}
+                problemas={SIN_PROBLEMAS}
+                alUsar={setEnCodigo}
+              />
             )}
-          </p>
-          <Formulario
-            boton={tr('Cerrar propuesta')}
-            peligro
-            cancelar={() => setCerrando(false)}
-            enviar={async () => {
-              const { borrada } = await pedir<{ borrada: boolean }>(
-                'POST',
-                `/propuestas/${p.id}/cerrar`,
-              );
-              setCerrando(false);
-              // La que nunca se envió ya no existe.
-              if (borrada) navegar(`/proyectos/${p.proyecto.id}?ver=propuestas`, { replace: true });
-              else await recargar();
-            }}
-          />
-        </Dialogo>
-      )}
-    </div>
+            <section
+              className="editor-lienzo"
+              aria-label={tr('El diagrama con los cambios marcados')}
+              inert={!!objeto}
+              data-tapado={!!objeto || undefined}
+            >
+              {sinDibujo(visto) ? (
+                <p className="nota revision-vacia">
+                  {visto.objetos?.length
+                    ? tr('No tiene nada dibujado, solo {cosas}.', {
+                        cosas: contarClases(visto.objetos).join(', '),
+                      })
+                    : tr('Este diagrama está vacío')}
+                </p>
+              ) : (
+                <Lienzo />
+              )}
+            </section>
+          </div>
+        </main>
+
+        <PanelDerecho
+          titulo={tr('Propuesta')}
+          cerrar={() => navegar(`/diagramas/${p.diagrama.id}`)}
+          pie={
+            <>
+              {abierta && errores > 0 && (
+                <p className="revision-errores">
+                  <TriangleAlert aria-hidden="true" />
+                  {errores === 1
+                    ? tr('Tiene un error que haría fallar el script.')
+                    : tr('Tiene {n} errores que harían fallar el script.', { n: errores })}
+                </p>
+              )}
+              <textarea
+                ref={caja}
+                rows={1}
+                maxLength={4000}
+                value={texto}
+                aria-label={tr('Comentario')}
+                placeholder={
+                  cambio
+                    ? tr('Comenta {nombre}', { nombre: nombreDe(cambio) })
+                    : tr('Escribe un comentario')
+                }
+                onChange={(e) => setTexto(e.target.value)}
+              />
+              {aviso && (
+                <p className="error" role="alert">
+                  {aviso}
+                </p>
+              )}
+              <div className="acciones">
+                <button
+                  type="button"
+                  className="boton"
+                  disabled={ocupado || !limpio}
+                  onClick={comentar}
+                >
+                  {tr('Comentar')}
+                </button>
+                {p.puedeAprobar && (
+                  <>
+                    {!p.esMia && (
+                      <button
+                        type="button"
+                        className="boton"
+                        disabled={ocupado}
+                        onClick={pedirCambios}
+                      >
+                        {tr('Pedir cambios')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="boton boton-principal"
+                      disabled={ocupado || p.choques.length > 0 || !(cambios.length || menores)}
+                      onClick={aprobar}
+                    >
+                      {tr('Aprobar')}
+                    </button>
+                  </>
+                )}
+              </div>
+              {p.puedeAprobar && (
+                <small>
+                  {p.esMia
+                    ? tr(
+                        'Al aprobarla, los cambios pasan al diagrama y queda anotado que nadie más la revisó.',
+                      )
+                    : tr('Al aprobarla, los cambios pasan al diagrama.')}
+                </small>
+              )}
+            </>
+          }
+        >
+          <div className="revision-titulo">
+            <Estado estado={p.estado} enBase={p.enBase} />
+            <h1>{tituloPropuesta(p)}</h1>
+            <small>
+              {tr('De {nombre}', {
+                nombre: p.autor?.nombre ?? tr('alguien que ya no tiene cuenta'),
+              })}
+              {' · '}
+              <span title={momento(pedida?.fecha ?? p.fechaModificacion)}>
+                {haceCuanto(pedida?.fecha ?? p.fechaModificacion)}
+              </span>
+              {p.estado === 'revision' &&
+                p.revisores.length > 0 &&
+                ` · ${tr('La revisa {nombres}', { nombres: p.revisores.map((r) => r.nombre).join(', ') })}`}
+            </small>
+            {p.motivo && <p className="texto-libre">{p.motivo}</p>}
+            {p.estado === 'aprobada' && (
+              <p className="nota">
+                {sola
+                  ? tr('La aprobó quien la hizo. Nadie más la revisó.')
+                  : p.aprobadaPor
+                    ? tr('La aprobó {nombre}. Los cambios ya están en el diagrama.', {
+                        nombre: p.aprobadaPor.nombre,
+                      })
+                    : tr('Los cambios ya están en el diagrama.')}
+              </p>
+            )}
+          </div>
+          {p.choques.length > 0 ? (
+            <Choques
+              key={`${p.revision}-${p.revisionDestino}`}
+              propuesta={p}
+              ocupado={ocupado}
+              traer={(elegidas: Record<string, Lado>) => hacer('traer', { ...vista, elegidas })}
+            />
+          ) : (
+            p.atrasada &&
+            p.esMia &&
+            p.rol !== 'lector' && (
+              <p className="revision-atrasada">
+                {tr('El diagrama cambió desde que empezaste.')}{' '}
+                <button
+                  type="button"
+                  className="enlace"
+                  disabled={ocupado}
+                  onClick={() => hacer('traer', { ...vista, elegidas: {} })}
+                >
+                  {tr('Traer lo nuevo')}
+                </button>
+              </p>
+            )
+          )}
+          <div
+            className="revision-pestanas modos"
+            role="tablist"
+            aria-label={tr('Partes de la propuesta')}
+          >
+            {(
+              [
+                ['cambios', tr('Cambios'), cambios.length],
+                ['script', tr('Script'), 0],
+                ['comentarios', tr('Comentarios'), dichos],
+              ] as const
+            ).map(([cual, nombre, n]) => (
+              <button
+                key={cual}
+                type="button"
+                role="tab"
+                id={`tab-${cual}`}
+                aria-selected={pestana === cual}
+                aria-controls="revision-cuerpo"
+                onClick={() => setPestana(cual)}
+              >
+                {nombre} {n > 0 && <small>{n}</small>}
+              </button>
+            ))}
+          </div>
+          <div
+            className="revision-cuerpo"
+            id="revision-cuerpo"
+            role="tabpanel"
+            aria-labelledby={`tab-${pestana}`}
+          >
+            {pestana === 'cambios' &&
+              (cambios.length || menores ? (
+                <>
+                  <p className="nota">
+                    {[cambios.length > 0 && resumirCambios(cambios), menores]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </p>
+                  <ul className="revision-cambios">
+                    {cambios.map((d) => (
+                      <Cambio
+                        key={d.id}
+                        d={d}
+                        clase={claseDe(motor, d)}
+                        elegido={d.id === elegido}
+                        elegir={() => elegir(d)}
+                        comentarios={p.comentarios.filter((c) => c.elemento === d.id)}
+                      />
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="nota">{tr('Esta propuesta no cambia nada en el diagrama.')}</p>
+              ))}
+            {pestana === 'script' && <ScriptPropuesta propuesta={{ ...p, antes, despues }} />}
+            {pestana === 'comentarios' &&
+              (p.comentarios.length ? (
+                <ul className="comentarios">
+                  {p.comentarios.map((c) => (
+                    <Comentario key={c.id} c={c} conSobre />
+                  ))}
+                </ul>
+              ) : (
+                <p className="nota">{tr('Todavía no hay comentarios.')}</p>
+              ))}
+          </div>
+        </PanelDerecho>
+
+        <footer className="linea-estado">
+          <div className="al-final">{!objeto && <Zoom />}</div>
+        </footer>
+
+        {cerrando && (
+          <Dialogo
+            titulo={tr('¿Cerrar {nombre}?', { nombre: tituloPropuesta(p) })}
+            cerrar={() => setCerrando(false)}
+          >
+            <p>
+              {tr(
+                'El diagrama queda como está. La propuesta se guarda, pero ya no se puede abrir otra vez.',
+              )}
+            </p>
+            <Formulario
+              boton={tr('Cerrar propuesta')}
+              peligro
+              cancelar={() => setCerrando(false)}
+              enviar={async () => {
+                const { borrada } = await pedir<{ borrada: boolean }>(
+                  'POST',
+                  `/propuestas/${p.id}/cerrar`,
+                );
+                setCerrando(false);
+                // La que nunca se envió ya no existe.
+                if (borrada)
+                  navegar(`/proyectos/${p.proyecto.id}?ver=propuestas`, { replace: true });
+                else await recargar();
+              }}
+            />
+          </Dialogo>
+        )}
+      </div>
+    </ContextoEditor>
   );
 }
 

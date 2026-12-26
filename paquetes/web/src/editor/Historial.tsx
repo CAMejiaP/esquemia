@@ -170,7 +170,7 @@ function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
   return (
     <ContextoEditor value={editor}>
       <ReactFlowProvider>
-        <Lienzo />
+        <Lienzo conZoom />
       </ReactFlowProvider>
     </ContextoEditor>
   );
