@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import {
+  agregarCampo,
+  type ContenidoDiagrama,
+  ensayar,
   esPorDatos,
   explicarEnsayo,
+  fotoDe,
   generarCambios,
+  generarScript,
   type Motor,
   ordenesMongo,
   partirScript,
@@ -110,4 +115,45 @@ describe('las órdenes de un script de MongoDB', () => {
       expect(() => ordenesMongo(x), x).toThrow();
     }
   });
+});
+
+test('ensaya el mismo script que se ve, con las reglas para ordenar textos de la base', async () => {
+  const conReglas = (
+    intercalacion: 'utf8mb4_bin' | 'utf8mb4_0900_as_cs',
+    c: ContenidoDiagrama,
+  ) => ({
+    ...c,
+    base: { crear: true, nombre: 'x', intercalacion },
+  });
+  const vacio: ContenidoDiagrama = { tablas: [], relaciones: [], areas: [], notas: [] };
+  const lectura = (script: string) => ({ script, base: 'tienda', esquema: '' });
+  const inicial = 'CREATE TABLE cliente (id int PRIMARY KEY, n varchar(9)) COLLATE=utf8mb4_bin;';
+  const leida = fotoDe('mysql', lectura(inicial), 'Tienda', vacio);
+  const foto = { ...leida, contenido: conReglas('utf8mb4_bin', leida.contenido) };
+  const cliente = foto.contenido.tablas[0]?.id ?? '';
+  const nuevo = { id: 'nit', nombre: 'nit', tipo: 'VARCHAR', parametros: '9' };
+  const despues = conReglas(
+    'utf8mb4_0900_as_cs',
+    agregarCampo(foto.contenido, cliente, nuevo as never),
+  );
+  const ejecutadas: string[] = [];
+  const sinBase = { ...despues, base: { ...despues.base, crear: false } };
+  const r = await ensayar(
+    { motor: 'mysql', foto, despues },
+    {
+      ejecutar: async (x) => ejecutadas.push(String(x)),
+      leer: async () =>
+        lectura(
+          ejecutadas.some((x) => x.includes('nit')) ? generarScript('mysql', sinBase) : inicial,
+        ),
+    },
+  );
+  expect(r.fallo).toBeUndefined();
+  const suyas = partirScript('mysql', generarCambios('mysql', foto, despues).script);
+  expect(suyas.some((x) => x.sql.includes('COLLATE utf8mb4_0900_as_cs'))).toBe(true);
+  for (const { sql } of suyas) {
+    if (!/^\s*USE\s/.test(sql.replace(/^--.*$/gm, ''))) expect(ejecutadas).toContain(sql);
+  }
+  expect(ejecutadas.join()).not.toMatch(/CREATE DATABASE|USE /);
+  expect(r.deshacer).not.toContain('as_cs');
 });

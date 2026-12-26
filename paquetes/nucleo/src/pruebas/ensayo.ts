@@ -246,8 +246,11 @@ function comoEnLaBase(copia: FotoBase, base: FotoBase): FotoBase {
     ...Object.fromEntries(Object.entries(b).filter(([k]) => ids.has(k))),
     ...a,
   });
+  const { base: _, ...contenido } = copia.contenido;
   return {
     ...copia,
+    // Los cambios no tocan cómo ordena los textos la base, y la copia usa lo de su motor.
+    contenido: { ...contenido, ...(base.contenido.base && { base: base.contenido.base }) },
     base: base.base,
     esquema: base.esquema,
     origen: base.origen,
@@ -272,10 +275,9 @@ function comoEnLaBase(copia: FotoBase, base: FotoBase): FotoBase {
   };
 }
 
-const sinCrear = (c: ContenidoDiagrama): ContenidoDiagrama => {
-  const { base: _, ...resto } = c;
-  return resto;
-};
+/** La base de la copia ya existe. Cómo ordena los textos sí importa: el script cambia con eso. */
+const sinCrear = (c: ContenidoDiagrama): ContenidoDiagrama =>
+  c.base ? { ...c, base: { ...c.base, crear: false } } : c;
 
 const aTexto = (x: string) => JSON.stringify(x);
 

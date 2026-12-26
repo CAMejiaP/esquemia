@@ -80,6 +80,12 @@ export function probarEnsayos(
         if (/duplicated value 'ano'/.test(r.fallo?.mensaje ?? '')) return skip(r.fallo?.mensaje);
         // SQLite no deja quitar un campo con ese nombre.
         if (/cannot drop rowid alias/.test(r.fallo?.mensaje ?? '')) return skip(r.fallo?.mensaje);
+        if (r.fallo?.paso === 'cambiar' && despues.tablas.length) {
+          // Algunas versiones no tienen algún tipo o función: ahí tampoco se podría crear de cero.
+          await enBaseDePaso(motor, direccion, (otra) => crearDiagrama(motor, otra, despues)).catch(
+            (e: Error) => skip(e.message),
+          );
+        }
         const { script } = generarCambios(motor, foto, despues);
         expect(r.fallo, `${script}\n=====\n${r.deshacer}`).toBeUndefined();
         const avisado = r.advertencias.some((x) => AVISADO.test(x.mensaje));
