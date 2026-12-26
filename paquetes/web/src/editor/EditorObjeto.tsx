@@ -65,6 +65,14 @@ function useReposo<T>(valor: T): T {
   return quieto;
 }
 
+/** El aviso sin el nombre del objeto ni la línea: aquí ya se ven. */
+function sinRepetir({ mensaje, linea }: Problema, nombre: string): string {
+  const corto = mensaje.startsWith(`${nombre}: `) ? mensaje.slice(nombre.length + 2) : mensaje;
+  return linea
+    ? corto.replace(tr('{mensaje}, en la línea {linea}', { mensaje: '', linea }), '')
+    : corto;
+}
+
 const NINGUNA: ReadonlySet<string> = new Set();
 
 /** Un objeto abierto: a la izquierda la base y sus datos, y en el resto su código y su prueba. */
@@ -96,7 +104,7 @@ export function EditorObjeto({ objeto: o, destino, problemas, conPanel, cerrar, 
   const alDia = quieto.objeto.sql === o.sql;
   const errores = problemas.some((p) => p.nivel === 'error');
   const avisos: Aviso[] = [
-    ...problemas,
+    ...problemas.map((p) => ({ ...p, mensaje: sinRepetir(p, o.nombre) })),
     ...pistas
       // El revisor ya dijo lo mismo de esa línea.
       .filter((p) => !problemas.some((x) => x.linea === p.linea && x.arreglo && p.arreglo))

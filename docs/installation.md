@@ -202,6 +202,7 @@ CLAVE_DE_PRUEBAS=the password you got
 
 Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn one off, take it out of the list, run `docker compose up -d` again and then `docker compose rm -sf pruebas-mysql`, with its name.
 
+- **If something fails,** you see the line, what happened and how to fix it, next to the engine's original message. When the fix is known, a button writes it.
 - **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
 - **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
 - **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.

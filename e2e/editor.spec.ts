@@ -22,7 +22,7 @@ async function abrirDiagrama(page: Page, correo: string, plantilla = 'En blanco'
   await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
   await page.getByLabel('Nombre').fill('Ventas');
   await page.getByRole('radio', { name: motor }).check();
-  await page.getByRole('radio', { name: plantilla }).check();
+  await page.getByRole('radio', { name: plantilla, exact: true }).check();
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
   await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
 }

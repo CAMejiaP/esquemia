@@ -2541,6 +2541,7 @@ kbd {
 .armar-uniones li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 0 0.5rem;
   padding: 0.5rem 0.6rem 0.5rem 0.75rem;
   border: 1px solid var(--borde);
@@ -2553,7 +2554,12 @@ kbd {
 
 .armar-uniones .boton-icono {
   grid-row: 1 / 3;
+  grid-column: 2;
   align-self: center;
+}
+
+.armar-uniones li:not(:has(.opcion)) .boton-icono {
+  grid-row: 1;
 }
 
 .armar-campos {
@@ -2878,6 +2884,10 @@ kbd {
 
   .objeto-cabeza > .campo ~ .campo {
     display: none;
+  }
+
+  .objeto-cabeza > .campo {
+    flex-basis: 5rem;
   }
 
   .objeto-cuerpo[data-armado] {

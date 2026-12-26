@@ -336,3 +336,41 @@ test('sin un motor de pruebas encendido, dice qué falta', async ({ page }) => {
   );
   await expect(panel.getByRole('button', { name: 'Ejecutar' })).toHaveCount(0);
 });
+
+test('en un diagrama con aprobación, lo escrito en el código sigue en la propuesta', async ({
+  page,
+}) => {
+  const fallos: string[] = [];
+  page.on('pageerror', (e) => fallos.push(e.message));
+  await abrir(page, 'con-escudo@x.com', 'PostgreSQL');
+  await crear(page, 'Función', 'gastado');
+  await expect(page.getByRole('status').first()).toHaveText(/^Guardado/);
+  await volver(page);
+  await page.getByRole('button', { name: 'Aprobación de cambios' }).click();
+  await dialogo(page).getByRole('button', { name: 'Pedir aprobación' }).click();
+  await expect(dialogo(page)).toBeHidden();
+
+  await estructura(page).getByRole('button', { name: 'gastado' }).click();
+  await expect(codigoDe(page)).toBeFocused();
+  await page.keyboard.press('Control+End');
+  const escrito = '-- uno dos tres cuatro cinco seis siete ocho nueve diez once doce';
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(escrito, { delay: 25 });
+  // La copia se hizo mientras se escribía: ni se cierra el editor ni se pierde una letra.
+  await expect(page.getByRole('region', { name: 'Tu propuesta' })).toBeVisible();
+  await expect(codigoDe(page)).toBeFocused();
+  await expect(codigoDe(page)).toContainText(escrito);
+  await datos(page).getByRole('button', { name: 'Agregar parámetro' }).click();
+  await page.keyboard.type('p_cliente');
+  await page.keyboard.press('Enter');
+  await expect(codigoDe(page)).toContainText('gastado(p_cliente ');
+  await expect(page.getByRole('status').first()).toHaveText('Guardado en tu copia');
+
+  // El original se ve como estaba, sin poder tocarlo.
+  await page.getByRole('button', { name: 'Entendido' }).click();
+  await page.getByText('Original', { exact: true }).click();
+  await expect(codigoDe(page)).not.toContainText('uno dos');
+  await expect(codigoDe(page)).not.toContainText('p_cliente');
+  await expect(datos(page).getByRole('button', { name: 'Agregar parámetro' })).toHaveCount(0);
+  expect(fallos).toEqual([]);
+});

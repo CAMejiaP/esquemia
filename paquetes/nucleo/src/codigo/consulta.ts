@@ -632,7 +632,11 @@ export function escenasDe(
     const filas = [...suyas];
     // La última pieza que ya terminó antes del cursor, y la que lo sigue.
     let ultima = -1;
-    while ((piezas[ultima + 1]?.hasta ?? Number.POSITIVE_INFINITY) <= pos) ultima++;
+    for (let tope = piezas.length; ultima + 1 < tope; ) {
+      const medio = (ultima + 1 + tope) >> 1;
+      if ((piezas[medio]?.hasta ?? 0) <= pos) ultima = medio;
+      else tope = medio;
+    }
     const siguiente =
       (piezas[ultima + 1]?.desde ?? Number.POSITIVE_INFINITY) < pos ? ultima + 1 : -1;
     const deCual = (i: number) => sentencias.find((x) => i >= x.desde && i <= x.hasta) ?? null;
