@@ -106,3 +106,17 @@ describe.each(MOTORES_SQL)('%s', (motor) => {
     }
   });
 });
+
+test('explicar un error no se hace esperar en un script larguísimo', () => {
+  const sql = `CREATE VIEW v AS SELECT id nombre FROM cliente ${'SELECT 1;\n'.repeat(6000)}`;
+  const c = crearObjeto(
+    tienda('postgresql'),
+    { clase: 'vista', nombre: 'caso', sql, x: 0, y: 0 },
+    'x',
+  );
+  const fallo = { fase: 'objeto', mensaje: 'syntax error at or near "x"', linea: 20 } as const;
+  const antes = performance.now();
+  explicarFallo('postgresql', c, elCaso(c), fallo);
+  // Contar las líneas desde el principio para cada palabra tardaba más de tres.
+  expect(performance.now() - antes).toBeLessThan(1000);
+});

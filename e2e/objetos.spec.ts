@@ -376,3 +376,28 @@ test('en un diagrama con aprobación, lo escrito en el código sigue en la propu
   await expect(datos(page).getByRole('button', { name: 'Agregar parámetro' })).toHaveCount(0);
   expect(fallos).toEqual([]);
 });
+
+test('los objetos se abren en pestañas, y el diagrama sigue siendo la primera', async ({
+  page,
+}) => {
+  await abrir(page, 'pestanas@x.com', 'PostgreSQL');
+  for (const nombre of ['uno', 'dos', 'tres']) await crear(page, 'Función', nombre);
+  const pestanas = page.getByRole('navigation', { name: 'Abierto' }).getByRole('listitem');
+  await expect(pestanas).toHaveText(['Diagrama', 'uno', 'dos', 'tres']);
+  // Cerrar una que no se ve no mueve de sitio; cerrar la que se ve lleva a la de al lado.
+  await page.getByRole('button', { name: 'Cerrar uno' }).click();
+  await expect(editor(page, 'tres')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar tres' }).click();
+  await expect(editor(page, 'dos')).toBeVisible();
+  await datos(page).getByRole('button', { name: 'Borrar función' }).click();
+  await expect(pestanas).toHaveText(['Diagrama']);
+  await expect(page.locator('.editor-lienzo')).toBeVisible();
+
+  // El zoom está abajo, y «Ver todo» vuelve a encuadrar.
+  const zoom = page.getByRole('group', { name: 'Zoom' });
+  const todo = await zoom.getByRole('button', { name: 'Ver todo' }).textContent();
+  await zoom.getByRole('button', { name: 'Acercar' }).click();
+  await expect(zoom.getByRole('button', { name: 'Ver todo' })).not.toHaveText(todo ?? '');
+  await zoom.getByRole('button', { name: 'Ver todo' }).click();
+  await expect(zoom.getByRole('button', { name: 'Ver todo' })).toHaveText(todo ?? '');
+});
