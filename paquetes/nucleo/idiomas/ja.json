@@ -2259,5 +2259,6 @@
   "Ya está en la base: Esquemia no lo crea": "データベースにすでにあるため、Esquemia は作成しません",
   "Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.": "空の状態、サンプル、既存のデータベース、ファイルのどれからでも始められます。",
   "Cuando alguien agregue uno, lo verás aquí.": "誰かが追加すると、ここに表示されます。",
-  "Este proyecto no tiene bases": "このプロジェクトにはデータベースがありません"
+  "Este proyecto no tiene bases": "このプロジェクトにはデータベースがありません",
+  "Las tablas heredan demasiados campos en total. Quita alguna herencia.": "テーブルが継承するフィールドの合計が多すぎます。継承を減らしてください。"
 }

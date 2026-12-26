@@ -50,18 +50,18 @@ jobs:
         ports: ["3423:3306"]
         options: *listo_mariadb
       postgres14:
-        image: postgres:14
+        image: pgvector/pgvector:pg14
         env: &postgres
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5414:5432"]
         options: &listo_postgres --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 30
       postgres16:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env: *postgres
         ports: ["5416:5432"]
         options: *listo_postgres
       postgres19:
-        image: postgres:19
+        image: pgvector/pgvector:pg19
         env: *postgres
         ports: ["5419:5432"]
         options: *listo_postgres

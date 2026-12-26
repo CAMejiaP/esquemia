@@ -63,7 +63,21 @@ probarCambiosDesde('sqlserver', direcciones, {
       'a.u': { tipo: 'date' },
     }),
   ],
-  'lista con otros valores': [TODO, cambiando({ 'a.e': { valores: ['uno', 'dos', 'cuatro'] } })],
+  // Una lista escrita con CHECK se lee como un texto y su condición.
+  'lista con otros valores': [
+    TODO,
+    (c) => ({
+      ...c,
+      tablas: c.tablas.map((t) => ({
+        ...t,
+        restricciones: t.restricciones.map((r) =>
+          r.expresion.includes("'dos'")
+            ? { ...r, expresion: "e IN (N'uno', N'dos', N'cuatro')" }
+            : r,
+        ),
+      })),
+    }),
+  ],
   'lista que pasa a texto': [
     TODO,
     cambiando({ 'a.e': { tipo: 'nvarchar', parametros: '30', valores: [] } }),

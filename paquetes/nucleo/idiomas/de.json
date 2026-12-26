@@ -2259,5 +2259,6 @@
   "Ya está en la base: Esquemia no lo crea": "Ist schon in der Datenbank: Esquemia erstellt ihn nicht",
   "Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.": "Beginnen Sie leer, mit einem Beispiel, aus einer vorhandenen Datenbank oder aus einer Datei.",
   "Cuando alguien agregue uno, lo verás aquí.": "Wenn jemand eines hinzufügt, sehen Sie es hier.",
-  "Este proyecto no tiene bases": "Dieses Projekt hat keine Datenbanken"
+  "Este proyecto no tiene bases": "Dieses Projekt hat keine Datenbanken",
+  "Las tablas heredan demasiados campos en total. Quita alguna herencia.": "Die Tabellen erben insgesamt zu viele Felder. Entfernen Sie eine Vererbung."
 }

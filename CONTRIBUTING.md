@@ -50,7 +50,7 @@ npm run test:e2e    # la primera vez: npx playwright install chromium
 ```bash
 docker run -d -p 3306:3306 -e MYSQL_ALLOW_EMPTY_PASSWORD=yes mysql:8.4
 docker run -d -p 3307:3306 -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=yes mariadb:11.4
-docker run -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:19
+docker run -d -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust pgvector/pgvector:pg19
 docker run -d -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Esquemia_2026 mcr.microsoft.com/mssql/server:2022-latest
 docker run -d -p 1521:1521 -e ORACLE_PASSWORD=Esquemia_2026 -e APP_USER=esquemia -e APP_USER_PASSWORD=Esquemia_2026 gvenzl/oracle-free:slim-faststart
 docker run -d -p 27017:27017 mongo:8.0

@@ -1,10 +1,11 @@
-import type {
-  Campo,
-  ClaseTipo,
-  ContenidoDiagrama,
-  ParteTipo,
-  Tabla,
-  TipoPropio,
+import {
+  type Campo,
+  type ClaseTipo,
+  type ContenidoDiagrama,
+  cabeLoHeredado,
+  type ParteTipo,
+  type Tabla,
+  type TipoPropio,
 } from './diagrama.ts';
 import { trNombre } from './idioma.ts';
 import { crearId, nombreLibre, normalizar } from './operaciones.ts';
@@ -176,6 +177,8 @@ export const copiaDe = (
 /** Pone en cada tabla los campos que hereda, y quita los que su madre ya no tiene. */
 export function heredar(tablas: Tabla[], enPostgres: boolean): Tabla[] {
   if (!tablas.some((t) => t.postgres || t.campos.some(esHeredado))) return tablas;
+  // Copiarlos podría agotar la memoria. Así como está, el diagrama no se puede guardar.
+  if (enPostgres && !cabeLoHeredado(tablas)) return tablas;
   const hechas = new Map<string, Tabla>();
   const ids = new Set(tablas.flatMap((t) => t.campos.map((c) => c.id)));
   for (const t of tablasEnOrden(tablas)) {

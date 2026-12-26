@@ -70,6 +70,8 @@ export const tiposPropios = {
   'Elígelo como tipo de cualquier campo.': 'Choose it as the type of any field.',
   'Campos que lleva dentro': 'Fields inside it',
   'Guarda varios valores': 'Holds several values',
+  'Las tablas heredan demasiados campos en total. Quita alguna herencia.':
+    'The tables inherit too many fields in total. Remove some inheritance.',
   'Hereda de': 'Inherits from',
   'Otra tabla…': 'Another table…',
   'Dejar de heredar de {nombre}': 'Stop inheriting from {nombre}',

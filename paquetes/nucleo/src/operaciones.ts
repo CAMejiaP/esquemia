@@ -24,6 +24,7 @@ import {
   esHeredado,
   heredar,
   normalizarTipos,
+  tablasEnOrden,
 } from './tipos-propios.ts';
 import { renombrarEnObjetos } from './uso.ts';
 
@@ -209,7 +210,8 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
 
   // El tipo puede pasar por varias relaciones seguidas. El tope evita dar vueltas en un ciclo.
   // Lo heredado es siempre como en la tabla madre, aunque también sea una clave foránea.
-  const heredados = contenido.tablas.flatMap((t) => t.campos.filter(esHeredado));
+  const heredados = tablasEnOrden(contenido.tablas).flatMap((t) => t.campos.filter(esHeredado));
+  const copiadas = new Map<string, Campo>();
   const claves = new Map(contenido.tablas.map((t) => [t.id, t.campos.filter((c) => c.pk).length]));
   let cambio = true;
   for (let i = 0; cambio && i <= relaciones.length + contenido.tablas.length; i++) {
@@ -217,7 +219,8 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
     for (const { id } of heredados) {
       const hijo = campos.get(id);
       const madre = campos.get(hijo?.postgres?.heredado ?? '');
-      if (!hijo || !madre) continue;
+      if (!hijo || !madre || copiadas.get(id) === madre) continue;
+      copiadas.set(id, madre);
       const unicaClave = hijo.pk && claves.get(tablaDe.get(id) ?? '') === 1;
       const igual = normalizarCampo(copiaDe(madre, hijo), entrada.motor, unicaClave);
       if (iguales(igual, hijo)) continue;
