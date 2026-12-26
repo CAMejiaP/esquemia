@@ -8,7 +8,7 @@ import { mensaje, tr } from './idioma.ts';
 import type { Motor } from './motor.ts';
 import { generarScript } from './motores.ts';
 import { iguales } from './operaciones.ts';
-import { diferencia, mezclar, parcheRecibido } from './parche.ts';
+import { diferencia, mezclar } from './parche.ts';
 import type { RolProyecto } from './proyecto.ts';
 
 /** Cambios que se hacen en una copia del diagrama, y que otra persona revisa antes de que lleguen. */
@@ -32,8 +32,19 @@ const texto = z
   .max(MAXIMO_TEXTO, mensaje('Usa como máximo {maximo} caracteres.', { maximo: MAXIMO_TEXTO }));
 const lleno = texto.min(1, mensaje('Escribe un comentario.'));
 
-/** Con un parche empieza con ese cambio ya hecho, que el diagrama protegido no aceptó. */
-export const propuestaNueva = z.object({ parche: parcheRecibido.optional() });
+/**
+ * En qué diagramas un cambio se vuelve propuesta en vez de aplicarse. Es el único sitio que lo decide:
+ * con `() => true` serían todos.
+ */
+export const pideAprobacion = (d: {
+  /** El dueño pidió aprobación con el escudo. */
+  escudo: boolean;
+  /** Se leyó de una base real, o se comparó con ella. */
+  deBase: boolean;
+}) => d.escudo || d.deBase;
+
+/** Con `seguir`, continúa la que ya tenga abierta esa persona en vez de empezar otra. */
+export const propuestaNueva = z.object({ seguir: z.boolean().default(false) });
 
 export const pedidoAprobacion = z.object({
   titulo: z
@@ -61,6 +72,9 @@ export const pedidoCambios = z.object({ texto: lleno });
 /** Lo que tenía a la vista quien decide: si algo cambió mientras tanto, tiene que verlo antes. */
 const visto = { revision: z.number().int(), revisionDestino: z.number().int() };
 export const aprobacion = z.object({ ...visto, texto: texto.default('') });
+export const aplicacion = z.object(visto);
+/** Con `vacia`, solo si ya no cambia nada. */
+export const cierre = z.object({ vacia: z.boolean().default(false) });
 
 const lado = z.enum(['diagrama', 'propuesta']);
 export type Lado = z.infer<typeof lado>;

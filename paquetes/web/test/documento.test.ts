@@ -144,3 +144,43 @@ test('se recupera de respuestas perdidas, de huecos y de cambios rechazados', ()
     puedeRehacer: false,
   });
 });
+
+test('al pasar a la copia no se pierde lo que se escribe mientras tanto, y se puede deshacer', () => {
+  const d = new Documento(base, 7);
+  d.aplicar(nombrar('a', 'cl'));
+  // Va en camino, el original no lo acepta, y sigue escribiendo.
+  d.tomarEnvio();
+  d.aplicar(nombrar('a', 'cliente'));
+  // La copia ya trae algo que cambió otra persona.
+  const copia = new Servidor(nombrar('b', 'pedido')(base));
+  d.mudar(copia.contenido, copia.revision);
+  expect([nombre(d, 'a'), nombre(d, 'b')]).toEqual(['cliente', 'pedido']);
+  expect(d.estado().pendiente).toBe(true);
+  guardar(d, copia);
+  expect(copia.contenido).toEqual(d.estado().contenido);
+  expect(d.estado().pendiente).toBe(false);
+  d.deshacer();
+  d.deshacer();
+  guardar(d, copia);
+  expect(copia.contenido).toEqual(nombrar('b', 'pedido')(base));
+});
+
+test('al volver al original se queda lo que solo se movió, o nada si se descarta', () => {
+  const copia = new Servidor(base);
+  const d = new Documento(base, 1);
+  d.aplicar(nombrar('a', 'x'));
+  d.aplicar((c) => moverNodos(c, { b: { x: 50, y: 50 } }));
+  d.aplicar(nombrar('a', base.tablas[0]?.nombre ?? ''));
+  guardar(d, copia);
+  // Mientras tanto otra persona cambió el original: no se le revierte.
+  const original = new Servidor(nombrar('b', 'pedido')(base));
+  d.mudar(original.contenido, 1, base);
+  guardar(d, original);
+  expect(original.contenido.tablas[1]).toMatchObject({ x: 50, y: 50, nombre: 'pedido' });
+
+  d.aplicar(nombrar('a', 'y'));
+  d.descartar();
+  d.mudar(original.contenido, original.revision);
+  expect(d.estado()).toMatchObject({ pendiente: false, puedeDeshacer: false, puedeRehacer: false });
+  expect(d.estado().contenido).toEqual(original.contenido);
+});

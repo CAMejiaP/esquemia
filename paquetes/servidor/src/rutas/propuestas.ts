@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
-  aplicarCambio,
+  aplicacion,
   aprobacion,
   type ClaseComentario,
   type ContenidoDiagrama,
   cambiosEntre,
+  cierre,
   comentarioNuevo,
   contenidoDiagrama,
   eleccionChoques,
@@ -26,21 +27,23 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Kysely, Transaction } from 'kysely';
 import {
+  aLaVista,
   alAlcance,
   exigirOriginal,
   exigirProyecto,
-  marcarModificado,
   puedeAprobar,
   rolDe,
 } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
 import type { Tablas } from '../base.ts';
+import type { Guardado } from '../documentos.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
-import { leToca, llegoALaBase, type Vistos } from '../propuestas.ts';
+import { leToca, llegoALaBase, miAbierta, type Vistos, yaEstabaEnLaBase } from '../propuestas.ts';
 import { HORA, Limitador } from '../seguridad.ts';
 import { anotarVersion } from '../versiones.ts';
 
-const MAXIMO_ABIERTAS = 100;
+/** De cada persona en un diagrama: las que otra todavía no envía no se ven, y no deben estorbar. */
+const MAXIMO_ABIERTAS = 50;
 const MAXIMO_COMENTARIOS = 1000;
 
 export function rutasPropuestas(
@@ -59,6 +62,7 @@ export function rutasPropuestas(
       .leftJoin('propuesta_revisor as r', (j) =>
         j.onRef('r.propuesta_id', '=', 'propuesta.diagrama_id').on('r.usuario_id', '=', usuarioId),
       )
+      .where(aLaVista(usuarioId))
       .select(['proyecto.id as proyecto_id', 'proyecto.nombre as proyecto_nombre'])
       .select(['proyecto.usuario_id as dueno_id', 'miembro.rol as rol_miembro', 'miembro.aprueba'])
       .select(['diagrama.propuesta_de', 'destino.nombre', 'destino.motor'])
@@ -82,8 +86,8 @@ export function rutasPropuestas(
       rol,
       esMia,
       edita: esMia && rol !== 'lector',
-      // Quien propone no se aprueba solo, salvo el dueño: puede que trabaje sin nadie más.
-      puede: puedeAprobar(rol, fila.aprueba) && (!esMia || rol === 'dueno'),
+      // También lo suyo: queda anotado que nadie más lo revisó.
+      puede: puedeAprobar(rol, fila.aprueba),
       cierra: rol === 'dueno' || (esMia && rol !== 'lector'),
     };
   };
@@ -235,30 +239,30 @@ export function rutasPropuestas(
     return lista;
   });
 
-  /** Con un parche, la propuesta empieza con ese cambio ya hecho. */
-  app.post(
-    '/api/diagramas/:id/propuestas',
-    { bodyLimit: 10 * 1024 * 1024 },
-    async (peticion, respuesta) => {
-      const usuario = await sesiones.exigir(peticion);
-      const d = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
-      const { parche } = leer(propuestaNueva, peticion.body);
+  app.post('/api/diagramas/:id/propuestas', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigir(peticion);
+    const { seguir } = leer(propuestaNueva, peticion.body);
+    const { id: original } = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
+    // En su turno: dos pestañas que empiezan a la vez siguen en la misma.
+    return salas.enTurno(original, async () => {
+      const d = await exigirOriginal(base, original, usuario.id, 'editor');
+      const abierta = seguir ? await miAbierta(base, d.id, usuario.id) : null;
+      if (abierta !== null) return { id: abierta, nueva: false };
       const { cuantas } = await base
         .selectFrom('propuesta')
         .innerJoin('diagrama', 'diagrama.id', 'propuesta.diagrama_id')
         .select((e) => e.fn.countAll<number>().as('cuantas'))
         .where('diagrama.propuesta_de', '=', d.id)
+        .where('propuesta.autor_id', '=', usuario.id)
         .where('propuesta.estado', 'in', ['borrador', 'revision', 'cambios'])
         .executeTakeFirstOrThrow();
       if (cuantas >= MAXIMO_ABIERTAS) {
         throw new ErrorApi(
           409,
-          tr('Este diagrama ya tiene demasiadas propuestas abiertas. Cierra alguna.'),
+          tr('Ya tienes demasiadas propuestas abiertas en este diagrama. Cierra alguna.'),
         );
       }
       const { contenido: partida } = await documentos.leer(d.id);
-      const aplicado = parche ? aplicarCambio(partida, parche) : { contenido: partida };
-      if ('motivo' in aplicado) throw new ErrorApi(422, aplicado.motivo);
       const ahora = new Date().toISOString();
       const id = await base.transaction().execute(async (tx) => {
         const copia = await tx
@@ -267,7 +271,7 @@ export function rutasPropuestas(
             proyecto_id: d.proyecto_id,
             nombre: d.nombre,
             motor: d.motor,
-            contenido: JSON.stringify(aplicado.contenido),
+            contenido: JSON.stringify(partida),
             version_formato: VERSION_FORMATO,
             fecha_modificacion: ahora,
             propuesta_de: d.id,
@@ -284,13 +288,12 @@ export function rutasPropuestas(
           })
           .execute();
         await anotarVersion(tx, copia.id, partida, ahora);
-        await anotarVersion(tx, copia.id, aplicado.contenido, ahora, true);
-        await marcarModificado(tx, d.proyecto_id, ahora);
         return copia.id;
       });
-      return respuesta.code(201).send({ id });
-    },
-  );
+      respuesta.code(201);
+      return { id, nueva: true };
+    });
+  });
 
   app.get('/api/propuestas/:id', async (peticion): Promise<Propuesta> => {
     const { usuario, p } = await abrir(peticion);
@@ -460,6 +463,7 @@ export function rutasPropuestas(
       if (!numUpdatedRows) throw cambio();
       await anotar(tx, p.id, usuario.id, 'corregir', texto);
     });
+    salas.avisar(p.id);
     const autor =
       p.autor_id === null || p.esMia
         ? undefined
@@ -483,14 +487,19 @@ export function rutasPropuestas(
     return respuesta.code(204).send();
   });
 
-  /** Se aprueba lo que se vio: si algo cambió, hay que verlo antes. */
-  app.post('/api/propuestas/:id/aprobar', async (peticion, respuesta) => {
-    const { usuario, p: vista } = await abrir(peticion);
-    const { revision, revisionDestino, texto } = leer(aprobacion, peticion.body);
+  /** Pasa la propuesta al diagrama. Solo lo que se vio: si algo cambió, hay que verlo antes. */
+  const llevar = async (
+    vista: Fila,
+    usuario: { id: number; nombre: string },
+    { revision, revisionDestino }: { revision: number; revisionDestino: number },
+    texto: string,
+    permitir: (p: Fila) => void,
+  ) => {
     await enTurnos(vista, async () => {
       // Pudo perder el permiso, o terminar la propuesta, mientras esperaba su turno.
       const p = await exigir(vista.id, usuario.id);
-      exigirRevision(p);
+      permitir(p);
+      const titulo = p.titulo || tr('Cambios de {nombre}', { nombre: usuario.nombre });
       const { destino, copia, contenido, choques } = await calcular(p);
       if (copia.revision !== revision || destino.revision !== revisionDestino) throw cambio();
       if (choques.length) {
@@ -503,10 +512,11 @@ export function rutasPropuestas(
         throw new ErrorApi(409, tr('Esta propuesta ya no cambia nada.'));
       }
       const final = comprobar(p.motor, contenido);
+      const elementos = cambiosEntre(p.motor, destino.contenido, final).map((d) => d.id);
       await documentos.guardar(p.destino, p.proyecto_id, destino, final, {
         envio: randomUUID(),
         aparte: true,
-        nombre: p.titulo,
+        nombre: titulo.slice(0, 120),
         ademas: async (tx, ahora) => {
           await tx
             .updateTable('diagrama')
@@ -519,20 +529,120 @@ export function rutasPropuestas(
             .updateTable('propuesta')
             .set({
               estado: 'aprobada',
+              titulo,
               aprobada_por: usuario.id,
               fecha_fin: ahora,
               partida: JSON.stringify(destino.contenido),
-              elementos: JSON.stringify(
-                cambiosEntre(p.motor, destino.contenido, final).map((d) => d.id),
-              ),
+              elementos: JSON.stringify(elementos),
             })
             .where('diagrama_id', '=', p.id)
             .execute();
           await anotar(tx, p.id, usuario.id, 'aprueba', texto);
         },
       });
+      if (await yaEstabaEnLaBase(base, p.destino, elementos)) {
+        await base
+          .updateTable('propuesta')
+          .set({ en_base: 1 })
+          .where('diagrama_id', '=', p.id)
+          .execute();
+      }
       salas.avisar(p.id);
+      await ponerAlDia(p.destino);
     });
+  };
+
+  /**
+   * El diagrama cambió: las demás copias reciben lo nuevo sin perder lo suyo. Las que chocan esperan a
+   * que quien las hizo elija. Se llama en el turno del diagrama.
+   */
+  const ponerAlDia = async (destino: number) => {
+    const copias = await base
+      .selectFrom('propuesta')
+      .innerJoin('diagrama', 'diagrama.id', 'propuesta.diagrama_id')
+      .select(['diagrama.id', 'diagrama.motor', 'diagrama.proyecto_id'])
+      .where('diagrama.propuesta_de', '=', destino)
+      .where('propuesta.estado', 'in', ['borrador', 'revision', 'cambios'])
+      .execute();
+    const actual = (await documentos.leer(destino)).contenido;
+    for (const c of copias) {
+      try {
+        await salas.enTurno(c.id, async () => {
+          const copia = await documentos.leer(c.id);
+          const partida = await partidaDe(c.id);
+          if (mismaEstructura(partida, actual)) return;
+          const { contenido, choques } = juntar(c.motor, partida, actual, copia.contenido);
+          if (choques.length) return;
+          await cambiarPartida(c, copia, comprobar(c.motor, contenido), actual);
+        });
+      } catch (error) {
+        // Lo aprobado ya está hecho: esa copia se puede poner al día a mano.
+        app.log.error(error, tr('No se pudo poner al día una propuesta'));
+      }
+      salas.avisar(c.id);
+    }
+  };
+
+  /** Guarda una copia que ahora parte de otro diagrama. */
+  const cambiarPartida = async (
+    { id, proyecto_id }: { id: number; proyecto_id: number },
+    copia: Guardado,
+    contenido: ContenidoDiagrama,
+    partida: ContenidoDiagrama,
+  ) => {
+    const alDia = async (tx: Kysely<Tablas>) => {
+      await tx
+        .updateTable('propuesta')
+        .set({ partida: JSON.stringify(partida) })
+        .where('diagrama_id', '=', id)
+        .execute();
+    };
+    const guardado = await documentos.guardar(id, proyecto_id, copia, contenido, {
+      envio: randomUUID(),
+      aparte: true,
+      ademas: alDia,
+    });
+    if (!guardado) await alDia(base);
+  };
+
+  app.post('/api/propuestas/:id/aprobar', async (peticion, respuesta) => {
+    const { usuario, p } = await abrir(peticion);
+    const { texto, ...visto } = leer(aprobacion, peticion.body);
+    await llevar(p, usuario, visto, texto, exigirRevision);
+    return respuesta.code(204).send();
+  });
+
+  /** Quien puede aprobar aplica lo suyo sin enviárselo a nadie. Queda anotado. */
+  app.post('/api/propuestas/:id/aplicar', async (peticion, respuesta) => {
+    const { usuario, p } = await abrir(peticion);
+    const visto = leer(aplicacion, peticion.body);
+    await llevar(p, usuario, visto, '', (p) => {
+      exigirAutor(p);
+      exigirAbierta(p);
+      if (!p.puede) throw new ErrorApi(403, tr('No puedes aprobar en este proyecto.'));
+    });
+    return respuesta.code(204).send();
+  });
+
+  /** Vuelve a ser un borrador, que solo ve quien la hizo. */
+  app.post('/api/propuestas/:id/retirar', async (peticion, respuesta) => {
+    const { usuario, p: vista } = await abrir(peticion);
+    await enTurnos(vista, async () => {
+      const p = await exigir(vista.id, usuario.id);
+      exigirAutor(p);
+      if (p.estado !== 'revision') {
+        throw new ErrorApi(409, tr('Esta propuesta no está en revisión.'));
+      }
+      await base.transaction().execute(async (tx) => {
+        await tx
+          .updateTable('propuesta')
+          .set({ estado: 'borrador', fecha_modificacion: new Date().toISOString() })
+          .where('diagrama_id', '=', p.id)
+          .execute();
+        await tx.deleteFrom('propuesta_revisor').where('propuesta_id', '=', p.id).execute();
+      });
+    });
+    salas.avisar(vista.id);
     return respuesta.code(204).send();
   });
 
@@ -570,33 +680,38 @@ export function rutasPropuestas(
         p.motor,
         resolverChoques(p.motor, partida, destino.contenido, copia.contenido, pedidas),
       );
-      const alDia = (tx: Kysely<Tablas>) =>
-        tx
-          .updateTable('propuesta')
-          .set({ partida: JSON.stringify(destino.contenido) })
-          .where('diagrama_id', '=', p.id)
-          .execute();
-      const guardado = await documentos.guardar(p.id, p.proyecto_id, copia, final, {
-        envio: randomUUID(),
-        aparte: true,
-        ademas: async (tx) => {
-          await alDia(tx);
-        },
-      });
-      if (!guardado) await alDia(base);
+      await cambiarPartida(p, copia, final, destino.contenido);
     });
+    salas.avisar(vista.id);
     return respuesta.code(204).send();
   });
 
-  app.post('/api/propuestas/:id/cerrar', async (peticion, respuesta) => {
+  /** La que nunca se envió se borra: nadie más supo de ella. */
+  app.post('/api/propuestas/:id/cerrar', async (peticion): Promise<{ borrada: boolean }> => {
     const { usuario, p: vista } = await abrir(peticion);
-    await enTurnos(vista, async () => {
+    const { vacia } = leer(cierre, peticion.body);
+    return enTurnos(vista, async () => {
       const p = await exigir(vista.id, usuario.id);
       if (!p.cierra) {
         throw new ErrorApi(403, tr('Solo la cierra quien la hizo o quien es dueño del proyecto.'));
       }
       exigirAbierta(p);
       const { destino, copia, partida, contenido, choques } = await calcular(p);
+      if (vacia && (choques.length || !mismaEstructura(destino.contenido, contenido))) {
+        throw new ErrorApi(409, tr('Esta propuesta sí cambia algo.'));
+      }
+      const enviada = await base
+        .selectFrom('propuesta_comentario')
+        .select('id')
+        .where('propuesta_id', '=', p.id)
+        .where('clase', '=', 'pide')
+        .limit(1)
+        .executeTakeFirst();
+      if (!enviada) {
+        await base.deleteFrom('diagrama').where('id', '=', p.id).execute();
+        salas.avisar(p.id);
+        return { borrada: true };
+      }
       // Se queda lo que se veía al cerrarla. Con choques no hay una sola respuesta: queda la copia.
       const queda = choques.length
         ? { partida, copia: copia.contenido }
@@ -620,8 +735,8 @@ export function rutasPropuestas(
         await anotar(tx, p.id, usuario.id, 'cierra', '');
       });
       salas.avisar(p.id);
+      return { borrada: false };
     });
-    return respuesta.code(204).send();
   });
 
   app.put('/api/diagramas/:id/proteccion', async (peticion, respuesta) => {

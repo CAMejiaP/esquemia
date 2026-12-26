@@ -6,13 +6,13 @@ import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Formulario } from '../componentes/Formulario.tsx';
 
 interface Props {
-  diagrama: Diagrama;
+  diagrama: Pick<Diagrama, 'id' | 'protegido' | 'deBase' | 'rol'>;
   recargar: () => Promise<void>;
   guardar: () => Promise<boolean>;
 }
 
 /** Si los cambios de este diagrama necesitan aprobación. Solo lo decide el dueño del proyecto. */
-export function Proteccion({ diagrama: { id, protegido, rol }, recargar, guardar }: Props) {
+export function Proteccion({ diagrama: { id, protegido, deBase, rol }, recargar, guardar }: Props) {
   const [abierto, setAbierto] = useState(false);
   const cerrar = () => setAbierto(false);
   if (rol !== 'dueno') {
@@ -42,7 +42,26 @@ export function Proteccion({ diagrama: { id, protegido, rol }, recargar, guardar
       >
         {protegido ? <ShieldCheck /> : <Shield />}
       </button>
-      {abierto && (
+      {abierto && deBase && (
+        <Dialogo titulo={tr('Aprobación de cambios')} cerrar={cerrar}>
+          <p>
+            {tr(
+              'Este diagrama viene de una base real, así que lo que cambies va siempre en una propuesta.',
+            )}
+          </p>
+          <p className="nota">
+            {tr(
+              'El original cambia cuando alguien la aprueba. Lo tuyo lo puedes aplicar tú. Mover, colorear, agrupar y anotar sigue siendo libre.',
+            )}
+          </p>
+          <div className="acciones">
+            <button type="button" className="boton boton-principal" onClick={cerrar}>
+              {tr('Entendido')}
+            </button>
+          </div>
+        </Dialogo>
+      )}
+      {abierto && !deBase && (
         <Dialogo titulo={tr('Aprobación de cambios')} cerrar={cerrar}>
           <p>
             {protegido
@@ -55,7 +74,7 @@ export function Proteccion({ diagrama: { id, protegido, rol }, recargar, guardar
                   'Si lo quitas, vuelve a cambiar sin que nadie lo revise. Las propuestas abiertas siguen ahí.',
                 )
               : tr(
-                  'Si la pides, los cambios se hacen en una propuesta y alguien los aprueba. También los tuyos. Mover, colorear, agrupar y anotar sigue siendo libre.',
+                  'Si la pides, lo que cada quien cambie va en una copia que solo esa persona ve, hasta que la envía para aprobación. Mover, colorear, agrupar y anotar sigue siendo libre.',
                 )}
           </p>
           <Formulario

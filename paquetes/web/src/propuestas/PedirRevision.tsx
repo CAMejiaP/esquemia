@@ -1,43 +1,51 @@
 import { cambiosEntre, cambiosMenores, type Propuesta, tr } from '@esquemia/nucleo';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { useDatos } from '../useDatos.ts';
+import { ListaCambios } from './DetalleCambio.tsx';
 import { resumirCambios, tambienCambia } from './estado.tsx';
 
 /** Le pone título a la propuesta y dice quién la revisa. Se abre con todo ya guardado. */
-export function PedirRevision({ id, cerrar }: { id: number; cerrar: () => void }) {
+export function PedirRevision({
+  id,
+  titulo,
+  ...resto
+}: {
+  id: number;
+  titulo: string;
+  cerrar: () => void;
+  alEnviar: () => Promise<void>;
+}) {
   const { datos, error } = useDatos<Propuesta>(`/propuestas/${id}`);
   return (
-    <Dialogo titulo={tr('Pedir revisión')} cerrar={cerrar}>
+    <Dialogo titulo={titulo} cerrar={resto.cerrar}>
       {error && (
         <p className="error" role="alert">
           {error.message}
         </p>
       )}
-      {datos && <Pedido propuesta={datos} cerrar={cerrar} />}
+      {datos && <Pedido propuesta={datos} {...resto} />}
     </Dialogo>
   );
 }
 
-function Pedido({ propuesta: p, cerrar }: { propuesta: Propuesta; cerrar: () => void }) {
-  const navegar = useNavigate();
+interface PropsPedido {
+  propuesta: Propuesta;
+  cerrar: () => void;
+  alEnviar: () => Promise<void>;
+}
+
+function Pedido({ propuesta: p, cerrar, alEnviar }: PropsPedido) {
   const cambios = useMemo(() => cambiosEntre(p.diagrama.motor, p.antes, p.despues), [p]);
   const menores = useMemo(
     () => tambienCambia(cambiosMenores(p.diagrama.motor, p.antes, p.despues)),
     [p],
   );
   const [elegidos, setElegidos] = useState(
-    () =>
-      new Set(
-        p.revisores.length
-          ? p.revisores.map((r) => r.id)
-          : p.posibles.length === 1
-            ? p.posibles.map((r) => r.id)
-            : [],
-      ),
+    () => new Set((p.revisores.length ? p.revisores : p.posibles).map((r) => r.id)),
   );
 
   if (p.choques.length) {
@@ -62,6 +70,7 @@ function Pedido({ propuesta: p, cerrar }: { propuesta: Propuesta; cerrar: () => 
   return (
     <>
       <p>{[cambios.length > 0 && resumirCambios(cambios), menores].filter(Boolean).join(' ')}</p>
+      {cambios.length > 0 && <ListaCambios cambios={cambios} motor={p.diagrama.motor} />}
       <Formulario
         boton={tr('Enviar')}
         cancelar={cerrar}
@@ -71,7 +80,7 @@ function Pedido({ propuesta: p, cerrar }: { propuesta: Propuesta; cerrar: () => 
             motivo,
             revisores: [...elegidos],
           });
-          navegar(`/propuestas/${p.id}`);
+          await alEnviar();
         }}
       >
         <Campo
@@ -89,7 +98,7 @@ function Pedido({ propuesta: p, cerrar }: { propuesta: Propuesta; cerrar: () => 
         {p.posibles.length > 0 ? (
           <fieldset className="revisores">
             <legend>
-              {p.rol === 'dueno' ? tr('Quién la revisa (opcional)') : tr('Quién la revisa')}
+              {p.rol === 'dueno' ? tr('Quién la aprueba (opcional)') : tr('Quién la aprueba')}
             </legend>
             {p.posibles.map((x) => (
               <label key={x.id} className="opcion">
@@ -106,6 +115,11 @@ function Pedido({ propuesta: p, cerrar }: { propuesta: Propuesta; cerrar: () => 
                 {x.nombre}
               </label>
             ))}
+            {p.posibles.length > 1 && (
+              <p className="nota">
+                {tr('Son quienes tienen ese permiso en el proyecto. Basta con una persona.')}
+              </p>
+            )}
           </fieldset>
         ) : (
           <p className="nota">

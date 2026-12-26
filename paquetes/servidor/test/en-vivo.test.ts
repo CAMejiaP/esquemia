@@ -189,3 +189,26 @@ test('un cambio con otra forma se rechaza, y uno enorme no detiene el servidor',
   expect(performance.now() - antes).toBeLessThan(5000);
   expect((await ana('GET', ruta)).datos).toMatchObject({ revision: 1, contenido: { tablas: [] } });
 });
+
+test('una propuesta retirada deja de verse también en vivo', async () => {
+  const { ana, beto, ruta } = await preparar();
+  const { datos } = await ana('GET', ruta);
+  const copia = (await beto('POST', `${ruta}/propuestas`, {})).datos.id;
+  const url = `/api/diagramas/${copia}`;
+  await expect(abrir(ana, url)).rejects.toThrow('404');
+  await beto('POST', `${url}/cambios`, {
+    desde: (await beto('GET', url)).datos.revision,
+    envio: 'a',
+    parche: diferencia(datos.contenido, crearTabla(datos.contenido, 0, 0, 'una')),
+  });
+  const revisores = (await beto('GET', `/api/propuestas/${copia}`)).datos.posibles.map(
+    (x: { id: number }) => x.id,
+  );
+  await beto('POST', `/api/propuestas/${copia}/pedir`, { titulo: 'x', revisores });
+  const deAna = await abrir(ana, url);
+  const deBeto = await abrir(beto, url);
+  await deAna.recibir('entrada');
+  await beto('POST', `/api/propuestas/${copia}/retirar`);
+  await vi.waitFor(() => expect(deAna.cerrado()).toBe(true));
+  expect(deBeto.cerrado()).toBe(false);
+});

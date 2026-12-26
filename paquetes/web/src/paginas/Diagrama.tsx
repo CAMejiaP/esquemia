@@ -1,41 +1,43 @@
-import type { Diagrama } from '@esquemia/nucleo';
 import { tr } from '@esquemia/nucleo';
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Editor } from '../editor/Editor.tsx';
-import { esperarGuardado } from '../editor/useEnVivo.ts';
-import { useDatos } from '../useDatos.ts';
+import { useAbierto } from '../useAbierto.ts';
 
 export default function PaginaDiagrama() {
   const id = Number(useParams().id);
-  const [listo, setListo] = useState(false);
-  useEffect(() => {
-    esperarGuardado(id).then(() => setListo(true));
-  }, [id]);
-  return listo ? <Cargar key={id} id={id} /> : null;
+  return <Cargar key={id} id={id} />;
 }
 
 function Cargar({ id }: { id: number }) {
-  const { datos, error, recargar } = useDatos<Diagrama>(`/diagramas/${id}`);
-  if (error) {
-    return (
+  const { diagrama, error, recargar, poner, aprobada, olvidarAprobada } = useAbierto(
+    id,
+    useLocation().state?.aprobada ?? null,
+  );
+  if (!diagrama) {
+    return error ? (
       <main className="contenido">
         <ErrorCarga error={error} reintentar={recargar} />
         <Link to="/">{tr('Volver a los proyectos')}</Link>
       </main>
-    );
+    ) : null;
   }
-  if (!datos) return null;
   // En una propuesta ajena, o ya terminada, no hay nada que editar.
-  if (datos.propuesta && datos.rol === 'lector') {
+  if (diagrama.propuesta && diagrama.rol === 'lector') {
     return <Navigate to={`/propuestas/${id}`} replace />;
+  }
+  // Se entró por la dirección de la copia, y terminó: queda el original en la suya.
+  if (!diagrama.propuesta && diagrama.id !== id) {
+    return <Navigate to={`/diagramas/${diagrama.id}`} replace state={{ aprobada }} />;
   }
   return (
     <Editor
-      key={datos.rol === 'lector' ? 'lector' : 'editor'}
-      diagrama={datos}
+      key={diagrama.rol === 'lector' ? 'lector' : 'editor'}
+      diagrama={diagrama}
       recargar={recargar}
+      seguirEn={poner}
+      aprobada={aprobada}
+      olvidarAprobada={olvidarAprobada}
     />
   );
 }

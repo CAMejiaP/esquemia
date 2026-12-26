@@ -129,8 +129,37 @@ export interface Diagrama {
   proyecto: { id: number; nombre: string };
   rol: RolProyecto;
   revision: number;
+  /** Sus tablas solo cambian con una propuesta aprobada, por el escudo o por venir de una base. */
   protegido: boolean;
-  /** Si es la copia de una propuesta: cuál es y de qué diagrama salió. */
-  propuesta: { titulo: string; estado: EstadoPropuesta; diagrama: number } | null;
+  deBase: boolean;
+  /** En un diagrama protegido, la propuesta que quien pregunta tiene abierta. */
+  miPropuesta: number | null;
+  /** Si es la copia de una propuesta. */
+  propuesta: EnPropuesta | null;
   contenido: ContenidoDiagrama;
+}
+
+/** Lo que se sabe de una propuesta desde su copia. */
+export interface EnPropuesta {
+  titulo: string;
+  estado: EstadoPropuesta;
+  /** El diagrama de donde salió. */
+  diagrama: number;
+  /** Solo para quien la está editando. */
+  original: Original | null;
+  /** Quien la hizo también puede aprobar: la aplica sin enviársela a nadie. */
+  aplica: boolean;
+  /** A quiénes se les pidió revisarla. */
+  revisores: string[];
+  /** Lo último que pidieron corregir, si está por corregir. */
+  corregir: { nombre: string; texto: string } | null;
+  /** Quién la aprobó, y si eso ya estaba en la base real. */
+  aprobada: { nombre: string; esMia: boolean; enBase: boolean } | null;
+}
+
+/** El diagrama del que salió una copia, como está ahora. */
+export interface Original
+  extends Pick<Diagrama, 'rol' | 'protegido' | 'deBase' | 'revision' | 'contenido'> {
+  /** Como estaba al hacer la copia, si desde entonces cambió. */
+  partida: ContenidoDiagrama | null;
 }
