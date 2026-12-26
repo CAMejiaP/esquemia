@@ -445,8 +445,7 @@ function porEscrito(
   }
 
   // Algunos motores cuentan una línea de más o de menos.
-  const lejos = (i: number) =>
-    linea === undefined ? 0 : Math.abs(lineaDe(piezas[i]?.desde ?? 0) - linea);
+  const lejos = (i: number) => (linea === undefined ? 0 : Math.abs((x.lineas[i] ?? 1) - linea));
   /** Donde puede estar, de lo más cercano a lo más lejano. */
   const cercanas = piezas
     .map((_, i) => i)

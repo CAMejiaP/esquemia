@@ -638,6 +638,12 @@ html:has(.contenido) {
   min-height: 30px;
 }
 
+/* En un teléfono muy angosto, el botón principal pasa abajo. */
+.barra-lista > .al-final {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .barra-lista > h1 {
   min-width: 0;
   overflow: hidden;
@@ -2079,4 +2085,11 @@ dialog > .boton-icono {
 .texto-libre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+@media (width < 23rem) {
+  /* Queda el gatito: con el nombre no caben las secciones. */
+  .barra .marca {
+    font-size: 0;
+  }
 }

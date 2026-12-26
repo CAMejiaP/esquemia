@@ -5,7 +5,7 @@ import { enCodigo } from '../revision-objetos.ts';
 import type { MotorSql } from '../tipos.ts';
 import { type Sentencia, sentenciasDe } from './consulta.ts';
 import type { FalloExplicado } from './fallos.ts';
-import { esNombre, lineaEn, palabra, piezasDeCodigo, signo } from './piezas.ts';
+import { esNombre, palabra, piezasDeCodigo, signo } from './piezas.ts';
 
 /** Dónde está el problema, para las reglas que buscan por qué el motor no entendió un texto. */
 
@@ -15,6 +15,8 @@ export interface Lugar {
   o: Objeto;
   piezas: readonly Pieza[];
   sentencias: readonly Sentencia[];
+  /** La línea de cada pieza. */
+  lineas: readonly number[];
   /** La línea que dijo el motor. */
   linea: number | undefined;
   /** La pieza que señaló, o -1. */
@@ -33,7 +35,7 @@ export const deMysql = (m: MotorSql) => m === 'mysql' || m === 'mariadb';
 export const conThen = (m: MotorSql) => m !== 'sqlserver' && m !== 'sqlite';
 export const w = (x: Lugar, i: number) => palabra(x.piezas[i]);
 export const es = (x: Lugar, i: number, s: string) => signo(x.piezas[i], s);
-export const lineaDe = (x: Lugar, i: number) => lineaEn(x.o.sql, x.piezas[i]?.desde ?? 0);
+export const lineaDe = (x: Lugar, i: number) => x.lineas[i] ?? 1;
 export const deRutina = (x: Lugar) => x.o.clase !== 'vista';
 export const sentenciaDe = (x: Lugar, i: number) =>
   x.sentencias.find((s) => s.desde <= i && i <= s.hasta);
@@ -91,16 +93,24 @@ export function vistas(x: Lugar): number[] {
   const suya = sentenciaDe(x, x.donde);
   if (suya) return todas.filter((i) => i >= suya.desde && i <= suya.hasta);
   const cerca = (i: number) => Math.abs(lineaDe(x, i) - (x.linea ?? 0)) <= 1;
-  const suyas = x.sentencias.filter((s) =>
-    todas.some((i) => i >= s.desde && i <= s.hasta && cerca(i)),
-  );
-  return todas.filter((i) => suyas.some((s) => i >= s.desde && i <= s.hasta));
+  // Las sentencias van una tras otra: cada pieza está en una como mucho.
+  return x.sentencias.flatMap((s) => {
+    const suyas = todas.slice(s.desde, s.hasta + 1);
+    return suyas.some(cerca) ? suyas : [];
+  });
 }
 
 export function lugarDe(motor: MotorSql, c: ContenidoDiagrama, o: Objeto, linea?: number): Lugar {
   const piezas = o.armado ? [] : piezasDeCodigo(motor, o.sql);
   const sentencias = o.armado ? [] : sentenciasDe(motor, o.sql, piezas);
-  return { motor, c, o, piezas, sentencias, linea, donde: -1, posibles: [], sinFin: false };
+  // De una pasada: contarlas para cada pieza tarda segundos en un texto largo.
+  let visto = 0;
+  let cuenta = 1;
+  const lineas = piezas.map((p) => {
+    for (; visto < p.desde; visto++) if (o.sql[visto] === '\n') cuenta++;
+    return cuenta;
+  });
+  return { motor, c, o, piezas, sentencias, lineas, linea, donde: -1, posibles: [], sinFin: false };
 }
 
 /** Una pieza por su nombre, para los motores que no dicen la línea. */
