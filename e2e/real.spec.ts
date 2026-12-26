@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { alPie, menu, panelCambios, verCambios } from './ayuda.ts';
 import { consultar, crearTienda, ejecutar } from './ayuda-sqlite.ts';
 
 const CLAVE = 'una clave larga';
@@ -226,8 +227,9 @@ test('cada quien usa las bases del proyecto según su nivel y su papel', async (
   await irene.getByRole('link', { name: 'Bodega' }).click();
   await irene.getByRole('link', { name: 'Bases 1' }).click();
   await expect(bases(irene)).toContainText('esquemia@127.0.0.1:1/tienda');
-  await expect(bases(irene).getByRole('button')).toHaveCount(1);
-  await bases(irene).getByRole('button', { name: 'Crear un diagrama desde tienda' }).click();
+  await bases(irene).getByRole('button', { name: 'Opciones de tienda' }).click();
+  await expect(irene.locator('.menu-lista')).toHaveText('Crear diagrama');
+  await bases(irene).getByRole('button', { name: 'Crear diagrama' }).click();
   await expect(dialogo(irene)).toContainText('Se usa la contraseña guardada.');
   await expect(dialogo(irene).getByRole('button', { name: 'Nueva conexión' })).toHaveCount(0);
   await irene.getByRole('button', { name: 'Leer la base' }).click();
@@ -263,7 +265,7 @@ test('cada quien usa las bases del proyecto según su nivel y su papel', async (
 test('un script importado también sirve para sacar los cambios', async ({ page }) => {
   await entrarComoAdministrador(page);
   await nuevoDiagrama(page, 'MySQL');
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   await page
     .getByRole('textbox', { name: 'Script SQL' })
     .fill('CREATE TABLE t (id INT PRIMARY KEY, precio INT, CONSTRAINT ck CHECK (precio > 0));');
@@ -282,7 +284,7 @@ test('un script importado también sirve para sacar los cambios', async ({ page 
 test('los consejos se arreglan con un botón, y se pueden callar', async ({ page }) => {
   await entrarComoAdministrador(page);
   await nuevoDiagrama(page, 'PostgreSQL');
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   await page.getByRole('textbox', { name: 'Script SQL' }).fill(
     `CREATE TABLE cliente (id integer PRIMARY KEY, activo boolean);
      CREATE INDEX ix_activo ON cliente (activo);
@@ -290,8 +292,8 @@ test('los consejos se arreglan con un botón, y se pueden callar', async ({ page
   );
   await page.getByRole('checkbox', { name: /Es la base que ya tengo/ }).check();
   await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
-  await page.getByRole('button', { name: 'Problemas (2)' }).click();
-  const panelProblemas = page.locator('.salida');
+  await alPie(page, '2 avisos').click();
+  const panelProblemas = page.getByRole('complementary', { name: 'Avisos' });
   await expect(panelProblemas).toContainText('Relaciones sin índice en la base');
   await page.getByRole('button', { name: 'Agregar el índice' }).click();
   await expect(panelProblemas).not.toContainText('Relaciones sin índice en la base');
@@ -299,12 +301,12 @@ test('los consejos se arreglan con un botón, y se pueden callar', async ({ page
     .getByRole('button', { name: /^No avisar más/ })
     .first()
     .click();
-  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
-  await expect(page.locator('.editor-estado')).toContainText('Guardado');
+  await expect(alPie(page, 'Sin avisos')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Guardado');
   await page.reload();
-  await page.getByRole('button', { name: 'Problemas (0)' }).click();
+  await alPie(page, 'Sin avisos').click();
   await panelProblemas.getByRole('button', { name: 'Volver a mostrar' }).click();
-  await expect(page.getByRole('button', { name: 'Problemas (1)' })).toBeVisible();
+  await expect(alPie(page, '1 aviso')).toBeVisible();
   // El consejo no estorba al script.
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   await expect(script(page)).toContainText('CREATE INDEX');
@@ -314,14 +316,14 @@ test('avisa cuando la base y el diagrama dejan de coincidir', async ({ page }) =
   await entrarComoAdministrador(page);
   await nuevoDiagrama(page, 'PostgreSQL');
   const diagrama = page.url().split('/').at(-1);
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   await page
     .getByRole('textbox', { name: 'Script SQL' })
     .fill('CREATE TABLE cliente (id integer PRIMARY KEY, nombre text);');
   await page.getByRole('checkbox', { name: /Es la base que ya tengo/ }).check();
   await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
   await expect(nodo(page, 'cliente')).toBeVisible();
-  await expect(page.locator('.editor-estado')).toContainText('Guardado');
+  await expect(page.getByRole('status')).toContainText('Guardado');
 
   // Aquí no hay una base que contestar: se guarda lo que habría leído de una.
   const { proyecto } = await (await page.request.get(`/api/diagramas/${diagrama}`)).json();
@@ -345,12 +347,13 @@ test('avisa cuando la base y el diagrama dejan de coincidir', async ({ page }) =
   const { foto } = await (await page.request.get(ruta)).json();
   await page.request.put(`${ruta}?conexion=${id}`, { data: foto });
 
-  await page.getByRole('button', { name: 'Base real' }).click();
-  await expect(dialogo(page)).toContainText('La base y el diagrama son iguales.');
-  await cabe(page);
+  await page.reload();
+  const base = page.getByRole('complementary', { name: 'Base real' });
+  await alPie(page, 'tienda: sin diferencias').click();
+  await expect(base).toContainText('Ninguna');
   await page.getByRole('checkbox', { name: /Revisar cada día/ }).click();
   await expect(page.getByRole('checkbox', { name: /Revisar cada día/ })).toBeChecked();
-  await page.getByRole('button', { name: 'Revisar ahora' }).click();
+  await page.getByRole('button', { name: 'Comparar ahora' }).click();
   await expect(page.getByRole('alert')).toContainText('no responde');
   await page.keyboard.press('Escape');
 
@@ -359,13 +362,14 @@ test('avisa cuando la base y el diagrama dejan de coincidir', async ({ page }) =
   await panel(page).getByLabel('Nombre del campo').nth(1).fill('nombre_completo');
   await page.keyboard.press('Tab');
   // Viene de una base: el cambio empieza una propuesta, y cuenta cuando se aplica.
-  const barra = page.getByRole('region', { name: 'Tu propuesta' });
-  await barra.getByRole('button', { name: 'Entendido' }).click();
-  await expect(barra).toContainText('1 cambio');
+  await page.getByRole('button', { name: 'Entendido' }).click();
+  await verCambios(page);
+  const barra = panelCambios(page);
+  await expect(barra).toContainText('nombre_completo');
   await barra.getByRole('button', { name: 'Aplicar al diagrama' }).click();
   await expect(page.getByText('ya está en el diagrama')).toBeVisible();
-  await page.getByRole('button', { name: 'Base real' }).click();
-  await expect(dialogo(page)).toContainText('Un cambio del diagrama no está en la base, desde hoy');
+  await alPie(page, 'tienda: 1 diferencia').click();
+  await expect(base).toContainText('Un cambio del diagrama no está en la base, desde hoy');
   await page.getByRole('button', { name: 'Ver las diferencias' }).click();
   await expect(dialogo(page)).toContainText('nombre_completo');
   await page.keyboard.press('Escape');

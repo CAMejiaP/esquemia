@@ -1,4 +1,4 @@
-import type { Miniatura as Datos } from '@esquemia/nucleo';
+import { ALTO_TITULO, type Miniatura as Datos } from '@esquemia/nucleo';
 import { Table2 } from 'lucide-react';
 
 /** Dibujo reducido de un diagrama. Es decorativo: el nombre está al lado. */
@@ -48,7 +48,7 @@ export function Miniatura({ datos }: { datos: Datos | null }) {
             />
             <path
               className="miniatura-titulo"
-              d={`M${t.x} ${t.y + 36}v-26a10 10 0 0 1 10-10h${t.ancho - 20}a10 10 0 0 1 10 10v26z`}
+              d={`M${t.x} ${t.y + ALTO_TITULO}v-${ALTO_TITULO - 10}a10 10 0 0 1 10-10h${t.ancho - 20}a10 10 0 0 1 10 10v${ALTO_TITULO - 10}z`}
             />
           </g>
         ))}

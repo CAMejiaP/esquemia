@@ -49,11 +49,9 @@ export const objetos = {
   Procedimientos: 'Procedures',
   Triggers: 'Triggers',
   'Una consulta guardada, que se lee como una tabla': 'A saved query that reads like a table',
-  'Una consulta guardada con su nombre': 'A query saved under a name',
   'Recibe datos y devuelve un resultado': 'Takes data and returns a result',
   'Hace varios pasos al llamarlo': 'Runs several steps when called',
   'Se ejecuta solo cuando cambia una tabla': 'Runs on its own when a table changes',
-  'Vistas, funciones, procedimientos y triggers': 'Views, functions, procedures and triggers',
   'Nueva vista': 'New view',
   'Nuevo objeto': 'New object',
   'Qué quieres crear': 'What do you want to create',
@@ -136,7 +134,6 @@ export const objetos = {
   'En varios momentos': 'At several points',
   'Aquí van las tablas que usa, cuando el código tenga un FROM.':
     'The tables it uses go here, once the code has a FROM.',
-  'Para qué sirve. Va en la documentación': 'What it is for. It goes in the documentation',
   'Línea {n}': 'Line {n}',
   'Si escribes en la consulta, la vista sigue a mano desde ahí.':
     'If you type in the query, the view continues by hand from there.',
@@ -147,7 +144,6 @@ export const objetos = {
   'Ver los {n}': 'Show all {n}',
   'No tiene nada dibujado, solo {cosas}.': 'It has nothing drawn, only {cosas}.',
   'La usa la consulta en la que estás': 'Used by the query you are in',
-  'Todavía no hay {varias}.': 'There are no {varias} yet.',
   'Datos de {nombre}': 'Details of {nombre}',
   'Escribirlo donde está el cursor': 'Type it where the cursor is',
   'Índice único': 'Unique index',

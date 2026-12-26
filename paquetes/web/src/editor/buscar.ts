@@ -1,0 +1,50 @@
+import { type ContenidoDiagrama, nombreClase, rutaCampo, tr } from '@esquemia/nucleo';
+import type { Seleccion } from './contexto.ts';
+
+export interface Resultado {
+  clave: string;
+  titulo: string;
+  detalle: string;
+  seleccion: Seleccion;
+}
+
+const MAXIMO = 50;
+
+const simple = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Lo que coincide con el texto, sin acentos ni mayúsculas. `tabla` es cómo la llama el motor. */
+export function buscar(c: ContenidoDiagrama, texto: string, tabla: string): Resultado[] {
+  const buscado = simple(texto.trim());
+  const coincide = (x: string) => simple(x).includes(buscado);
+  const nodo = (id: string, titulo: string, detalle: string): Resultado => ({
+    clave: id,
+    titulo,
+    detalle,
+    seleccion: { nodos: [id], relacion: null },
+  });
+  const resultados = [
+    ...c.tablas.filter((t) => coincide(t.nombre)).map((t) => nodo(t.id, t.nombre, tabla)),
+    ...(c.areas ?? [])
+      .filter((a) => coincide(a.nombre))
+      .map((a) => nodo(a.id, a.nombre, tr('Área'))),
+    ...(c.objetos ?? [])
+      .filter((o) => coincide(o.nombre))
+      .map((o) => nodo(o.id, o.nombre, nombreClase(o.clase))),
+  ];
+  if (buscado) {
+    for (const t of c.tablas) {
+      for (const x of t.campos.filter((x) => coincide(x.nombre))) {
+        resultados.push({
+          clave: x.id,
+          titulo: rutaCampo(t.campos, x),
+          detalle: tr('Campo de {nombre}', { nombre: t.nombre }),
+          seleccion: { nodos: [t.id], relacion: null, campo: x.id },
+        });
+      }
+    }
+    for (const n of (c.notas ?? []).filter((n) => coincide(n.texto))) {
+      resultados.push(nodo(n.id, n.texto.slice(0, 80), tr('Nota')));
+    }
+  }
+  return resultados.slice(0, MAXIMO);
+}

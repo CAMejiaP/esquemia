@@ -1,0 +1,35 @@
+{"nombre":"V falta coma","fallo":{"fase":"objeto","mensaje":"near \"saldo\": syntax error","linea":2},"que":"Falta una coma","linea":2,"arreglo":"Ponerla","funciona":true}
+{"nombre":"V FORM","fallo":{"fase":"objeto","mensaje":"near \"cliente\": syntax error","linea":3},"que":"FORM no es una palabra del motor","linea":3,"arreglo":"Cambiar por FROM","funciona":true}
+{"nombre":"V comilla abierta","fallo":{"fase":"objeto","mensaje":"unrecognized token: \"'hola AS x\nFROM cliente\"","linea":2},"que":"Hay una comilla sin cerrar","linea":2}
+{"nombre":"V comillas dobles","fallo":{"fase":"llamada","mensaje":"no such column: \"abc\" - should this be a string literal in single-quotes?"},"que":"Los textos van entre comillas simples","linea":4,"arreglo":"Cambiar por 'abc'","funciona":true}
+{"nombre":"V agregado en where","fallo":{"fase":"llamada","mensaje":"misuse of aggregate: COUNT()"},"que":"WHERE no puede usar COUNT, SUM ni las demás"}
+{"nombre":"V reservada","fallo":{"fase":"objeto","mensaje":"near \"order\": syntax error","linea":2},"que":"order es una palabra reservada","linea":2,"arreglo":"Cambiar por \"order\"","funciona":true}
+{"nombre":"V union","fallo":{"fase":"llamada","mensaje":"SELECTs to the left and right of UNION do not have the same number of result columns"},"que":"No hay la misma cantidad de campos en cada parte"}
+{"nombre":"V where vacio","fallo":{"fase":"objeto","mensaje":"incomplete input"},"que":"Falta algo después de WHERE","linea":4}
+{"nombre":"V where and","fallo":{"fase":"objeto","mensaje":"incomplete input"},"que":"Falta algo después de AND","linea":4}
+{"nombre":"V orden malo","fallo":{"fase":"objeto","mensaje":"near \"WHERE\": syntax error","linea":5},"que":"WHERE va antes de ORDER","linea":5}
+{"nombre":"V top","fallo":{"fase":"objeto","mensaje":"near \"5\": syntax error","linea":2},"que":"TOP es de SQL Server","linea":2}
+{"nombre":"V funcion ajena","fallo":{"fase":"llamada","mensaje":"no such function: NVL2X"},"que":"No hay una función o un procedimiento que se llame NVL2X","linea":2}
+{"nombre":"V NVL(saldo, 0)","fallo":{"fase":"llamada","mensaje":"no such function: NVL"},"que":"NVL se escribe distinto en SQLite","linea":2,"arreglo":"Cambiar por COALESCE","funciona":true}
+{"nombre":"V ISNULL(saldo, 0)","fallo":{"fase":"objeto","mensaje":"near \"ISNULL\": syntax error","linea":2},"que":"ISNULL se escribe distinto en SQLite","linea":2,"arreglo":"Cambiar por COALESCE","funciona":true}
+{"nombre":"V GETDATE()","fallo":{"fase":"llamada","mensaje":"no such function: GETDATE"},"que":"GETDATE se escribe distinto en SQLite","linea":2,"arreglo":"Cambiar por CURRENT_TIMESTAMP","funciona":true}
+{"nombre":"V NOW()","fallo":{"fase":"llamada","mensaje":"no such function: NOW"},"que":"NOW se escribe distinto en SQLite","linea":2,"arreglo":"Cambiar por CURRENT_TIMESTAMP","funciona":true}
+{"nombre":"V SYSDATE","fallo":{"fase":"llamada","mensaje":"no such column: SYSDATE"},"que":"SYSDATE se escribe distinto en SQLite","linea":2,"arreglo":"Cambiar por CURRENT_TIMESTAMP","funciona":true}
+{"nombre":"V LEN(saldo)","fallo":{"fase":"llamada","mensaje":"no such function: LEN"},"que":"LEN se escribe distinto en SQLite","linea":2,"arreglo":"Cambiar por LENGTH","funciona":true}
+{"nombre":"V DATE_FORMAT(NULL, '%Y')","fallo":{"fase":"llamada","mensaje":"no such function: DATE_FORMAT"},"que":"DATE_FORMAT se escribe distinto en SQLite","linea":2}
+{"nombre":"V case sin end","fallo":{"fase":"objeto","mensaje":"near \"AS\": syntax error","linea":2},"que":"A este CASE le falta su END","linea":2,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"V paren de mas","fallo":{"fase":"objeto","mensaje":"near \")\": syntax error","linea":2},"que":"Sobra un paréntesis de cierre","linea":2,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"V sin from","fallo":{"fase":"llamada","mensaje":"no such column: id"},"que":"A esta consulta le falta el FROM","linea":2}
+{"nombre":"V between","fallo":{"fase":"objeto","mensaje":"incomplete input"},"que":"A BETWEEN le falta su AND","linea":4}
+{"nombre":"T ultima sin ;","fallo":{"fase":"objeto","mensaje":"near \"END\": syntax error","linea":6},"que":"Falta un punto y coma al final","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"T vacio","fallo":{"fase":"objeto","mensaje":"near \"END\": syntax error","linea":6},"que":"Entre BEGIN y END no hay nada","linea":4}
+{"nombre":"T set","fallo":{"fase":"objeto","mensaje":"near \"SET\": syntax error","linea":5},"que":"SQLite no tiene SET","linea":5}
+{"nombre":"T if","fallo":{"fase":"objeto","mensaje":"near \"IF\": syntax error","linea":5},"que":"SQLite no tiene IF","linea":5}
+{"nombre":"T update sin set","fallo":{"fase":"objeto","mensaje":"near \"saldo\": syntax error","linea":5},"que":"Falta SET","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"T delete *","fallo":{"fase":"objeto","mensaje":"near \"*\": syntax error","linea":5},"que":"DELETE no lleva *","linea":5,"arreglo":"Quitarlo","funciona":false}
+{"nombre":"T insert sin values","fallo":{"fase":"objeto","mensaje":"near \"(\": syntax error","linea":5},"que":"Falta VALUES","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"T raise","fallo":{"fase":"objeto","mensaje":"near \"'no'\": syntax error","linea":5},"que":"RAISE necesita decir qué hacer","linea":5,"arreglo":"Ponerlo","funciona":false}
+{"nombre":"T declare","fallo":{"fase":"objeto","mensaje":"near \"DECLARE\": syntax error","linea":5},"que":"SQLite no tiene DECLARE","linea":5}
+{"nombre":"T sin begin","fallo":{"fase":"objeto","mensaje":"near \"UPDATE\": syntax error","linea":3},"que":"Falta el BEGIN","linea":1}
+{"nombre":"T sin end","fallo":{"fase":"objeto","mensaje":"incomplete input"},"que":"Falta un END","linea":3}
+{"nombre":"T en vista before","fallo":{"fase":"objeto","mensaje":"cannot create INSTEAD OF trigger on table: pedido"},"que":"INSTEAD OF es solo para vistas"}

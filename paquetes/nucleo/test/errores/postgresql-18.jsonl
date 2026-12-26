@@ -1,0 +1,106 @@
+{"nombre":"V falta coma","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"saldo\"","linea":2},"que":"Falta una coma","linea":2,"arreglo":"Ponerla","funciona":true}
+{"nombre":"V FORM","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"cliente\"","linea":3},"que":"FORM no es una palabra del motor","linea":3,"arreglo":"Cambiar por FROM","funciona":true}
+{"nombre":"V comilla abierta","fallo":{"fase":"objeto","mensaje":"unterminated quoted string at or near \"'hola AS x\nFROM cliente\"","linea":2},"que":"Hay una comilla sin cerrar","linea":2}
+{"nombre":"V comillas dobles","fallo":{"fase":"objeto","mensaje":"column \"abc\" does not exist","linea":4},"que":"Los textos van entre comillas simples","linea":4,"arreglo":"Cambiar por 'abc'","funciona":false}
+{"nombre":"V ==","fallo":{"fase":"objeto","mensaje":"operator does not exist: integer == integer\nThere is no operator of that name.","linea":4},"que":"Para comparar se usa un solo =","linea":4,"arreglo":"Cambiar por =","funciona":true}
+{"nombre":"V group by","fallo":{"fase":"objeto","mensaje":"column \"pedido.id\" must appear in the GROUP BY clause or be used in an aggregate function","linea":2},"que":"Hay un campo que no está en el GROUP BY","linea":2}
+{"nombre":"V sin group by","fallo":{"fase":"objeto","mensaje":"column \"pedido.cliente_id\" must appear in the GROUP BY clause or be used in an aggregate function","linea":2},"que":"Hay un campo que no está en el GROUP BY","linea":2}
+{"nombre":"V agregado en where","fallo":{"fase":"objeto","mensaje":"aggregate functions are not allowed in WHERE","linea":4},"que":"WHERE no puede usar COUNT, SUM ni las demás","linea":4}
+{"nombre":"V repetida","fallo":{"fase":"objeto","mensaje":"column \"id\" specified more than once"},"que":"Hay dos campos con el mismo nombre"}
+{"nombre":"V join sin on","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":4},"que":"A este JOIN le falta su ON","linea":4}
+{"nombre":"V join sin on2","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"WHERE\"","linea":5},"que":"A este JOIN le falta su ON","linea":4}
+{"nombre":"V union","fallo":{"fase":"objeto","mensaje":"each UNION query must have the same number of columns","linea":4},"que":"No hay la misma cantidad de campos en cada parte","linea":4}
+{"nombre":"V where vacio","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":4},"que":"Falta algo después de WHERE","linea":4}
+{"nombre":"V where and","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":4},"que":"Falta algo después de AND","linea":4}
+{"nombre":"V orden malo","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"WHERE\"","linea":5},"que":"WHERE va antes de ORDER","linea":5}
+{"nombre":"V top","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"5\"","linea":2},"que":"TOP es de SQL Server","linea":2}
+{"nombre":"V funcion ajena","fallo":{"fase":"objeto","mensaje":"function nvl2x(integer, integer) does not exist\nThere is no function of that name.","linea":2},"que":"No hay una función o un procedimiento que se llame nvl2x","linea":2}
+{"nombre":"V NVL(saldo, 0)","fallo":{"fase":"objeto","mensaje":"function nvl(integer, integer) does not exist\nThere is no function of that name.","linea":2},"que":"NVL se escribe distinto en PostgreSQL","linea":2,"arreglo":"Cambiar por COALESCE","funciona":true}
+{"nombre":"V IFNULL(saldo, 0)","fallo":{"fase":"objeto","mensaje":"function ifnull(integer, integer) does not exist\nThere is no function of that name.","linea":2},"que":"IFNULL se escribe distinto en PostgreSQL","linea":2,"arreglo":"Cambiar por COALESCE","funciona":true}
+{"nombre":"V ISNULL(saldo, 0)","fallo":{"fase":"objeto","mensaje":"function isnull(integer, integer) does not exist\nThere is no function of that name.","linea":2},"que":"ISNULL se escribe distinto en PostgreSQL","linea":2,"arreglo":"Cambiar por COALESCE","funciona":true}
+{"nombre":"V GETDATE()","fallo":{"fase":"objeto","mensaje":"function getdate() does not exist\nThere is no function of that name.","linea":2},"que":"GETDATE se escribe distinto en PostgreSQL","linea":2,"arreglo":"Cambiar por CURRENT_TIMESTAMP","funciona":true}
+{"nombre":"V SYSDATE","fallo":{"fase":"objeto","mensaje":"column \"sysdate\" does not exist","linea":2},"que":"SYSDATE se escribe distinto en PostgreSQL","linea":2,"arreglo":"Cambiar por CURRENT_TIMESTAMP","funciona":true}
+{"nombre":"V LEN(saldo)","fallo":{"fase":"objeto","mensaje":"function len(integer) does not exist\nThere is no function of that name.","linea":2},"que":"LEN se escribe distinto en PostgreSQL","linea":2,"arreglo":"Cambiar por LENGTH","funciona":false}
+{"nombre":"V IF(saldo > 1, 1, 0)","fallo":{"fase":"objeto","mensaje":"function if(boolean, integer, integer) does not exist\nThere is no function of that name.","linea":2},"que":"IF se escribe distinto en PostgreSQL","linea":2}
+{"nombre":"V DATE_FORMAT(NULL, '%Y')","fallo":{"fase":"objeto","mensaje":"function date_format(unknown, unknown) does not exist\nThere is no function of that name.","linea":2},"que":"DATE_FORMAT se escribe distinto en PostgreSQL","linea":2}
+{"nombre":"V backticks","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"FROM\"","linea":3},"que":"Esas comillas son de otro motor","linea":2,"arreglo":"Cambiarlas","funciona":true}
+{"nombre":"V corchetes","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"[\"","linea":2},"que":"Esas comillas son de otro motor","linea":2,"arreglo":"Cambiarlas","funciona":true}
+{"nombre":"V alias where","fallo":{"fase":"objeto","mensaje":"column \"doble\" does not exist","linea":4},"que":"WHERE todavía no conoce a doble","linea":4}
+{"nombre":"V in vacio","fallo":{"fase":"objeto","mensaje":"syntax error at or near \")\"","linea":4},"que":"La lista del IN está vacía","linea":4}
+{"nombre":"V case sin end","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"AS\"","linea":2},"que":"A este CASE le falta su END","linea":2,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"V paren de mas","fallo":{"fase":"objeto","mensaje":"syntax error at or near \")\"","linea":2},"que":"Sobra un paréntesis de cierre","linea":2,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"V sin from","fallo":{"fase":"objeto","mensaje":"column \"id\" does not exist","linea":2},"que":"A esta consulta le falta el FROM","linea":2}
+{"nombre":"V is = null","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"5\"","linea":4},"que":"IS solo compara con NULL","linea":4,"arreglo":"Cambiar por =","funciona":true}
+{"nombre":"V between","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":4},"que":"A BETWEEN le falta su AND","linea":4}
+{"nombre":"P ultima select sin ;","fallo":{"fase":"objeto","mensaje":"unexpected end of function definition at end of input","linea":7},"que":"Falta un punto y coma al final","linea":5,"arreglo":"Ponerlo","funciona":false}
+{"nombre":"P ultima update sin ;","fallo":{"fase":"objeto","mensaje":"unexpected end of function definition at end of input","linea":6},"que":"Falta un punto y coma al final","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P ultima asignacion sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":8},"que":"Falta un punto y coma al final","linea":6,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"F ultimo return sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":6},"que":"Falta un punto y coma al final","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P declare sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"BEGIN\"","linea":5},"que":"Falta un punto y coma al final","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P medio asignacion sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"cliente\"","linea":7},"que":"Falta un punto y coma al final","linea":6,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P if sin then","fallo":{"fase":"objeto","mensaje":"missing \"THEN\" at end of SQL expression","linea":5},"que":"Falta THEN","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P if sin end if","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":7},"que":"Falta END IF","linea":4}
+{"nombre":"P end if sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"END\"","linea":7},"que":"Falta un punto y coma al final","linea":6,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P end if sin ; medio","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"UPDATE\"","linea":7},"que":"Falta un punto y coma al final","linea":6,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P dentro de if sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"END\"","linea":6},"que":"Falta un punto y coma al final","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P antes de else sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"ELSE\"","linea":6},"que":"Falta un punto y coma al final","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P else if","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":10},"que":"ELSE IF abre otro IF, y le falta su END IF","linea":6,"arreglo":"Cambiar por ELSIF","funciona":true}
+{"nombre":"P endif","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"ENDIF\"","linea":6},"que":"ENDIF se escribe separado","linea":6,"arreglo":"Cambiar por END IF","funciona":true}
+{"nombre":"P end solo","fallo":{"fase":"objeto","mensaje":"syntax error at or near \";\"","linea":6},"que":"Aquí va END IF, no END","linea":6,"arreglo":"Cambiar por END IF","funciona":true}
+{"nombre":"P llaves","fallo":{"fase":"objeto","mensaje":"missing \"THEN\" at end of SQL expression","linea":5},"que":"Aquí no se usan llaves","linea":4}
+{"nombre":"P while","fallo":{"fase":"objeto","mensaje":"missing \"LOOP\" at end of SQL expression","linea":5},"que":"Falta LOOP","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P while sin end","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":7},"que":"Falta END LOOP","linea":4}
+{"nombre":"P for sin variable","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"END\"","linea":6},"que":"Falta un punto y coma al final","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P sin declarar","fallo":{"fase":"objeto","mensaje":"\"y\" is not a known variable","linea":4},"que":"y no existe","linea":4}
+{"nombre":"P declarada dos veces","fallo":{"fase":"objeto","mensaje":"duplicate declaration at or near \"x\"","linea":5},"que":"Hay un nombre declarado dos veces","linea":5}
+{"nombre":"P declare tipo malo","fallo":{"fase":"objeto","mensaje":"type \"intt\" does not exist","linea":4},"que":"INTT no es un tipo del motor","linea":4,"arreglo":"Cambiar por INT","funciona":true}
+{"nombre":"P texto en numero","fallo":{"fase":"llamada","mensaje":"invalid input syntax for type integer: \"abc\"","linea":6},"que":"Un valor no es del tipo que se esperaba","linea":6}
+{"nombre":"P update sin set","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"=\"","linea":4},"que":"Falta SET","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P update coma","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"WHERE\"","linea":4},"que":"Sobra una coma","linea":4,"arreglo":"Quitarla","funciona":true}
+{"nombre":"P update and","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"cliente_id\"","linea":4},"que":"Falta una coma","linea":4,"arreglo":"Ponerla","funciona":false}
+{"nombre":"P delete *","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"*\"","linea":4},"que":"DELETE no lleva *","linea":4,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"P insert sin values","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"1\"","linea":4},"que":"Falta VALUES","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P insert value","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"VALUE\"","linea":4},"que":"VALUE no es una palabra del motor","linea":4,"arreglo":"Cambiar por VALUES","funciona":true}
+{"nombre":"P insert sin into","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"pedido\"","linea":4},"que":"Falta INTO","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P insert falta coma","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"cliente_id\"","linea":4},"que":"Falta una coma","linea":4,"arreglo":"Ponerla","funciona":false}
+{"nombre":"P insert falta coma valores","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"1\"","linea":4},"que":"Falta una coma","linea":4,"arreglo":"Ponerla","funciona":false}
+{"nombre":"P return valor en proc","fallo":{"fase":"objeto","mensaje":"RETURN cannot have a parameter in a procedure","linea":4},"que":"Aquí RETURN no puede llevar un valor","linea":4}
+{"nombre":"P print","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"PRINT\"","linea":4},"que":"PostgreSQL no tiene PRINT","linea":4}
+{"nombre":"P call no hay","fallo":{"fase":"llamada","mensaje":"procedure no_hay(integer) does not exist\nThere is no procedure of that name.","linea":4},"que":"No hay una función o un procedimiento que se llame no_hay","linea":4}
+{"nombre":"P comilla","fallo":{"fase":"objeto","mensaje":"unterminated quoted string at or near \"'abc WHERE id = 1;\nEND\n\"","linea":4},"que":"Hay una comilla sin cerrar","linea":4}
+{"nombre":"P end de mas","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"END\"","linea":6},"que":"Sobra un END","linea":6,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"P comentario //","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"//\"","linea":4},"que":"Los comentarios no empiezan con //","linea":4,"arreglo":"Cambiar por --","funciona":true}
+{"nombre":"P begin transaction","fallo":{"fase":"llamada","mensaje":"unsupported transaction command in PL/pgSQL","linea":4},"que":"Aquí no se puede empezar ni terminar una transacción","linea":4}
+{"nombre":"P update sin fin y otra palabra","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"WERE\"","linea":4},"que":"WERE no es una palabra del motor","linea":4,"arreglo":"Cambiar por WHERE","funciona":true}
+{"nombre":"F sin valor","fallo":{"fase":"objeto","mensaje":"missing expression at or near \";\"","linea":4},"que":"Falta algo después de RETURN","linea":4}
+{"nombre":"F dos filas","fallo":{"fase":"llamada","mensaje":"more than one row returned by a subquery used as an expression","linea":4},"que":"La consulta dio más de una fila, y solo se esperaba una","linea":4}
+{"nombre":"F texto","fallo":{"fase":"llamada","mensaje":"invalid input syntax for type integer: \"abc\""},"que":"Un valor no es del tipo que se esperaba"}
+{"nombre":"P set","fallo":{"fase":"llamada","mensaje":"unrecognized configuration parameter \"x\"","linea":6},"que":"Una variable se cambia con :=","linea":6,"arreglo":"Cambiar por :=","funciona":true}
+{"nombre":"P raise mal","fallo":{"fase":"objeto","mensaje":"unrecognized exception condition \"no\"","linea":4},"que":"Al RAISE le faltan las comillas","linea":4}
+{"nombre":"P raise params","fallo":{"fase":"objeto","mensaje":"too many parameters specified for RAISE","linea":4},"que":"El RAISE no tiene un valor por cada %","linea":4}
+{"nombre":"P declare dentro","fallo":{"fase":"objeto","mensaje":"duplicate declaration at or near \"x\"","linea":5},"que":"DECLARE va antes del BEGIN","linea":4}
+{"nombre":"P signal","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"SIGNAL\"","linea":4},"que":"PostgreSQL no tiene SIGNAL","linea":4}
+{"nombre":"P concat +","fallo":{"fase":"llamada","mensaje":"operator is not unique: unknown + unknown\nCould not choose a best candidate operator.\nYou might need to add explicit type casts.","linea":4},"que":"En PostgreSQL, los textos no se juntan con +","linea":4}
+{"nombre":"P concat + num","fallo":{"fase":"llamada","mensaje":"invalid input syntax for type integer: \"a\"","linea":4},"que":"Un valor no es del tipo que se esperaba","linea":4}
+{"nombre":"P sin language","fallo":{"fase":"objeto","mensaje":"no language specified"},"que":"Falta decir en qué lenguaje está"}
+{"nombre":"P sin as","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"$$\nBEGIN\n  UPDATE cliente SET saldo = 1;\nEND\n$$\"","linea":2},"que":"Falta AS antes del cuerpo","linea":2,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P sin dolares","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"BEGIN\"","linea":3},"que":"El cuerpo va entre $$","linea":3,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P dolares abiertos","fallo":{"fase":"objeto","mensaje":"unterminated dollar-quoted string at or near \"$$\nBEGIN\n  UPDATE cliente SET saldo = 1;\nEND\"","linea":2},"que":"Falta el $$ que cierra","linea":2,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P language sql con begin","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"UPDATE\"","linea":4},"que":"Un cuerpo con BEGIN necesita LANGUAGE plpgsql","linea":2,"arreglo":"Cambiar por plpgsql","funciona":true}
+{"nombre":"P language mal","fallo":{"fase":"objeto","mensaje":"language \"plsql\" does not exist"},"que":"Ese lenguaje no existe"}
+{"nombre":"P sin begin","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"UPDATE\"","linea":3},"que":"Falta el BEGIN","linea":2}
+{"nombre":"P sql ultima sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"UPDATE\"","linea":4},"que":"Falta un punto y coma al final","linea":3,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"F sin returns","fallo":{"fase":"objeto","mensaje":"function result type must be specified"},"que":"Falta decir qué devuelve la función"}
+{"nombre":"F return query en int","fallo":{"fase":"objeto","mensaje":"cannot use RETURN QUERY in a non-SETOF function","linea":4},"que":"Esta función devuelve un solo valor, no filas","linea":4}
+{"nombre":"F return valor en table","fallo":{"fase":"objeto","mensaje":"RETURN cannot have a parameter in function returning set\nUse RETURN NEXT or RETURN QUERY.","linea":4},"que":"Esta función devuelve filas, no un valor","linea":4}
+{"nombre":"F return query tipos","fallo":{"fase":"llamada","mensaje":"structure of query does not match function result type\nReturned type bigint does not match expected type text in column \"\" (position 1).","linea":4},"que":"La consulta no da lo mismo que dice devolver la función","linea":4}
+{"nombre":"F return query ambigua","fallo":{"fase":"llamada","mensaje":"column reference \"id\" is ambiguous\nIt could refer to either a PL/pgSQL variable or a table column.","linea":4},"que":"Hay más de una cosa con ese nombre, y el motor no sabe cuál es","linea":4}
+{"nombre":"F return en void","fallo":{"fase":"objeto","mensaje":"RETURN cannot have a parameter in function returning void","linea":4},"que":"Aquí RETURN no puede llevar un valor","linea":4}
+{"nombre":"F select en table","fallo":{"fase":"llamada","mensaje":"query has no destination for result data\nIf you want to discard the results of a SELECT, use PERFORM instead.","linea":4},"que":"Este SELECT no guarda lo que da","linea":4,"arreglo":"Cambiar por RETURN QUERY","funciona":false}
+{"nombre":"T sin return","fallo":{"fase":"llamada","mensaje":"control reached end of trigger procedure without RETURN"},"que":"La función del trigger terminó sin devolver nada"}
+{"nombre":"T sin execute","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"caso_f\"","linea":8},"que":"El trigger no dice qué función ejecuta","linea":8,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"T cuerpo en trigger","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"BEGIN\"","linea":3},"que":"El trigger no dice qué función ejecuta","linea":3}
+{"nombre":"T execute sin parentesis","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":8},"que":"Faltan los paréntesis después del nombre","linea":8,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"T no devuelve trigger","fallo":{"fase":"objeto","mensaje":"function caso_f must return type trigger"},"que":"La función del trigger tiene que devolver trigger"}
+{"nombre":"T sin ; entre","fallo":{"fase":"objeto","mensaje":"syntax error at or near \"CREATE\"","linea":7},"que":"Falta un punto y coma al final","linea":6,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"T return sin ;","fallo":{"fase":"objeto","mensaje":"syntax error at end of input","linea":6},"que":"Falta un punto y coma al final","linea":4,"arreglo":"Ponerlo","funciona":true}

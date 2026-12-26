@@ -63,11 +63,11 @@ docker compose up -d
 
 1. Select **New project** and give it a name.
 2. Select **New diagram**, choose the database engine, and start blank or with an example such as **Online store**.
-3. Select **New table** and add its fields.
+3. Select **+ Table** and add its fields.
 4. Drag from one field to another to connect two tables.
-5. Check **Problems**, then select **Script** to copy or download the script.
+5. Check that the bottom line says **No warnings**, then select **Script** to copy or download the script.
 
-Do you already have a database? Use **Import** to open its SQL script, or **Real database** to read its structure.
+Do you already have a database? Use **Import an SQL script**, in the **⋯** menu, or **Real database**, at the bottom, to read its structure.
 
 ## Configure
 
@@ -147,9 +147,11 @@ The [full guide](https://github.com/CAMejiaP/esquemia/blob/main/docs/installatio
 | Tag      | What you get                                         |
 | -------- | ---------------------------------------------------- |
 | `2`      | The latest version 2. Recommended                    |
-| `2.1`    | The latest fixes for 2.1                             |
-| `2.1.0`  | Exactly that version                                 |
+| `2.x`    | The latest fixes for one minor version               |
+| `2.x.y`  | Exactly that version                                 |
 | `latest` | The latest version, even if the major number changes |
+
+The numbers of every version are in the [releases](https://github.com/CAMejiaP/esquemia/releases).
 
 Every tag works on `linux/amd64` and `linux/arm64`. The same image is on GitHub as `ghcr.io/camejiap/esquemia`.
 

@@ -11,6 +11,12 @@ async function registrar(page: Page, nombre: string, correo: string) {
   await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 }
 
+/** La cuenta está detrás de su nombre. */
+async function cuenta(page: Page, nombre: string) {
+  await page.getByRole('banner').getByRole('button', { name: nombre }).click();
+  await page.getByRole('link', { name: 'Tu cuenta' }).click();
+}
+
 test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ page, browser }) => {
   // Una instalación nueva lleva a crear la cuenta administradora.
   await page.goto('/');
@@ -28,7 +34,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await page.getByRole('link', { name: 'Administración' }).click();
   await expect(page.getByLabel('Nivel de Luis')).toBeDisabled();
   await expect(page.getByLabel('Nivel de Luis')).toHaveAccessibleDescription(/nombra antes a otra/);
-  await page.getByRole('link', { name: 'Luis' }).click();
+  await cuenta(page, 'Luis');
   await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
   await expect(page.getByRole('dialog')).toContainText('Esquemia queda vacía');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
@@ -54,8 +60,8 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
     await page.goto(ruta);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const sitio = await page.getByRole('main').boundingBox();
-    const cuenta = await page.getByRole('link', { name: 'Luis' }).boundingBox();
-    medidas.add(`${sitio?.x} ${sitio?.y} ${sitio?.width} ${cuenta?.x}`);
+    const suCuenta = await page.getByRole('button', { name: 'Luis' }).boundingBox();
+    medidas.add(`${sitio?.x} ${sitio?.y} ${sitio?.width} ${suCuenta?.x}`);
     if (ruta.startsWith(direccionProyecto)) {
       const partes = page.getByRole('navigation', { name: 'Partes del proyecto' });
       pestanas.add((await partes.boundingBox())?.y);
@@ -84,7 +90,12 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await page.getByRole('radio', { name: 'MongoDB' }).check();
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
   await page.getByRole('link', { name: 'Tienda', exact: true }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'Eventos' })).toContainText('MongoDB');
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: 'Eventos' })
+      .getByTitle(/^MongoDB/),
+  ).toBeVisible();
 
   await page.reload();
   await expect(page.getByText('Eventos')).toBeVisible();
@@ -124,7 +135,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await expect(ana.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 
   // Borrar la cuenta la deja fuera.
-  await ana.getByRole('link', { name: 'Luis' }).click();
+  await cuenta(ana, 'Luis');
   await ana.getByRole('button', { name: 'Borrar mi cuenta' }).click();
   await ana.getByRole('dialog').getByLabel('Tu contraseña').fill('otra clave larga');
   await ana.getByRole('dialog').getByRole('button', { name: 'Borrar mi cuenta' }).click();
@@ -163,7 +174,7 @@ test('compartir un proyecto para verlo o para editarlo', async ({ page, browser 
   await beto.getByRole('link', { name: 'Escuela' }).click();
   await expect(beto.getByText('Solo puedes verlo')).toBeVisible();
   await expect(beto.getByRole('button', { name: 'Nuevo diagrama' })).toHaveCount(0);
-  await expect(beto.getByRole('button', { name: 'Renombrar Notas' })).toHaveCount(0);
+  await expect(beto.getByRole('button', { name: 'Opciones de Notas' })).toHaveCount(0);
   await beto.getByRole('link', { name: 'Notas' }).click();
   await expect(beto.getByText('Solo lectura')).toBeVisible();
   await expect(beto.getByRole('button', { name: 'Nueva tabla' })).toHaveCount(0);
@@ -193,11 +204,12 @@ test('compartir un proyecto para verlo o para editarlo', async ({ page, browser 
   await beto.getByRole('button', { name: 'Nueva tabla' }).click();
   await expect(beto.getByRole('status')).toHaveText('Guardado');
   await beto.getByRole('link', { name: 'Escuela', exact: true }).click();
-  await expect(beto.getByRole('button', { name: 'Borrar Notas' })).toHaveCount(0);
+  await beto.getByRole('button', { name: 'Opciones de Notas' }).click();
+  await expect(beto.locator('.menu-lista')).toHaveText('Renombrar');
 
   // Dora borra su cuenta y le deja el proyecto.
   await dialogo.getByRole('button', { name: 'Cerrar' }).click();
-  await page.getByRole('link', { name: 'Dora' }).click();
+  await cuenta(page, 'Dora');
   await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
   await expect(dialogo.getByLabel('Escuela')).toContainText('Beto (beto@x.com)');
   await dialogo.getByLabel('Tu contraseña').fill(CLAVE);
@@ -273,31 +285,37 @@ test('con muchos proyectos, la lista va por páginas que caben en la ventana', a
   await expect(page.getByText('1 a 12 de 40')).toBeVisible();
   await expect(lista).toHaveCount(12);
   await cabe();
-  await page.getByRole('button', { name: 'Página 4' }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
   await expect(page.getByText('37 a 40 de 40')).toBeVisible();
   await expect(lista).toHaveCount(4);
 
-  // En lista entran más, y se queda así la próxima vez.
+  // En lista también cabe, y se queda así la próxima vez.
   await page.getByRole('button', { name: 'Ver en lista' }).click();
   await page.reload();
-  await expect(page.getByText('1 a 21 de 40')).toBeVisible();
+  await expect(page.getByText('1 a 10 de 40')).toBeVisible();
   await cabe();
 
   // Busca también adentro, y lleva derecho al diagrama.
   const buscar = page.getByRole('searchbox', { name: 'Buscar proyecto, diagrama o base' });
   await buscar.fill('nomina');
   await expect(lista).toHaveCount(2);
-  await page.getByRole('button', { name: 'Oracle' }).click();
+  await page.getByLabel('Motor').selectOption('Oracle');
   await expect(lista).toHaveCount(1);
   await expect(lista.getByRole('link', { name: 'Diagrama: Nómina 2' })).toBeVisible();
 
   // Al volver de un proyecto sigue la búsqueda, y de uno se salta a otro.
   await lista.getByRole('link', { name: 'Proyecto 02' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'Nómina 2' })).toContainText('Oracle');
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: 'Nómina 2' })
+      .getByTitle(/^Oracle/),
+  ).toBeVisible();
 
   // La barra del editor va en una fila, y su marco no se queda en la lista al volver.
   await page.getByRole('link', { name: 'Nómina 2' }).click();
-  const barra = page.locator('.react-flow .herramientas');
+  const barra = page.locator('.pestanas-editor');
   await expect(barra).toBeVisible();
   expect((await barra.boundingBox())?.height).toBeLessThan(60);
   // En un teléfono de 360 píxeles se llega a todos los botones.
@@ -314,7 +332,7 @@ test('con muchos proyectos, la lista va por páginas que caben en la ventana', a
   await buscar.fill('no existe');
   await expect(page.getByText('No hay proyectos con esos filtros.')).toBeVisible();
   await page.getByRole('button', { name: 'Quitarlos' }).click();
-  await expect(lista).toHaveCount(21);
+  await expect(lista).toHaveCount(10);
   await page.getByRole('link', { name: 'Proyecto 40' }).click();
   await page.getByRole('button', { name: 'Ir a otro proyecto' }).click();
   await page.getByRole('searchbox', { name: 'Buscar proyecto' }).fill('07');

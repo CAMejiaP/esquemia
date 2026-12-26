@@ -11,6 +11,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { conEsqueletos, escritosAMano, tienda } from '../../nucleo/test/casos-objetos.ts';
 import { VALIDOS as DE_POSTGRES } from '../../nucleo/test/casos-postgres.ts';
 import { VALIDOS as DE_SQLITE } from '../../nucleo/test/casos-sqlite.ts';
+import { grabarErrores } from '../../nucleo/test/grabar-errores.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import { probarFallos, probarLargos } from '../../nucleo/test/probar-fallos.ts';
 import { abrirPostgres } from '../src/probar/postgres.ts';
@@ -64,6 +65,7 @@ for (const motor of ['postgresql', 'sqlite'] as const) {
       timeout: 120_000,
     }, async () => {
       await probarFallos(motor, (c, o) => probar(motor, c, o));
+      await grabarErrores(motor, (c, o) => probar(motor, c, o));
     });
 
     test('las filas inventadas entran en cualquier diagrama', { timeout: 120_000 }, async () => {

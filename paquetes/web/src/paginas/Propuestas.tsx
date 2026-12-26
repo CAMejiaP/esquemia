@@ -15,7 +15,7 @@ import { haceCuanto, momento } from '../fecha.ts';
 import { Estado, tituloPropuesta } from '../propuestas/estado.tsx';
 import { useDatos } from '../useDatos.ts';
 
-const MEDIDAS: Medidas = { ancho: 28, alto: 3.6, hueco: 0.5, minimo: 4 };
+const MEDIDAS: Medidas = { ancho: 32, alto: 3.9, hueco: 0.57, minimo: 4 };
 
 interface Props {
   proyecto: Proyecto;
@@ -89,6 +89,11 @@ export function Propuestas({ proyecto, pestanas }: Props) {
             nombre={tr('Propuestas')}
             clase="propuestas"
             medidas={MEDIDAS}
+            total={
+              visibles.length === 1
+                ? tr('1 propuesta')
+                : tr('{n} propuestas', { n: visibles.length })
+            }
             pagina={pagina}
             irA={setPagina}
           >

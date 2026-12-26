@@ -1,6 +1,6 @@
 import { antepasados, type Campo, campoPostgres, type Tabla, tr } from '@esquemia/nucleo';
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
-import { KeyRound, Link2, Spline } from 'lucide-react';
+import { Spline } from 'lucide-react';
 import { memo } from 'react';
 import type { Marcas } from './contexto.ts';
 
@@ -55,7 +55,7 @@ export const NodoTabla = memo(
                   title={c.mongo ? tr('Identifica cada documento') : tr('Clave primaria')}
                   data-clave="pk"
                 >
-                  <KeyRound aria-label={c.mongo ? tr('Identificador') : tr('Clave primaria')} />
+                  {c.mongo ? 'ID' : 'PK'}
                 </abbr>
               )}
               {foraneas.has(c.id) && (
@@ -66,7 +66,7 @@ export const NodoTabla = memo(
                   })}
                   data-clave="fk"
                 >
-                  <Link2 aria-label={c.mongo ? tr('Referencia') : tr('Clave foránea')} />
+                  {c.mongo ? 'REF' : 'FK'}
                 </abbr>
               )}
             </span>

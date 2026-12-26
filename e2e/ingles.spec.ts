@@ -7,13 +7,14 @@ test.use({ actionTimeout: 6000, locale: 'en-US', viewport: { width: 1440, height
 /** Crea un objeto de cada clase, lo abre y lo prueba. */
 async function objetosEnIngles(page: Page, motor: string) {
   const dialogo = page.getByRole('dialog');
-  const nuevo = page.getByRole('button', { name: motor === 'MongoDB' ? 'New view' : 'New object' });
-  await nuevo.click();
-  const clases = dialogo.getByRole('radio');
-  const cuantas = await clases.count();
-  for (let i = 0; i < Math.max(cuantas, 1); i++) {
-    if (i) await nuevo.click();
-    if (cuantas) await clases.nth(i).check();
+  // Uno por cada clase que tiene el motor, junto a su grupo de la izquierda.
+  const nuevos = page
+    .getByRole('complementary', { name: 'Structure' })
+    .getByRole('button', { name: /^New (view|function|procedure|trigger)$/ });
+  const cuantas = await nuevos.count();
+  expect(cuantas).toBeGreaterThan(0);
+  for (let i = 0; i < cuantas; i++) {
+    await nuevos.nth(i).click();
     await enIngles(page);
     await dialogo.getByRole('button', { name: 'Create' }).click();
     const parametro = page.getByRole('button', { name: 'Add parameter' });
@@ -27,12 +28,20 @@ async function objetosEnIngles(page: Page, motor: string) {
       await expect(panel).toContainText('It worked', { timeout: 30_000 });
     } else await expect(panel).toContainText('How to turn it on');
     await enIngles(page);
+    await page.getByRole('button', { name: 'Details' }).click();
+    await enIngles(page);
     await page.getByRole('button', { name: 'Diagram', exact: true }).click();
   }
 }
 
 test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ page }) => {
   test.setTimeout(240_000);
+  /** Del menú ⋯, que también está en inglés. */
+  const mas = async (opcion: string) => {
+    await page.getByRole('button', { name: 'More options' }).click();
+    await enIngles(page);
+    await page.locator('.menu-lista').getByText(opcion, { exact: true }).click();
+  };
   await page.goto('/registro');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await enIngles(page);
@@ -69,10 +78,15 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
     await page.getByRole('button', { name: 'Create diagram' }).click();
     const producto = page.getByRole('group', { name: /^(Table|Collection) product$/ });
     await expect(producto).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Problems (0)' })).toBeVisible();
+    await page.getByRole('button', { name: 'No warnings' }).click();
+    await enIngles(page);
+    await page.getByRole('button', { name: 'Changes' }).click();
+    await expect(page.getByText('Current')).toBeVisible();
+    await enIngles(page);
+    await page.getByRole('button', { name: 'Changes' }).click();
     await enIngles(page);
     await producto.click({ position: { x: 60, y: 12 } });
-    const panel = page.getByRole('complementary');
+    const panel = page.getByRole('complementary', { name: 'Structure' });
     await expect(panel.getByRole('textbox', { name: /^(Table|Collection)$/ })).toHaveValue(
       'product',
     );
@@ -92,14 +106,14 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
     await page.locator('.relacion-tipo').first().dispatchEvent('click');
     await enIngles(page);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'History' }).click();
-    await expect(page.getByText('Current')).toBeVisible();
+    await mas('Version history');
+    await expect(page.getByRole('dialog').getByText('Current')).toBeVisible();
     await enIngles(page);
     await page.getByRole('button', { name: 'Close' }).last().click();
-    await page.getByRole('button', { name: 'Image' }).click();
+    await mas('Download as an image');
     await enIngles(page);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Document' }).click();
+    await mas('Generate documentation');
     await page.getByText(/^\d+ of \d+ descriptions/).click();
     await enIngles(page);
     await page.keyboard.press('Escape');
@@ -121,7 +135,7 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
     await enIngles(page);
     await page.keyboard.press('Escape');
     if (motor !== 'MongoDB') {
-      await page.getByRole('button', { name: 'Import' }).click();
+      await mas('Import an SQL script');
       await enIngles(page);
       await page.keyboard.press('Escape');
     }
@@ -144,7 +158,9 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
   await page.getByRole('button', { name: 'Share' }).click();
   await enIngles(page);
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: 'Ana' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Ana' }).click();
+  await enIngles(page);
+  await page.getByRole('link', { name: 'Your account' }).click();
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
   await enIngles(page);
 
@@ -170,7 +186,8 @@ test('una propuesta se hace, se revisa y se aprueba en inglés', async ({ page }
   await page.getByRole('radio', { name: 'MongoDB' }).check();
   await page.getByRole('button', { name: 'Create diagram' }).click();
 
-  await page.getByRole('button', { name: 'Change approval' }).click();
+  await page.getByRole('button', { name: 'More options' }).click();
+  await page.getByText('Change approval', { exact: true }).click();
   await enIngles(page);
   await page.getByRole('button', { name: 'Require approval' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -178,14 +195,15 @@ test('una propuesta se hace, se revisa y se aprueba en inglés', async ({ page }
   await expect(page.getByText('The original did not change')).toBeVisible();
   await enIngles(page);
   await page.getByRole('button', { name: 'Got it' }).click();
+  await page.getByRole('button', { name: /^Changes/ }).click();
   await enIngles(page);
   await page.getByRole('button', { name: 'Request review' }).click();
   await enIngles(page);
   await page.getByRole('dialog').getByLabel('Title').fill('First collection');
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByText('Awaiting approval')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Awaiting approval' })).toBeVisible();
   await enIngles(page);
-  await page.getByRole('link', { name: 'See changes' }).click();
+  await page.getByRole('link', { name: 'View the proposal' }).click();
   await expect(page.getByRole('heading', { name: 'First collection' })).toBeVisible();
   await enIngles(page);
   await page.getByLabel('Comment', { exact: true }).fill('Looks good');

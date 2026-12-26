@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { alPie, menu } from './ayuda.ts';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
 const tarjeta = (page: Page) => page.getByRole('region', { name: 'Relación' });
@@ -278,7 +279,7 @@ test('el historial guarda versiones y deja volver a una', async ({ page }) => {
   await abrirDiagrama(page, 'historial@x.com', 'Blog');
   const nodos = page.locator('.editor-lienzo .nodo');
   const total = await nodos.count();
-  await page.getByRole('button', { name: 'Historial' }).click();
+  await menu(page, 'Historial de versiones');
   const historial = page.getByRole('dialog', { name: 'Historial de versiones' });
   const versiones = historial.getByRole('list', { name: 'Versiones' }).getByRole('listitem');
   await expect(historial.locator('.nodo')).toHaveCount(total);
@@ -291,7 +292,7 @@ test('el historial guarda versiones y deja volver a una', async ({ page }) => {
   // Sin esperar a que se guarde: el historial lo hace al abrirse.
   await page.getByRole('button', { name: 'Nueva tabla' }).click();
   await expect(nodos).toHaveCount(total + 1);
-  await page.getByRole('button', { name: 'Historial' }).click();
+  await menu(page, 'Historial de versiones');
   await expect(versiones).toHaveCount(2);
   await historial.getByRole('button', { name: /Primera entrega/ }).click();
   await expect(historial.locator('.nodo')).toHaveCount(total);
@@ -306,7 +307,7 @@ test('el historial guarda versiones y deja volver a una', async ({ page }) => {
   await guardado(page);
 
   // Lo que había sigue en el historial, y también se puede deshacer.
-  await page.getByRole('button', { name: 'Historial' }).click();
+  await menu(page, 'Historial de versiones');
   await expect(versiones).toHaveCount(3);
   await historial.getByRole('button', { name: 'Cerrar' }).click();
   await page.getByRole('button', { name: 'Deshacer' }).click();
@@ -324,16 +325,15 @@ test('los errores bloquean la descarga y se corrigen desde la lista', async ({ p
   const script = page.getByRole('region', { name: 'Script MySQL' });
   await expect(script.getByRole('button', { name: 'Descargar .sql' })).toBeDisabled();
   await script.getByRole('button', { name: 'Ver qué corregir' }).click();
-  const problemas = page.getByRole('region', { name: 'Problemas' });
+  const problemas = page.getByRole('complementary', { name: 'Avisos' });
   await expect(problemas).toContainText('cliente.campo: VARCHAR necesita una longitud.');
   // Ir abre el campo, aunque ya no esté seleccionado.
   await page.keyboard.press('Escape');
-  await problemas.getByRole('button', { name: 'Ir' }).click();
+  await problemas.getByRole('button', { name: /necesita una longitud/ }).click();
   await expect(panel(page).getByLabel('Longitud')).toBeVisible();
   await problemas.getByRole('button', { name: 'Usar VARCHAR(255)' }).click();
   await expect(problemas).toContainText('No hay problemas');
 
-  await page.getByRole('button', { name: 'Script', exact: true }).click();
   await script.getByText('Opciones de la base').click();
   await script.getByLabel('Crear también la base de datos').check();
   await expect(script.locator('code')).toContainText('CREATE DATABASE IF NOT EXISTS `Ventas`');
@@ -349,7 +349,7 @@ test('una plantilla se ordena, se busca en ella y se descarga como imagen', asyn
   await page.setViewportSize({ width: 1600, height: 1000 });
   await abrirDiagrama(page, 'plantilla@x.com', 'Tienda en línea');
   await expect(page.locator('.nodo')).toHaveCount(6);
-  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+  await expect(alPie(page, 'Sin avisos')).toBeVisible();
 
   // Mover un área se lleva sus tablas, en un solo paso.
   const area = page.getByRole('group', { name: 'Área Catálogo' });
@@ -374,7 +374,7 @@ test('una plantilla se ordena, se busca en ella y se descarga como imagen', asyn
 
   // La búsqueda no distingue acentos, y lleva al campo.
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
+  await expect(panel(page).getByRole('textbox', { name: 'Buscar' })).toBeFocused();
   await page.keyboard.type('éxisten');
   await page.keyboard.press('Enter');
   await expect(panel(page).getByLabel('Tabla', { exact: true })).toHaveValue('producto');
@@ -383,7 +383,7 @@ test('una plantilla se ordena, se busca en ella y se descarga como imagen', asyn
   ).toHaveAttribute('aria-expanded', 'true');
 
   for (const formato of ['PNG', 'SVG']) {
-    await page.getByRole('button', { name: 'Imagen' }).click();
+    await menu(page, 'Descargar como imagen');
     const descarga = page.waitForEvent('download');
     await page.getByRole('dialog').getByRole('button', { name: formato }).click();
     const archivo = await descarga;
@@ -487,7 +487,7 @@ test('MongoDB: colecciones, campos dentro de objetos, referencias y script', asy
   await expect(panel(page).getByRole('button', { name: 'Abrir Referencias' })).toBeVisible();
   await expect(page.getByText(/relaci|foránea/i)).toHaveCount(0);
 
-  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+  await expect(alPie(page, 'Sin avisos')).toBeVisible();
   // Otra colección que solo tiene sentido dentro del pedido.
   await page.locator('.react-flow__pane').dblclick({ position: { x: 40, y: 500 } });
   await page.keyboard.type('linea');
@@ -542,11 +542,11 @@ test('PostgreSQL: tipos propios, listas, índices y script', async ({ page }) =>
   await panel(page).getByRole('button', { name: 'Agregar índice' }).click();
   const indice = panel(page).getByRole('group', { name: /^Índice/ });
   await indice.getByLabel('etiquetas').check();
-  await page.getByRole('button', { name: 'Problemas (1)' }).click();
+  await alPie(page, '1 aviso').click();
   await page.getByRole('button', { name: 'Cambiarlo a GIN' }).click();
   await expect(indice.getByLabel('Clase')).toHaveValue('gin');
   await expect(indice.getByLabel(/^Único/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+  await expect(alPie(page, 'Sin avisos')).toBeVisible();
 
   await page.locator('.react-flow__pane').dblclick({ position: { x: 40, y: 500 } });
   await page.keyboard.type('pedido');
@@ -603,7 +603,9 @@ test('las áreas se eligen con un clic y guardan sus tablas', async ({ page }) =
   await page.keyboard.type('cliente');
 
   // El panel empieza por las áreas, cada una con sus tablas.
-  await expect(panel(page).getByRole('heading', { level: 3 })).toHaveText(['Ventas2', 'Pagos0']);
+  const grupos = panel(page).getByRole('heading', { level: 3 });
+  await expect(grupos.nth(0)).toHaveText('Ventas2');
+  await expect(grupos.nth(1)).toHaveText('Pagos0');
   await guardado(page);
   const { contenido } = await estado(page);
   expect(contenido.tablas).toHaveLength(2);
@@ -616,9 +618,7 @@ test('las áreas se eligen con un clic y guardan sus tablas', async ({ page }) =
   await expect(page.locator('.nodo')).toHaveCount(2);
 });
 
-test('una relación se crea de círculo a círculo y se edita desde sus burbujas', async ({
-  page,
-}) => {
+test('una relación se crea de círculo a círculo y se edita desde su línea', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await abrirDiagrama(page, 'relaciones@x.com');
   await crearTabla(page, 'cliente', 200, 200);
@@ -640,7 +640,7 @@ test('una relación se crea de círculo a círculo y se edita desde sus burbujas
 
   const linea = page.locator('.relacion');
   await expect(linea).toHaveAttribute('data-tipo', 'uno-muchos');
-  await linea.locator('.burbuja rect').first().click();
+  await linea.locator('.pata').first().click();
   await tarjeta(page).getByRole('button', { name: 'Uno a uno' }).click();
   await expect(linea).toHaveAttribute('data-tipo', 'uno-uno');
 
@@ -681,7 +681,7 @@ test('importa un script pegado, y otro desde un archivo junto a lo que ya había
   await expect(page.locator('.relacion')).toHaveCount(1);
   await guardado(page);
 
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   const script = 'CREATE TABLE rol (x INT); CREATE TABLE año (rol_id INT REFERENCES rol (id));';
   await dialogo.getByLabel('Archivo del script').setInputFiles({
     name: 'copia.sql',
@@ -698,7 +698,7 @@ test('importa un script pegado, y otro desde un archivo junto a lo que ya había
   const separadas = await distancia(nodo(page, 'rol'), nodo(page, 'año'));
   expect(separadas[0]).toBeGreaterThan(0);
 
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   await dialogo.getByLabel('Reemplazar todo el diagrama').check();
   await dialogo.getByLabel('Script SQL').fill('CREATE TABLE sola (id INT PRIMARY KEY)');
   await expect(dialogo.getByRole('status')).toHaveText('1 tabla nueva');
@@ -736,13 +736,13 @@ for (const [motor, tipo, texto] of TIENDAS) {
   test(`${motor}: la tienda se abre, se cambia y se vuelve a importar`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await abrirDiagrama(page, `${motor.replace(' ', '')}@x.com`, 'Tienda en línea', motor);
-    await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+    await expect(alPie(page, 'Sin avisos')).toBeVisible();
     await nodo(page, 'pago').click({ position: { x: 60, y: 12 } });
     await panel(page).getByRole('button', { name: 'Agregar campo' }).click();
     await page.keyboard.type('extra');
     await panel(page).getByLabel('Tipo de extra').selectOption(tipo);
     await expect(nodo(page, 'pago')).toContainText(tipo);
-    await expect(page.getByRole('button', { name: 'Problemas (0)' })).toBeVisible();
+    await expect(alPie(page, 'Sin avisos')).toBeVisible();
 
     await page.getByRole('button', { name: 'Script', exact: true }).click();
     const salida = page.getByRole('region', { name: `Script ${motor}` });
@@ -755,7 +755,7 @@ for (const [motor, tipo, texto] of TIENDAS) {
     await expect(page.locator('.relacion')).toHaveCount(antes.lineas);
     expect(await estado(page)).toEqual(antes);
 
-    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    await menu(page, 'Importar un script SQL');
     const dialogo = page.getByRole('dialog', { name: 'Importar un script SQL' });
     await dialogo.getByLabel('Script SQL').fill(script);
     await dialogo.getByLabel('Reemplazar todo el diagrama').check();

@@ -31,8 +31,6 @@ export const baseReal = {
   'La base contestó con un error: {mensaje}': 'The database replied with an error: {mensaje}',
   'No se encontró el servidor {servidor}. Revisa el nombre.':
     'The server {servidor} was not found. Check the name.',
-  '«{servidor}» no es un servidor, como db.ejemplo.com o 10.0.0.0/24.':
-    '“{servidor}” is not a server, such as db.example.com or 10.0.0.0/24.',
   'Escribe la contraseña de la base.': 'Enter the database password.',
   'Ya se está leyendo una base. Espera a que termine.':
     'A database is already being read. Wait for it to finish.',
@@ -197,7 +195,6 @@ export const baseReal = {
     'Esquemia only looks at the structure of the database: it never changes it or reads what it stores. Then it gives you a script with the changes, for you to run.',
   'Esta base guarda lo último en otro archivo, que termina en -wal. Si está ahí al lado, cierra los programas que la usan y vuelve a abrirla: puede faltar algo.':
     'This database keeps its latest changes in another file, ending in -wal. If it is there next to it, close the programs that use it and open it again: something may be missing.',
-  'Guardar la contraseña': 'Save the password',
   'Guardar y leer': 'Save and read',
   'Importar un script': 'Import a script',
   'La base y el diagrama': 'The database and the diagram',
@@ -297,7 +294,6 @@ export const baseReal = {
   Bases: 'Databases',
   'Conecta una base que ya existe para dibujarla y sacar los cambios. Quienes puedan editar el proyecto también podrán usarla.':
     'Connect an existing database to draw it and get the changes. People who can edit the project will also be able to use it.',
-  'Crear un diagrama desde {nombre}': 'Create a diagram from {nombre}',
   'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve: para usarlas, pásalas a un proyecto.':
     'Your connections without a project. You created them before version 1.5.0 and nobody else sees them: to use them, move them to a project.',
   'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.':

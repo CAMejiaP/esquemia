@@ -27,12 +27,13 @@ import {
   tipoRelacion,
   tr,
 } from '@esquemia/nucleo';
+import { Position } from '@xyflow/react';
 import { ArrowUpDown, Braces, KeyRound, Link2, Trash2, X } from 'lucide-react';
 import { trNodos } from '../idioma.tsx';
 import { NADA, palabras, useEditor } from './contexto.ts';
 import { Casilla } from './controles.tsx';
 import { Flotante } from './Flotante.tsx';
-import { diseno, trazo } from './trazo.ts';
+import { flecha, pata, salida, trazo } from './trazo.ts';
 
 const EXPLICACION: Record<AccionFk, Frase> = {
   RESTRICT: 'Impedirlo',
@@ -67,22 +68,27 @@ const EN_MONGO: Record<TipoRelacion, Frase> = {
 const TIPOS_SQL: TipoRelacion[] = ['uno-uno', 'uno-muchos', 'muchos-muchos'];
 const TIPOS_MONGO: TipoRelacion[] = ['uno-muchos', 'uno-uno', 'muchos-muchos'];
 
+const IZQUIERDA = { x: 1, y: 11, lado: Position.Right };
+const DERECHA = { x: 55, y: 11, lado: Position.Left };
+
 /** El mismo dibujo que tiene la relación en el lienzo. */
 function Dibujo({ motor, tipo }: { motor: Motor; tipo: TipoRelacion }) {
-  if (motor === 'mongodb') {
-    return (
-      <span className="dibujo-relacion dibujo-referencia" data-tipo={tipo} aria-hidden="true">
-        <i />
-      </span>
-    );
-  }
-  const [de, a] = diseno(motor, tipo).texto.split(':') as [string, string];
+  const doble = tipo === 'muchos-muchos';
   return (
-    <span className="dibujo-relacion" data-tipo={tipo} aria-hidden="true">
-      <b data-muchos={de !== '1' || undefined}>{de}</b>
-      <i />
-      <b data-muchos={a !== '1' || undefined}>{a}</b>
-    </span>
+    <svg className="dibujo-relacion" width="56" height="22" viewBox="0 0 56 22" aria-hidden="true">
+      <path d={doble ? 'M1 9.5H55M1 12.5H55' : 'M1 11H55'} />
+      {motor === 'mongodb' ? (
+        <>
+          <circle {...salida(IZQUIERDA)} />
+          <path className="llena" d={flecha(DERECHA)} />
+        </>
+      ) : (
+        <>
+          <path d={pata(IZQUIERDA, doble ? 'muchos' : 'uno').rayas} />
+          <path d={pata(DERECHA, tipo === 'uno-uno' ? 'uno' : 'muchos').rayas} />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -197,7 +203,6 @@ export function TarjetaRelacion({ relacion: r }: { relacion: Relacion }) {
             <button
               key={t}
               type="button"
-              data-color={diseno(motor, t).color}
               aria-pressed={t === tipo}
               disabled={t !== tipo && !puedeCambiarTipo(contenido, r, t)}
               onClick={() => elegirTipo(t)}

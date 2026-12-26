@@ -7,12 +7,13 @@ import type {
 } from '@esquemia/nucleo';
 import { sinAcentos, tr } from '@esquemia/nucleo';
 import { FolderInput, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
-import { useState } from 'react';
+import { Children, useState } from 'react';
 import { pedir } from '../api.ts';
 import { Busqueda } from '../componentes/Busqueda.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
+import { MenuDe } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
 import { FormularioConexion } from '../conexiones/FormularioConexion.tsx';
@@ -32,7 +33,7 @@ interface Props {
   crearDiagrama: (conexion: number) => void;
 }
 
-const MEDIDAS: Medidas = { ancho: 20, alto: 7.4, hueco: 0.8, minimo: 2 };
+const MEDIDAS: Medidas = { ancho: 19.3, alto: 4.6, hueco: 0.86, minimo: 2 };
 
 /** Las conexiones a bases reales del proyecto. Las usan todos los que lo pueden editar. */
 export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: Props) {
@@ -76,7 +77,7 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
         {puedeCrear && (
           <button
             type="button"
-            className="boton boton-principal"
+            className="boton al-final"
             onClick={() => setAbierto({ tipo: 'nueva' })}
           >
             <Plus />
@@ -104,18 +105,14 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
           nombre={tr('Bases')}
           clase="bases"
           medidas={MEDIDAS}
+          total={visibles.length === 1 ? tr('1 base') : tr('{n} bases', { n: visibles.length })}
           pagina={pagina}
           irA={setPagina}
         >
           {(c) => (
             <Fila key={c.id} conexion={c}>
               {datos.puede !== 'ver' && (
-                <button
-                  type="button"
-                  className="boton boton-suave"
-                  aria-label={tr('Crear un diagrama desde {nombre}', { nombre: c.nombre })}
-                  onClick={() => crearDiagrama(c.id)}
-                >
+                <button type="button" onClick={() => crearDiagrama(c.id)}>
                   <Workflow />
                   {tr('Crear diagrama')}
                 </button>
@@ -123,17 +120,14 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
               {puedeCrear && (
                 <button
                   type="button"
-                  className="boton-icono"
-                  aria-label={tr('Cambiar {nombre}', { nombre: c.nombre })}
-                  title={tr('Cambiar')}
                   onClick={() => setAbierto({ tipo: 'cambiar', conexion: c as Conexion })}
                 >
                   <Pencil />
+                  {tr('Cambiar')}
                 </button>
               )}
               {(puedeCrear || esDueno) && (
                 <BotonBorrar
-                  nombre={c.nombre}
                   borrar={() => setAbierto({ tipo: 'borrar', conexion: c as Conexion })}
                 />
               )}
@@ -157,20 +151,12 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
             {sueltas.map((c) => (
               <Fila key={c.id} conexion={c}>
                 {conectaBases && (
-                  <button
-                    type="button"
-                    className="boton boton-suave"
-                    aria-label={tr('Pasar {nombre} a este proyecto', { nombre: c.nombre })}
-                    onClick={() => setAbierto({ tipo: 'pasar', conexion: c })}
-                  >
+                  <button type="button" onClick={() => setAbierto({ tipo: 'pasar', conexion: c })}>
                     <FolderInput />
                     {tr('Pasar a este proyecto')}
                   </button>
                 )}
-                <BotonBorrar
-                  nombre={c.nombre}
-                  borrar={() => setAbierto({ tipo: 'borrar suelta', conexion: c })}
-                />
+                <BotonBorrar borrar={() => setAbierto({ tipo: 'borrar suelta', conexion: c })} />
               </Fila>
             ))}
           </ul>
@@ -257,7 +243,7 @@ interface PropsFila {
   children: React.ReactNode;
 }
 
-/** Quien solo puede ver el proyecto no sabe en qué servidor está la base. */
+/** Quien solo puede ver el proyecto no sabe en qué servidor está la base, ni puede hacer nada. */
 const Fila = ({ conexion: c, children }: PropsFila) => (
   <li className="tarjeta base">
     <IconoMotor motor={c.motor} />
@@ -265,23 +251,18 @@ const Fila = ({ conexion: c, children }: PropsFila) => (
       <strong>{c.nombre}</strong>
       <small title={'servidor' in c ? donde(c) : undefined}>
         {marcaMotor(c.motor)}
-        {'servidor' in c && ` · ${donde(c)}`}
+        {'servidor' in c && `, ${donde(c)}`}
       </small>
       {'guardada' in c && !c.guardada && <small>{tr('Pide la contraseña')}</small>}
     </span>
-    <span className="acciones">{children}</span>
+    {Children.toArray(children).length > 0 && <MenuDe nombre={c.nombre}>{children}</MenuDe>}
   </li>
 );
 
-const BotonBorrar = ({ nombre, borrar }: { nombre: string; borrar: () => void }) => (
-  <button
-    type="button"
-    className="boton-icono"
-    aria-label={tr('Borrar {nombre}', { nombre })}
-    title={tr('Borrar')}
-    onClick={borrar}
-  >
+const BotonBorrar = ({ borrar }: { borrar: () => void }) => (
+  <button type="button" onClick={borrar}>
     <Trash2 />
+    {tr('Borrar')}
   </button>
 );
 

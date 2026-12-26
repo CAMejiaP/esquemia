@@ -1,0 +1,85 @@
+{"nombre":"V falta coma","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'saldo'.","linea":2},"que":"Falta una coma","linea":2,"arreglo":"Ponerla","funciona":true}
+{"nombre":"V FORM","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'cliente'.","linea":3},"que":"FORM no es una palabra del motor","linea":3,"arreglo":"Cambiar por FROM","funciona":true}
+{"nombre":"V comilla abierta","fallo":{"fase":"objeto","mensaje":"Unclosed quotation mark after the character string 'hola AS x\nFROM cliente'."},"que":"Hay una comilla sin cerrar","linea":2}
+{"nombre":"V comillas dobles","fallo":{"fase":"objeto","mensaje":"Invalid column name 'abc'.","linea":4},"que":"Los textos van entre comillas simples","linea":4,"arreglo":"Cambiar por 'abc'","funciona":false}
+{"nombre":"V ==","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '='.","linea":4},"que":"Para comparar se usa un solo =","linea":4,"arreglo":"Cambiar por =","funciona":true}
+{"nombre":"V group by","fallo":{"fase":"objeto","mensaje":"Column 'pedido.id' is invalid in the select list because it is not contained in either an aggregate function or the GROUP BY clause.","linea":2},"que":"Hay un campo que no está en el GROUP BY","linea":2}
+{"nombre":"V sin group by","fallo":{"fase":"objeto","mensaje":"Column 'pedido.cliente_id' is invalid in the select list because it is not contained in either an aggregate function or the GROUP BY clause.","linea":2},"que":"Hay un campo que no está en el GROUP BY","linea":2}
+{"nombre":"V agregado en where","fallo":{"fase":"objeto","mensaje":"An aggregate may not appear in the WHERE clause unless it is in a subquery contained in a HAVING clause or a select list, and the column being aggregated is an outer reference.","linea":4},"que":"WHERE no puede usar COUNT, SUM ni las demás","linea":4}
+{"nombre":"V reservada","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'order'.","linea":2},"que":"order es una palabra reservada","linea":2,"arreglo":"Cambiar por [order]","funciona":true}
+{"nombre":"V sin alias","fallo":{"fase":"objeto","mensaje":"Create View or Function failed because no column name was specified for column 1.","linea":2},"que":"A un campo de la vista le falta su nombre","linea":2}
+{"nombre":"V subconsulta sin alias","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near ')'.","linea":3},"que":"La consulta de adentro necesita un nombre","linea":3,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"V repetida","fallo":{"fase":"objeto","mensaje":"Column names in each view or function must be unique. Column name 'id' in view or function 'caso' is specified more than once.","linea":2},"que":"Hay dos campos con el mismo nombre","linea":2}
+{"nombre":"V join sin on","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'p'.","linea":4},"que":"A este JOIN le falta su ON","linea":4}
+{"nombre":"V join sin on2","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'WHERE'.","linea":5},"que":"A este JOIN le falta su ON","linea":4}
+{"nombre":"V union","fallo":{"fase":"objeto","mensaje":"All queries combined using a UNION, INTERSECT or EXCEPT operator must have an equal number of expressions in their target lists.","linea":2},"que":"No hay la misma cantidad de campos en cada parte","linea":2}
+{"nombre":"V where vacio","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'WHERE'.","linea":4},"que":"Falta algo después de WHERE","linea":4}
+{"nombre":"V where and","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'AND'.","linea":4},"que":"Falta algo después de AND","linea":4}
+{"nombre":"V orden malo","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'WHERE'.","linea":5},"que":"WHERE va antes de ORDER","linea":5}
+{"nombre":"V order","fallo":{"fase":"objeto","mensaje":"The ORDER BY clause is invalid in views, inline functions, derived tables, subqueries, and common table expressions, unless TOP, OFFSET or FOR XML is also specified.","linea":4},"que":"En SQL Server, una vista no lleva ORDER BY","linea":4}
+{"nombre":"V limit","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '5'.","linea":4},"que":"SQL Server no tiene LIMIT","linea":4}
+{"nombre":"V funcion ajena","fallo":{"fase":"objeto","mensaje":"'NVL2X' is not a recognized built-in function name.","linea":2},"que":"No hay una función o un procedimiento que se llame NVL2X","linea":2}
+{"nombre":"V NVL(saldo, 0)","fallo":{"fase":"objeto","mensaje":"'NVL' is not a recognized built-in function name.","linea":2},"que":"NVL se escribe distinto en SQL Server","linea":2,"arreglo":"Cambiar por COALESCE","funciona":true}
+{"nombre":"V IFNULL(saldo, 0)","fallo":{"fase":"objeto","mensaje":"'IFNULL' is not a recognized built-in function name.","linea":2},"que":"IFNULL se escribe distinto en SQL Server","linea":2,"arreglo":"Cambiar por COALESCE","funciona":true}
+{"nombre":"V NOW()","fallo":{"fase":"objeto","mensaje":"'NOW' is not a recognized built-in function name.","linea":2},"que":"NOW se escribe distinto en SQL Server","linea":2,"arreglo":"Cambiar por CURRENT_TIMESTAMP","funciona":true}
+{"nombre":"V SYSDATE","fallo":{"fase":"objeto","mensaje":"Invalid column name 'SYSDATE'.","linea":2},"que":"SYSDATE se escribe distinto en SQL Server","linea":2,"arreglo":"Cambiar por CURRENT_TIMESTAMP","funciona":true}
+{"nombre":"V IF(saldo > 1, 1, 0)","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'IF'.","linea":2},"que":"IF se escribe distinto en SQL Server","linea":2}
+{"nombre":"V DATE_FORMAT(NULL, '%Y')","fallo":{"fase":"objeto","mensaje":"'DATE_FORMAT' is not a recognized built-in function name.","linea":2},"que":"DATE_FORMAT se escribe distinto en SQL Server","linea":2}
+{"nombre":"V backticks","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '`'.","linea":2},"que":"Esas comillas son de otro motor","linea":2,"arreglo":"Cambiarlas","funciona":true}
+{"nombre":"V alias where","fallo":{"fase":"objeto","mensaje":"Invalid column name 'doble'.","linea":4},"que":"WHERE todavía no conoce a doble","linea":4}
+{"nombre":"V in vacio","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near ')'.","linea":4},"que":"La lista del IN está vacía","linea":4}
+{"nombre":"V case sin end","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'AS'.","linea":2},"que":"A este CASE le falta su END","linea":2,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"V paren de mas","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near ')'.","linea":2},"que":"Sobra un paréntesis de cierre","linea":2,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"V sin from","fallo":{"fase":"objeto","mensaje":"Invalid column name 'id'.","linea":2},"que":"A esta consulta le falta el FROM","linea":2}
+{"nombre":"V is = null","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '5'.","linea":4},"que":"IS solo compara con NULL","linea":4,"arreglo":"Cambiar por =","funciona":true}
+{"nombre":"V between","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '1'.","linea":4},"que":"A BETWEEN le falta su AND","linea":4}
+{"nombre":"V dos selects","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'SELECT'.","linea":3},"que":"Una vista es una sola consulta","linea":3}
+{"nombre":"P then","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'THEN'.","linea":4},"que":"SQL Server no usa THEN ni END IF","linea":4}
+{"nombre":"P if vacio","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'END'.","linea":7},"que":"Entre BEGIN y END no hay nada","linea":5}
+{"nombre":"P else sin begin","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'ELSE'.","linea":7},"que":"Este ELSE no tiene su IF","linea":7}
+{"nombre":"P try sin catch","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'END'.","linea":7},"que":"A este TRY le falta su CATCH","linea":6}
+{"nombre":"P sin set","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '@x'.","linea":5},"que":"Falta SET","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P :=","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near ':'.","linea":5},"que":"Aquí va =, no :=","linea":5,"arreglo":"Cambiar por =","funciona":true}
+{"nombre":"P sin arroba","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '='.","linea":5},"que":"A x le falta la @","linea":5,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P declare sin arroba","fallo":{"fase":"objeto","mensaje":"'INT' is not a recognized CURSOR option.","linea":4},"que":"A x le falta la @","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P go","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'GO'.","linea":6},"que":"GO no va dentro del objeto","linea":6}
+{"nombre":"P exec","fallo":{"fase":"llamada","mensaje":"Could not find stored procedure 'no_hay'.","linea":4},"que":"No hay una función o un procedimiento que se llame no_hay","linea":4}
+{"nombre":"P raiserror","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near ')'.","linea":4},"que":"RAISERROR lleva tres datos","linea":4,"arreglo":"Ponerlo","funciona":false}
+{"nombre":"P throw","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near ';'.","linea":4},"que":"THROW lleva tres datos","linea":4,"arreglo":"Ponerlo","funciona":false}
+{"nombre":"P begin sin end","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'END'.","linea":7},"que":"Falta un END","linea":3}
+{"nombre":"F update en funcion","fallo":{"fase":"objeto","mensaje":"Invalid use of a side-effecting operator 'UPDATE' within a function.","linea":4},"que":"En SQL Server, una función no puede cambiar datos ni lanzar errores","linea":4}
+{"nombre":"F select en funcion","fallo":{"fase":"objeto","mensaje":"Select statements included within a function cannot return data to a client.","linea":4},"que":"Aquí un SELECT no puede mostrar filas","linea":4}
+{"nombre":"F return no ultimo","fallo":{"fase":"objeto","mensaje":"The last statement included within a function must be a return statement.","linea":4},"que":"La función terminó sin devolver nada","linea":4}
+{"nombre":"F raiserror en funcion","fallo":{"fase":"objeto","mensaje":"Invalid use of a side-effecting operator 'RAISERROR' within a function.","linea":4},"que":"En SQL Server, una función no puede cambiar datos ni lanzar errores","linea":4}
+{"nombre":"P sin as","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'BEGIN'.","linea":2},"que":"Falta AS antes del BEGIN","linea":2,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P param sin tipo","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'BEGIN'.","linea":3},"que":"El parámetro @p_uno no tiene tipo","linea":1}
+{"nombre":"P param sin arroba","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'p_uno'.","linea":1},"que":"A p_uno le falta la @","linea":1,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"F sin returns","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'AS'.","linea":2},"que":"Falta decir qué devuelve la función","linea":1}
+{"nombre":"T for each row","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'FOR'.","linea":3},"que":"SQL Server no tiene FOR EACH ROW","linea":3,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"T new","fallo":{"fase":"objeto","mensaje":"The multi-part identifier \"NEW.id\" could not be bound.","linea":5},"que":"SQL Server no tiene NEW","linea":5}
+{"nombre":"T before","fallo":{"fase":"objeto","mensaje":"'BEFORE' is not a recognized trigger.","linea":2},"que":"SQL Server no tiene triggers BEFORE","linea":2}
+{"nombre":"P vacio","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'END'.","linea":5},"que":"Entre BEGIN y END no hay nada","linea":3}
+{"nombre":"P sin declarar","fallo":{"fase":"objeto","mensaje":"Must declare the scalar variable \"@y\".","linea":4},"que":"@y no está declarado","linea":4,"arreglo":"Agregarlo como parámetro","funciona":true}
+{"nombre":"P declarada dos veces","fallo":{"fase":"objeto","mensaje":"The variable name '@x' has already been declared. Variable names must be unique within a query batch or stored procedure.","linea":5},"que":"Hay un nombre declarado dos veces","linea":5}
+{"nombre":"P declare tipo malo","fallo":{"fase":"objeto","mensaje":"Column, parameter, or variable #2: Cannot find data type INTT.","linea":4},"que":"INTT no es un tipo del motor","linea":4,"arreglo":"Cambiar por INT","funciona":true}
+{"nombre":"P texto en numero","fallo":{"fase":"llamada","mensaje":"Conversion failed when converting the varchar value 'abc' to data type int.","linea":5},"que":"Un valor no es del tipo que se esperaba","linea":5}
+{"nombre":"P update sin set","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'saldo'.","linea":4},"que":"Falta SET","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P update coma","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near the keyword 'WHERE'.","linea":4},"que":"Sobra una coma","linea":4,"arreglo":"Quitarla","funciona":true}
+{"nombre":"P update and","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'cliente_id'.","linea":4},"que":"Falta una coma","linea":4,"arreglo":"Ponerla","funciona":false}
+{"nombre":"P delete *","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '*'.","linea":4},"que":"DELETE no lleva *","linea":4,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"P insert sin values","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '1'.","linea":4},"que":"Falta VALUES","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P insert value","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'VALUE'.","linea":4},"que":"VALUE no es una palabra del motor","linea":4,"arreglo":"Cambiar por VALUES","funciona":true}
+{"nombre":"P insert falta coma","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'cliente_id'.","linea":4},"que":"Falta una coma","linea":4,"arreglo":"Ponerla","funciona":false}
+{"nombre":"P insert falta coma valores","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '1'.","linea":4},"que":"Falta una coma","linea":4,"arreglo":"Ponerla","funciona":false}
+{"nombre":"P call no hay","fallo":{"fase":"llamada","mensaje":"Could not find stored procedure 'dbo.no_hay'.","linea":4},"que":"No hay una función o un procedimiento que se llame no_hay","linea":4}
+{"nombre":"P comilla","fallo":{"fase":"objeto","mensaje":"Unclosed quotation mark after the character string 'abc WHERE id = 1;\nEND'."},"que":"Hay una comilla sin cerrar","linea":4}
+{"nombre":"P end de mas","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'END'.","linea":6},"que":"Sobra un END","linea":6,"arreglo":"Quitarlo","funciona":true}
+{"nombre":"P comentario //","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near '/'.","linea":4},"que":"Los comentarios no empiezan con //","linea":4,"arreglo":"Cambiar por --","funciona":true}
+{"nombre":"P commit","fallo":{"fase":"llamada","mensaje":"The COMMIT TRANSACTION request has no corresponding BEGIN TRANSACTION.","linea":4},"que":"Aquí no se puede empezar ni terminar una transacción","linea":4}
+{"nombre":"P begin transaction","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'START'.","linea":4},"que":"SQL Server no tiene START","linea":4}
+{"nombre":"P select into dos","fallo":{"fase":"objeto","mensaje":"'INT' is not a recognized CURSOR option.","linea":4},"que":"A x le falta la @","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P exec dinamico","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'SELECT 1'.","linea":4},"que":"Falta ( )","linea":4,"arreglo":"Ponerlo","funciona":true}
+{"nombre":"P update sin fin y otra palabra","fallo":{"fase":"objeto","mensaje":"Incorrect syntax near 'WERE'.","linea":4},"que":"WERE no es una palabra del motor","linea":4,"arreglo":"Cambiar por WHERE","funciona":true}
+{"nombre":"F sin valor","fallo":{"fase":"objeto","mensaje":"RETURN statements in scalar valued functions must include an argument.","linea":4},"que":"A este RETURN le falta su valor","linea":4}
+{"nombre":"F dos filas","fallo":{"fase":"llamada","mensaje":"Subquery returned more than 1 value. This is not permitted when the subquery follows =, !=, <, <= , >, >= or when the subquery is used as an expression.","linea":1},"que":"La consulta dio más de una fila, y solo se esperaba una","linea":1}
+{"nombre":"F texto","fallo":{"fase":"llamada","mensaje":"Conversion failed when converting the varchar value 'abc' to data type int.","linea":1},"que":"Un valor no es del tipo que se esperaba","linea":1}

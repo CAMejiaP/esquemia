@@ -113,12 +113,10 @@ export const propuestas = {
   'Nuevo: {clase}{detalle}': 'New: {clase}{detalle}',
   'Partes de la propuesta': 'Parts of the proposal',
   'Pedir aprobación': 'Require approval',
-  'Pedir aprobación para cambiar este diagrama': 'Require approval to change this diagram',
   'Pedir cambios': 'Request changes',
   'Pedir revisión': 'Request review',
   'Por corregir': 'Needs fixes',
   'Por qué (opcional)': 'Why (optional)',
-  Proponer: 'Propose',
   'Proponer un cambio': 'Propose a change',
   Propuesta: 'Proposal',
   'Propuesta sin título': 'Untitled proposal',
@@ -172,13 +170,11 @@ export const propuestas = {
   Alguien: 'Someone',
   'Aplicar al diagrama': 'Apply to the diagram',
   'Choca con lo que cambió en el original.': 'It conflicts with what changed in the original.',
-  'Con mis cambios': 'With my changes',
   Descartar: 'Discard',
   'El original cambia cuando alguien la aprueba. Lo tuyo lo puedes aplicar tú. Mover, colorear, agrupar y anotar sigue siendo libre.':
     'The original changes when someone approves it. You can apply your own changes yourself. Moving, coloring, grouping and adding notes is still free.',
   'El original no cambió. Esto va en tu propuesta.':
     'The original did not change. This goes in your proposal.',
-  'En aprobación · {cuantos}': 'Awaiting approval · {cuantos}',
   'Enviar a aprobación': 'Send for approval',
   'Este diagrama viene de una base real, así que lo que cambies va siempre en una propuesta.':
     'This diagram comes from a real database, so whatever you change always goes in a proposal.',
@@ -205,12 +201,10 @@ export const propuestas = {
   'Solo tú la ves': 'Only you can see it',
   'Son quienes tienen ese permiso en el proyecto. Basta con una persona.':
     'These are the people with that permission in the project. One person is enough.',
-  'Tu propuesta · {cuantos}': 'Your proposal · {cuantos}',
   'Tu propuesta': 'Your proposal',
   'Ver cambios': 'See changes',
   'Viendo el original': 'Viewing the original',
   'Volver a enviar': 'Send again',
-  'orden o comentarios': 'order or comments',
   '{nombre} aprobó «{titulo}», y ya está en el diagrama.':
     '{nombre} approved “{titulo}”, and it is now in the diagram.',
   '{nombre} pidió: {texto}': '{nombre} asked: {texto}',

@@ -1,8 +1,6 @@
 import {
   analizar,
-  borrarObjeto,
   type Campo,
-  cambiarObjeto,
   escenaEn,
   escribirObjeto,
   nombreClase,
@@ -10,7 +8,6 @@ import {
   type Objeto,
   type Problema,
   pistasDe,
-  renombrarObjeto,
   rutaCampo,
   soltarArmado,
   sqlDe,
@@ -20,14 +17,22 @@ import {
   tr,
   USUALES,
 } from '@esquemia/nucleo';
-import { ArrowLeft, CircleAlert, CircleCheck, FlaskConical, Lightbulb, Trash2 } from 'lucide-react';
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { CircleAlert, CircleCheck, FlaskConical, Lightbulb, SlidersHorizontal } from 'lucide-react';
+import {
+  type Dispatch,
+  lazy,
+  type SetStateAction,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { CamposArmados } from './ArmarVista.tsx';
-import { ICONO_OBJETO } from './clases.ts';
 import { useEditor } from './contexto.ts';
-import { Texto } from './controles.tsx';
 import type { ManejoCodigo, MarcaCodigo } from './EditorCodigo.tsx';
-import { LateralObjeto } from './LateralObjeto.tsx';
+import type { EnCodigo } from './Estructura.tsx';
 import { Probar } from './Probar.tsx';
 
 // Pesa más que el resto del editor, y solo hace falta aquí.
@@ -38,10 +43,11 @@ interface Props {
   /** La línea a la que llevar. */
   destino: { linea?: number };
   problemas: Problema[];
-  /** Con la estructura y los datos del objeto a la izquierda. */
-  conPanel: boolean;
-  cerrar: () => void;
-  crear: () => void;
+  /** Lo que la lista de la izquierda necesita saber de este código. Nulo al salir de él. */
+  alUsar: Dispatch<SetStateAction<EnCodigo | null>>;
+  /** No están al revisar una propuesta. */
+  conDetalles?: boolean;
+  verDetalles?: () => void;
 }
 
 interface Aviso {
@@ -75,12 +81,21 @@ function sinRepetir({ mensaje, linea }: Problema, nombre: string): string {
 
 const NINGUNA: ReadonlySet<string> = new Set();
 
-/** Un objeto abierto: a la izquierda la base y sus datos, y en el resto su código y su prueba. */
-export function EditorObjeto({ objeto: o, destino, problemas, conPanel, cerrar, crear }: Props) {
+const iguales = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size === b.size && [...a].every((x) => b.has(x));
+
+/** Un objeto abierto: su código y su prueba, en el sitio del lienzo. */
+export function EditorObjeto({
+  objeto: o,
+  destino,
+  problemas,
+  alUsar,
+  conDetalles,
+  verDetalles,
+}: Props) {
   const { motor, contenido, soloVer, aplicar, terminarFusion } = useEditor();
   const { armado } = o;
   const clase = nombreClase(o.clase);
-  const Icono = ICONO_OBJETO[o.clase];
   const [probando, setProbando] = useState(false);
   const [todos, setTodos] = useState(false);
   const [posicion, setPosicion] = useState<number | null>(null);
@@ -153,6 +168,19 @@ export function EditorObjeto({ objeto: o, destino, problemas, conPanel, cerrar, 
     );
   };
 
+  // La lista está fuera, y sigue ahí al cambiar de objeto.
+  const alInsertar = useRef(insertar);
+  alInsertar.current = insertar;
+  const inserta = !armado;
+  useEffect(() => {
+    alUsar((antes) =>
+      antes && !!antes.insertar === inserta && iguales(antes.usadas, enUso)
+        ? antes
+        : { usadas: enUso, ...(inserta && { insertar: (t, x) => alInsertar.current(t, x) }) },
+    );
+  }, [alUsar, enUso, inserta]);
+  useEffect(() => () => alUsar(null), [alUsar]);
+
   const escribir = (sql: string) => {
     if (soloVer) return;
     // Quien escribe sobre una vista armada con el ratón sigue desde esa consulta.
@@ -164,149 +192,120 @@ export function EditorObjeto({ objeto: o, destino, problemas, conPanel, cerrar, 
 
   const aLaVista = todos ? avisos : avisos.slice(0, 1);
   return (
-    <>
-      {conPanel && (
-        <LateralObjeto
-          objeto={o}
-          enUso={enUso}
-          insertar={armado ? undefined : insertar}
-          crear={crear}
-        />
-      )}
-      <section className="editor-objeto" aria-label={`${clase} ${o.nombre}`}>
-        <header className="objeto-cabeza">
-          <button type="button" className="boton boton-suave" onClick={cerrar}>
-            <ArrowLeft />
-            {tr('Diagrama')}
-          </button>
-          <span className="objeto-clase">
-            <Icono />
-            {clase}
-          </span>
-          <Texto
-            etiqueta={tr('Nombre')}
-            compacto
-            valor={o.nombre}
-            clave={`${o.id}:nombre`}
-            cambio={(nombre) => (c) => renombrarObjeto(motor, c, o.id, nombre)}
-          />
-          <Texto
-            etiqueta={tr('Para qué sirve')}
-            marcador={tr('Para qué sirve. Va en la documentación')}
-            compacto
-            valor={o.descripcion ?? ''}
-            clave={`${o.id}:descripcion`}
-            maximo={2000}
-            cambio={(descripcion) => (c) => cambiarObjeto(c, o.id, (x) => ({ ...x, descripcion }))}
-          />
+    <section className="editor-objeto" aria-label={`${clase} ${o.nombre}`}>
+      <header className="objeto-cabeza">
+        <span>{clase}</span>
+        <h2>{o.nombre || tr('Sin nombre')}</h2>
+        <div className="al-final">
+          {verDetalles && (
+            <button
+              type="button"
+              className="boton boton-suave"
+              aria-pressed={conDetalles}
+              onClick={verDetalles}
+            >
+              <SlidersHorizontal />
+              {tr('Detalles')}
+            </button>
+          )}
           {!soloVer && (
-            <>
-              <button
-                type="button"
-                className="boton"
-                aria-pressed={probando}
-                title={tr('Ejecutarlo en una base de prueba, con filas de ejemplo')}
-                onClick={() => setProbando(!probando)}
-              >
-                <FlaskConical />
-                {tr('Probar')}
-              </button>
-              <button
-                type="button"
-                className="boton-icono boton-borrar"
-                aria-label={tr('Borrar {una}', { una: clase.toLowerCase() })}
-                title={tr('Borrar {una}', { una: clase.toLowerCase() })}
-                onClick={() => aplicar((c) => borrarObjeto(c, o.id))}
-              >
-                <Trash2 />
-              </button>
-            </>
-          )}
-        </header>
-        <div className="objeto-cuerpo" data-armado={!!armado || undefined}>
-          {armado && <CamposArmados key="campos" vista={o} armado={armado} />}
-          <Suspense key="codigo" fallback={<p className="nota">{tr('Cargando…')}</p>}>
-            <EditorCodigo
-              motor={motor}
-              contenido={contenido}
-              objeto={o}
-              etiqueta={tr('Código')}
-              valor={texto}
-              destino={destino}
-              marcas={marcas}
-              soloVer={soloVer}
-              cambiar={escribir}
-              alSalir={terminarFusion}
-              alMover={setPosicion}
-              manejo={codigo}
-            />
-          </Suspense>
-        </div>
-        <div className="objeto-avisos" data-todos={todos || undefined}>
-          {avisos.length > 0 ? (
-            <ul className="objeto-problemas">
-              {aLaVista.map((p) => (
-                <li key={`${p.linea}:${p.mensaje}`} data-nivel={p.nivel}>
-                  {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
-                  <span title={p.ayuda}>
-                    {p.linea ? `${tr('Línea {n}', { n: p.linea })}: ` : ''}
-                    {p.mensaje}
-                  </span>
-                  {p.linea && (
-                    <button
-                      type="button"
-                      className="enlace"
-                      onClick={() => p.linea && codigo.current?.irA(p.linea)}
-                    >
-                      {tr('Ir')}
-                    </button>
-                  )}
-                  {p.arreglo && !soloVer && (
-                    <button
-                      type="button"
-                      className="enlace"
-                      onClick={() => p.arreglo && aplicar(p.arreglo.aplicar)}
-                    >
-                      {p.arreglo.etiqueta}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="nota">
-              {armado ? (
-                tr('Si escribes en la consulta, la vista sigue a mano desde ahí.')
-              ) : dinamico !== null ? (
-                tr(
-                  'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.',
-                  { linea: dinamico },
-                )
-              ) : (
-                <>
-                  <CircleCheck />
-                  {soloVer
-                    ? tr('Sin problemas a la vista.')
-                    : tr('Sin problemas a la vista. Ctrl+Espacio abre las sugerencias.')}
-                </>
-              )}
-            </p>
-          )}
-          {avisos.length > 1 && (
-            <button type="button" className="enlace" onClick={() => setTodos(!todos)}>
-              {todos ? tr('Ver menos') : tr('Ver los {n}', { n: avisos.length })}
+            <button
+              type="button"
+              className="boton"
+              aria-pressed={probando}
+              title={tr('Ejecutarlo en una base de prueba, con filas de ejemplo')}
+              onClick={() => setProbando(!probando)}
+            >
+              <FlaskConical />
+              {tr('Probar')}
             </button>
           )}
         </div>
-        {probando && !soloVer && (
-          <Probar
+      </header>
+      <div className="objeto-cuerpo" data-armado={!!armado || undefined}>
+        {armado && <CamposArmados key="campos" vista={o} armado={armado} />}
+        <Suspense key="codigo" fallback={<p className="nota">{tr('Cargando…')}</p>}>
+          <EditorCodigo
+            motor={motor}
+            contenido={contenido}
             objeto={o}
-            errores={errores}
-            irA={(linea) => codigo.current?.irA(linea)}
-            alFallar={(marca) => setFalla(marca && { sql: texto, marca })}
+            etiqueta={tr('Código')}
+            valor={texto}
+            destino={destino}
+            marcas={marcas}
+            soloVer={soloVer}
+            cambiar={escribir}
+            alSalir={terminarFusion}
+            alMover={setPosicion}
+            manejo={codigo}
           />
+        </Suspense>
+      </div>
+      <div className="objeto-avisos" data-todos={todos || undefined}>
+        {avisos.length > 0 ? (
+          <ul className="objeto-problemas">
+            {aLaVista.map((p) => (
+              <li key={`${p.linea}:${p.mensaje}`} data-nivel={p.nivel}>
+                {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
+                <span>
+                  {p.linea ? `${tr('Línea {n}', { n: p.linea })}: ` : ''}
+                  {p.mensaje}
+                  {p.ayuda && <small>{p.ayuda}</small>}
+                </span>
+                {p.linea && (
+                  <button
+                    type="button"
+                    className="enlace"
+                    onClick={() => p.linea && codigo.current?.irA(p.linea)}
+                  >
+                    {tr('Ir')}
+                  </button>
+                )}
+                {p.arreglo && !soloVer && (
+                  <button
+                    type="button"
+                    className="enlace"
+                    onClick={() => p.arreglo && aplicar(p.arreglo.aplicar)}
+                  >
+                    {p.arreglo.etiqueta}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="nota">
+            {armado ? (
+              tr('Si escribes en la consulta, la vista sigue a mano desde ahí.')
+            ) : dinamico !== null ? (
+              tr(
+                'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.',
+                { linea: dinamico },
+              )
+            ) : (
+              <>
+                <CircleCheck />
+                {soloVer
+                  ? tr('Sin problemas a la vista.')
+                  : tr('Sin problemas a la vista. Ctrl+Espacio abre las sugerencias.')}
+              </>
+            )}
+          </p>
         )}
-      </section>
-    </>
+        {avisos.length > 1 && (
+          <button type="button" className="enlace" onClick={() => setTodos(!todos)}>
+            {todos ? tr('Ver menos') : tr('Ver los {n}', { n: avisos.length })}
+          </button>
+        )}
+      </div>
+      {probando && !soloVer && (
+        <Probar
+          objeto={o}
+          errores={errores}
+          irA={(linea) => codigo.current?.irA(linea)}
+          alFallar={(marca) => setFalla(marca && { sql: texto, marca })}
+        />
+      )}
+    </section>
   );
 }

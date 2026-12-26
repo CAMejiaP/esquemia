@@ -13,6 +13,7 @@ export { columnasDeVista, type Escena, escenaEn } from './codigo/consulta.ts';
 export * from './codigo/fallos.ts';
 export * from './codigo/firma.ts';
 export { nombreEscrito, PALABRAS, USUALES } from './codigo/palabras.ts';
+export { piezasDeCodigo } from './codigo/piezas.ts';
 export * from './codigo/pistas.ts';
 export * from './codigo/sugerir.ts';
 export * from './codigo/trigger.ts';

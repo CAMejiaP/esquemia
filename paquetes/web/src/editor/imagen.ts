@@ -17,7 +17,16 @@ import {
   tr,
 } from '@esquemia/nucleo';
 import { sangria, textoTipo } from './NodoTabla.tsx';
-import { burbuja, CORTADA, diseno, etiqueta, flecha, salida, trazo } from './trazo.ts';
+import {
+  CORTADA,
+  type Cuantos,
+  etiqueta,
+  flecha,
+  pata,
+  salida,
+  textoDeTipo,
+  trazo,
+} from './trazo.ts';
 
 /** La imagen usa siempre el tema claro: suele acabar en un documento o impresa. */
 const COLOR: Record<Color, string> = {
@@ -33,6 +42,8 @@ const COLOR: Record<Color, string> = {
 const TINTA = '#17211e';
 const TENUE = '#566461';
 const CLAVE = '#8a5a00';
+const LINEA = '#5d706b';
+const BORDE = '#b9c7c3';
 const LETRA = 'system-ui, sans-serif';
 const MARGEN = 40;
 
@@ -89,18 +100,18 @@ function dibujarTabla(t: Tabla, foraneas: Map<string, string>): string {
   const { alto } = cajaTabla(t);
   const color = COLOR[t.color];
   const partes = [
-    `<rect width="${ANCHO_TABLA}" height="${alto}" rx="8" fill="#fff" stroke="${color}" stroke-opacity=".6"/>`,
-    `<path d="M0 ${ALTO_TITULO}V8a8 8 0 0 1 8-8h${ANCHO_TABLA - 16}a8 8 0 0 1 8 8v${ALTO_TITULO - 8}z" fill="${color}" fill-opacity=".16"/>`,
-    `<path d="M0 ${ALTO_TITULO}h${ANCHO_TABLA}" stroke="${color}" stroke-opacity=".35"/>`,
+    `<rect width="${ANCHO_TABLA}" height="${alto}" rx="5" fill="#fff" stroke="${BORDE}"/>`,
+    `<path d="M0 ${ALTO_TITULO}V5a5 5 0 0 1 5-5h${ANCHO_TABLA - 10}a5 5 0 0 1 5 5v${ALTO_TITULO - 5}z" fill="${color}" fill-opacity=".16"/>`,
+    `<path d="M0 ${ALTO_TITULO}h${ANCHO_TABLA}" stroke="${BORDE}"/>`,
     escribir({
       x: 10,
-      y: 23,
+      y: ALTO_TITULO / 2 + 4.5,
       letra: '700 13px',
       texto: recortar(t.nombre || tr('Sin nombre'), ANCHO_TABLA - 20, '700 13px'),
     }),
   ];
   t.campos.forEach((c, i) => {
-    const y = ALTO_TITULO + i * ALTO_CAMPO + 17;
+    const y = ALTO_TITULO + (i + 0.5) * ALTO_CAMPO + 4.5;
     const claves = [c.pk && !c.mongo && 'PK', foraneas.has(c.id) && (c.mongo ? 'REF' : 'FK')]
       .filter(Boolean)
       .join(' ');
@@ -138,35 +149,29 @@ export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; 
     if (!origen || !destino) return [];
     const { a, b, linea, x, y } = trazo(origen, destino, r);
     const tipo = tipoRelacion(c, r, puentes);
-    const { color: nombreColor, texto: textoTipo } = diseno(esMongo ? 'mongodb' : 'mysql', tipo);
-    const color = COLOR[nombreColor];
+    const texto = textoDeTipo(esMongo ? 'mongodb' : 'mysql', tipo);
     const obligatoria = esObligatoria(c, r);
-    const marca = (p: typeof a, texto: string) => {
-      const m = burbuja(p.x, p.y, p.lado, texto);
-      const muchos = texto === 'N';
-      return `<rect x="${m.x - m.ancho / 2}" y="${m.y - m.alto / 2}" width="${m.ancho}" height="${m.alto}" rx="${m.alto / 2}" fill="${muchos ? color : '#fff'}" stroke="${color}" stroke-width="1.5"/>${escribir({ x: m.x, y: m.y + 4, texto, letra: '600 11px', color: muchos ? '#fff' : color, ancla: 'middle' })}`;
+    const conPata = (p: typeof a, cuantos: Cuantos) => {
+      const { rayas, circulo: o } = pata(p, cuantos);
+      return `<path d="${rayas}" fill="none" stroke="${LINEA}" stroke-width="1.4"/>${o ? `<circle cx="${o.cx}" cy="${o.cy}" r="${o.r}" fill="#fff" stroke="${LINEA}" stroke-width="1.4"/>` : ''}`;
     };
-    const { ancho, alto } = etiqueta(textoTipo);
+    const { ancho, alto } = etiqueta(texto);
     const punto = salida(a);
     const doble = tipo === 'muchos-muchos';
     return [
-      `<path d="${linea}" fill="none" stroke="${color}" stroke-width="${doble ? 5 : 2}"${obligatoria ? '' : ` stroke-dasharray="${CORTADA}"`}/>`,
-      doble ? `<path d="${linea}" fill="none" stroke="#fff" stroke-width="2"/>` : '',
-      `<rect x="${x - ancho / 2}" y="${y - alto / 2}" width="${ancho}" height="${alto}" rx="5" fill="${color}"/>`,
-      escribir({
-        x,
-        y: y + 4,
-        texto: textoTipo,
-        letra: '600 11px',
-        color: '#fff',
-        ancla: 'middle',
-      }),
+      `<path d="${linea}" fill="none" stroke="${LINEA}" stroke-width="${doble ? 4.4 : 1.4}"${obligatoria ? '' : ` stroke-dasharray="${CORTADA}"`}/>`,
+      doble ? `<path d="${linea}" fill="none" stroke="#fff" stroke-width="1.6"/>` : '',
+      `<rect x="${x - ancho / 2}" y="${y - alto / 2}" width="${ancho}" height="${alto}" rx="4" fill="#fff" stroke="${LINEA}"/>`,
+      escribir({ x, y: y + 4, texto, letra: '600 11px', color: TENUE, ancla: 'middle' }),
       ...(esMongo
         ? [
-            `<circle cx="${punto.cx}" cy="${punto.cy}" r="${punto.r}" fill="#fff" stroke="${color}" stroke-width="2"/>`,
-            `<path d="${flecha(b)}" fill="${color}"/>`,
+            `<circle cx="${punto.cx}" cy="${punto.cy}" r="${punto.r}" fill="#fff" stroke="${LINEA}" stroke-width="1.4"/>`,
+            `<path d="${flecha(b)}" fill="${LINEA}"/>`,
           ]
-        : [marca(a, esUnica(c, r) ? '1' : 'N'), marca(b, obligatoria ? '1' : '0..1')]),
+        : [
+            conPata(a, esUnica(c, r) ? 'uno' : 'muchos'),
+            conPata(b, obligatoria ? 'uno' : 'cero-uno'),
+          ]),
     ];
   });
 
@@ -174,7 +179,7 @@ export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; 
     `<rect x="${vista.x}" y="${vista.y}" width="${vista.ancho}" height="${vista.alto}" fill="#fff"/>`,
     ...areas.map(
       (a) =>
-        `<rect x="${a.x}" y="${a.y}" width="${a.ancho}" height="${a.alto}" rx="10" fill="${COLOR[a.color]}" fill-opacity=".08" stroke="${COLOR[a.color]}"/>${escribir({ x: a.x + 12, y: a.y + 24, texto: recortar(a.nombre, a.ancho - 24, '700 15px'), letra: '700 15px', color: COLOR[a.color] })}`,
+        `<rect x="${a.x}" y="${a.y}" width="${a.ancho}" height="${a.alto}" rx="6" fill="${COLOR[a.color]}" fill-opacity=".04" stroke="${BORDE}"/>${escribir({ x: a.x + 12, y: a.y + 22, texto: recortar(a.nombre, a.ancho - 24, '600 14px'), letra: '600 14px', color: TENUE })}`,
     ),
     ...relaciones,
     ...c.tablas.map((t) => dibujarTabla(t, foraneas)),

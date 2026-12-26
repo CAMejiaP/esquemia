@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { menu } from './ayuda.ts';
 
 // Desde una sola dirección no se crean tantas cuentas.
 test.use({
@@ -18,7 +19,7 @@ async function registrar(page: Page, nombre: string, correo: string) {
 }
 
 const dialogo = (page: Page) => page.getByRole('dialog', { name: 'Documentar la base' });
-const abrir = (page: Page) => page.getByRole('button', { name: 'Documentar' }).click();
+const abrir = (page: Page) => menu(page, 'Generar documentación');
 const guardado = (page: Page) => expect(page.getByRole('status').first()).toHaveText('Guardado');
 
 async function descargar(page: Page) {
@@ -83,7 +84,7 @@ test('documentar una base, describirla y descargarla', async ({ page: cesar, bro
   expect((await descargar(ana)).datos.toString()).toContain('Guarda lo que se vende.');
 
   // Con aprobación, se explica la base; las tablas van en una propuesta, y ahí sale sin aprobar.
-  await cesar.getByRole('button', { name: 'Aprobación de cambios' }).click();
+  await menu(cesar, 'Aprobación de cambios');
   await cesar.getByRole('dialog').getByRole('button', { name: 'Pedir aprobación' }).click();
   await expect(cesar.getByRole('dialog')).toHaveCount(0);
   await abrir(cesar);

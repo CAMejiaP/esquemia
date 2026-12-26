@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { menu } from './ayuda.ts';
 
 let visitas = 0;
 
@@ -24,12 +25,12 @@ const editor = (page: Page, nombre: string) =>
     name: new RegExp(`^(Vista|Función|Procedimiento|Trigger) ${nombre}$`),
   });
 const estructura = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
-const datos = (page: Page) => estructura(page).getByRole('region', { name: /^Datos de/ });
+const datos = (page: Page) => page.getByRole('complementary', { name: 'Detalles' });
+const verDetalles = (page: Page) => page.getByRole('button', { name: 'Detalles' }).click();
 const codigoDe = (page: Page) => page.getByRole('textbox', { name: 'Código' });
 const volver = (page: Page) => page.getByRole('button', { name: 'Diagrama', exact: true }).click();
 const crear = async (page: Page, clase: string, nombre: string) => {
-  await page.getByRole('button', { name: 'Nuevo objeto' }).click();
-  await dialogo(page).getByText(clase, { exact: true }).click();
+  await page.getByRole('button', { name: new RegExp(`^Nuev[ao] ${clase}$`, 'i') }).click();
   await dialogo(page).getByLabel('Nombre').fill(nombre);
   await dialogo(page).getByRole('button', { name: 'Crear' }).click();
   await expect(codigoDe(page)).toBeFocused();
@@ -72,7 +73,7 @@ test('una vista se arma eligiendo tablas y campos, y se termina a mano', async (
   await expect(abierta.getByRole('checkbox')).toHaveCount(0);
   await datos(page).getByRole('button', { name: 'Quitar pedido' }).click();
   await expect(codigo).not.toContainText('LEFT JOIN');
-  await abierta.getByLabel('Nombre').fill('por_cliente');
+  await datos(page).getByLabel('Nombre', { exact: true }).fill('por_cliente');
   await expect(codigo).toContainText('CREATE VIEW `por_cliente`');
   await volver(page);
   await expect(await script(page)).toContainText('CREATE VIEW `por_cliente` AS');
@@ -171,18 +172,19 @@ test('un trigger nace escrito, y su tabla y sus eventos se cambian al lado', asy
   await codigo.press('Control+Home');
   await page.keyboard.insertText('-- Mío\n');
   await volver(page);
-  await expect(page.locator('.editor-estado')).toHaveText('Guardado');
+  await expect(page.getByRole('status')).toHaveText('Guardado');
   await page.reload();
   await estructura(page).getByRole('button', { name: 'al_vender', exact: true }).click();
   await expect(codigo).toContainText('-- Mío');
-  await page.getByRole('button', { name: 'Borrar trigger' }).click();
+  await verDetalles(page);
+  await datos(page).getByRole('button', { name: 'Borrar trigger' }).click();
   await expect(codigo).toHaveCount(0);
   await expect(await script(page)).not.toContainText('INSERT OR DELETE');
 });
 
 test('lo que usa una tabla sigue sus nombres, y avisa si se borra', async ({ page }) => {
   await abrir(page, 'avisos@x.com', 'PostgreSQL');
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   await dialogo(page)
     .getByLabel('Script SQL')
     .fill('CREATE VIEW caros AS\nSELECT p.nombre\nFROM producto p\nWHERE p.precio > 100;');
@@ -209,10 +211,10 @@ test('lo que usa una tabla sigue sus nombres, y avisa si se borra', async ({ pag
   await panel.getByRole('button', { name: /^Atributos de valor/ }).click();
   await panel.getByRole('button', { name: 'Borrar campo' }).click();
   await expect(page.getByRole('alert')).toContainText('producto.valor todavía se usa en caros');
-  await page.getByRole('button', { name: /^Problemas/ }).click();
+  await page.getByRole('button', { name: /^\d+ (error|aviso)/ }).click();
   const problema = page.getByRole('listitem').filter({ hasText: 'producto no tiene valor' });
   await expect(problema).toContainText('en la línea 4');
-  await problema.getByRole('button', { name: 'Ir' }).click();
+  await problema.getByRole('button', { name: /no tiene valor/ }).click();
   await expect(codigo).toBeFocused();
   await page.keyboard.press('Shift+End');
   await page.keyboard.insertText('WHERE p.nombre IS NOT NULL');
@@ -237,7 +239,7 @@ test('en MongoDB solo hay vistas, y se escriben con sus pasos', async ({ page })
 });
 
 const importar = async (page: Page, sql: string) => {
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   await dialogo(page).getByLabel('Script SQL').fill(sql);
   await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
 };
@@ -296,7 +298,7 @@ END $$;`,
   await expect(panel.getByRole('alert')).toContainText('division by zero', { timeout: 30_000 });
   await expect(panel.locator('[data-marca="cambiada"]')).toContainText('8');
   await volver(page);
-  await expect(page.locator('.editor-estado')).toHaveText('Guardado');
+  await expect(page.getByRole('status')).toHaveText('Guardado');
   await page.reload();
   await estructura(page).getByRole('button', { name: 'subir', exact: true }).click();
   await probar(page);
@@ -346,7 +348,7 @@ test('en un diagrama con aprobación, lo escrito en el código sigue en la propu
   await crear(page, 'Función', 'gastado');
   await expect(page.getByRole('status').first()).toHaveText(/^Guardado/);
   await volver(page);
-  await page.getByRole('button', { name: 'Aprobación de cambios' }).click();
+  await menu(page, 'Aprobación de cambios');
   await dialogo(page).getByRole('button', { name: 'Pedir aprobación' }).click();
   await expect(dialogo(page)).toBeHidden();
 
@@ -373,4 +375,29 @@ test('en un diagrama con aprobación, lo escrito en el código sigue en la propu
   await expect(codigoDe(page)).not.toContainText('p_cliente');
   await expect(datos(page).getByRole('button', { name: 'Agregar parámetro' })).toHaveCount(0);
   expect(fallos).toEqual([]);
+});
+
+test('los objetos se abren en pestañas, y el diagrama sigue siendo la primera', async ({
+  page,
+}) => {
+  await abrir(page, 'pestanas@x.com', 'PostgreSQL');
+  for (const nombre of ['uno', 'dos', 'tres']) await crear(page, 'Función', nombre);
+  const pestanas = page.getByRole('navigation', { name: 'Abierto' }).getByRole('listitem');
+  await expect(pestanas).toHaveText(['Diagrama', 'uno', 'dos', 'tres']);
+  // Cerrar una que no se ve no mueve de sitio; cerrar la que se ve lleva a la de al lado.
+  await page.getByRole('button', { name: 'Cerrar uno' }).click();
+  await expect(editor(page, 'tres')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar tres' }).click();
+  await expect(editor(page, 'dos')).toBeVisible();
+  await datos(page).getByRole('button', { name: 'Borrar función' }).click();
+  await expect(pestanas).toHaveText(['Diagrama']);
+  await expect(page.locator('.editor-lienzo')).toBeVisible();
+
+  // El zoom está abajo, y «Ver todo» vuelve a encuadrar.
+  const zoom = page.getByRole('group', { name: 'Zoom' });
+  const todo = await zoom.getByRole('button', { name: 'Ver todo' }).textContent();
+  await zoom.getByRole('button', { name: 'Acercar' }).click();
+  await expect(zoom.getByRole('button', { name: 'Ver todo' })).not.toHaveText(todo ?? '');
+  await zoom.getByRole('button', { name: 'Ver todo' }).click();
+  await expect(zoom.getByRole('button', { name: 'Ver todo' })).toHaveText(todo ?? '');
 });

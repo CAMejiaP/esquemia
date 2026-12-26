@@ -2,8 +2,8 @@ import type { ContenidoDiagrama, Tabla } from './diagrama.ts';
 
 /** Medidas de una tabla dibujada. El editor, el orden automático y la imagen usan las mismas. */
 export const ANCHO_TABLA = 240;
-export const ALTO_TITULO = 36;
-export const ALTO_CAMPO = 26;
+export const ALTO_TITULO = 30;
+export const ALTO_CAMPO = 22;
 
 export interface Caja {
   x: number;

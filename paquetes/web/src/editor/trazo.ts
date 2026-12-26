@@ -1,7 +1,6 @@
 import {
   ANCHO_TABLA,
   alturaCampo,
-  type Color,
   ladosRelacion,
   type Motor,
   type Relacion,
@@ -11,54 +10,46 @@ import {
 } from '@esquemia/nucleo';
 import { getSmoothStepPath, Position } from '@xyflow/react';
 
-/** Cómo se dibuja una relación. El lienzo y la imagen usan lo mismo. */
+/** Cómo se dibuja una relación. El lienzo, su tarjeta y la imagen usan lo mismo. */
 
-/** Cada tipo tiene su color y su texto, para distinguirlos de un vistazo. */
-const EN_SQL = {
-  'uno-uno': { color: 'azul', texto: '1:1' },
-  'uno-muchos': { color: 'verde', texto: '1:N' },
-  'muchos-muchos': { color: 'naranja', texto: 'N:M' },
-} as const;
-
+const EN_SQL = { 'uno-uno': '1:1', 'uno-muchos': '1:N', 'muchos-muchos': 'N:M' } as const;
 /** Una referencia es una flecha hacia el documento cuyo _id se guarda. */
-const EN_MONGO = {
-  'uno-uno': { color: 'azul', texto: 'única' },
-  'uno-muchos': { color: 'verde', texto: '_id' },
-  'muchos-muchos': { color: 'naranja', texto: '[_id]' },
-} as const;
+const EN_MONGO = { 'uno-uno': 'única', 'uno-muchos': '_id', 'muchos-muchos': '[_id]' } as const;
 
-export function diseno(motor: Motor, tipo: TipoRelacion): { color: Color; texto: string } {
-  const { color, texto } = (motor === 'mongodb' ? EN_MONGO : EN_SQL)[tipo];
-  return { color, texto: texto === 'única' ? tr(texto) : texto };
+/** El tipo en una palabra. */
+export function textoDeTipo(motor: Motor, tipo: TipoRelacion): string {
+  const texto = (motor === 'mongodb' ? EN_MONGO : EN_SQL)[tipo];
+  return texto === 'única' ? tr(texto) : texto;
 }
 
 /** Una relación opcional va en línea cortada. */
 export const CORTADA = '6 5';
 
-/** Tramo recto de una relación al salir de su tabla, donde cabe la burbuja. */
-const SEPARACION = 40;
+/** Tramo recto de una relación al salir de su tabla, donde cabe la pata de gallo. */
+const SEPARACION = 32;
 
 export const etiqueta = (texto: string) => ({
   ancho: Math.max(34, 12 + texto.length * 7),
   alto: 20,
 });
 
-/** Punta de flecha que toca la tabla, y punto del que sale una referencia. */
-export function flecha({ x, y, lado }: Punta) {
-  const hacia = lado === Position.Left ? -1 : 1;
-  return `M${x + 5 * hacia} ${y}l${14 * hacia} -8v16z`;
-}
-export const salida = ({ x, y, lado }: Punta) => ({
-  cx: x + (lado === Position.Left ? -11 : 11),
-  cy: y,
-  r: 5,
-});
+const afuera = (lado: Position) => (lado === Position.Left ? -1 : 1);
 
-/** Centro y medidas de la burbuja 1, N o 0..1. */
-export function burbuja(x: number, y: number, lado: Position, texto: string) {
-  const ancho = texto.length > 1 ? 32 : 20;
-  const afuera = 7 + ancho / 2;
-  return { x: lado === Position.Left ? x - afuera : x + afuera, y, ancho, alto: 20 };
+/** Punta de flecha que toca la tabla, y punto del que sale una referencia. */
+export const flecha = ({ x, y, lado }: Punta) => `M${x} ${y}l${11 * afuera(lado)} -5.5v11z`;
+export const salida = ({ x, y, lado }: Punta) => ({ cx: x + 4 * afuera(lado), cy: y, r: 3.5 });
+
+export type Cuantos = 'uno' | 'cero-uno' | 'muchos';
+
+/** Pata de gallo: dos rayas es uno, raya y círculo es uno o ninguno, y tres dedos es muchos. */
+export function pata({ x, y, lado }: Punta, cuantos: Cuantos) {
+  const h = afuera(lado);
+  const raya = (d: number) => `M${x + d * h} ${y - 5}v10`;
+  if (cuantos === 'muchos')
+    return { rayas: `M${x} ${y - 6}L${x + 12 * h} ${y}L${x} ${y + 6}${raya(16)}` };
+  return cuantos === 'uno'
+    ? { rayas: raya(7) + raya(11) }
+    : { rayas: raya(7), circulo: { cx: x + 14 * h, cy: y, r: 3.5 } };
 }
 
 export interface Punta {

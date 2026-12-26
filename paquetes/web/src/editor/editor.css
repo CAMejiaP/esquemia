@@ -1,9 +1,9 @@
+/* Los mismos sitios siempre: arriba la barra, a los lados los paneles, abajo la línea de estado. */
 .editor {
   display: grid;
-  grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr);
+  grid-template: 44px auto minmax(0, 1fr) 28px / auto minmax(0, 1fr) auto;
   height: 100dvh;
   overflow: hidden;
-  font-size: 14px;
 }
 
 /* --- Barra de arriba --- */
@@ -11,11 +11,10 @@
 .editor-barra {
   display: flex;
   grid-column: 1 / -1;
-  gap: 0.6rem;
+  gap: 0.45rem;
   align-items: center;
   min-width: 0;
-  height: 3.25rem;
-  padding: 0 0.75rem;
+  padding: 0 0.6rem 0 0.85rem;
   background: var(--hoja);
   border-bottom: 1px solid var(--borde);
 }
@@ -27,19 +26,21 @@
 
 .editor-lugar {
   display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
+  gap: 0.15rem;
+  align-items: center;
   min-width: 0;
   color: var(--tenue);
   white-space: nowrap;
 }
 
-.editor-lugar .icono-motor {
-  align-self: center;
+.editor-lugar :is(.icono-motor, .editor-protegido) {
+  flex: none;
+  margin-left: 0.35rem;
 }
 
 .editor-lugar :is(a, h1) {
   overflow: hidden;
+  padding: 0.2rem 0.4rem;
   font-size: 1rem;
   letter-spacing: 0;
   text-overflow: ellipsis;
@@ -50,74 +51,49 @@
   flex-shrink: 3;
   color: inherit;
   text-decoration: none;
+  border-radius: 4px;
 }
 
 .editor-lugar a:hover {
-  color: var(--acento);
-  text-decoration: underline;
+  color: var(--tinta);
+  background: var(--realce);
 }
 
 .editor-lugar h1 {
   color: var(--tinta);
 }
 
-.editor-estado {
-  display: flex;
-  flex: none;
-  gap: 0.35rem;
-  align-items: center;
+.editor-protegido {
+  display: grid;
   color: var(--tenue);
-  font-size: 0.85rem;
 }
 
-.editor-estado:is([data-estado="error"], [data-estado="conflicto"]) {
-  color: var(--peligro);
+.editor-protegido .lucide {
+  width: 15px;
+  height: 15px;
 }
 
 .editor-acciones {
   display: flex;
   flex: none;
-  gap: 0.25rem;
+  gap: 0.3rem;
   align-items: center;
   margin-left: auto;
 }
 
-.editor-deslizable {
-  display: contents;
+.editor-acciones .boton b {
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.editor-acciones .boton-principal {
-  margin-left: 0.5rem;
-  padding: 0.4rem 0.9rem;
-}
-
-.separador {
-  width: 1px;
-  height: 1.4rem;
-  margin: 0 0.4rem;
-  background: var(--borde);
-}
-
-.editor-barra :is(.boton-icono, .boton-suave)[aria-pressed="true"] {
-  color: var(--tinta);
-  background: var(--realce);
-}
-
-.editor-barra .boton-principal[aria-pressed="true"] {
-  outline: 2px solid color-mix(in srgb, var(--acento) 40%, transparent);
-  outline-offset: 1px;
-}
-
-.editor-barra [data-nivel="bien"] .lucide {
+.editor :is(.boton, .boton-icono)[aria-pressed="true"]:not(.boton-principal) {
   color: var(--acento);
+  background: var(--acento-suave);
+  border-color: transparent;
 }
 
-.editor-barra [data-nivel="consejo"] .lucide {
-  color: var(--clave);
-}
-
-.editor-barra [data-nivel="error"] {
-  color: var(--peligro);
+.atento {
+  color: var(--atento);
 }
 
 .editor-aviso {
@@ -127,92 +103,129 @@
   grid-column: 1 / -1;
   gap: 0.5rem 1rem;
   align-items: center;
-  padding: 0.6rem 1rem;
+  padding: 0.45rem 0.85rem;
   background: var(--peligro-suave);
   border-bottom: 1px solid var(--peligro);
 }
 
-/* --- Panel de la izquierda: áreas, tablas y sus propiedades --- */
+/* --- La lista de la izquierda --- */
 
 .estructura {
-  display: grid;
-  grid-row: 3 / 5;
+  --ancho-lista: 296px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  grid-row: 3;
   grid-column: 1;
-  align-content: start;
-  width: 25rem;
-  padding: 0 0.75rem 2rem;
-  overflow-y: auto;
-  scroll-padding-top: 3.5rem;
+  width: min(var(--ancho-lista), 45vw);
+  min-height: 0;
   background: var(--hoja);
   border-right: 1px solid var(--borde);
 }
 
-.estructura > * {
-  min-width: 0;
-}
-
-.estructura > header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+.estructura-buscar {
+  flex: none;
   display: flex;
-  gap: 1rem;
   align-items: center;
-  margin: 0 -0.75rem;
-  padding: 0.6rem 0.75rem 0.6rem 1.1rem;
-  background: var(--hoja);
+  height: 40px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--borde);
 }
 
-.estructura > header h2 {
-  font-size: 1rem;
+.estructura-buscar input {
+  width: 100%;
+  height: 28px;
 }
 
-.grupo {
-  margin-top: 0.6rem;
+.estructura-cuerpo {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0 12px;
+  overflow-y: auto;
 }
 
-.grupo[data-color] {
-  background: color-mix(in srgb, var(--color-tabla) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-tabla) 35%, var(--borde));
-  border-radius: 10px;
+.estructura-cuerpo > .nota {
+  padding: 0.6rem 1rem;
 }
 
-.grupo[data-color]:has(> h3[aria-current]) {
-  border-color: var(--color-tabla);
+/* Encima del borde, un poco más ancho que él para poder agarrarlo. */
+.tirador {
+  position: absolute;
+  z-index: 3;
+  inset: 0 -4px 0 auto;
+  width: 7px;
+  height: auto;
+  margin: 0;
+  background: none;
+  border: 0;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.tirador:is(:hover, :active, :focus-visible) {
+  background: linear-gradient(90deg, transparent 2px, var(--acento) 2px 4px, transparent 4px);
+  outline: 0;
+}
+
+.grupo + .grupo {
+  margin-top: 8px;
 }
 
 .grupo h3 {
   display: flex;
+  align-items: center;
+  height: 28px;
   margin: 0;
-  font-size: 0.95rem;
+  padding-right: 6px;
+  color: var(--tenue);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.grupo h3 button {
+.grupo h3[aria-current] {
+  color: var(--acento);
+}
+
+.grupo h3 button:not(.boton-icono) {
   color: inherit;
-  font-weight: inherit;
+  font: inherit;
   background: none;
   border: 0;
-  border-radius: 9px;
   cursor: pointer;
+}
+
+.grupo h3 .boton-icono {
+  width: 24px;
+  height: 24px;
 }
 
 .grupo-abrir {
   display: grid;
   flex: none;
   place-items: center;
-  width: 1.9rem;
-  padding: 0;
+  width: 36px;
+  height: 100%;
+  padding: 0 0 0 8px;
 }
 
-.grupo .lucide-chevron-right {
-  width: 0.95rem;
-  color: var(--tenue);
-  transition: rotate 0.15s;
+.grupo-abrir .lucide {
+  width: 15px;
+  height: 15px;
+  transition: rotate 0.12s;
 }
 
-.grupo [aria-expanded="true"] .lucide-chevron-right {
+/* El icono dice qué es. Cerrado, o al señalarlo, dice que se puede abrir. */
+.grupo-abrir .lucide-chevron-right,
+.grupo-abrir:is(:hover, :focus-visible, [aria-expanded="false"]) .lucide:first-child {
+  display: none;
+}
+
+.grupo-abrir:is(:hover, :focus-visible, [aria-expanded="false"]) .lucide-chevron-right {
+  display: block;
+}
+
+.grupo-abrir[aria-expanded="true"] .lucide-chevron-right {
   rotate: 90deg;
 }
 
@@ -222,14 +235,9 @@
   gap: 0.5rem;
   align-items: center;
   min-width: 0;
-  padding: 0.5rem 0.6rem 0.5rem 0;
+  height: 100%;
+  padding: 0 8px 0 2px;
   text-align: left;
-}
-
-.grupo-titulo .lucide {
-  flex: none;
-  width: 1.05rem;
-  color: var(--color-tabla, var(--tenue));
 }
 
 .grupo-titulo span {
@@ -238,124 +246,28 @@
   white-space: nowrap;
 }
 
-.grupo-titulo small {
+.grupo-titulo:hover span {
+  color: var(--tinta);
+}
+
+.estructura small {
+  color: var(--tenue);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.grupo-titulo small,
+:is(.fila-tabla, .fila-campos, .estructura .indice) small {
   margin-left: auto;
 }
 
 .grupo > .nota {
-  padding: 0 0.75rem 0.7rem 1.9rem;
+  padding: 0.2rem 14px 0.4rem 28px;
 }
 
-.grupo > .indice {
-  padding: 0 0.4rem 0.5rem;
-}
-
-.estructura-tablas {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0 0.4rem 0.5rem;
-  list-style: none;
-}
-
-.estructura-tablas > li {
-  min-width: 0;
-  background: var(--hoja);
-  border: 1px solid transparent;
-  border-radius: 8px;
-}
-
-.estructura-tablas > li[data-abierta] {
-  border-color: color-mix(in srgb, var(--color-tabla) 60%, var(--borde));
-}
-
-.fila-tabla {
-  display: flex;
-  gap: 0.55rem;
-  align-items: center;
-  width: 100%;
-  padding: 0.42rem 0.5rem;
-  text-align: left;
-  background: none;
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.fila-tabla:hover {
-  background: var(--realce);
-}
-
-.fila-tabla[aria-current] {
-  background: color-mix(in srgb, var(--color-tabla) 14%, var(--hoja));
-}
-
-.fila-tabla code {
-  overflow: hidden;
-  font-size: 0.95rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fila-tabla small {
-  margin-left: auto;
-}
-
-.estructura-sin-areas {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  margin-top: 0.75rem;
-  padding: 0.6rem 0.8rem;
-  text-align: left;
-  background: none;
-  border: 1.5px dashed var(--borde-control);
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.estructura-sin-areas:hover {
-  background: var(--acento-suave);
-  border-color: var(--acento);
-}
-
-.estructura-sin-areas small {
-  display: block;
-}
-
-.tipo-relacion {
-  flex: none;
-  padding: 0 0.35rem;
-  color: var(--color-tabla);
-  font-size: 0.8rem;
-  font-weight: 600;
-  border: 1px solid;
-  border-radius: 4px;
-}
-
-.lista-buscar {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  flex: 1;
-  padding: 0.4rem 0.6rem;
-  color: var(--tenue);
-  background: var(--fondo);
-  border: 1px solid var(--borde);
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.lista-buscar:hover {
-  border-color: var(--borde-control);
-}
-
-kbd {
-  margin-left: auto;
-  font-family: inherit;
-  font-size: 0.8rem;
-}
-
+.estructura-tablas,
+.fila-campos,
 .indice,
 .campos {
   display: grid;
@@ -364,75 +276,630 @@ kbd {
   list-style: none;
 }
 
+.estructura-tablas > li {
+  min-width: 0;
+}
+
+.fila-tabla,
 .indice button {
   display: flex;
   gap: 0.5rem;
   align-items: center;
   width: 100%;
-  padding: 0.32rem 0.5rem;
+  min-height: 28px;
+  padding: 0 14px 0 28px;
+  color: var(--tinta);
   text-align: left;
   background: none;
   border: 0;
-  border-radius: 6px;
   cursor: pointer;
 }
 
-.indice button :is(code, span) {
+:is(.fila-tabla, .indice button) :is(code, span) {
   min-width: 0;
   overflow: hidden;
+  font-size: 13.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.indice code {
-  font-size: 0.92em;
+.indice button small {
+  overflow: hidden;
+  max-width: 55%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .indice .lucide {
-  width: 0.95em;
+  flex: none;
+  width: 13px;
   color: var(--tenue);
 }
 
-.indice button small {
-  margin-left: auto;
-}
-
-.indice button:hover {
+:is(.fila-tabla, .indice button):hover {
   background: var(--realce);
 }
 
-.indice button[aria-current] {
+:is(.fila-tabla, .indice button)[aria-current] {
+  color: var(--acento);
   background: var(--acento-suave);
+  box-shadow: inset 2px 0 var(--acento);
 }
 
-.punto {
+:is(.fila-tabla, .indice button)[aria-current] small {
+  color: inherit;
+}
+
+.fila-tabla[data-usada] code {
+  color: var(--acento);
+}
+
+:is(.fila-tabla, .indice button, .grupo h3 button, .fila-campos button):focus-visible {
+  outline-offset: -2px;
+}
+
+.resultados button {
+  padding-left: 14px;
+}
+
+.fila-campos {
+  padding: 2px 0 6px;
+}
+
+.fila-campos li > * {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 14px 0 40px;
+  color: var(--tinta);
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+.fila-campos button {
+  cursor: pointer;
+}
+
+.fila-campos button:hover {
+  background: var(--realce);
+}
+
+.fila-campos :is(code, small) {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fila-campos small {
+  flex: 0 1 auto;
+  max-width: 55%;
+}
+
+.fila-campos .lucide {
   flex: none;
-  width: 0.65rem;
-  height: 0.65rem;
-  background: var(--color-tabla);
-  border-radius: 3px;
+  width: 13px;
+  color: var(--tenue);
 }
 
-/* --- Lienzo y lo que flota encima --- */
+.fila-campos [data-clave="pk"] code {
+  color: var(--clave);
+}
 
-.editor-lienzo {
-  position: relative;
+/* --- El centro: pestañas, y el diagrama o un objeto --- */
+
+.editor-centro {
+  display: flex;
+  flex-direction: column;
   grid-row: 3;
   grid-column: 2;
   min-width: 0;
+  min-height: 0;
 }
 
+.pestanas-editor {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  height: 40px;
+  background: var(--hoja);
+  border-bottom: 1px solid var(--borde);
+}
+
+.pestanas-editor nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.pestanas-editor ul {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: auto hidden;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.pestanas-editor li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-right: 1px solid var(--borde);
+}
+
+.pestanas-editor li:not(:has([aria-current])):hover {
+  background: var(--realce);
+}
+
+.pestanas-editor li:has([aria-current]) {
+  background: var(--fondo);
+  box-shadow: inset 0 2px var(--acento);
+}
+
+.pestanas-editor li > button:first-child {
+  display: flex;
+  gap: 0.57rem;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px;
+  color: var(--tenue);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.pestanas-editor li > button:first-child:not(:last-child) {
+  padding-right: 7px;
+}
+
+.pestanas-editor li > button[aria-current] {
+  color: var(--tinta);
+  font-weight: 500;
+}
+
+.pestanas-editor li > button[aria-current] .lucide {
+  color: var(--acento);
+}
+
+.pestanas-editor li > button:focus-visible {
+  outline-offset: -3px;
+}
+
+.pestanas-editor li code {
+  overflow: hidden;
+  max-width: 14rem;
+  text-overflow: ellipsis;
+}
+
+.pestanas-editor li .boton-icono {
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+}
+
+.pestanas-editor li .boton-icono .lucide {
+  width: 13px;
+  height: 13px;
+}
+
+.pestanas-acciones {
+  display: flex;
+  flex: none;
+  gap: 0.2rem;
+  align-items: center;
+  padding-right: 8px;
+}
+
+.pestanas-acciones .modos {
+  margin-right: 0.4rem;
+}
+
+.editor-hoja {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-lienzo {
+  position: relative;
+  min-width: 0;
+}
+
+.editor-hoja > :is(.editor-lienzo, .editor-objeto) {
+  position: absolute;
+  inset: 0;
+}
+
+.editor-lienzo[data-tapado] {
+  visibility: hidden;
+}
+
+/* Un aviso que no tapa la barra, y se queda hasta leerlo. */
 .editor-pista {
   display: flex;
   gap: 0.75rem;
-  align-items: start;
-  max-width: min(32rem, 100% - 2rem);
-  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  align-items: center;
+  max-width: min(46rem, 100% - 2rem);
+  padding: 0.5rem 0.6rem 0.5rem 1rem;
   background: var(--hoja);
-  border: 1px solid var(--borde);
-  border-radius: 10px;
+  border: 1px solid var(--borde-control);
+  border-radius: 6px;
   box-shadow: var(--sombra);
 }
+
+.editor-pista :is(.boton, .boton-icono) {
+  flex: none;
+}
+
+.editor-pista small {
+  display: block;
+  color: var(--tenue);
+}
+
+/* El mismo aviso, cuando no va dentro del lienzo. */
+.pista-suelta {
+  z-index: 6;
+  place-self: start center;
+  grid-row: 3;
+  grid-column: 2;
+  margin-top: 52px;
+}
+
+.editor-hoja > .pista-suelta {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max-content;
+  translate: -50% 0;
+}
+
+.pista-acciones {
+  display: flex;
+  flex: none;
+  gap: 0.3rem;
+}
+
+/* --- El panel de la derecha: una cosa a la vez --- */
+
+.panel-derecho {
+  display: flex;
+  flex-direction: column;
+  grid-row: 3;
+  grid-column: 3;
+  width: 304px;
+  min-height: 0;
+  background: var(--hoja);
+  border-left: 1px solid var(--borde);
+}
+
+.panel-derecho > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.panel-derecho h2 {
+  font-size: 1rem;
+}
+
+.panel-derecho h3 {
+  margin: 0;
+  color: var(--tenue);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panel-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.panel-seccion {
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.panel-seccion:empty,
+.panel-seccion:last-child {
+  border: 0;
+}
+
+.panel-seccion:empty {
+  display: none;
+}
+
+.panel-seccion > * {
+  min-width: 0;
+}
+
+.panel-seccion > .enlace {
+  justify-self: start;
+}
+
+.panel-derecho > footer {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--borde);
+}
+
+.panel-derecho > footer .boton {
+  min-width: 0;
+  padding-inline: 0.4rem;
+}
+
+.panel-derecho > footer :is(.ancho, .boton:only-child) {
+  grid-column: 1 / -1;
+}
+
+.panel-notas {
+  display: grid;
+  gap: 6px;
+  color: var(--tenue);
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px 10px;
+  margin: 0;
+}
+
+.datos dt {
+  color: var(--tenue);
+}
+
+.datos dd {
+  margin: 0;
+  text-align: right;
+}
+
+.datos [data-nivel="aviso"] {
+  color: var(--atento);
+}
+
+/* Lo que sale en una lista y se puede pulsar entero. */
+.panel-lista,
+.panel-cambios,
+.avisos {
+  display: grid;
+  gap: 2px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+:is(.panel-lista, .panel-cambios) :is(a, button) {
+  display: grid;
+  width: 100%;
+  padding: 5px 8px;
+  color: var(--tinta);
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+:is(.panel-lista, .panel-cambios, .avisos) :is(a, button:not(.enlace)):hover {
+  background: var(--realce);
+}
+
+.panel-lista strong {
+  font-weight: 500;
+}
+
+.panel-lista small {
+  color: var(--tenue);
+}
+
+.panel-cambios button {
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 9px;
+}
+
+.avisos {
+  gap: 0;
+  margin: 0;
+}
+
+.avisos li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 2px 3px;
+  padding: 8px 6px 8px 14px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.avisos li > .lucide {
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  color: var(--atento);
+}
+
+.avisos li[data-nivel="error"] > .lucide {
+  color: var(--peligro);
+}
+
+.avisos li > :is(button, span) {
+  grid-column: 2;
+  padding: 2px 7px;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+
+.avisos li > button {
+  cursor: pointer;
+}
+
+.avisos .aviso-acciones {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.aviso-acciones .boton-icono {
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+}
+
+.consejos .avisos {
+  margin: 0 -14px;
+}
+
+.consejos .avisos li {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 5px;
+}
+
+.consejos .avisos li > * {
+  grid-column: 1;
+}
+
+.consejos .avisos li:last-child {
+  border: 0;
+}
+
+.consejos summary {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 500;
+}
+
+.consejos summary .lucide {
+  flex: none;
+  width: 16px;
+  color: var(--atento);
+}
+
+.consejos summary small {
+  margin-left: auto;
+  color: var(--tenue);
+}
+
+.consejos-porque {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  padding: 0.3rem 0;
+}
+
+.todo-bien {
+  display: flex;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.todo-bien .lucide {
+  flex: none;
+  margin-top: 3px;
+  color: var(--acento);
+}
+
+/* --- La línea de abajo --- */
+
+.linea-estado {
+  display: flex;
+  grid-row: 4;
+  grid-column: 1 / -1;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 6px;
+  color: var(--tenue);
+  font-size: 12.5px;
+  background: var(--hoja);
+  border-top: 1px solid var(--borde);
+}
+
+.linea-estado :is(button, .al-final > span),
+.linea-estado > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+
+.linea-estado button {
+  cursor: pointer;
+}
+
+.linea-estado button:hover {
+  color: var(--tinta);
+  background: var(--realce);
+}
+
+.linea-estado button > span,
+.linea-estado > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.linea-estado .lucide {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.linea-estado [data-nivel="aviso"] .lucide {
+  color: var(--atento);
+}
+
+.linea-estado [data-nivel="error"] {
+  color: var(--peligro);
+}
+
+.linea-estado .al-final {
+  flex: none;
+  gap: 2px;
+}
+
+.zoom {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.zoom button:not(:has(.lucide)) {
+  justify-content: center;
+  width: 4.2em;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Lo que va encima del lienzo --- */
 
 .comienzo {
   position: absolute;
@@ -449,7 +916,7 @@ kbd {
   text-align: center;
   background: var(--hoja);
   border: 1px solid var(--borde);
-  border-radius: 12px;
+  border-radius: 6px;
   box-shadow: var(--sombra);
   translate: -50% -50%;
 }
@@ -485,7 +952,7 @@ kbd {
   font-size: 0.9rem;
   background: none;
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -502,25 +969,6 @@ kbd {
   padding: 0.35rem;
 }
 
-.herramientas {
-  display: flex;
-  gap: 0.15rem;
-  max-width: calc(100% - 1rem);
-  padding: 0.3rem;
-  background: var(--hoja);
-  border: 1px solid var(--borde);
-  border-radius: 11px;
-  box-shadow: var(--sombra);
-}
-
-.herramientas .boton {
-  color: var(--tinta);
-}
-
-.herramientas .boton:first-child .lucide {
-  color: var(--acento);
-}
-
 .opciones-imagen {
   display: grid;
   gap: 0.6rem;
@@ -535,7 +983,7 @@ kbd {
   text-align: left;
   background: none;
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -648,7 +1096,7 @@ kbd {
   overflow-wrap: anywhere;
   background: none;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -666,7 +1114,7 @@ kbd {
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--borde);
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .version-vista > p {
@@ -748,7 +1196,7 @@ kbd {
   list-style: none;
   background: var(--fondo);
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .importar-avisos small {
@@ -760,11 +1208,9 @@ kbd {
 .flotante {
   z-index: 6;
   background: var(--hoja);
-  border: 1px solid var(--borde);
-  border-radius: 11px;
-  box-shadow:
-    0 2px 6px rgb(0 0 0 / 10%),
-    0 8px 28px rgb(0 0 0 / 18%);
+  border: 1px solid var(--borde-control);
+  border-radius: 6px;
+  box-shadow: var(--sombra);
 }
 
 .flotante:not(.react-flow__panel) {
@@ -863,19 +1309,18 @@ kbd {
   font-size: 0.86rem;
   background: none;
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 .tipos-relacion button:enabled:hover {
-  border-color: var(--color-tabla);
+  border-color: var(--borde-control);
 }
 
 .tipos-relacion button[aria-pressed="true"] {
-  font-weight: 600;
-  background: color-mix(in srgb, var(--color-tabla) 12%, var(--hoja));
-  border-color: var(--color-tabla);
-  box-shadow: inset 0 0 0 1px var(--color-tabla);
+  color: var(--acento);
+  background: var(--acento-suave);
+  border-color: var(--acento);
 }
 
 .tipos-relacion button:disabled {
@@ -956,63 +1401,79 @@ kbd {
   color: var(--acento);
 }
 
-/* --- Script y problemas --- */
+/* --- El script, debajo --- */
 
 .salida {
   display: flex;
+  flex: none;
   flex-direction: column;
-  grid-row: 4;
-  grid-column: 2;
-  gap: 0.75rem;
-  min-width: 0;
-  max-height: 42vh;
-  padding: 0.6rem 1rem 1rem;
-  overflow-y: auto;
-  background: var(--hoja);
-  border-top: 1px solid var(--borde);
+  height: 46%;
+  min-height: 0;
+  background: var(--fondo);
+  border-top: 1px solid var(--borde-control);
 }
 
-.salida header {
+.salida > header {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  flex: none;
+  gap: 0.75rem;
   align-items: center;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--hoja);
+  border-bottom: 1px solid var(--borde);
 }
 
-.salida header .acciones {
+.salida > header h2 {
+  font-size: 1rem;
+}
+
+.salida > header .acciones {
+  flex-wrap: nowrap;
+  gap: 0.2rem;
   margin-left: auto;
 }
 
-.salida .boton {
-  padding: 0.3rem 0.7rem;
+/* Lo que hay que saber antes de ejecutarlo. Si es mucho, no se come el script. */
+.salida-notas {
+  display: grid;
+  flex: none;
+  gap: 0.35rem;
+  max-height: 45%;
+  padding: 0.6rem 14px 0;
+  overflow-y: auto;
 }
 
-.salida:has(pre) {
-  height: 42vh;
+.salida-notas:empty {
+  display: none;
+}
+
+.salida > :is(p, .todo-bien) {
+  padding: 0.75rem 14px;
 }
 
 .salida pre {
-  flex: 1 0 8rem;
+  flex: 1;
+  min-height: 0;
   margin: 0;
-  padding: 0.9rem 1rem;
+  padding: 10px 14px;
   overflow: auto;
-  font-size: 0.93rem;
-  line-height: 1.6;
-  background: var(--fondo);
-  border: 1px solid var(--borde);
-  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 22px;
 }
 
 .sql-palabra {
-  color: light-dark(#6a47b3, #bba4ee);
+  color: var(--acento);
 }
 
 .sql-nombre {
-  color: light-dark(#0b6655, #7fd9c3);
+  color: light-dark(#3d5a68, #a9c3cf);
 }
 
 .sql-texto {
-  color: light-dark(#8a4b00, #e8b27a);
+  color: var(--clave);
 }
 
 .sql-comentario {
@@ -1026,78 +1487,13 @@ kbd {
   padding-top: 0.75rem;
 }
 
-.todo-bien {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.todo-bien .lucide {
-  color: var(--acento);
-}
-
-.problemas {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.problemas li {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
-  gap: 0.25rem 0.75rem;
-  align-items: center;
-  padding: 0.45rem 0;
-  overflow-wrap: anywhere;
-  border-bottom: 1px solid var(--borde);
-}
-
-.consejos {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.9rem 0;
-}
-
-.consejos h3,
-.consejos p {
-  margin: 0;
-}
-
-.consejos summary .lucide {
-  color: var(--clave);
-}
-
-.consejos-porque {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.consejos .problemas li {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.nivel {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-  color: var(--clave);
-  font-weight: 550;
-}
-
-.nivel[data-nivel="error"] {
-  color: var(--peligro);
-}
-
 /* --- Propiedades --- */
 
 .propiedades {
   display: grid;
-  gap: 0.9rem;
-  padding: 0.6rem 0.6rem 0.9rem;
+  gap: 0.85rem;
+  padding: 0.55rem 10px 0.9rem;
+  border-bottom: 1px solid var(--borde);
 }
 
 .propiedades > *,
@@ -1181,11 +1577,12 @@ kbd {
 }
 
 .propiedades .boton {
-  padding: 0.35rem 0.7rem;
+  height: 28px;
+  padding: 0 0.7rem;
 }
 
 .propiedades .boton-suave {
-  padding: 0.3rem 0.45rem;
+  padding: 0 0.45rem;
 }
 
 .propiedades :disabled {
@@ -1229,59 +1626,14 @@ kbd {
 }
 
 .dibujo-relacion {
-  display: flex;
-  align-items: center;
-  color: var(--color-tabla);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.4;
 }
 
-.dibujo-relacion b {
-  display: grid;
-  place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
-  font-size: 0.78rem;
-  border: 1.5px solid;
-  border-radius: 50%;
-}
-
-.dibujo-relacion b[data-muchos] {
-  color: var(--hoja);
-  background: var(--color-tabla);
-  border-color: var(--color-tabla);
-}
-
-.dibujo-relacion i {
-  width: 1rem;
-  border-top: 2px solid;
-}
-
-.dibujo-relacion[data-tipo="muchos-muchos"] i {
-  height: 5px;
-  border-bottom: 2px solid;
-}
-
-/* Una flecha hacia lo que se referencia. */
-.dibujo-referencia {
-  height: 1.35rem;
-}
-
-.dibujo-referencia::before {
-  content: "";
-  width: 0.55rem;
-  height: 0.55rem;
-  border: 2px solid;
-  border-radius: 50%;
-}
-
-.dibujo-referencia::after {
-  content: "";
-  border: solid transparent;
-  border-width: 0.35rem 0 0.35rem 0.6rem;
-  border-left-color: currentcolor;
-}
-
-.dibujo-referencia i {
-  width: 2rem;
+.dibujo-relacion .llena {
+  fill: currentcolor;
+  stroke: none;
 }
 
 .propiedades .opcion {
@@ -1301,8 +1653,8 @@ kbd {
 .campos-columnas,
 .campo-fila {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7.7rem 1.4rem 2.1rem 1.5rem;
-  gap: 0.35rem;
+  grid-template-columns: minmax(0, 1fr) 98px 18px 30px 20px;
+  gap: 4px;
   align-items: center;
 }
 
@@ -1337,8 +1689,8 @@ kbd {
 }
 
 .campo-fila .boton-icono {
-  width: 1.6rem;
-  height: 1.8rem;
+  width: 20px;
+  height: 28px;
 }
 
 .campo-fila .boton-icono .lucide {
@@ -1356,7 +1708,7 @@ kbd {
   padding: 0.8rem;
   background: var(--fondo);
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .campo-detalle {
@@ -1416,7 +1768,7 @@ kbd {
   overflow: hidden;
   background: var(--hoja);
   border: 1px solid var(--borde);
-  border-radius: 9px;
+  border-radius: 6px;
   box-shadow: var(--sombra);
 }
 
@@ -1435,48 +1787,47 @@ kbd {
 
 .editor .react-flow__minimap {
   overflow: hidden;
-  margin-bottom: 1.75rem;
   border: 1px solid var(--borde);
-  border-radius: 9px;
+  border-radius: 6px;
   box-shadow: var(--sombra);
 }
 
-.area,
 .nota-lienzo {
   height: 100%;
-  background: color-mix(in srgb, var(--color-tabla) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-tabla) 45%, transparent);
-  border-radius: 12px;
-}
-
-/* Pulsarla la elige, y arrastrarla la mueve con lo que tiene dentro. */
-.area {
-  cursor: grab;
-}
-
-.area:hover {
-  border-color: var(--color-tabla);
-}
-
-.area-nombre {
-  display: block;
-  padding: 8px 14px;
-  overflow: hidden;
-  color: color-mix(in srgb, var(--color-tabla), var(--tinta) 25%);
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nota-lienzo {
-  padding: 8px 12px;
+  border: 1px solid;
+  border-radius: 4px;
+  padding: 7px 11px;
   overflow: hidden;
   font-size: 13px;
   line-height: 20px;
   white-space: pre-wrap;
-  background: color-mix(in srgb, var(--color-tabla) 16%, var(--hoja));
-  border-radius: 4px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+  background: color-mix(in srgb, var(--color-tabla) 9%, var(--hoja));
+  border-color: color-mix(in srgb, var(--color-tabla) 45%, var(--borde));
+}
+
+/* Pulsarla la elige, y arrastrarla la mueve con lo que tiene dentro. */
+.area {
+  height: 100%;
+  border: 1px solid;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-tabla) 4%, transparent);
+  border-color: color-mix(in srgb, var(--borde-control) 60%, transparent);
+  cursor: grab;
+}
+
+.area:hover {
+  border-color: var(--borde-control);
+}
+
+.area-nombre {
+  display: block;
+  padding: 7px 12px;
+  overflow: hidden;
+  color: var(--tenue);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 :is(.area, .nota-lienzo)[data-elegida] {
@@ -1503,35 +1854,34 @@ kbd {
 
 /* Las medidas están también en nucleo/src/geometria.ts, para ordenar y para la imagen. */
 .nodo {
+  --linea: light-dark(#aab7b3, #46544f);
+
   width: 240px;
+  font-family: var(--codigo);
   font-size: 12.5px;
   background: var(--hoja);
-  border: 1px solid color-mix(in srgb, var(--color-tabla) 45%, var(--borde));
-  border-radius: 9px;
-  box-shadow: 0 1px 3px rgb(10 30 25 / 10%);
-  transition: box-shadow 0.12s;
+  border: 1px solid var(--linea);
+  border-radius: 5px;
 }
 
 .nodo:hover {
-  box-shadow: 0 3px 12px rgb(10 30 25 / 16%);
+  border-color: light-dark(#6d7d78, #7d908a);
 }
 
 .nodo[data-elegida] {
   border-color: var(--acento);
-  box-shadow:
-    0 0 0 1.5px var(--acento),
-    0 4px 16px rgb(10 30 25 / 16%);
+  box-shadow: 0 0 0 1px var(--acento);
 }
 
 .nodo-titulo {
   position: relative;
-  height: 36px;
-  padding: 0 36px 0 12px;
-  font-size: 13.5px;
-  line-height: 35px;
-  background: color-mix(in srgb, var(--color-tabla) 16%, var(--hoja));
-  border-bottom: 1px solid color-mix(in srgb, var(--color-tabla) 30%, var(--borde));
-  border-radius: 8px 8px 0 0;
+  height: 30px;
+  padding: 0 34px 0 9px;
+  font-size: 13px;
+  line-height: 29px;
+  background: color-mix(in srgb, var(--color-tabla) 22%, var(--hoja));
+  border-bottom: 1px solid var(--linea);
+  border-radius: 4px 4px 0 0;
 }
 
 .nodo-titulo strong,
@@ -1539,7 +1889,6 @@ kbd {
 .nodo-tipo {
   display: block;
   overflow: hidden;
-  font-family: var(--codigo);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1553,10 +1902,10 @@ kbd {
 .nodo li {
   position: relative;
   display: flex;
-  gap: 6px;
+  gap: 5px;
   align-items: center;
-  height: 26px;
-  padding: 0 12px 0 10px;
+  height: 22px;
+  padding: 0 9px;
 }
 
 .nodo li:hover {
@@ -1564,24 +1913,23 @@ kbd {
 }
 
 .nodo li:last-child {
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 4px 4px;
 }
 
 .nodo-clave {
   display: flex;
   flex: none;
-  gap: 3px;
-  min-width: 14px;
+  gap: 4px;
+  min-width: 18px;
+  font-size: 10.5px;
+}
+
+.nodo-clave [data-clave="fk"] {
+  color: var(--tenue);
 }
 
 .nodo abbr {
-  display: flex;
   text-decoration: none;
-}
-
-.nodo-clave .lucide {
-  width: 13px;
-  height: 13px;
 }
 
 .nodo-campo {
@@ -1592,7 +1940,7 @@ kbd {
 .nodo-tipo {
   flex: 0 1 auto;
   color: var(--tenue);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .nodo-nulo {
@@ -1600,14 +1948,13 @@ kbd {
   margin-left: -3px;
   color: var(--tenue);
   font-size: 11px;
-  font-weight: 600;
 }
 
 .nodo .react-flow__handle {
   width: 11px;
   height: 11px;
   background: var(--hoja);
-  border: 2px solid var(--acento);
+  border: 1.5px solid var(--acento);
 }
 
 /* Los círculos de la tabla que se señala, y los de todas al tender una relación. */
@@ -1629,126 +1976,124 @@ kbd {
 }
 
 .nodo .conector-tabla {
-  right: 18px;
+  right: 17px;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  color: color-mix(in srgb, var(--color-tabla), var(--tinta) 20%);
+  width: 20px;
+  height: 20px;
+  color: var(--tenue);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 .nodo .conector-tabla .lucide {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   pointer-events: none;
 }
 
 .nodo .conector-tabla:is(:hover, .connectingfrom) {
-  color: var(--sobre-acento);
-  background: var(--acento);
+  color: var(--sobre-boton);
+  background: var(--boton);
 }
 
+/* Las relaciones van todas del mismo color: lo que cambia es el dibujo de cada punta. */
 .relacion {
+  --linea: light-dark(#5d706b, #80938d);
+
   pointer-events: all;
   cursor: pointer;
 }
 
-.relacion text {
-  font-size: 11px;
-  font-weight: 600;
-  pointer-events: none;
+.relacion:is(:hover, [data-resaltada], [data-elegida]) {
+  --linea: var(--acento);
 }
 
 .relacion .react-flow__edge-path {
-  stroke: color-mix(in srgb, var(--color-tabla) 75%, var(--fondo));
+  stroke: var(--linea);
+  stroke-width: 1.4;
+}
+
+.relacion[data-elegida] .react-flow__edge-path {
   stroke-width: 2;
 }
 
 /* Muchos a muchos es una línea doble. */
 .relacion[data-tipo="muchos-muchos"] .react-flow__edge-path {
-  stroke-width: 5.5;
+  stroke-width: 4.4;
 }
 
 .relacion-hueco {
   fill: none;
   stroke: var(--fondo);
-  stroke-width: 2;
+  stroke-width: 1.6;
   pointer-events: none;
 }
 
-.burbuja rect {
-  fill: var(--hoja);
-  stroke: var(--color-tabla);
-  stroke-width: 1.5;
+.pata {
+  fill: none;
+  stroke: var(--linea);
+  stroke-width: 1.4;
 }
 
-.burbuja text {
-  fill: var(--color-tabla);
+.pata circle,
+.referencia circle {
+  fill: var(--fondo);
 }
 
-.burbuja[data-muchos] rect,
-.relacion-tipo rect {
-  fill: var(--color-tabla);
-}
-
-.burbuja[data-muchos] text,
-.relacion-tipo text {
-  fill: var(--hoja);
+/* Más sitio donde pulsar que el que ocupa el dibujo. */
+.pata rect {
+  fill: transparent;
+  stroke: none;
 }
 
 .referencia circle {
-  fill: var(--hoja);
-  stroke: var(--color-tabla);
-  stroke-width: 2;
+  stroke: var(--linea);
+  stroke-width: 1.4;
 }
 
 .referencia path {
-  fill: var(--color-tabla);
+  fill: var(--linea);
 }
 
-.relacion:is(:hover, [data-resaltada], [data-elegida]) .react-flow__edge-path {
-  stroke: var(--color-tabla);
-  stroke-width: 3;
+/* El tipo se dice con palabras al señalarla: así no estorba al ver todo el diagrama. */
+.relacion-tipo {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
 }
 
-.relacion[data-tipo="muchos-muchos"]:is(:hover, [data-resaltada], [data-elegida])
-  .react-flow__edge-path {
-  stroke-width: 7;
+.relacion:is(:hover, :focus-within, [data-elegida]) .relacion-tipo {
+  opacity: 1;
 }
 
-.relacion[data-elegida] rect {
-  stroke: var(--color-tabla);
-  stroke-width: 3;
+.relacion-tipo rect {
+  fill: var(--hoja);
+  stroke: var(--linea);
 }
 
-/* Para que el nombre del proyecto y el del diagrama no se corten. */
-@media (width < 92rem) {
-  .solo-muy-ancho {
+.relacion-tipo text {
+  fill: var(--linea);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (width < 64rem) {
+  .panel-derecho {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    z-index: 8;
+    top: 44px;
+    right: 0;
+    bottom: 28px;
+    box-shadow: var(--sombra);
   }
 }
 
-@media (width < 80rem) {
-  .solo-ancho,
-  .editor-estado span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
+/* En un teléfono, el diagrama arriba y la lista debajo. El panel derecho lo tapa todo. */
 @media (width < 50rem) {
   .editor {
-    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template: 44px auto minmax(0, 1fr) auto 28px / minmax(0, 1fr);
   }
 
   .editor-barra {
@@ -1756,11 +2101,17 @@ kbd {
     padding: 0 0.35rem;
   }
 
-  /* En una copia, el aviso de abajo ya dice cómo va: sin el estado caben los botones. */
-  .editor-lugar :is(a, span),
-  .editor-barra > .estado-propuesta,
-  .separador {
+  .editor-lugar :is(a:first-child, a:first-child + span),
+  .editor-acciones .separador {
     display: none;
+  }
+
+  .editor-acciones {
+    gap: 0;
+  }
+
+  .editor-acciones .boton {
+    padding: 0 0.5rem;
   }
 
   .solo-sin-telefono {
@@ -1771,84 +2122,63 @@ kbd {
     clip-path: inset(50%);
   }
 
-  .editor-acciones {
-    flex: 0 1 auto;
+  .editor-centro {
+    grid-column: 1;
+  }
+
+  .pestanas-editor {
     gap: 0;
-    min-width: 0;
   }
 
-  /* Si no cabe todo, se desplaza. El script queda fuera, siempre a la vista. */
-  .editor-deslizable {
-    /* Los textos escondidos se quedan dentro, y la página no se ensancha. */
-    position: relative;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .pestanas-editor li > button:first-child {
+    padding: 0 10px;
   }
 
-  :is(.editor-acciones, .editor-deslizable) > :is(.boton, .boton-icono) {
-    flex: none;
+  .pestanas-acciones {
+    padding-right: 2px;
   }
 
-  /* Todo cabe en 360 píxeles de ancho, si no hay más gente. */
-  .editor-acciones :is(.boton, .boton-icono) {
-    gap: 0.2rem;
-    padding: 0.4rem 0.3rem;
-  }
-
-  .editor-acciones .boton-principal {
-    margin-left: 0.2rem;
-  }
-
-  .editor-acciones .icono-motor,
-  .editor-acciones .icono-motor svg {
-    max-width: 1.5rem;
-  }
-
-  .editor-lienzo {
-    grid-column: 1;
-  }
-
-  .barra-propuesta:not(.en-franja) {
-    grid-column: 1;
-  }
-
-  .barra-propuesta p {
-    flex-basis: 100%;
-  }
-
-  .barra-acciones .boton-principal {
-    flex: 1;
-    justify-content: center;
+  .pestanas-acciones .modos label {
+    padding: 0 0.5rem;
   }
 
   .estructura {
     grid-row: 4;
     width: auto;
-    height: 50dvh;
+    height: 45dvh;
     border-top: 1px solid var(--borde);
     border-right: 0;
   }
 
-  .flotante.barra {
+  .tirador {
+    display: none;
+  }
+
+  .panel-derecho {
+    left: 0;
+    width: auto;
+    border: 0;
+  }
+
+  .pista-suelta {
+    grid-column: 1;
+  }
+
+  .editor-pista {
     flex-wrap: wrap;
   }
 
-  .salida {
-    z-index: 1;
-    grid-column: 1;
-    max-height: 50dvh;
+  .linea-estado {
+    grid-row: 5;
   }
 
-  .salida:has(pre) {
-    height: 50dvh;
+  .linea-propuesta span,
+  .linea-estado [role="status"] > span {
+    display: none;
   }
 
-  .problemas li,
-  .consejos .problemas li {
-    grid-template-columns: minmax(0, 1fr);
+  .flotante.barra {
+    flex-wrap: wrap;
   }
 
   .historial {
@@ -1861,7 +2191,6 @@ kbd {
 
   .comienzo {
     top: 50%;
-    max-height: calc(100% - 9rem);
     padding: 1.25rem;
   }
 
@@ -1872,24 +2201,11 @@ kbd {
   .editor .react-flow__minimap {
     display: none;
   }
+}
 
-  /* Arriba, para no tapar los botones de acercar. */
-  .editor .herramientas {
-    top: 0;
-    bottom: auto;
-    margin-block: 0.5rem;
-  }
-
-  .editor .editor-pista {
-    top: 4rem;
-    width: max-content;
-  }
-
-  .herramientas .boton {
-    gap: 0.1rem;
-    flex-direction: column;
-    padding: 0.3rem 0.2rem;
-    font-size: 0.75rem;
+@media (width >= 50rem) {
+  .editor .solo-telefono {
+    display: none;
   }
 }
 
@@ -1897,7 +2213,7 @@ kbd {
 
 .campos-columnas-mongo,
 .campo-fila-mongo {
-  grid-template-columns: minmax(0, 1fr) 6.4rem 2rem 2.4rem 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 84px 24px 30px 20px;
 }
 
 .campo-fijo {
@@ -1938,7 +2254,7 @@ kbd {
   line-height: 1.55;
   background: var(--fondo);
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .indice-campo {
@@ -2040,7 +2356,7 @@ kbd {
   z-index: 4;
   pointer-events: none;
   border: 2px solid var(--color-tabla);
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .eleccion-ajena span {
@@ -2166,7 +2482,7 @@ kbd {
   align-items: center;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--borde-control);
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -2226,26 +2542,26 @@ kbd {
   width: 100%;
 }
 
-.lateral-datos :is(.parametros, .campo) input {
+.datos-objeto :is(.parametros, .campo) input {
   min-width: 0;
   font-family: var(--codigo);
   font-size: 0.93rem;
 }
 
-.lateral-datos input[aria-invalid] {
-  border-color: var(--clave);
+.datos-objeto input[aria-invalid] {
+  border-color: var(--atento);
 }
 
-.lateral-datos > .campo > input {
+.datos-objeto > .campo > input {
   width: 100%;
 }
 
-.lateral-datos fieldset {
+.datos-objeto fieldset {
   min-width: 0;
   margin: 0;
 }
 
-.lateral-datos legend {
+.datos-objeto legend {
   padding: 0;
 }
 
@@ -2261,120 +2577,18 @@ kbd {
   font-weight: 600;
 }
 
-/* Dos partes: la base, que se desplaza, y debajo los datos del objeto, siempre a la vista. */
-.estructura.lateral {
-  display: flex;
-  flex-direction: column;
-  align-content: normal;
-  padding: 0;
-  overflow: hidden;
-}
-
-.lateral-lista {
-  flex: 1 1 8rem;
-  min-height: 0;
-  padding: 0 0.75rem 0.75rem;
-  overflow-y: auto;
-}
-
-.lateral-lista > .boton {
-  margin-top: 0.4rem;
-}
-
-.lateral-datos {
-  display: grid;
-  flex: 0 1 auto;
-  gap: 0.7rem;
-  align-content: start;
-  max-height: 62%;
-  padding: 0.75rem 1rem 0.9rem;
-  overflow-y: auto;
-  border-top: 1px solid var(--borde);
-}
-
-.lateral-datos > * {
-  min-width: 0;
-}
-
-.lateral-datos legend,
-.lateral-datos .campo > strong {
-  font-size: 0.93rem;
+.datos-objeto legend,
+.datos-objeto .campo > strong {
   font-weight: 600;
-}
-
-.grupo h3.lateral-titulo {
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.5rem 0.6rem;
-}
-
-.lateral-titulo .lucide {
-  width: 1.05rem;
-  color: var(--tenue);
-}
-
-.lateral-titulo small {
-  margin-left: auto;
-}
-
-.fila-tabla > .lucide-chevron-right {
-  flex: none;
-}
-
-.lateral-campos {
-  padding: 0 0.4rem 0.4rem 1.2rem;
-}
-
-.lateral-campos .fija {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.32rem 0.5rem;
-}
-
-.lateral-campos small {
-  max-width: 55%;
-  margin-left: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lateral-campos .fija code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lateral-campos [data-clave="pk"] code {
-  color: var(--clave);
 }
 
 .editor-objeto {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  grid-row: 3;
-  grid-column: 2;
-  gap: 0.6rem;
   min-width: 0;
   min-height: 0;
-  padding: 0.6rem 0.9rem 0.7rem;
-  background: var(--hoja);
-}
-
-/* El mismo aviso del lienzo, cuando el lienzo está tapado. */
-.pista-suelta {
-  z-index: 2;
-  grid-row: 3;
-  grid-column: 2;
-  align-self: start;
-  justify-self: center;
-  margin-top: 0.6rem;
-}
-
-.editor-lienzo[data-tapado] {
-  visibility: hidden;
+  background: var(--fondo);
 }
 
 .objeto-cabeza {
@@ -2382,45 +2596,25 @@ kbd {
   flex: none;
   gap: 0.6rem;
   align-items: center;
+  height: 44px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--borde);
 }
 
-.objeto-cabeza > .campo {
-  flex: 1 1 9rem;
-  min-width: 0;
-}
-
-.objeto-cabeza > .campo ~ .campo {
-  flex: 2 1 8rem;
-}
-
-.objeto-cabeza > .campo:not(.campo ~ .campo) input {
-  font-family: var(--codigo);
-  font-weight: 600;
-}
-
-.objeto-cabeza > :is(.boton, .boton-icono) {
-  flex: none;
-}
-
-.objeto-cabeza > .boton-suave {
-  margin-left: -0.4rem;
-}
-
-.objeto-cabeza [aria-pressed="true"] {
-  background: var(--acento-suave);
-  border-color: var(--acento);
-}
-
-.objeto-clase {
-  display: flex;
-  flex: none;
-  gap: 0.4rem;
-  align-items: center;
+.objeto-cabeza > span {
   color: var(--tenue);
 }
 
-.objeto-clase .lucide {
-  width: 1.05rem;
+.objeto-cabeza h2 {
+  overflow: hidden;
+  font-family: var(--codigo);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.objeto-cabeza .boton {
+  flex: none;
 }
 
 .objeto-cuerpo {
@@ -2428,12 +2622,15 @@ kbd {
   flex: 1 1 0;
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
   min-height: 0;
 }
 
 .objeto-cuerpo[data-armado] {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+.objeto-cuerpo > .nota {
+  padding: 0.75rem 14px;
 }
 
 /* Siempre ocupa lo mismo: lo que se está escribiendo no se mueve. */
@@ -2443,7 +2640,9 @@ kbd {
   gap: 0.75rem;
   align-items: start;
   justify-content: space-between;
-  min-height: 1.5rem;
+  min-height: 34px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--borde);
 }
 
 .objeto-avisos .nota {
@@ -2484,6 +2683,12 @@ kbd {
   white-space: nowrap;
 }
 
+.objeto-problemas small {
+  display: block;
+  white-space: normal;
+  color: var(--tenue);
+}
+
 .objeto-problemas .enlace,
 .objeto-avisos > .enlace {
   flex: none;
@@ -2493,7 +2698,7 @@ kbd {
   flex: none;
   width: 15px;
   height: 15px;
-  color: var(--clave);
+  color: var(--atento);
   translate: 0 2px;
 }
 
@@ -2506,11 +2711,8 @@ kbd {
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: 0.93rem;
-  line-height: 1.6;
-  background: var(--fondo);
-  border: 1px solid var(--borde);
-  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 22px;
 }
 
 .codigo-mala {
@@ -2518,7 +2720,7 @@ kbd {
 }
 
 .codigo-subrayado {
-  text-decoration: underline wavy var(--clave) 1px;
+  text-decoration: underline wavy var(--atento) 1px;
   text-underline-offset: 0.25em;
 }
 
@@ -2526,8 +2728,9 @@ kbd {
   display: grid;
   gap: 0.75rem;
   align-content: start;
-  padding: 0.2rem 0.75rem 0.2rem 0.2rem;
+  padding: 0.75rem 14px;
   overflow-y: auto;
+  border-right: 1px solid var(--borde);
 }
 
 .armar-uniones {
@@ -2545,7 +2748,7 @@ kbd {
   gap: 0 0.5rem;
   padding: 0.5rem 0.6rem 0.5rem 0.75rem;
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .armar-uniones .opcion {
@@ -2589,10 +2792,6 @@ kbd {
   outline: 0;
 }
 
-.editor-codigo:has(.cm-focused) {
-  border-color: var(--acento);
-}
-
 .editor-codigo :is(.cm-scroller, .cm-tooltip) {
   font-family: var(--codigo);
 }
@@ -2625,7 +2824,7 @@ kbd {
   color: var(--tinta);
   background: var(--hoja);
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: var(--sombra);
 }
 
@@ -2670,8 +2869,9 @@ kbd {
   gap: 1rem;
   min-width: 0;
   min-height: 0;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--borde);
+  padding: 0.7rem 6px 0.7rem 14px;
+  background: var(--hoja);
+  border-top: 1px solid var(--borde-control);
 }
 
 .probar[data-listo] {
@@ -2735,7 +2935,7 @@ kbd {
   padding: 0.6rem 0.75rem;
   color: var(--peligro);
   background: var(--peligro-suave);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .probar-fallo > div {
@@ -2783,14 +2983,14 @@ kbd {
   white-space: pre-wrap;
   background: var(--fondo);
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .probar-tabla {
   max-height: 15rem;
   overflow: auto;
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .probar-tabla table {
@@ -2857,42 +3057,23 @@ kbd {
   background: var(--peligro-suave);
 }
 
-@media (width < 80rem) {
-  .objeto-clase {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
 @media (width < 50rem) {
-  .editor-objeto,
-  .pista-suelta {
-    grid-column: 1;
-  }
-
-  .editor-objeto {
-    padding: 0.4rem 0.5rem;
-  }
-
   .objeto-cabeza {
-    flex-wrap: wrap;
     gap: 0.35rem;
   }
 
-  .objeto-cabeza > .campo ~ .campo {
+  .objeto-cabeza > span {
     display: none;
-  }
-
-  .objeto-cabeza > .campo {
-    flex-basis: 5rem;
   }
 
   .objeto-cuerpo[data-armado] {
     grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .armar {
+    border-right: 0;
+    border-bottom: 1px solid var(--borde);
   }
 
   .objeto-avisos .nota {
@@ -2907,83 +3088,8 @@ kbd {
 
 /* --- Propuestas de cambio --- */
 
-.barra-propuesta {
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  grid-row: 3;
-  grid-column: 2;
-  gap: 0.5rem 1rem;
-  align-items: center;
-  align-self: start;
-  justify-self: center;
-  max-width: calc(100% - 1.5rem);
-  margin-top: 0.75rem;
-  padding: 0.5rem 0.6rem 0.5rem 1rem;
-  background: var(--hoja);
-  border: 1px solid var(--clave);
-  border-radius: 12px;
-  box-shadow: var(--sombra);
-}
-
-.barra-propuesta.en-franja {
-  grid-row: 2;
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  max-width: none;
-  margin: 0;
-  border-width: 0 0 1px;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-/* Lo que no se pudo guardar va antes. */
-.editor-aviso ~ .barra-propuesta.en-franja {
-  display: none;
-}
-
-.barra-propuesta p {
-  flex: 1 1 9rem;
-  max-width: 27rem;
-  min-width: 0;
-}
-
-.barra-propuesta p > * {
-  display: block;
-}
-
-.barra-propuesta small {
-  overflow: hidden;
-  color: var(--tenue);
-  text-overflow: ellipsis;
-}
-
-.barra-propuesta p:not([role]) :is(strong, small) {
-  white-space: nowrap;
-}
-
-.barra-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
-}
-
-.barra-acciones .boton {
-  padding: 0.4rem 0.8rem;
-  white-space: nowrap;
-}
-
-.barra-acciones .modos {
-  white-space: nowrap;
-}
-
 .texto-peligro {
   color: var(--peligro);
-}
-
-.editor:has(.barra-propuesta:not(.en-franja)) .editor-pista {
-  margin-top: 5rem;
 }
 
 .lista-cambios {
@@ -2993,7 +3099,7 @@ kbd {
   overflow: auto;
   list-style: none;
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .lista-cambios li {
@@ -3003,39 +3109,8 @@ kbd {
   padding: 0.35rem 0.6rem;
 }
 
-.editor-protegido {
-  display: grid;
-  flex: none;
-  color: var(--acento);
-}
-
-.editor-barra .estado-propuesta {
-  margin: 0;
-}
-
-.editor-pista .boton {
-  flex: none;
-}
-
-.editor-pista:has(.boton) {
-  align-items: center;
-  max-width: min(44rem, 100% - 2rem);
-}
-
 .vista-previa .conector-tabla {
   display: none;
-}
-
-.revision {
-  display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(20rem, 26rem) minmax(0, 1fr);
-  height: 100dvh;
-  overflow: hidden;
-  font-size: 14px;
-}
-
-.revision .editor-lienzo {
-  grid-row: 2;
 }
 
 .revision-vacia {
@@ -3043,30 +3118,27 @@ kbd {
   text-align: center;
 }
 
-.revision-panel {
-  display: flex;
-  flex-direction: column;
-  grid-row: 2;
-  min-height: 0;
-  background: var(--hoja);
-  border-right: 1px solid var(--borde);
+.revision .panel-derecho {
+  width: 352px;
 }
 
 .revision-titulo {
   display: grid;
-  flex: none;
-  gap: 0.3rem;
-  max-height: 30%;
-  padding: 0.8rem 1rem 0.5rem;
-  overflow-y: auto;
+  gap: 0.35rem;
+  justify-items: start;
+  padding: 12px 14px;
 }
 
 .revision-titulo h1 {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
+}
+
+.revision-titulo .insignia {
+  margin: 0;
 }
 
 .revision-atrasada {
-  padding: 0.4rem 1rem;
+  padding: 0 14px 12px;
 }
 
 .choques {
@@ -3077,8 +3149,8 @@ kbd {
   max-height: 45%;
   padding: 0.7rem 1rem;
   overflow-y: auto;
-  background: color-mix(in srgb, var(--clave) 12%, var(--hoja));
-  border-block: 1px solid color-mix(in srgb, var(--clave) 40%, var(--borde));
+  background: color-mix(in srgb, var(--atento) 12%, var(--hoja));
+  border-block: 1px solid color-mix(in srgb, var(--atento) 40%, var(--borde));
 }
 
 .choques h2 {
@@ -3109,21 +3181,21 @@ kbd {
 }
 
 .revision-pestanas {
-  display: flex;
-  flex: none;
-  gap: 0.3rem;
-  padding: 0.3rem 0.6rem 0.5rem;
-  border-bottom: 1px solid var(--borde);
+  margin: 0 14px;
 }
 
 .revision-pestanas button {
-  padding: 0.35rem 0.7rem;
+  flex: 1;
+  height: 28px;
+  padding: 0;
   color: var(--tenue);
-  font-weight: 500;
   background: none;
   border: 0;
-  border-radius: 7px;
   cursor: pointer;
+}
+
+.revision-pestanas button + button {
+  border-left: 1px solid var(--borde-control);
 }
 
 .revision-pestanas button:hover {
@@ -3135,14 +3207,18 @@ kbd {
   background: var(--acento-suave);
 }
 
+.revision-pestanas button:focus-visible {
+  outline-offset: -2px;
+}
+
 .revision-cuerpo {
-  display: flex;
-  flex: 1 1 8rem;
-  flex-direction: column;
+  display: grid;
   gap: 0.6rem;
-  min-height: 0;
-  padding: 0.7rem 1rem;
-  overflow-y: auto;
+  padding: 10px 14px 14px;
+}
+
+.revision-cuerpo > * {
+  min-width: 0;
 }
 
 .revision-cuerpo pre {
@@ -3153,7 +3229,7 @@ kbd {
   font-size: 0.85rem;
   background: var(--fondo);
   border: 1px solid var(--borde);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .revision-cambios,
@@ -3165,7 +3241,7 @@ kbd {
 }
 
 .revision-cambios {
-  margin: 0 -1rem;
+  margin: 0 -14px;
 }
 
 .revision-cambios > li {
@@ -3216,14 +3292,11 @@ kbd {
 }
 
 .signo {
-  display: grid;
   flex: none;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 16px;
   font-family: var(--codigo);
   font-weight: 700;
-  border-radius: 5px;
+  text-align: center;
 }
 
 .revision-dichos {
@@ -3231,7 +3304,7 @@ kbd {
   flex: none;
   gap: 0.3rem;
   align-items: center;
-  color: var(--clave);
+  color: var(--atento);
 }
 
 .revision-abierto {
@@ -3258,21 +3331,15 @@ kbd {
   display: block;
 }
 
-.revision-pie {
-  display: grid;
-  flex: none;
-  gap: 0.5rem;
-  padding: 0.7rem 1rem;
-  border-top: 1px solid var(--borde);
+.revision .panel-derecho > footer {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.revision-pie .boton {
+.revision .panel-derecho > footer .boton {
   flex: 1;
-  justify-content: center;
-  padding-inline: 0.5rem;
 }
 
-.revision-pie textarea {
+.revision .panel-derecho footer textarea {
   field-sizing: content;
   min-height: 2.4rem;
   max-height: 9rem;
@@ -3283,7 +3350,7 @@ kbd {
   display: flex;
   gap: 0.4rem;
   align-items: center;
-  color: var(--clave);
+  color: var(--atento);
 }
 
 /* Las marcas en el lienzo: el color de la tabla no compite con ellas. */
@@ -3292,21 +3359,24 @@ kbd {
 }
 
 :is([data-marca="cambia"], .signo[data-estado="distinta"]) {
-  --marca: var(--clave);
+  --marca: var(--atento);
 }
 
 :is([data-marca="quita"], .signo[data-estado="base"]) {
   --marca: var(--peligro);
 }
 
-.signo,
-.nodo li[data-marca] {
+.signo {
   color: var(--marca);
-  background: color-mix(in srgb, var(--marca) 16%, var(--hoja));
 }
 
 .nodo li[data-marca] {
-  box-shadow: inset 3px 0 var(--marca);
+  color: var(--marca);
+  background: color-mix(in srgb, var(--marca) 9%, var(--hoja));
+}
+
+.nodo li[data-marca] .nodo-tipo {
+  color: inherit;
 }
 
 .nodo del {
@@ -3318,40 +3388,41 @@ kbd {
   text-decoration: line-through;
 }
 
-.nodo[data-marca] {
-  border: 2px dashed var(--marca);
+.nodo:is([data-marca="nueva"], [data-marca="quita"]) {
+  border: 1px dashed var(--marca);
 }
 
-.nodo[data-marca="cambia"] {
-  border-style: solid;
-}
-
-.nodo[data-marca]:not([data-marca="cambia"]) .nodo-titulo {
+.nodo[data-marca="quita"] .nodo-titulo {
   color: var(--marca);
-  background: color-mix(in srgb, var(--marca) 16%, var(--hoja));
+  background: var(--peligro-suave);
 }
 
 .relacion[data-marca] {
-  --color-tabla: var(--marca);
+  --linea: var(--marca);
 }
 
 .relacion[data-marca="quita"] {
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
-/* En un teléfono, el diagrama arriba y la revisión debajo. */
+/* Con poco ancho, el diagrama arriba y la revisión debajo. La lista no cabe. */
+@media (width < 64rem) {
+  .revision .estructura {
+    display: none;
+  }
+}
+
 @media (width < 50rem) {
-  .revision {
-    grid-template: auto minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
+  .editor.revision {
+    grid-template-rows: 44px 0 minmax(0, 2fr) minmax(0, 3fr) 28px;
   }
 
-  .revision .editor-lienzo {
+  .revision .panel-derecho {
+    position: static;
+    grid-row: 4;
     grid-column: 1;
-  }
-
-  .revision-panel {
-    grid-row: 3;
+    width: auto;
     border-top: 1px solid var(--borde);
-    border-right: 0;
+    box-shadow: none;
   }
 }

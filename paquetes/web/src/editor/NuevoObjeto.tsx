@@ -20,6 +20,8 @@ import { ICONO_OBJETO, PARA_QUE } from './clases.ts';
 import { palabras, useEditor } from './contexto.ts';
 
 interface Props {
+  /** La que se pidió. */
+  inicial: ClaseObjeto;
   cerrar: () => void;
   crear: (objeto: Omit<Objeto, 'x' | 'y'>) => void;
 }
@@ -32,11 +34,11 @@ const LO_DEMAS: Record<ClaseObjeto, Frase> = {
 };
 
 /** Lo justo para empezar: después se arma o se escribe lo que hace. */
-export function NuevoObjeto({ cerrar, crear }: Props) {
+export function NuevoObjeto({ inicial, cerrar, crear }: Props) {
   const { motor, contenido } = useEditor();
   const { tablas } = contenido;
   const clases = clasesDe(motor);
-  const [clase, setClase] = useState<ClaseObjeto>('vista');
+  const [clase, setClase] = useState(inicial);
   const [nombre, setNombre] = useState('');
   const faltaTabla = !tablas.length && (clase === 'trigger' || motor === 'mongodb');
 

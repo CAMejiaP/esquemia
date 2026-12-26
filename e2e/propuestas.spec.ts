@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { menu, panelCambios, verCambios } from './ayuda.ts';
 
 const CLAVE = 'una clave larga';
 
@@ -35,7 +36,8 @@ async function cabeEnTelefono(page: Page, ultimo: string) {
 }
 
 const guardado = (page: Page) => expect(page.getByRole('status').first()).toHaveText(/^Guardado/);
-const barra = (page: Page) => page.getByRole('region', { name: 'Tu propuesta' });
+/** El aviso del primer cambio. Después, todo está en el panel de cambios. */
+const aviso = (page: Page) => page.locator('.pista-suelta');
 
 test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar, browser }) => {
   test.setTimeout(90_000);
@@ -71,7 +73,7 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await cabeEnTelefono(cesar, 'Script');
 
   // César pide aprobación: ni él lo cambia directamente.
-  await cesar.getByRole('button', { name: 'Aprobación de cambios' }).click();
+  await menu(cesar, 'Aprobación de cambios');
   await foto(cesar, 'proteger');
   await cesar.getByRole('dialog').getByRole('button', { name: 'Pedir aprobación' }).click();
   await expect(cesar.getByRole('dialog')).toHaveCount(0);
@@ -84,51 +86,56 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await nombre.pressSequentially('_de_la_tienda', { delay: 60 });
   await expect(nombre).toBeFocused();
   await expect(nombre).toHaveValue('cliente_de_la_tienda');
-  await expect(barra(ana)).toContainText('El original no cambió');
+  await expect(aviso(ana)).toContainText('El original no cambió');
   expect(ana.url()).toBe(direccion);
   await foto(ana, 'aviso');
   // Si se deshace, no queda ninguna propuesta; al rehacer, empieza otra.
-  await barra(ana).getByRole('button', { name: 'Deshacer' }).click();
-  await expect(barra(ana)).toHaveCount(0);
+  await aviso(ana).getByRole('button', { name: 'Deshacer' }).click();
+  await expect(aviso(ana)).toHaveCount(0);
   const abiertas = async () => {
     const proyectos = await (await ana.request.get('/api/proyectos')).json();
     return proyectos[0].propuestas.abiertas;
   };
   await expect.poll(abiertas).toBe(0);
   await ana.getByRole('button', { name: 'Rehacer' }).click();
-  await barra(ana).getByRole('button', { name: 'Entendido' }).click();
-  await expect(barra(ana)).toContainText('Tu propuesta · 1 cambio');
-  await expect(barra(ana)).toContainText('Solo tú la ves');
+  await aviso(ana).getByRole('button', { name: 'Entendido' }).click();
+  await verCambios(ana);
+  const suya = panelCambios(ana);
+  await expect(suya).toContainText('Solo tú la ves');
+  await expect(suya.locator('.panel-cambios li')).toHaveCount(1);
   await ana.getByRole('button', { name: 'Nueva tabla' }).click();
-  await expect(barra(ana)).toContainText('2 cambios');
+  await expect(suya.locator('.panel-cambios li')).toHaveCount(2);
 
   // Los demás siguen viendo el original, y ella también lo puede ver.
   await cesar.reload();
   await expect(cesar.locator('.nodo-titulo', { hasText: /^cliente$/ })).toBeVisible();
   await expect(cesar.locator('.nodo-titulo', { hasText: 'de_la_tienda' })).toHaveCount(0);
-  await expect(barra(cesar)).toHaveCount(0);
+  await expect(cesar.getByRole('banner').getByRole('button', { name: 'Cambios' })).toHaveText(
+    'Cambios',
+  );
   await ana.getByText('Original', { exact: true }).click();
   await expect(ana.locator('.nodo-titulo', { hasText: /^cliente$/ })).toBeVisible();
   await expect(ana.getByRole('button', { name: 'Nueva tabla' })).toHaveCount(0);
   await foto(ana, 'original');
-  await ana.getByText('Con mis cambios', { exact: true }).click();
+  await ana.getByText('Con los cambios', { exact: true }).click();
   await expect(ana.locator('.nodo-titulo', { hasText: 'de_la_tienda' })).toBeVisible();
   // Al volver a abrir el diagrama sigue donde estaba.
   await guardado(ana);
   await ana.goto(direccion);
-  await expect(barra(ana)).toContainText('2 cambios');
+  await verCambios(ana);
+  await expect(suya.locator('.panel-cambios li')).toHaveCount(2);
 
   // En la copia trabaja como siempre.
   await ana.locator('.nodo', { hasText: 'categoria' }).first().click();
   await ana.keyboard.press('Delete');
   await guardado(ana);
-  await expect(barra(ana)).toContainText('4 cambios');
+  await expect(suya.locator('.panel-cambios li')).toHaveCount(4);
   await expect(ana.locator('.nodo[data-marca="quita"]', { hasText: 'categoria' })).toBeVisible();
   await foto(ana, 'copia');
   await cabeEnTelefono(ana, 'Enviar a aprobación');
   await ana.getByRole('button', { name: 'Script', exact: true }).click();
   await expect(ana.locator('.salida pre')).toContainText('SIN APROBAR');
-  await ana.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await ana.locator('.salida').getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   await ana.getByRole('button', { name: 'Enviar a aprobación' }).click();
   await expect(ana.getByLabel('César')).toBeChecked();
@@ -136,15 +143,15 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await ana.getByLabel('Por qué').fill('Nadie las usa.');
   await foto(ana, 'pedir');
   await ana.getByRole('button', { name: 'Enviar', exact: true }).click();
-  await expect(barra(ana)).toContainText('En aprobación · 4 cambios');
-  await expect(barra(ana)).toContainText('César');
+  await expect(suya).toContainText('En aprobación');
+  await expect(suya).toContainText('César');
   await foto(ana, 'enviada');
   // La puede retirar, y volver a enviar.
-  await barra(ana).getByRole('button', { name: 'Retirar' }).click();
-  await expect(barra(ana)).toContainText('Solo tú la ves');
+  await suya.getByRole('button', { name: 'Retirar' }).click();
+  await expect(suya).toContainText('Solo tú la ves');
   await ana.getByRole('button', { name: 'Enviar a aprobación' }).click();
   await ana.getByRole('button', { name: 'Enviar', exact: true }).click();
-  await expect(barra(ana)).toContainText('En aprobación');
+  await expect(suya).toContainText('En aprobación');
 
   await cesar.goto('/');
   await expect(cesar.getByRole('link', { name: 'Te tocan 1' })).toBeVisible();
@@ -156,9 +163,9 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await expect(cesar.getByText('En revisión')).toBeVisible();
   await expect(cesar.locator('.nodo[data-marca="quita"]', { hasText: 'categoria' })).toBeVisible();
   await foto(cesar, 'revisar');
-  const quitada = cesar.getByRole('button', { name: /^categoria/ });
+  const quitada = cesar.getByRole('button', { name: /^categoria Se quita/ });
   await quitada.click();
-  await cesar.getByLabel('Comentario').fill('¿Y los reportes?');
+  await cesar.getByLabel('Comentario', { exact: true }).fill('¿Y los reportes?');
   await cesar.getByRole('button', { name: 'Comentar', exact: true }).click();
   await expect(quitada).toContainText('1');
   await foto(cesar, 'comentar');
@@ -168,7 +175,7 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await foto(cesar, 'script');
   await cesar.getByRole('button', { name: 'Pedir cambios' }).click();
   await expect(cesar.getByRole('alert')).toContainText('Escribe qué hay que corregir');
-  await cesar.getByLabel('Comentario').fill('Ponle nombre a la tabla nueva.');
+  await cesar.getByLabel('Comentario', { exact: true }).fill('Ponle nombre a la tabla nueva.');
   await cesar.getByRole('button', { name: 'Pedir cambios' }).click();
   await expect(cesar.getByText('Por corregir')).toBeVisible();
 
@@ -179,10 +186,10 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await expect(ana.getByText('Ponle nombre')).toBeVisible();
   await foto(ana, 'comentarios');
   await ana.getByRole('link', { name: 'Corregir' }).click();
-  await expect(barra(ana)).toContainText('César pidió: Ponle nombre a la tabla nueva.');
+  await expect(suya).toContainText('César pidió: Ponle nombre a la tabla nueva.');
   await ana.getByRole('button', { name: 'Volver a enviar' }).click();
   await ana.getByRole('button', { name: 'Enviar', exact: true }).click();
-  await expect(barra(ana)).toContainText('En aprobación');
+  await expect(suya).toContainText('En aprobación');
 
   await cesar.reload();
   await cesar.getByRole('button', { name: 'Aprobar' }).click();
@@ -191,7 +198,7 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await foto(cesar, 'aprobada');
   // Quien la hizo lo ve sin recargar, ya en el original.
   await expect(ana.getByText('César aprobó «Quitar las categorías»')).toBeVisible();
-  await expect(barra(ana)).toHaveCount(0);
+  await expect(suya).toHaveCount(0);
   await expect(ana.locator('.nodo-titulo', { hasText: 'de_la_tienda' })).toBeVisible();
   await cesar.getByRole('link', { name: 'Ver el script' }).click();
   await expect(cesar.locator('.revision pre')).toContainText('DROP TABLE');
@@ -218,8 +225,10 @@ test('dos cambios sobre lo mismo: quien propone elige', async ({ page }) => {
     plantilla: 'blog',
   });
   await page.goto(`/diagramas/${id}`);
+  await verCambios(page);
   await page.getByRole('button', { name: 'Proponer un cambio' }).click();
-  await expect(barra(page)).toContainText('0 cambios');
+  await expect(page).not.toHaveURL(new RegExp(`/${id}$`));
+  await expect(panelCambios(page)).toContainText('Todavía no cambia nada.');
   const copia = page.url();
   const renombrar = async (nombre: string) => {
     await page.locator('.nodo-titulo', { hasText: 'usuario' }).click();
@@ -230,10 +239,10 @@ test('dos cambios sobre lo mismo: quien propone elige', async ({ page }) => {
   await renombrar('autores');
   // Mientras tanto, el diagrama cambia en lo mismo.
   await page.getByRole('link', { name: 'Volver al diagrama' }).click();
-  await expect(page.getByRole('button', { name: 'Proponer un cambio' })).toBeVisible();
   await renombrar('personas');
 
   await page.goto(copia);
+  await page.getByRole('button', { name: 'Tu propuesta choca con el original' }).click();
   await cabeEnTelefono(page, 'Pedir revisión');
   await expect(page.getByRole('button', { name: 'Aplicar al diagrama' })).toBeDisabled();
   await page.getByRole('link', { name: 'Resolverlo' }).click();
@@ -250,7 +259,7 @@ test('dos cambios sobre lo mismo: quien propone elige', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.setViewportSize({ width: 1280, height: 605 });
 
-  await page.getByRole('button', { name: 'Cerrar propuesta' }).click();
+  await menu(page, 'Cerrar propuesta');
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar propuesta' }).click();
   // Nunca se envió: no queda ni entre las terminadas.
   await expect(page).toHaveURL(new RegExp(`/proyectos/${proyecto}\\?ver=propuestas`));
@@ -284,7 +293,7 @@ test('el dueño aplica lo suyo, y descartar deja el original igual', async ({ pa
   await page.mouse.move(caja.x + 60, caja.y + 40, { steps: 4 });
   await page.mouse.up();
   await guardado(page);
-  await expect(barra(page)).toHaveCount(0);
+  await expect(aviso(page)).toHaveCount(0);
 
   const renombrar = async (de: string, a: string) => {
     await titulo(de).click();
@@ -292,20 +301,20 @@ test('el dueño aplica lo suyo, y descartar deja el original igual', async ({ pa
     await expect(titulo(a)).toBeVisible();
   };
   await renombrar('usuario', 'persona');
-  await barra(page).getByRole('button', { name: 'Entendido' }).click();
+  await aviso(page).getByRole('button', { name: 'Entendido' }).click();
+  await verCambios(page);
   await foto(page, 'aplicar');
-  await barra(page).getByRole('button', { name: 'Descartar' }).click();
+  await panelCambios(page).getByRole('button', { name: 'Descartar' }).click();
   await foto(page, 'descartar');
   await page.getByRole('dialog').getByRole('button', { name: 'Descartar' }).click();
   await expect(titulo('usuario')).toBeVisible();
-  await expect(barra(page)).toHaveCount(0);
+  await expect(panelCambios(page)).toContainText('Nada. Lo que cambies espera aquí');
   await expect(page.getByRole('button', { name: 'Deshacer' })).toBeDisabled();
 
   await renombrar('usuario', 'autor');
-  await barra(page).getByRole('button', { name: 'Entendido' }).click();
-  await barra(page).getByRole('button', { name: 'Aplicar al diagrama' }).click();
+  await panelCambios(page).getByRole('button', { name: 'Aplicar al diagrama' }).click();
   await expect(page.getByText('ya está en el diagrama')).toBeVisible();
-  await expect(barra(page)).toHaveCount(0);
+  await expect(panelCambios(page)).toContainText('Nada. Lo que cambies espera aquí');
   await foto(page, 'aplicada');
   await page.reload();
   await expect(titulo('autor')).toBeVisible();
@@ -345,31 +354,32 @@ test('sin conexión, en dos pestañas y en el teléfono no se pierde nada', asyn
   // Se corta justo al crear la copia: lo escrito espera, y la copia se crea al volver.
   await page.route('**/propuestas', (r) => r.abort());
   await renombrar(page, 'usuario', 'persona');
-  await expect(page.locator('.editor-estado')).toContainText('Sin guardar');
+  await expect(page.getByRole('status')).toContainText('Sin guardar');
   await titulo(page, 'persona').click();
   await page.getByLabel('Tabla', { exact: true }).fill('personas');
   await page.unroute('**/propuestas');
-  await expect(barra(page)).toContainText('El original no cambió', { timeout: 15_000 });
+  await expect(aviso(page)).toContainText('El original no cambió', { timeout: 15_000 });
   await guardado(page);
 
   // La otra pestaña sigue en la misma copia, con lo de las dos.
   await renombrar(otra, 'etiqueta', 'tema');
   await expect(titulo(otra, 'personas')).toBeVisible();
   await expect(titulo(page, 'tema')).toBeVisible();
-  await expect(barra(otra)).toContainText('2 cambios');
+  await verCambios(otra);
+  await expect(panelCambios(otra).locator('.panel-cambios li')).toHaveCount(2);
 
-  // En el teléfono la franja cabe, y sus botones se alcanzan.
+  // En el teléfono el panel cabe, y sus botones se alcanzan.
   await otra.setViewportSize({ width: 390, height: 800 });
   await foto(otra, 'telefono');
-  for (const boton of await barra(otra).getByRole('button').all()) {
+  for (const boton of await panelCambios(otra).getByRole('button').all()) {
     const caja = await boton.boundingBox();
     expect((caja?.x ?? -1) >= 0 && (caja?.x ?? 0) + (caja?.width ?? 0) <= 390).toBe(true);
   }
 
   // Se aplica en una, y la otra vuelve sola al original.
-  await barra(otra).getByRole('button', { name: 'Aplicar al diagrama' }).click();
-  await expect(barra(otra)).toHaveCount(0);
-  await expect(barra(page)).toHaveCount(0);
+  await panelCambios(otra).getByRole('button', { name: 'Aplicar al diagrama' }).click();
+  await expect(panelCambios(otra)).toContainText('Nada. Lo que cambies espera aquí');
+  await expect(aviso(page)).toHaveCount(0);
   await expect(titulo(page, 'tema')).toBeVisible();
   await expect(titulo(page, 'personas')).toBeVisible();
   const r = await (await page.request.get(`/api/proyectos/${proyecto}/propuestas`)).json();

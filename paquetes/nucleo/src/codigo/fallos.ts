@@ -7,11 +7,16 @@ import type { Resultado } from '../pruebas/correr.ts';
 import { enCodigo } from '../revision-objetos.ts';
 import type { MotorSql } from '../tipos.ts';
 import { analizar } from '../uso.ts';
-import { sentenciasDe } from './consulta.ts';
+import { deOtroMotor } from './ajeno.ts';
+import { declaraDentro } from './bloques.ts';
+import { explicarTipo } from './cabecera.ts';
+import { explicarNombre, mirarAntes, mirarComillas, mirarDespues, mirarTipo } from './escritura.ts';
 import { leerFirma } from './firma.ts';
+import { enNombre, type Lugar, lugarDe } from './lugar.ts';
 import { nombreEscrito, PALABRAS, parecido, RESERVADAS, USUALES } from './palabras.ts';
 import { lineaEn, palabra, piezasDeCodigo, signo } from './piezas.ts';
 import { type Pista, pistasDe } from './pistas.ts';
+import { sinNombre } from './sentencia.ts';
 import { DE_MONGO } from './sugerir-mongo.ts';
 
 /** Un error del motor, dicho para quien lo tiene que arreglar. */
@@ -88,9 +93,15 @@ const SINTAXIS = [
   /PLS-00103: Encountered the symbol "([^"]*)"/i,
   /(syntax error at end of input)/i,
   /(incomplete input)/i,
-  /ORA-0304[89]: [^']*'([^']+)' is not/i,
+  /ORA-0304[789]: [^']*'([^']+)' is not/i,
+  /missing expression at or near "([^"]*)"/i,
+  /'([^']*)' is not a recognized (?:CURSOR option|trigger)/i,
   // Estos no dicen junto a qué, solo la línea.
-  /ORA-0*(?:900|905|907|917|923|933|936|3048|3049)\b()/i,
+  /ORA-0*(?:900|903|905|907|908|911|917|92[2-8]|933|936|969|971|1740|1756|2000|3083|3405|4079)\b()/i,
+  /missing "(?:THEN|LOOP)" at end of()/i,
+  /unterminated (?:quoted|dollar-quoted|\/\* comment)()/i,
+  /(?:unrecognized token|Unclosed quotation mark|Missing end comment mark|PLS-00111)()/i,
+  /unexpected end of function definition()/i,
 ];
 
 const buscar = (patrones: readonly RegExp[], mensaje: string) => {
@@ -106,7 +117,10 @@ const CASOS: readonly { patron: RegExp; que: () => string; como: () => string }[
   {
     patron: /query has no destination for result data|PLS-00428/i,
     que: () => tr('Este SELECT no guarda lo que da'),
-    como: () => tr('Guarda lo que da en una variable con INTO, o quítalo si no lo necesitas.'),
+    como: () =>
+      tr(
+        'Guarda lo que da en una variable con INTO. Para mostrar filas, usa una vista o una función.',
+      ),
   },
   {
     patron:
@@ -145,6 +159,153 @@ const CASOS: readonly { patron: RegExp; que: () => string; como: () => string }[
     como: () => tr('Mira la condición de ese campo en su tabla, o usa otro valor.'),
   },
   {
+    patron:
+      /must appear in the GROUP BY|(?:not in|without) GROUP BY|isn't in GROUP BY|not contained in either an aggregate|ORA-00979|ORA-00937/i,
+    que: () => tr('Hay un campo que no está en el GROUP BY'),
+    como: () =>
+      tr(
+        'Al usar COUNT, SUM y las demás, cada otro campo del SELECT va también en GROUP BY, o dentro de una de ellas.',
+      ),
+  },
+  {
+    patron:
+      /aggregate functions are not allowed in WHERE|Invalid use of group function|aggregate may not appear in the WHERE|misuse of aggregate|ORA-00934/i,
+    que: () => tr('WHERE no puede usar COUNT, SUM ni las demás'),
+    como: () => tr('Pon esa condición en HAVING, después del GROUP BY.'),
+  },
+  {
+    patron:
+      /specified more than once|Duplicate column name|Column names in each view or function must be unique|ORA-00957/i,
+    que: () => tr('Hay dos campos con el mismo nombre'),
+    como: () => tr('Ponle otro nombre a uno con AS, como p.id AS pedido_id.'),
+  },
+  {
+    patron:
+      /must have the same number of columns|different number of columns|equal number of expressions|same number of result columns|ORA-01789/i,
+    que: () => tr('No hay la misma cantidad de campos en cada parte'),
+    como: () =>
+      tr(
+        'Cada SELECT de un UNION da la misma cantidad, y cada campo de un INTO tiene su variable.',
+      ),
+  },
+  {
+    patron: /no column name was specified for column|ORA-00998/i,
+    que: () => tr('A un campo de la vista le falta su nombre'),
+    como: () => tr('Las operaciones llevan un nombre con AS, como COUNT(*) AS cuantos.'),
+  },
+  {
+    patron: /ORDER BY clause is invalid in views/i,
+    que: () => tr('En SQL Server, una vista no lleva ORDER BY'),
+    como: () => tr('Quítalo, y ordena al consultar la vista.'),
+  },
+  {
+    patron:
+      /duplicate declaration|Duplicate (?:variable|parameter)|has already been declared|parameter name .* used more than once|PLS-00371|PLS-00410/i,
+    que: () => tr('Hay un nombre declarado dos veces'),
+    como: () => tr('Quita uno, o ponle otro nombre. Cuentan también los parámetros.'),
+  },
+  {
+    patron:
+      /RETURN cannot have a parameter in (?:a procedure|function returning void)|RETURN is only allowed in a FUNCTION|PLS-00372/i,
+    que: () => tr('Aquí RETURN no puede llevar un valor'),
+    como: () => tr('Para devolver algo, usa una función, o un parámetro de salida (OUT).'),
+  },
+  {
+    patron: /RETURN cannot have a parameter in function returning set/i,
+    que: () => tr('Esta función devuelve filas, no un valor'),
+    como: () => tr('Usa RETURN QUERY y la consulta, o RETURN NEXT para una fila.'),
+  },
+  {
+    patron: /cannot use RETURN (?:QUERY|NEXT) in a non-SETOF/i,
+    que: () => tr('Esta función devuelve un solo valor, no filas'),
+    como: () => tr('Para devolver filas, di RETURNS TABLE (campo tipo) o RETURNS SETOF tabla.'),
+  },
+  {
+    patron: /structure of query does not match function result type|return type mismatch/i,
+    que: () => tr('La consulta no da lo mismo que dice devolver la función'),
+    como: () =>
+      tr(
+        'Los campos van en el mismo orden y con el mismo tipo. Conviértelos con CAST si hace falta.',
+      ),
+  },
+  {
+    patron:
+      /RETURN statements in scalar valued functions must include an argument|PLS-00503|RETURN must specify/i,
+    que: () => tr('A este RETURN le falta su valor'),
+    como: () => tr('Una función devuelve algo en cada RETURN.'),
+  },
+  {
+    patron:
+      /Not allowed to return a result set from a (?:function|trigger)|Select statements included within a function cannot return/i,
+    que: () => tr('Aquí un SELECT no puede mostrar filas'),
+    como: () =>
+      tr('Guarda lo que da en una variable. Para mostrar filas, usa un procedimiento o una vista.'),
+  },
+  {
+    patron: /side-effecting operator/i,
+    que: () => tr('En SQL Server, una función no puede cambiar datos ni lanzar errores'),
+    como: () => tr('Hazlo en un procedimiento.'),
+  },
+  {
+    patron: /function result type must be specified/i,
+    que: () => tr('Falta decir qué devuelve la función'),
+    como: () => tr('Después de los parámetros va {palabra} y el tipo.', { palabra: 'RETURNS' }),
+  },
+  {
+    patron: /no language specified/i,
+    que: () => tr('Falta decir en qué lenguaje está'),
+    como: () => tr('Agrega LANGUAGE plpgsql antes de AS, o LANGUAGE sql si son solo consultas.'),
+  },
+  {
+    patron: /language "[^"]*" does not exist/i,
+    que: () => tr('Ese lenguaje no existe'),
+    como: () => tr('Usa LANGUAGE plpgsql, o LANGUAGE sql si son solo consultas.'),
+  },
+  {
+    patron: /must return type trigger/i,
+    que: () => tr('La función del trigger tiene que devolver trigger'),
+    como: () => tr('Escribe RETURNS trigger, y termina con RETURN NEW o RETURN OLD.'),
+  },
+  {
+    patron: /control reached end of trigger procedure/i,
+    que: () => tr('La función del trigger terminó sin devolver nada'),
+    como: () =>
+      tr('Agrega RETURN NEW antes del END, o RETURN OLD al borrar. RETURN NULL cancela el cambio.'),
+  },
+  {
+    patron:
+      /(?:unsupported|invalid) transaction (?:command|termination)|ORA-04092|no corresponding BEGIN TRANSACTION/i,
+    que: () => tr('Aquí no se puede empezar ni terminar una transacción'),
+    como: () => tr('Quítalo: la transacción la maneja quien lo llama.'),
+  },
+  {
+    patron: /too (?:many|few) parameters specified for RAISE/i,
+    que: () => tr('El RAISE no tiene un valor por cada %'),
+    como: () => tr("Cada % del texto se cambia por un valor: RAISE NOTICE 'Son % de %', uno, dos;"),
+  },
+  {
+    patron: /unrecognized exception condition/i,
+    que: () => tr('Al RAISE le faltan las comillas'),
+    como: () => tr("El texto va entre comillas simples: RAISE EXCEPTION 'texto';"),
+  },
+  {
+    patron:
+      /operator is not unique: (?:unknown|text) \+|operator does not exist: (?:text|character varying|unknown) \+/i,
+    que: () => tr('En PostgreSQL, los textos no se juntan con +'),
+    como: () => tr("Se juntan con ||, como 'Hola ' || nombre, o con CONCAT."),
+  },
+  {
+    patron:
+      /cannot create INSTEAD OF trigger on table|INSTEAD OF .* (?:not supported|cannot be) .*table|is a table.*INSTEAD OF|ORA-25002/i,
+    que: () => tr('INSTEAD OF es solo para vistas'),
+    como: () => tr('En una tabla, usa BEFORE o AFTER.'),
+  },
+  {
+    patron: /Incorrect parameter count/i,
+    que: () => tr('Esa función recibe otra cantidad de valores'),
+    como: () => tr('Compara cuántos lleva. En otros motores puede ser distinto.'),
+  },
+  {
     patron: /ambiguous|ORA-00918|PLS-00307/i,
     que: () => tr('Hay más de una cosa con ese nombre, y el motor no sabe cuál es'),
     como: () =>
@@ -156,8 +317,13 @@ const CASOS: readonly { patron: RegExp; que: () => string; como: () => string }[
     como: () => tr('Usa NULLIF(valor, 0) en el divisor, o revisa antes que no sea cero.'),
   },
   {
+    patron: /ORA-21000/,
+    que: () => tr('Ese número de error no se puede usar'),
+    como: () => tr('En RAISE_APPLICATION_ERROR va uno entre -20999 y -20000.'),
+  },
+  {
     patron:
-      /value too long|Data too long|would be truncated|out of range|overflow|ORA-12899|ORA-06502|ORA-01438/i,
+      /value too long|Data too long|would be truncated|out of range|overflow|ORA-12899|ORA-06502(?!.*character to number)|ORA-01438/i,
     que: () => tr('El valor no cabe donde se quiere guardar'),
     como: () => tr('Usa un tipo más grande, o un valor más corto.'),
   },
@@ -169,7 +335,7 @@ const CASOS: readonly { patron: RegExp; que: () => string; como: () => string }[
   },
   {
     patron:
-      /ORA-01422|query returned more than one row|more than one row returned|Subquery returned? more than 1|Result consisted of more than one row/i,
+      /ORA-01422|query returned more than one row|more than one row returned|Subquery return(?:s|ed) more than 1|Result consisted of more than one row/i,
     que: () => tr('La consulta dio más de una fila, y solo se esperaba una'),
     como: () => tr('Agrega una condición al WHERE para que quede una sola, o usa un límite.'),
   },
@@ -187,7 +353,7 @@ const CASOS: readonly { patron: RegExp; que: () => string; como: () => string }[
   },
   {
     patron:
-      /invalid input syntax|Incorrect .* value|Conversion failed|Error converting|Operand type clash|is of type .* but expression|operator does not exist|datatype mismatch|inconsistent datatypes|ORA-01722|ORA-0093[02]|ORA-018\d\d|PLS-00382|cannot be cast/i,
+      /invalid input syntax|Incorrect .* value|Conversion failed|Error converting|Operand type clash|is of type .* but expression|operator does not exist|datatype mismatch|inconsistent datatypes|ORA-01722|ORA-0093[02]|ORA-018\d\d|PLS-00382|cannot be cast|character to number conversion/i,
     que: () => tr('Un valor no es del tipo que se esperaba'),
     como: () => tr('Compara valores del mismo tipo, o conviértelo con CAST.'),
   },
@@ -233,13 +399,30 @@ function porEscrito(
   const piezas = piezasDeCodigo(motor, sql);
   const lineaDe = (pos: number) => sql.slice(0, pos).split('\n').length;
   // MySQL copia desde donde se perdió: el lugar es exacto, aunque el 5.7 cuente mal las líneas.
-  const copiado = cerca.length > 8 ? sql.indexOf(cerca) : -1;
-  const exacto = copiado >= 0 && sql.indexOf(cerca, copiado + 1) < 0;
-  const linea = exacto ? lineaDe(copiado) : dicha;
+  const deMysql = motor === 'mysql' || motor === 'mariadb';
+  const entero = sql.trimEnd();
+  const alCierre = deMysql && !!cerca.trim() && entero.endsWith(cerca.trimEnd());
+  const copiado = alCierre
+    ? entero.length - cerca.trimEnd().length
+    : cerca.length > 8
+      ? sql.indexOf(cerca)
+      : -1;
+  const exacto = alCierre || (copiado >= 0 && sql.indexOf(cerca, copiado + 1) < 0);
+  const linea = exacto
+    ? lineaDe(copiado)
+    : deMysql && !cerca.trim()
+      ? lineaDe(entero.length)
+      : dicha;
   const primera = /^[\p{L}\p{N}_@#$]+|^\S/u.exec(cerca.trim())?.[0] ?? '';
-  const sinFin = !primera || /^(syntax|incomplete|end|<EOF>)$/i.test(primera);
+  // Lo que se queda sin terminar se nota donde ya no hay más.
+  const alFinal =
+    /^end$/i.test(primera) && linea !== undefined && lineaDe(sql.trimEnd().length) - linea <= 1;
+  const sinFin = !primera || alFinal || /^(syntax|incomplete|<EOF>)$/i.test(primera);
 
   // Un paréntesis sin pareja en su sentencia.
+  const x = lugarDe(motor, c, o, linea);
+  const deComillas = mirarComillas(x);
+  if (deComillas) return deComillas;
   const abiertos: number[] = [];
   for (const p of piezas) {
     if (signo(p, '(')) abiertos.push(p.desde);
@@ -261,43 +444,28 @@ function porEscrito(
     };
   }
 
-  const sentencias = sentenciasDe(motor, sql, piezas);
   // Algunos motores cuentan una línea de más o de menos.
-  const lejos = (i: number) =>
-    linea === undefined ? 0 : Math.abs(lineaDe(piezas[i]?.desde ?? 0) - linea);
+  const lejos = (i: number) => (linea === undefined ? 0 : Math.abs((x.lineas[i] ?? 1) - linea));
   /** Donde puede estar, de lo más cercano a lo más lejano. */
   const cercanas = piezas
     .map((_, i) => i)
     .filter((i) => lejos(i) <= 1)
     .sort((a, b) => lejos(a) - lejos(b));
   const sinDecir = !primera && linea !== undefined;
-  const donde =
-    cercanas.find((i) => {
-      const p = piezas[i];
-      if (exacto) return p?.desde === copiado;
-      return p && clave(sql.slice(p.desde, p.hasta)) === clave(primera);
-    }) ?? -1;
-
-  // Una sentencia que empezó sin que terminara la de antes.
-  if (motor !== 'sqlserver') {
-    const sinCerrar = (i: number) => {
-      const antes = sentencias[sentencias.findIndex((s) => s.desde === i) - 1];
-      return antes && !antes.cerrada && !/^(CREATE)?$/.test(antes.primera) ? antes : undefined;
-    };
-    const i = sinDecir ? cercanas.find(sinCerrar) : donde;
-    const antes = i === undefined ? undefined : sinCerrar(i);
-    if (i !== undefined && antes) {
-      const { hasta } = piezas[antes.hasta] ?? { hasta: 0 };
-      return {
-        que: tr('Falta un punto y coma al final'),
-        como: tr('El motor señala {palabra}, pero lo que falta es el ; de antes.', {
-          palabra: primera || palabra(piezas[i]),
-        }),
-        linea: lineaDe(hasta - 1),
-        arreglo: { etiqueta: tr('Ponerlo'), aplicar: enCodigo(o, { desde: hasta, hasta }, ';') },
-      };
-    }
-  }
+  const posibles = cercanas.filter((i) => {
+    const p = piezas[i];
+    if (exacto) return p?.desde === copiado;
+    return (
+      p &&
+      (clave(sql.slice(p.desde, p.hasta)) === clave(primera) ||
+        // Oracle y SQL Server copian un texto sin sus comillas.
+        (p.clase === 'texto' && !!p.valor && p.valor === cerca))
+    );
+  });
+  const donde = posibles[0] ?? -1;
+  const lugar = { ...x, donde, posibles, sinFin };
+  const deLugar = mirarAntes(lugar) ?? mirarTipo(lugar);
+  if (deLugar) return deLugar;
 
   // Una palabra mal escrita: la que señala, o una de las dos anteriores.
   const nombres = new Set(
@@ -325,13 +493,29 @@ function porEscrito(
     'raise',
     'call',
   ];
-  for (const i of donde < 0 ? [] : [donde, donde - 1, donde - 2, donde + 1]) {
+  // Sin una palabra señalada, solo cuentan las que casi son de las más comunes.
+  const sospechosas = sinDecir
+    ? cercanas.filter((i) => {
+        const p = piezas[i];
+        return p && p.hasta - p.desde > 3 && palabra(piezas[i - 1]) !== 'AS';
+      })
+    : donde < 0
+      ? []
+      : [donde, donde - 1, donde - 2, donde + 1];
+  for (const i of sospechosas) {
     const p = piezas[i];
     if (p?.clase !== 'palabra') continue;
     const escrita = sql.slice(p.desde, p.hasta);
-    const x = clave(escrita);
-    if (RESERVADAS.has(x) || nombres.has(x) || USUALES.has(x) || claves.includes(x)) continue;
-    const otra = parecido(x, claves)?.toUpperCase();
+    const suya = clave(escrita);
+    if (RESERVADAS.has(suya) || nombres.has(suya) || USUALES.has(suya) || claves.includes(suya))
+      continue;
+    // Un tipo, un alias, o `OVERRIDING SYSTEM VALUE`.
+    const previa = palabra(piezas[i - 1]);
+    if (signo(piezas[i - 1], '.') || /^(AS|SYSTEM|USER|CONSTANT)$/.test(previa) || suya === 'text')
+      continue;
+    // Una función: su nombre no se confunde con una orden.
+    if (signo(piezas[i + 1], '(') && !suya.startsWith('val')) continue;
+    const otra = parecido(suya, sinDecir ? USUALES : claves)?.toUpperCase();
     if (!otra) continue;
     return {
       que: tr('{palabra} no es una palabra del motor', { palabra: escrita }),
@@ -359,17 +543,8 @@ function porEscrito(
       ...(previa && { arreglo: { etiqueta: tr('Quitarla'), aplicar: enCodigo(o, previa, '') } }),
     };
   }
-  const abre = sentencias.filter(
-    (s) => s.primera === 'BEGIN' || s.primera === 'IF' || s.primera === 'CASE',
-  ).length;
-  const cierra = sentencias.filter((s) => s.primera === 'END').length;
-  if (sinFin && o.clase !== 'vista' && cierra < Math.max(abre, 1)) {
-    return {
-      que: tr('Falta un END'),
-      como: tr('Cada BEGIN termina con su END, cada IF con END IF y cada LOOP con END LOOP.'),
-      ...(linea !== undefined && { linea }),
-    };
-  }
+  const otro = mirarDespues(lugar);
+  if (otro) return otro;
   return {
     que: sinFin
       ? tr('El texto termina antes de lo que esperaba el motor')
@@ -382,6 +557,23 @@ function porEscrito(
     ...(linea !== undefined && { linea }),
   };
 }
+
+const enLinea = (x: Lugar, nombre: string) => {
+  const i = enNombre(x, nombre);
+  return i < 0 ? {} : { linea: lineaEn(x.o.sql, x.piezas[i]?.desde ?? 0) };
+};
+const seLlama = (x: Lugar, nombre: string) => {
+  const i = enNombre(x, nombre);
+  return i >= 0 && signo(x.piezas[i + 1], '(');
+};
+/** La primera pieza de la línea que dijo el motor. */
+const enPrimera = (x: Lugar) => x.piezas.findIndex((p) => lineaEn(x.o.sql, p.desde) === x.linea);
+/** En Oracle, un tipo que no existe se llama como una variable sin declarar. */
+const explicarTipoDe = (x: Lugar, nombre: string) => {
+  const inicio = x.piezas.findIndex((p) => palabra(p) === 'BEGIN');
+  const i = enNombre(x, nombre);
+  return i >= 0 && i < inicio ? explicarTipo(x, nombre) : undefined;
+};
 
 const CASOS_MONGO: typeof CASOS = [
   {
@@ -430,15 +622,50 @@ export function explicarFallo(
     const deFila = CASOS.find((x) => x.patron.test(mensaje) && /NEW/.test(x.como()));
     if (deFila) return { que: deFila.que(), como: deFila.como(), ...linea };
     const alias = buscar(SIN_TABLA, mensaje);
+    if (alias !== null && motor === 'sqlserver' && /^(new|old)$/i.test(alias)) {
+      const enFilas = /new/i.test(alias) ? 'inserted' : 'deleted';
+      return {
+        que: tr('SQL Server no tiene {nombre}', { nombre: alias.toUpperCase() }),
+        como: tr('Las filas están en la tabla {tabla}: úsala en un FROM o un JOIN.', {
+          tabla: enFilas,
+        }),
+        ...linea,
+      };
+    }
     const deAlias = alias === null ? undefined : conPista(alias);
     if (deAlias) return dePista(deAlias);
+    const lugar = lugarDe(motor, c, o, fallo.linea);
+    const tipo =
+      /type "([^"]+)" does not exist|Unknown data type: '([^']+)'|Cannot find data type ([^\s.]+)/i.exec(
+        mensaje,
+      );
+    const deTipo =
+      deEste && tipo && explicarTipo(lugar, ultimo(tipo[1] ?? tipo[2] ?? tipo[3] ?? ''));
+    if (deTipo) return deTipo;
+    if (/PLS-00049|ORA-04082/.test(mensaje) && deEste && !/\bEACH\s+ROW\b/i.test(o.sql)) {
+      return {
+        que: tr('Falta FOR EACH ROW'),
+        como: tr('Sin eso, el trigger corre una vez por sentencia y no tiene :NEW ni :OLD.'),
+        ...linea,
+      };
+    }
     const variable = buscar(NO_EXISTE.variable, mensaje);
     const campo = variable === null ? buscar(NO_EXISTE.campo, mensaje) : null;
-    const nombre = variable ?? campo;
+    // Para Oracle, una función que no existe es un campo que no existe.
+    const llamada = motor === 'oracle' && campo && deEste && seLlama(lugar, campo) ? campo : null;
+    const nombre = llamada === null ? (variable ?? campo) : null;
     if (nombre !== null) {
       const corto = ultimo(nombre);
+      const deNombre =
+        deEste &&
+        (explicarNombre(lugar, nombre.split('.')[0] ?? '') ?? explicarNombre(lugar, corto));
+      if (deNombre) return deNombre;
+      const ajena = deEste && deOtroMotor(motor, c, o, corto, fallo.linea);
+      if (ajena) return ajena;
       const pista = conPista(corto) ?? conPista(`@${corto}`);
       if (pista) return dePista(pista);
+      const deVariable = motor === 'oracle' && deEste ? explicarTipoDe(lugar, corto) : undefined;
+      if (deVariable) return deVariable;
       const roto =
         deEste && analizar(motor, c, o).rotos.find((x) => clave(x.campo) === clave(corto));
       if (roto) {
@@ -461,10 +688,13 @@ export function explicarFallo(
       }
       return {
         que: tr('{nombre} no existe', { nombre: corto }),
-        como: tr(
-          'No es un campo de las tablas de esa consulta, ni un parámetro, ni una variable. Revisa cómo está escrito.',
-        ),
-        ...linea,
+        como:
+          variable !== null
+            ? tr('Revisa cómo está escrito. Si es una variable, declárala antes de usarla.')
+            : tr(
+                'No es un campo de las tablas de esa consulta, ni un parámetro, ni una variable. Revisa cómo está escrito.',
+              ),
+        ...(fallo.linea === undefined && deEste ? enLinea(lugar, corto) : linea),
       };
     }
     const tabla = buscar(NO_EXISTE.tabla, mensaje);
@@ -493,7 +723,7 @@ export function explicarFallo(
           }),
       };
     }
-    const rutina = buscar(NO_EXISTE.rutina, mensaje);
+    const rutina = llamada ?? buscar(NO_EXISTE.rutina, mensaje);
     if (rutina !== null) {
       const corto = ultimo(rutina);
       const suya = c.objetos?.find((x) => clave(x.nombre) === clave(corto) && x.clase !== 'vista');
@@ -506,15 +736,34 @@ export function explicarFallo(
           ...linea,
         };
       }
+      const ajena = deEste && deOtroMotor(motor, c, o, corto, fallo.linea);
+      if (ajena) return ajena;
       return {
         que: tr('No hay una función o un procedimiento que se llame {nombre}', { nombre: corto }),
         como: tr(
           'Revisa cómo está escrito. Si está en tu base, agrégalo al diagrama para probar con él.',
         ),
-        ...linea,
+        ...(fallo.linea === undefined && deEste ? enLinea(lugar, corto) : linea),
       };
     }
+    if (
+      deEste &&
+      /derived table must have its own alias|subquery in FROM must have an alias/i.test(mensaje)
+    ) {
+      const suya = sinNombre(lugar);
+      if (suya) return suya;
+    }
+    // `==` y los demás signos de otro lenguaje.
+    if (
+      deEste &&
+      /operator does not exist: .* ==|unrecognized configuration parameter/i.test(mensaje)
+    ) {
+      const suyo = mirarAntes({ ...lugar, donde: enPrimera(lugar), posibles: [] });
+      if (suyo) return suyo;
+    }
     const caso = CASOS.find((x) => x.patron.test(mensaje));
+    const dentro = deEste && /duplicate declaration/i.test(mensaje) && declaraDentro(lugar);
+    if (dentro) return dentro;
     if (caso) {
       const pista = deEste && pistasDe(motor, c, o).find((p) => p.mensaje === caso.que());
       return pista ? dePista(pista) : { que: caso.que(), como: caso.como(), ...linea };

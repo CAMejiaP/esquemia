@@ -10,6 +10,7 @@ import {
 } from '@esquemia/nucleo';
 import { describe, expect, test, vi } from 'vitest';
 import { conEsqueletos, escritosAMano, tienda } from '../../nucleo/test/casos-objetos.ts';
+import { grabarErrores } from '../../nucleo/test/grabar-errores.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import { probarFallos, probarLargos } from '../../nucleo/test/probar-fallos.ts';
 import type { DestinoPrueba, MotorDePrueba } from '../src/pruebas/comun.ts';
@@ -118,6 +119,7 @@ export function probarLaboratorio(motor: MotorSqlDePrueba, casos: Casos) {
         const { probar, vacio } = abrirLaboratorio(motor, direccion);
         const dichos = await probarFallos(motor, probar);
         if (process.env.VER_FALLOS) console.log(`${motor}\n  ${dichos}`);
+        await grabarErrores(motor, probar);
         await vacio();
       });
 
