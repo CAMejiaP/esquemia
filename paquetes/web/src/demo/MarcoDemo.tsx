@@ -8,9 +8,6 @@ import { MenuIdioma } from '../idioma.tsx';
 import { callar, type EstadoCopia, useCopia } from './copia.ts';
 import { DialogoCopia, guardarCopia } from './DialogoCopia.tsx';
 
-/** En la dirección vieja se avisa: lo guardado en el navegador no pasa solo a la nueva. */
-const MUDANZA = location.hostname === 'camejiap.github.io' ? 'esquemia.com' : null;
-
 /** Lo que rodea a los proyectos en línea: sin cuenta, con la copia a mano. */
 export function MarcoDemo() {
   const estado = useCopia();
@@ -42,11 +39,7 @@ export function MarcoDemo() {
         </button>
       </header>
       <main className="contenido">
-        {MUDANZA ? (
-          <Mudanza a={MUDANZA} estado={estado} />
-        ) : (
-          estado?.recordar && <Recordar estado={estado} />
-        )}
+        {estado?.recordar && <Recordar estado={estado} />}
         <Outlet key={lectura} />
       </main>
       <PieDePagina />
@@ -98,23 +91,6 @@ function Recordar({ estado }: { estado: EstadoCopia }) {
         {tr('Ahora no')}
       </button>
       <Guardar />
-    </div>
-  );
-}
-
-function Mudanza({ a, estado }: { a: string; estado: EstadoCopia | null }) {
-  // Solo con los ejemplos no hay nada que llevarse.
-  if (!estado || (!estado.ultima && !estado.sinCopia)) return null;
-  const lista = !estado.sinCopia;
-  return (
-    <div className="aviso-copia">
-      <p>
-        <strong>{tr('Esquemia se muda a {direccion}.', { direccion: a })}</strong>{' '}
-        {lista
-          ? tr('Ya tienes tu copia. Allá, ábrela desde Guardar copia.')
-          : tr('Lo que diseñaste aquí no se pasa solo: guárdalo en un archivo y ábrelo allá.')}
-      </p>
-      {!lista && <Guardar />}
     </div>
   );
 }

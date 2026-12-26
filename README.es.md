@@ -4,7 +4,7 @@
 
 Herramienta web autoalojada y de código abierto para diseñar bases de datos en un diagrama y exportar el script que las crea, para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite o MongoDB.
 
-[Página de Esquemia](https://camejiap.github.io/esquemia/) · [Usarla en línea](https://camejiap.github.io/esquemia/app/) · [Instalar](#instalar) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donar](https://ko-fi.com/esquemia)
+[Página de Esquemia](https://esquemia.com/) · [Usarla en línea](https://esquemia.com/app/) · [Instalar](#instalar) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donar](https://ko-fi.com/esquemia)
 
 ![Editor de Esquemia con el diagrama de una tienda](docs/editor.png)
 
@@ -27,7 +27,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 
 ## Usarla en línea
 
-En <https://camejiap.github.io/esquemia/app/>, gratis y sin cuenta. Tus diagramas se quedan en tu navegador, y **Guardar copia** los descarga todos en un archivo para tenerlos a salvo o abrirlos en otra computadora. Para compartir, conectarte a bases reales o tener cuentas, instálala.
+En <https://esquemia.com/app/>, gratis y sin cuenta. Tus diagramas se quedan en tu navegador, y **Guardar copia** los descarga todos en un archivo para tenerlos a salvo o abrirlos en otra computadora. Para compartir, conectarte a bases reales o tener cuentas, instálala.
 
 ## Instalar
 
