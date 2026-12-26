@@ -8,8 +8,8 @@ export const exportar = {
     'DBML leaves out views, functions and triggers. To save everything, use JSON.',
   'El diagrama es demasiado grande para Mermaid. Prueba con DBML.':
     'The diagram is too large for Mermaid. Try DBML.',
-  'Elige el archivo .json que descargaste con Exportar.':
-    'Choose the .json file you downloaded with Export.',
+  'Suelta aquí el archivo .json que descargaste con Exportar, o ábrelo.':
+    'Drop here the .json file you downloaded with Export, or open it.',
   'Desde un archivo': 'From a file',
   'Ese archivo no es un diagrama de Esquemia.': 'That file is not an Esquemia diagram.',
   'Ese archivo pasa de {maximo} MB.': 'That file is over {maximo} MB.',

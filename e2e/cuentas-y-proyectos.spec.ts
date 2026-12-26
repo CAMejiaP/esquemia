@@ -48,6 +48,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   // Todas las pantallas miden lo mismo, tengan o no barra de desplazamiento.
   const medidas = new Set<string>();
   const pestanas = new Set<number | undefined>();
+  const vacios = new Set<string>();
   const direccionProyecto = new URL(page.url()).pathname;
   for (const ruta of [
     '/',
@@ -65,6 +66,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
     if (ruta.startsWith(direccionProyecto)) {
       const partes = page.getByRole('navigation', { name: 'Partes del proyecto' });
       pestanas.add((await partes.boundingBox())?.y);
+      vacios.add(JSON.stringify(await page.locator('.vacio').boundingBox()));
     }
     // En un teléfono, nada se sale por el lado.
     await page.setViewportSize({ width: 390, height: 800 });
@@ -77,6 +79,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   }
   expect([...medidas]).toHaveLength(1);
   expect([...pestanas]).toHaveLength(1);
+  expect([...vacios]).toHaveLength(1);
   await page.goto(direccionProyecto);
 
   // Quien conecta bases tiene una opción más, y también cabe.
@@ -86,6 +89,15 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   expect(
     await page.locator('.dialogo-cuerpo').evaluate((e) => e.scrollHeight - e.clientHeight),
   ).toBe(0);
+  // Al cambiar de opción, la ventana no cambia de tamaño y el nombre no se mueve.
+  const ventanas = new Set<string>();
+  for (const name of ['Desde una base que ya existe', 'Desde un archivo', 'En blanco o con']) {
+    await page.getByRole('radio', { name }).check();
+    const ventana = await page.getByRole('dialog').boundingBox();
+    const campo = await page.getByLabel('Nombre', { exact: true }).boundingBox();
+    ventanas.add(JSON.stringify([ventana, campo]));
+  }
+  expect([...ventanas], [...ventanas].join()).toHaveLength(1);
   await page.getByLabel('Nombre').fill('Eventos');
   await page.getByRole('radio', { name: 'MongoDB' }).check();
   await page.getByRole('button', { name: 'Crear diagrama' }).click();

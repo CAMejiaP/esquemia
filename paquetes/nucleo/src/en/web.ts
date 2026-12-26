@@ -474,8 +474,9 @@ export const web = {
   'Salir del proyecto': 'Leave the project',
   Diagramas: 'Diagrams',
   'Este proyecto no tiene diagramas': 'This project has no diagrams',
-  'Empieza en blanco o con un ejemplo que puedas cambiar.':
-    'Start blank or with an example you can change.',
+  'Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.':
+    'Start blank, with an example, from an existing database or from a file.',
+  'Cuando alguien agregue uno, lo verás aquí.': 'When someone adds one, you will see it here.',
   Renombrar: 'Rename',
   'Borrar {nombre}': 'Delete {nombre}',
   Borrar: 'Delete',
@@ -521,7 +522,7 @@ export const web = {
   'No hay diagramas con esa búsqueda.': 'No diagrams match that search.',
   'Buscar base o motor': 'Search databases or engines',
   'No hay bases con esa búsqueda.': 'No databases match that search.',
-  'Este proyecto no tiene bases conectadas.': 'This project has no connected databases.',
+  'Este proyecto no tiene bases': 'This project has no databases',
   'Ir a otro proyecto': 'Go to another project',
   'Buscar proyecto': 'Search projects',
   'No hay otro proyecto con ese nombre.': 'There is no other project with that name.',

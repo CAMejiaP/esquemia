@@ -73,7 +73,7 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
   );
 
   return (
-    <Dialogo titulo={tr('Nuevo diagrama')} ancho cerrar={cerrar}>
+    <Dialogo titulo={tr('Nuevo diagrama')} ancho="fijo" cerrar={cerrar}>
       <Origen proyecto={proyecto.id} origen={origen} cambiar={setOrigen} />
       {origen === 'base' ? (
         <>
@@ -104,6 +104,7 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
             navegar(`/diagramas/${id}`);
           }}
         >
+          {campoNombre}
           <ElegirArchivo
             archivo={archivo}
             alLeer={(leido) => {
@@ -111,7 +112,6 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
               if (leido && !nombre.trim()) setNombre(leido.nombre.slice(0, 100));
             }}
           />
-          {campoNombre}
         </Formulario>
       ) : (
         <Formulario
@@ -156,7 +156,7 @@ interface PropsOrigen {
 
 function Origen(props: PropsOrigen) {
   return (
-    <fieldset className="origen">
+    <fieldset className="segmentos origen">
       <legend className="oculto">{tr('Cómo empezar')}</legend>
       <OpcionOrigen {...props} cual="blanco" texto={tr('En blanco o con un ejemplo')} />
       {!EN_DEMO && <DesdeBase {...props} />}
@@ -179,7 +179,7 @@ function OpcionOrigen({
   texto,
 }: PropsOrigen & { cual: Comienzo; texto: string }) {
   return (
-    <label className="opcion">
+    <label>
       <input type="radio" name="origen" checked={origen === cual} onChange={() => cambiar(cual)} />
       {texto}
     </label>
@@ -227,7 +227,7 @@ function ElegirArchivo({ archivo, alLeer }: PropsArchivo) {
             <small>{resumir(archivo.motor, archivo.contenido)}</small>
           </>
         ) : (
-          tr('Elige el archivo .json que descargaste con Exportar.')
+          tr('Suelta aquí el archivo .json que descargaste con Exportar, o ábrelo.')
         )}
       </p>
       <button type="button" className="boton" onClick={() => selector.current?.click()}>
