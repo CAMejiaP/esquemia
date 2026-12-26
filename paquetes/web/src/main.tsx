@@ -9,7 +9,7 @@ import { iniciarIdioma, useIdioma } from './idioma.tsx';
 import { aplicarTema } from './tema.ts';
 
 aplicarTema();
-iniciarIdioma();
+await iniciarIdioma();
 
 /** Al cambiar de idioma se dibuja todo de nuevo: así los textos se leen con `tr`, sin más. */
 const Raiz = () => <App key={useIdioma()} />;

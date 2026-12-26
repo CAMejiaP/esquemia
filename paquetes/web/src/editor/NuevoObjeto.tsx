@@ -9,9 +9,9 @@ import {
   nombreClase,
   nombreDeObjeto,
   type Objeto,
-  sinAcentos,
   tipoDeParametro,
   tr,
+  trNombre,
   vistaNueva,
 } from '@esquemia/nucleo';
 import { useState } from 'react';
@@ -51,7 +51,7 @@ export function NuevoObjeto({ inicial, cerrar, crear }: Props) {
       return;
     }
     if (motor === 'mongodb') return;
-    const final = suyo || nombreDeObjeto(contenido, sinAcentos(nombreClase(clase)));
+    const final = suyo || nombreDeObjeto(contenido, trNombre(clase));
     const sql =
       clase === 'vista'
         ? `CREATE VIEW ${NOMBRAR[motor](final)} AS\nSELECT `

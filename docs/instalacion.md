@@ -51,7 +51,7 @@ docker compose up -d
 | `CONFIAR_PROXY`         | `si` cuando hay un proxy inverso que envía `X-Forwarded-For`. Sin proxy, déjalo vacío                                       |
 | `SMTP_URL`              | Servidor de correo, por ejemplo `smtps://usuario:clave@smtp.ejemplo.com`. También pide `URL_PUBLICA` y `CORREO_REMITENTE`   |
 | `CORREO_REMITENTE`      | Dirección desde la que salen los correos                                                                                    |
-| `IDIOMA`                | `en` para que los comandos y el registro del servidor salgan en inglés. En pantalla, cada quien ve el de su navegador       |
+| `IDIOMA`                | Idioma de los comandos y del registro del servidor: `es`, `en`, `pt`, `fr`, `de`, `it`, `zh` o `ja`. Vacío es español       |
 | `SERVIDORES_PERMITIDOS` | Los únicos servidores a los que se puede [conectar para leer una base](#conectarse-a-bases-que-ya-existen). Vacío no limita |
 
 Con `SMTP_URL`, Esquemia confirma los correos y envía los enlaces para recuperar contraseñas. Sin él, la persona administradora crea esos enlaces desde **Administración**, y al registrarse se puede saber si un correo ya tiene cuenta.

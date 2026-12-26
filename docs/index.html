@@ -14,7 +14,7 @@
   }
   const conocido = navigator.languages.map((x) => x.slice(0, 2).toLowerCase()).find((x) => x === 'es' || x === 'en');
   idioma ??= conocido ?? 'en';
-  if (idioma === 'en' && !/bot|crawl|spider/i.test(navigator.userAgent)) {
+  if (idioma !== 'es' && !/bot|crawl|spider/i.test(navigator.userAgent)) {
     location.replace(`en/${location.search}${location.hash}`);
   }
 }

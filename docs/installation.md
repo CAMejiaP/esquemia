@@ -51,7 +51,7 @@ docker compose up -d
 | `CONFIAR_PROXY`         | `yes` when there is a reverse proxy that sends `X-Forwarded-For`. Without a proxy, leave it empty                        |
 | `SMTP_URL`              | Mail server, for example `smtps://user:password@smtp.example.com`. It also requires `URL_PUBLICA` and `CORREO_REMITENTE` |
 | `CORREO_REMITENTE`      | Address the emails are sent from                                                                                         |
-| `IDIOMA`                | `en` for the server's commands and logs to be in English. Without it, Spanish. Each person's screen uses their browser's |
+| `IDIOMA`                | Language of the server's commands and logs: `en`, `es`, `pt`, `fr`, `de`, `it`, `zh` or `ja`. Without it, Spanish        |
 | `SERVIDORES_PERMITIDOS` | The only servers Esquemia can [connect to for reading a database](#connect-to-existing-databases). Empty means no limit  |
 
 With `SMTP_URL`, Esquemia confirms email addresses and sends the links to recover passwords. Without it, the admin creates those links in **Administration**, and signing up reveals whether an email already has an account.

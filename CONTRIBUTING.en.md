@@ -41,6 +41,7 @@ npm run test:e2e    # the first time: npx playwright install chromium
 
 - The code and its comments are in Spanish.
 - Text that people see is written in Spanish with `tr('…')`, and its translation goes in `paquetes/nucleo/src/en`. If it is missing, `npm run tipos` says so. Call `tr` when the text is shown, not when the module loads, because the language can change.
+- The other languages are in `paquetes/nucleo/idiomas`, one per file, with the Spanish phrase and its translation. You do not have to complete them in every change: whatever is missing shows in English, and `npm run idiomas` lists it. To fix a translation, edit that file. To add a language, create its file, add it to `paquetes/nucleo/src/idioma.ts`, and `npm run tipos` says what else is missing.
 - The website, the guide, the README and this document exist in both languages: change both. If you do not write one of them, say so in the pull request.
 - Every change in behavior comes with its test.
 - If you change Esquemia's database, add a new file in `paquetes/servidor/migraciones`. Do not edit the existing ones.
@@ -73,8 +74,9 @@ The automated tests use MySQL 5.7, 8.0, 8.4 and 9.7, MariaDB 10.6, 10.11, 11.4 a
 ## Release a version
 
 1. Change the version in the four `package.json` files and run `npm install`.
-2. Wait for the tests on `main` to pass.
-3. Create the tag: `git tag v1.2.3 && git push origin v1.2.3`. That publishes the image at `ghcr.io/camejiap/esquemia`. If the repository has the `DOCKERHUB_USUARIO` variable and the `DOCKERHUB_CLAVE` secret, it also copies it to Docker Hub. The description of its page is in `.github/docker-hub.md` and is pasted by hand.
+2. Run `npm run idiomas` and complete whatever is missing: a version with untranslated text is not published.
+3. Wait for the tests on `main` to pass.
+4. Create the tag: `git tag v1.2.3 && git push origin v1.2.3`. That publishes the image at `ghcr.io/camejiap/esquemia`. If the repository has the `DOCKERHUB_USUARIO` variable and the `DOCKERHUB_CLAVE` secret, it also copies it to Docker Hub. The description of its page is in `.github/docker-hub.md` and is pasted by hand.
 
 ## License
 

@@ -22,7 +22,7 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 - **For teams:** share a project with other accounts in your installation, to edit or just to view. People can work on the same diagram at the same time and see each other's changes and cursors.
 - **With approval:** changes are proposed on a copy; someone else sees them marked on the diagram, comments and approves. Diagrams of a real database always work this way, and you can require it on the ones that matter.
 - **Yours:** its own accounts or those in Active Directory and OpenLDAP, several projects, and all the data on your server.
-- **In English and Spanish:** it uses your browser's language, and you can change it at the bottom of the page.
+- **In eight languages:** English, Spanish, Portuguese, French, German, Italian, Chinese and Japanese. It uses your browser's language, and you can change it at the bottom of the page.
 
 ## Install
 

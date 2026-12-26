@@ -11,6 +11,7 @@ import {
   cambiarVigilada,
   EVENTOS,
   type Evento,
+  enMedio,
   escribirObjeto,
   leerFirma,
   leerTablasDeVista,
@@ -274,7 +275,7 @@ function DeTrigger({ motor, objeto: o }: Props) {
           ))}
           {vistas.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.nombre} ({tr('Vista').toLowerCase()})
+              {x.nombre} ({enMedio(tr('Vista'))})
             </option>
           ))}
         </select>

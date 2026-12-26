@@ -1,4 +1,5 @@
 import {
+  cargarIdioma,
   correr,
   ensayar,
   type Idioma,
@@ -32,6 +33,8 @@ export function trabajar(abrir: (valoresTalCual: boolean) => Promise<BaseAqui>) 
   });
   addEventListener('message', async ({ data }: MessageEvent<Encargo>) => {
     usarIdioma(() => data.idioma);
+    // Si no llega, los textos salen en inglés.
+    await cargarIdioma(data.idioma).catch(() => {});
     try {
       const sesion = await abrir('plan' in data);
       responder({ tipo: 'listo' });

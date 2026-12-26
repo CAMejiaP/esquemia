@@ -1,5 +1,5 @@
 import type { ContenidoDiagrama, Objeto } from '../diagrama.ts';
-import { tr } from '../idioma.ts';
+import { enMedio, tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { nombreClase } from '../objetos.ts';
 import type { MotorSql } from '../tipos.ts';
@@ -167,7 +167,7 @@ function deSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto, pos: number): S
         texto: x.nombre,
         poner: conArroba ? nombre : `${nombre}(`,
         clase: 'rutina',
-        detalle: nombreClase(x.clase).toLowerCase(),
+        detalle: enMedio(nombreClase(x.clase)),
         orden,
       });
     }
