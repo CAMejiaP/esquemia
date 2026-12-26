@@ -118,23 +118,26 @@ test('las sugerencias salen de las tablas de la consulta y del motor', async ({ 
   await crear(page, 'Procedimiento', 'cobrar');
   const codigo = codigoDe(page);
   const lista = page.getByRole('listbox');
+  /** Lo primero que se ofrece, y lo acepta. Recién abierta, la lista no hace caso todavía. */
+  const aceptar = async (primera: string, tecla: string) => {
+    await expect(lista.getByRole('option').first()).toContainText(primera);
+    await page.waitForTimeout(150);
+    await page.keyboard.press(tecla);
+  };
   // Dentro del cuerpo entre $$, y antes de la primera letra.
   await page.keyboard.type('UPDATE ');
   await expect(lista.getByRole('option').first()).toBeVisible();
   await page.keyboard.type('ped');
-  await expect(lista.getByRole('option').first()).toContainText('pedido');
-  await page.keyboard.press('Tab');
+  await aceptar('pedido', 'Tab');
   await page.keyboard.type(' SET ');
   await expect(lista).toContainText('direccion_envio');
   // Solo los campos de esa tabla.
   await expect(lista).not.toContainText('existencias');
   await page.keyboard.type('esta');
-  await expect(lista.getByRole('option').first()).toContainText('estado');
-  await page.keyboard.press('Enter');
+  await aceptar('estado', 'Enter');
   await expect(codigo).toContainText('UPDATE pedido SET estado');
   await page.keyboard.type(' = NULL WHE');
-  await expect(lista.getByRole('option').first()).toContainText('WHERE');
-  await page.keyboard.press('Tab');
+  await aceptar('WHERE', 'Tab');
   await page.keyboard.type(' ');
   await expect(lista).toBeVisible();
   // Escape cierra la lista, y no el editor. Un campo de la izquierda se escribe donde está el cursor.
