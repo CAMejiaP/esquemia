@@ -111,6 +111,8 @@ export function conEsqueletos(motor: Exclude<Motor, 'mongodb'>): ContenidoDiagra
       continue;
     }
     for (const momento of momentosDe(motor)) {
+      // Vacío, haría que las filas no se guarden: tiene su propia prueba.
+      if (momento === 'INSTEAD OF') continue;
       for (const evento of EVENTOS) {
         const nombre = `tr_${momento}_${evento}`.toLowerCase();
         agregar(clase, nombre, esqueleto(motor, clase, datos(motor, { nombre, momento, evento })));

@@ -8,8 +8,10 @@ import {
   cambiarTabla,
   cascadasQueChocan,
   contenidoDiagrama,
+  crearObjeto,
   crearTabla,
   diagramaVacio,
+  esqueleto,
   generarSqlserver,
   importarSql,
   nombreSqlserver,
@@ -19,7 +21,7 @@ import {
   sinCascadasQueChocan,
 } from '../src/index.ts';
 import { taller } from './casos-comunes.ts';
-import { conEsqueletos } from './casos-objetos.ts';
+import { conEsqueletos, datos } from './casos-objetos.ts';
 import { actualizar, dosCaminos, INVALIDOS, texto, VALIDOS } from './casos-sqlserver.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
 import { servidorSqlserver } from './servidor-sqlserver.ts';
@@ -364,6 +366,17 @@ EXEC [mi procedimiento] 1, 2;`;
       { cantidad_total: 2, total_total: 12, maximo_total: 7 },
       { cantidad_total: 0, total_total: null, maximo_total: null },
     ]);
+  }, 60_000);
+
+  test('un disparador en lugar de guardar reemplaza lo que se iba a guardar', async () => {
+    const trigger = esqueleto('sqlserver', 'trigger', {
+      ...datos('sqlserver', { nombre: 'en_su_lugar', momento: 'INSTEAD OF' }),
+    });
+    const c = { ...conEsqueletos('sqlserver'), objetos: [] };
+    const script = `${generarSqlserver(crearObjeto(c, { clase: 'trigger', nombre: 'en_su_lugar', sql: trigger, x: 0, y: 0 }))}
+INSERT INTO cliente (saldo) VALUES (1);
+INSERT INTO pedido (cliente_id, [total final]) VALUES (1, 5);`;
+    expect(await ejecutar(script, 'SELECT COUNT(*) AS n FROM pedido')).toEqual([{ n: 0 }]);
   }, 60_000);
 
   const contar = 'SELECT COUNT(*) AS n FROM sys.tables';
