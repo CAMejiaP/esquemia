@@ -49,7 +49,8 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones, documentos }
         if ('motivo' in aplicado) throw new ErrorApi(422, aplicado.motivo);
         const { contenido } = aplicado;
         // Al dibujar por primera vez la base que se leyó todavía no hay nada que cuidar.
-        const estrena = !d.protegido && !actual.tablas.length && !actual.objetos?.length;
+        const estrena =
+          !d.protegido && !actual.tablas.length && !actual.objetos?.length && !actual.tipos?.length;
         if (d.pideAprobacion && !estrena && !mismaEstructura(actual, contenido)) {
           throw new ErrorApi(
             422,
