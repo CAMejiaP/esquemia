@@ -108,6 +108,10 @@ test('de un archivo de SQLite al script de cambios, y de vuelta', async ({ page 
   await expect(nodo(page, 'marca')).toHaveCount(0);
   // Lo que no se trajo se propone borrar, sin activarlo.
   await expect(script(page)).toContainText('-- DROP TABLE marca');
+  await page.getByRole('button', { name: 'Ensayar', exact: true }).click();
+  const ensayo = page.locator('.ensayo');
+  await expect(ensayo).toContainText('Quedó como estaba antes', { timeout: 30_000 });
+  await expect(ensayo).toContainText('Sigue pendiente lo que va comentado al final');
   await page.reload();
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   await page.getByRole('radio', { name: 'Solo los cambios' }).check();
