@@ -470,6 +470,53 @@ test('dos propuestas sobre lo mismo chocan, y quien la hizo elige', async () => 
   expect(campos.map((c) => c.nombre)).toEqual(expect.arrayContaining(['fax', 'dpi']));
 });
 
+test('queda anotado quién ensayó el script, y deja de valer si algo cambia', async () => {
+  const { ana, beto, caro, dani, eva, diagrama } = await preparar();
+  const id = await proponer(beto, diagrama);
+  const ensayar = (quien: Quien, datos: object = {}) =>
+    decidir(quien, id, 'ensayo', { foto: null, bien: true, ...datos });
+  const sello = async () => (await ver(beto, id)).ensayo;
+  expect(await sello()).toBeNull();
+  // Mientras es un borrador, solo la ve quien la hizo.
+  expect((await caro('POST', `/api/propuestas/${id}/ensayo`, {})).estado).toBe(404);
+  expect((await ensayar(beto)).estado).toBe(201);
+  expect(await sello()).toMatchObject({ persona: { nombre: 'Beto' }, bien: true, vigente: true });
+
+  await cambiar(beto, id, campo('otro'));
+  expect(await sello()).toMatchObject({ vigente: false });
+  await enviar(beto, id);
+  expect((await ensayar(caro, { bien: false })).estado).toBe(201);
+  expect(await sello()).toMatchObject({ persona: { nombre: 'Caro' }, bien: false, vigente: true });
+
+  // Quien solo mira no lo anota, tampoco pidiéndolo sin la pantalla.
+  const visto = await ver(caro, id);
+  const { revision, revisionDestino } = visto;
+  const datos = { revision, revisionDestino, foto: null, bien: true };
+  const ruta = `/api/propuestas/${id}/ensayo`;
+  expect((await dani('POST', ruta, datos)).estado).toBe(403);
+  expect((await eva('POST', ruta, datos)).estado).toBe(404);
+  expect((await e.navegador()('POST', ruta, datos)).estado).toBe(401);
+  expect((await ana('POST', ruta, { ...datos, revision: revision - 1 })).estado).toBe(409);
+  expect((await ana('POST', ruta, { ...datos, foto: '2026-01-01T00:00:00.000Z' })).estado).toBe(
+    409,
+  );
+  expect((await ana('POST', ruta, { ...datos, bien: 'si' })).estado).toBe(400);
+  expect(await sello()).toMatchObject({ persona: { nombre: 'Caro' }, bien: false });
+
+  // Con otra lectura de la base, el script puede ser otro.
+  expect((await ana('POST', ruta, datos)).estado).toBe(201);
+  const foto = leida(await contenido(ana, diagrama));
+  expect((await ana('PUT', `/api/diagramas/${diagrama}/foto`, foto)).estado).toBe(204);
+  expect(await sello()).toMatchObject({ persona: { nombre: 'Ana' }, vigente: false });
+  expect((await ensayar(ana, { foto: foto.fecha })).estado).toBe(201);
+
+  // Aprobada, el script ya no cambia.
+  expect((await decidir(caro, id, 'aprobar')).estado).toBe(204);
+  expect(await sello()).toMatchObject({ persona: { nombre: 'Ana' }, bien: true, vigente: true });
+  expect((await ensayar(beto, { foto: foto.fecha })).estado).toBe(201);
+  expect(await sello()).toMatchObject({ persona: { nombre: 'Beto' }, vigente: true });
+});
+
 test('los comentarios se pueden hacer sobre un cambio', async () => {
   const { beto, dani, diagrama } = await preparar();
   const id = await proponer(beto, diagrama);

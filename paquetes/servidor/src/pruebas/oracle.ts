@@ -7,6 +7,7 @@ import {
   type PlanPrueba,
   piezasDeCodigo,
   recortar,
+  type Sesion,
   type TablaResultado,
 } from '@esquemia/nucleo';
 import oracledb from 'oracledb';
@@ -15,6 +16,7 @@ import {
   DemasiadasFilas,
   type DestinoPrueba,
   ESPERA_CONEXION,
+  lectorDe,
   MAXIMO_LEIDAS,
   MAXIMO_LEIDO,
   PREFIJO,
@@ -166,47 +168,50 @@ async function abrir(d: DestinoPrueba, nombre: string, clave: string): Promise<P
     avisos.push(...(outBinds?.lineas ?? []).filter((x) => x !== null));
   };
 
+  const sesion: Sesion = {
+    async ejecutar(sql) {
+      leidas = 0;
+      letras = 0;
+      try {
+        const dado = await conexion.execute(
+          sql,
+          {},
+          {
+            autoCommit: true,
+            resultSet: true,
+            outFormat: oracledb.OUT_FORMAT_ARRAY,
+            fetchTypeHandler: alLeer,
+            keepInStmtCache: false,
+          },
+        );
+        if (dado.warning) throw await deCompilar(conexion, sql, dado.warning.message);
+        const tablas: TablaResultado[] = [];
+        if (dado.resultSet) tablas.push(await vaciar(dado.resultSet));
+        for (const x of dado.implicitResults ?? []) {
+          tablas.push(await vaciar(x as oracledb.ResultSet<unknown>));
+        }
+        await escuchar();
+        return tablas;
+      } catch (e) {
+        const { errorNum, message, offset } = e as oracledb.DBError;
+        if (!errorNum) throw e;
+        await escuchar().catch(() => {});
+        throw deEjecutar(message, offset);
+      }
+    },
+    mensajes() {
+      const suyos = avisos;
+      avisos = [];
+      return suyos;
+    },
+  };
+  const lector = lectorDe('oracle', d, nombre, clave);
   return {
-    correr: (plan) =>
-      correr(plan as PlanPrueba, {
-        async ejecutar(sql) {
-          leidas = 0;
-          letras = 0;
-          try {
-            const dado = await conexion.execute(
-              sql,
-              {},
-              {
-                autoCommit: true,
-                resultSet: true,
-                outFormat: oracledb.OUT_FORMAT_ARRAY,
-                fetchTypeHandler: alLeer,
-                keepInStmtCache: false,
-              },
-            );
-            if (dado.warning) throw await deCompilar(conexion, sql, dado.warning.message);
-            const tablas: TablaResultado[] = [];
-            if (dado.resultSet) tablas.push(await vaciar(dado.resultSet));
-            for (const x of dado.implicitResults ?? []) {
-              tablas.push(await vaciar(x as oracledb.ResultSet<unknown>));
-            }
-            await escuchar();
-            return tablas;
-          } catch (e) {
-            const { errorNum, message, offset } = e as oracledb.DBError;
-            if (!errorNum) throw e;
-            await escuchar().catch(() => {});
-            throw deEjecutar(message, offset);
-          }
-        },
-        mensajes() {
-          const suyos = avisos;
-          avisos = [];
-          return suyos;
-        },
-      }),
+    correr: (plan) => correr(plan as PlanPrueba, sesion),
+    mesa: { ejecutar: (sql) => sesion.ejecutar(sql as string), leer: lector.leer },
     leido: () => 0,
     soltar: () => {
+      lector.cortar();
       conexion.close({ drop: true }).catch(() => {});
     },
   };

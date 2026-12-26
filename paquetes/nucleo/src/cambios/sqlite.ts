@@ -270,6 +270,8 @@ export function cambiosSqlite(cmp: Comparacion): ScriptCambios {
       },
     ),
     advertencias: plan.advertencias,
+    borrar,
+    apartados: plan.apartados,
   };
 }
 

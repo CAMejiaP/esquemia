@@ -3,6 +3,7 @@ import { codigo } from './codigo.ts';
 import { consejos } from './consejos.ts';
 import { demo } from './demo.ts';
 import { documentar } from './documentar.ts';
+import { ensayo } from './ensayo.ts';
 import { errores } from './errores.ts';
 import { nucleo } from './nucleo.ts';
 import { objetos } from './objetos.ts';
@@ -16,6 +17,7 @@ import { web } from './web.ts';
 export const en = {
   ...baseReal,
   ...codigo,
+  ...ensayo,
   ...errores,
   ...consejos,
   ...demo,

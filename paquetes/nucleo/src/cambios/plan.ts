@@ -18,6 +18,10 @@ export interface Advertencia {
 export interface ScriptCambios {
   script: string;
   advertencias: Advertencia[];
+  /** Lo que borra datos, que en el script va comentado. */
+  borrar: string[];
+  /** Cómo se llama ahora lo que ya no está en el diagrama, por su id, si tuvo que ceder su nombre. */
+  apartados: Map<string, string>;
 }
 
 /** Algo que se quita, con el nombre que tiene en la base. */

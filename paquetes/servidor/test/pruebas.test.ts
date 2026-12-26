@@ -1,4 +1,10 @@
-import { crearObjeto, type PlanDePrueba, planDe } from '@esquemia/nucleo';
+import {
+  crearObjeto,
+  fotoDePropuesta,
+  type PedidoEnsayo,
+  type PlanDePrueba,
+  planDe,
+} from '@esquemia/nucleo';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { tienda } from '../../nucleo/test/casos-objetos.ts';
 import { leerConfig } from '../src/config.ts';
@@ -9,11 +15,29 @@ import { crearEntorno, type Entorno } from './ayuda.ts';
 /** Un motor que contesta lo que se le pida, sin salir de aquí. */
 class Falso extends Laboratorio {
   pedidos: { plan: PlanDePrueba; señal: AbortSignal }[] = [];
+  ensayos: PedidoEnsayo[] = [];
   seguir = Promise.withResolvers<void>();
   override async probar(plan: PlanDePrueba, señal: AbortSignal) {
     this.pedidos.push({ plan, señal });
     await this.seguir.promise;
     return { tablas: [], cambios: [], mensajes: [], avisos: [], milisegundos: 1 };
+  }
+  override async ensayar(pedido: PedidoEnsayo) {
+    this.ensayos.push(pedido);
+    await this.seguir.promise;
+    return {
+      tablas: 1,
+      filas: 3,
+      sentencias: 1,
+      distintas: [],
+      quedan: [],
+      sinVolver: [],
+      deshacer: '',
+      advertencias: [],
+      alDeshacer: [],
+      avisos: [],
+      milisegundos: 1,
+    };
   }
 }
 
@@ -86,6 +110,34 @@ test('una prueba a la vez por persona, y solo del motor del diagrama', async () 
   expect((await ana('POST', ruta, { ...plan, motor: 'mariadb' })).estado).toBe(400);
   expect((await ana('POST', ruta, { motor: 'mysql' })).estado).toBe(400);
   expect((await ana('POST', ruta, { ...plan, objetos: 'x' })).estado).toBe(400);
+});
+
+test('ensayar pide lo mismo que probar, y no recibe un script', async () => {
+  const aqui = ruta.replace('probar', 'ensayar');
+  const foto = fotoDePropuesta({ motor: 'mysql', nombre: 'x' }, null, c);
+  const pedido = { motor: 'mysql', foto, despues: c };
+  falso.seguir.resolve();
+  expect((await ana('POST', aqui, pedido)).estado).toBe(200);
+  expect((await (await entrar('Beto'))('POST', aqui, pedido)).estado).toBe(200);
+  expect((await (await entrar('Caro'))('POST', aqui, pedido)).estado).toBe(403);
+  const eva = await e.registrar('Eva', 'eva@x.com');
+  expect((await eva('POST', aqui, pedido)).estado).toBe(404);
+  expect((await e.navegador()('POST', aqui, pedido)).estado).toBe(401);
+
+  expect((await ana('POST', aqui, { ...pedido, motor: 'mariadb' })).estado).toBe(400);
+  expect((await ana('POST', aqui, { ...pedido, foto: null })).estado).toBe(400);
+  expect((await ana('POST', aqui, { ...pedido, despues: 'DROP TABLE x' })).estado).toBe(400);
+  expect((await ana('POST', aqui, { ...pedido, script: 'DROP TABLE x' })).estado).toBe(200);
+  expect(falso.ensayos).toHaveLength(3);
+  for (const x of falso.ensayos) expect(x).not.toHaveProperty('script');
+
+  // Cuenta junto con las pruebas: una cosa a la vez.
+  falso.seguir = Promise.withResolvers<void>();
+  const primera = ana('POST', aqui, pedido);
+  await vi.waitFor(() => expect(falso.ensayos).toHaveLength(4));
+  expect((await ana('POST', ruta, plan)).estado).toBe(409);
+  falso.seguir.resolve();
+  expect((await primera).estado).toBe(200);
 });
 
 test('dice qué motores hay solo a quien entró, y nunca su contraseña', async () => {

@@ -1,4 +1,6 @@
-import type { MotorConConexion, PlanDePrueba, Resultado } from '@esquemia/nucleo';
+import { lookup } from 'node:dns/promises';
+import type { MesaEnsayo, MotorConConexion, PlanDePrueba, Resultado } from '@esquemia/nucleo';
+import { LECTORES } from '../lectores/index.ts';
 
 /** Los motores que se prueban en un contenedor aparte. Los demás corren en el navegador. */
 export type MotorDePrueba = Exclude<MotorConConexion, 'postgresql'>;
@@ -28,6 +30,8 @@ export class DemasiadasFilas extends Error {}
 /** Una conexión a la base de una prueba, con la cuenta que solo llega a ella. */
 export interface Puesto {
   correr(plan: PlanDePrueba): Promise<Resultado>;
+  /** Para ensayar un script: ejecuta una cosa cada vez, y lee cómo quedó la base. */
+  mesa: MesaEnsayo;
   /** Cuánto ha mandado la base, si se puede saber. */
   leido(): number;
   /** Suelta la conexión sin esperar a nadie. */
@@ -46,3 +50,35 @@ export interface Taller {
 }
 
 export type AbrirTaller = (d: DestinoPrueba) => Promise<Taller>;
+
+/** Lee la base de una prueba igual que una real, con la cuenta que solo llega a ella. */
+export function lectorDe(motor: MotorDePrueba, d: DestinoPrueba, nombre: string, clave: string) {
+  let cortar: () => unknown = () => {};
+  return {
+    async leer() {
+      const [{ address }, lector] = await Promise.all([lookup(d.servidor), LECTORES[motor]()]);
+      return lector(
+        {
+          motor,
+          servidor: d.servidor,
+          ip: address,
+          puerto: d.puerto,
+          base: motor === 'oracle' ? (d.base ?? 'FREEPDB1') : nombre,
+          // En MongoDB, la base donde vive la cuenta.
+          esquema: motor === 'mongodb' ? nombre : '',
+          usuario: nombre,
+          contrasena: clave,
+          // El certificado lo inventó el contenedor, y MySQL no recibe la contraseña sin cifrar.
+          cifrado: motor === 'mysql' || motor === 'sqlserver' ? 'sin verificar' : 'no',
+          ca: null,
+        },
+        (x) => {
+          cortar = x;
+        },
+      );
+    },
+    cortar: () => {
+      cortar();
+    },
+  };
+}

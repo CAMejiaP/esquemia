@@ -39,7 +39,7 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
     medir: bytesDeOracle,
     clave: guardadoOracle,
     largo: (campo) => `LENGTH(${campo})`,
-    busca: (p) => p.clase === 'pk' || p.clase === 'tipo' || p.elemento.clase === 'campo',
+    busca: (p) => /^(pk|tipo|check)$/.test(p.clase) || p.elemento.clase === 'campo',
     copia,
     estorba: (p, tocados) => {
       const suyos = p.campos.flatMap((id) => tocados.get(id) ?? []);
@@ -69,7 +69,11 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
         ? `${enTabla(t)} DROP CONSTRAINT ${nombreOracle(nombre)};`
         : `DROP INDEX ${nombreOracle(nombre)};`;
     }
-    if (pieza.clase === 'tipo') return quitarSinNombre(t, plan.nombresDe(t, pieza.campos)[0] ?? '');
+    if (pieza.clase === 'tipo') return quitarSinNombre(t, plan.nombresDe(t, pieza.campos));
+    if (pieza.clase === 'check') {
+      const condicion = t.restricciones.find((x) => x.id === pieza.elemento.id)?.expresion;
+      return quitarSinNombre(t, plan.nombresDe(t, pieza.campos), condicion);
+    }
     if (pieza.clase === 'unico') return `${enTabla(t)} DROP UNIQUE ${plan.lista(t, pieza.campos)};`;
     return `${enTabla(t)} DROP CONSTRAINT ${nombreOracle(real)};`;
   };
@@ -315,6 +319,8 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
   return {
     script: ajustes.length ? `${ajustes.join('\n')}\n\n${script}` : script,
     advertencias: plan.advertencias,
+    borrar,
+    apartados: plan.apartados,
   };
 }
 
@@ -323,7 +329,7 @@ const siHaceFalta = (sql: string, codigo: number) =>
   `BEGIN\n  EXECUTE IMMEDIATE ${citar(sql.replace(/;$/, ''))};\nEXCEPTION WHEN OTHERS THEN\n  IF SQLCODE <> -${codigo} THEN RAISE; END IF;\nEND;\n/`;
 
 /** Una condición que en su script no tenía nombre: hay que buscar el que le puso Oracle. */
-const quitarSinNombre = (t: Tabla, campo: string) => `BEGIN
+const quitarSinNombre = (t: Tabla, campos: string[], condicion?: string) => `BEGIN
   FOR x IN (
     SELECT r.constraint_name AS nombre FROM all_constraints r
     WHERE r.owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND r.constraint_type = 'C'
@@ -331,7 +337,11 @@ const quitarSinNombre = (t: Tabla, campo: string) => `BEGIN
       AND r.search_condition_vc NOT LIKE '%" IS NOT NULL'
       AND (SELECT LISTAGG(k.column_name, ',') WITHIN GROUP (ORDER BY k.column_name)
         FROM all_cons_columns k WHERE k.owner = r.owner AND k.constraint_name = r.constraint_name
-      ) = ${citar(guardadoOracle(campo))}
+      ) = ${citar(campos.map(guardadoOracle).sort().join(','))}${
+        condicion === undefined
+          ? ''
+          : `\n      AND REGEXP_REPLACE(r.search_condition_vc, '\\s') = ${citar(condicion.replace(/\s/g, ''))}`
+      }
   ) LOOP
     EXECUTE IMMEDIATE ${citar(`ALTER TABLE ${nombreOracle(t.nombre)} DROP CONSTRAINT "`)} || x.nombre || '"';
   END LOOP;

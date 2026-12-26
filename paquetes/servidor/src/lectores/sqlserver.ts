@@ -56,8 +56,11 @@ export async function leerSqlserver(
   d: Destino,
   alCerrar: (cerrar: () => unknown) => void,
 ): Promise<Lectura> {
-  const enchufe = new EnchufeFijo(d);
-  alCerrar(() => enchufe.destroy());
+  // El pool abre una conexión para probar y después otra, y con cifrado un enchufe no sirve dos veces.
+  const enchufes: EnchufeFijo[] = [];
+  alCerrar(() => {
+    for (const x of enchufes) x.destroy();
+  });
   const conexion = new sql.ConnectionPool({
     server: d.servidor,
     port: d.puerto,
@@ -75,6 +78,8 @@ export async function leerSqlserver(
       ...(d.ca && { cryptoCredentialsDetails: { ca: d.ca } }),
       connector: () =>
         new Promise<EnchufeFijo>((listo, falla) => {
+          const enchufe = new EnchufeFijo(d);
+          enchufes.push(enchufe);
           enchufe.once('error', falla);
           enchufe.once('connect', () => {
             enchufe.off('error', falla);
@@ -278,7 +283,7 @@ export async function leerSqlserver(
     }
     return { script: redactor.texto, base: d.base, esquema };
   } finally {
-    enchufe.destroy();
+    for (const x of enchufes) x.destroy();
     await conexion.close().catch(() => {});
   }
 }

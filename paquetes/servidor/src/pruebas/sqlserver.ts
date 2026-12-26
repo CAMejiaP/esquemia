@@ -1,12 +1,20 @@
 import { once } from 'node:events';
 import { connect, type Socket } from 'node:net';
-import { correr, FalloSql, MAXIMO_FILAS, type PlanPrueba, recortar } from '@esquemia/nucleo';
+import {
+  correr,
+  FalloSql,
+  MAXIMO_FILAS,
+  type PlanPrueba,
+  recortar,
+  type Sesion,
+} from '@esquemia/nucleo';
 import sql from 'mssql';
 import {
   type AbrirTaller,
   DemasiadasFilas,
   type DestinoPrueba,
   ESPERA_CONEXION,
+  lectorDe,
   MAXIMO_AVISOS,
   MAXIMO_LEIDAS,
   PREFIJO,
@@ -130,38 +138,41 @@ async function abrir(d: DestinoPrueba, nombre: string, clave: string): Promise<P
       pedido.batch(texto);
     });
 
+  const sesion: Sesion = {
+    async ejecutar(texto) {
+      leidas = 0;
+      try {
+        const tablas = await enviar(texto);
+        return tablas.map((t) =>
+          recortar(
+            t.columnas.map((x) => x.name),
+            t.filas.map((fila) => fila.map((x, i) => valorDe(x, t.columnas[i]?.type))),
+            t.total,
+          ),
+        );
+      } catch (e) {
+        if (!(e instanceof sql.RequestError) || e.code !== 'EREQUEST') throw e;
+        const { lineNumber, procName } = e as { lineNumber?: number; procName?: string };
+        const donde = procName?.split('.').at(-1);
+        throw new FalloSql(e.message, {
+          ...(lineNumber && { linea: lineNumber }),
+          ...(donde && { donde }),
+        });
+      }
+    },
+    mensajes() {
+      const suyos = avisos;
+      avisos = [];
+      return suyos;
+    },
+  };
+  const lector = lectorDe('sqlserver', d, nombre, clave);
   return {
-    correr: (plan) =>
-      correr(plan as PlanPrueba, {
-        async ejecutar(texto) {
-          leidas = 0;
-          try {
-            const tablas = await enviar(texto);
-            return tablas.map((t) =>
-              recortar(
-                t.columnas.map((x) => x.name),
-                t.filas.map((fila) => fila.map((x, i) => valorDe(x, t.columnas[i]?.type))),
-                t.total,
-              ),
-            );
-          } catch (e) {
-            if (!(e instanceof sql.RequestError) || e.code !== 'EREQUEST') throw e;
-            const { lineNumber, procName } = e as { lineNumber?: number; procName?: string };
-            const donde = procName?.split('.').at(-1);
-            throw new FalloSql(e.message, {
-              ...(lineNumber && { linea: lineNumber }),
-              ...(donde && { donde }),
-            });
-          }
-        },
-        mensajes() {
-          const suyos = avisos;
-          avisos = [];
-          return suyos;
-        },
-      }),
+    correr: (plan) => correr(plan as PlanPrueba, sesion),
+    mesa: { ejecutar: (sql) => sesion.ejecutar(sql as string), leer: lector.leer },
     leido: () => enchufe?.bytesRead ?? 0,
     soltar: () => {
+      lector.cortar();
       enchufe?.destroy();
       conexion.close().catch(() => {});
     },

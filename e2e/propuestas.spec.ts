@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { menu, panelCambios, verCambios } from './ayuda.ts';
 
@@ -29,9 +30,9 @@ async function cabeEnTelefono(page: Page, ultimo: string) {
   const antes = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await expect(page.getByRole('button', { name: ultimo, exact: true })).toBeInViewport({
-    ratio: 1,
-  });
+  const boton = page.getByRole('button', { name: ultimo, exact: true });
+  await boton.scrollIntoViewIfNeeded();
+  await expect(boton).toBeInViewport({ ratio: 1 });
   if (antes) await page.setViewportSize(antes);
 }
 
@@ -172,7 +173,18 @@ test('proponer, corregir, aprobar y proteger un diagrama', async ({ page: cesar,
   await cesar.getByRole('tab', { name: 'Script' }).click();
   await expect(cesar.locator('.revision pre')).toContainText('SIN APROBAR');
   await expect(cesar.locator('.revision pre')).toContainText('DROP TABLE');
+  // Quien aprueba lo ensaya sin tocar la base, y queda dicho.
+  await expect(cesar.getByText('Nadie ha ensayado este script')).toBeVisible();
+  await cesar.getByRole('button', { name: 'Ensayar', exact: true }).click();
+  await expect(cesar.locator('.ensayo')).toContainText('Funciona, y se puede deshacer', {
+    timeout: 30_000,
+  });
+  await expect(cesar.getByText(/^Ensayado por César/)).toBeVisible();
+  const vuelta = cesar.waitForEvent('download');
+  await cesar.getByRole('button', { name: 'Descargar el que los deshace' }).click();
+  expect(readFileSync(await (await vuelta).path(), 'utf8')).toContain('Cambios para');
   await foto(cesar, 'script');
+  await cabeEnTelefono(cesar, 'Ensayar otra vez');
   await cesar.getByRole('button', { name: 'Pedir cambios' }).click();
   await expect(cesar.getByRole('alert')).toContainText('Escribe qué hay que corregir');
   await cesar.getByLabel('Comentario', { exact: true }).fill('Ponle nombre a la tabla nueva.');

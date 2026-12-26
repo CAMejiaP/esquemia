@@ -261,6 +261,8 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
       ],
     }),
     advertencias: plan.advertencias,
+    borrar,
+    apartados: plan.apartados,
   };
 }
 

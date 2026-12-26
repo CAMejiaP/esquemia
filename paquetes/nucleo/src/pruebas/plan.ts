@@ -48,24 +48,53 @@ export interface PlanPrueba {
   avisos: string[];
 }
 
-/** Las sentencias de un script, como las mandaría un programa: una por una. */
-export function partir(motor: MotorSql, script: string): Trozo[] {
-  const trozo = (desde: number, hasta: number): Trozo => ({
-    sql: script.slice(desde, hasta),
-    linea: script.slice(0, desde).split('\n').length,
-  });
+/** Dónde empieza y termina cada sentencia de un script. */
+function cortes(motor: MotorSql, script: string): { desde: number; hasta: number }[] {
   try {
     const leidas = [...sentencias(script, LEXICOS[motor], () => true)];
     const partes = motor === 'postgresql' ? juntarAtomicas(leidas) : leidas;
     return partes.flatMap((p) => {
       const [primera, ultima] = [p[0], p.at(-1)];
-      return primera && ultima ? trozo(primera.desde, ultima.hasta) : [];
+      return primera && ultima ? [{ desde: primera.desde, hasta: ultima.hasta }] : [];
     });
   } catch (e) {
     if (!(e instanceof ErrorLectura)) throw e;
     // Que lo diga el motor.
-    return [trozo(0, script.length)];
+    return [{ desde: 0, hasta: script.length }];
   }
+}
+
+const trozoDe =
+  (script: string) =>
+  ({ desde, hasta }: { desde: number; hasta: number }): Trozo => ({
+    sql: script.slice(desde, hasta),
+    linea: script.slice(0, desde).split('\n').length,
+  });
+
+/** Las sentencias de un script, como las mandaría un programa: una por una. */
+export const partir = (motor: MotorSql, script: string): Trozo[] =>
+  cortes(motor, script).map(trozoDe(script));
+
+/** Un script de Esquemia entero, como lo mandaría el programa de cada motor. */
+export function partirScript(motor: MotorSql, script: string): Trozo[] {
+  if (motor === 'sqlserver') {
+    return partirLlamada(motor, script).filter((x) => cortes(motor, x.sql).length > 0);
+  }
+  if (motor !== 'oracle') return partir(motor, script);
+  const trozos: { desde: number; hasta: number }[] = [];
+  let hechas = 0;
+  for (const x of cortes(motor, script)) {
+    if (x.desde < hechas) continue;
+    // Un bloque de PL/SQL sigue hasta la barra, con sus propios puntos y comas.
+    const enBloque = /^(BEGIN|DECLARE)\b/i.test(script.slice(x.desde, x.hasta));
+    const barra = enBloque ? /^[ \t]*\/[ \t]*$/m.exec(script.slice(x.desde)) : null;
+    const hasta = barra
+      ? x.desde + script.slice(x.desde, x.desde + barra.index).trimEnd().length
+      : x.hasta;
+    trozos.push({ desde: x.desde, hasta });
+    hechas = hasta;
+  }
+  return trozos.map(trozoDe(script));
 }
 
 /** Lo que se ejecuta. En T-SQL y PL/SQL va entero, porque sus variables viven en un solo envío. */
@@ -196,6 +225,28 @@ export function planear(
 ): PlanPrueba {
   const { tablas, objetos } = necesarios(motor, c, o, prueba?.llamada);
   const nombrar = NOMBRAR[motor];
+  return {
+    motor,
+    objeto: o.id,
+    tablas: tablas.map((t) => {
+      const clave = t.campos.filter((x) => x.pk).map((x) => x.nombre);
+      const orden = clave.length ? ` ORDER BY ${clave.map(nombrar).join(', ')}` : '';
+      return { nombre: t.nombre, sql: `SELECT * FROM ${nombrar(t.nombre)}${orden}`, clave };
+    }),
+    estructura: partir(motor, generarScript(motor, soloCon(c, tablas))).map((x) => x.sql),
+    ...filasDe(motor, c, tablas, prueba),
+    objetos: objetosDe(motor, c, objetos),
+    llamada: partirLlamada(motor, prueba?.llamada || llamadaInicial(motor, c, o)),
+  };
+}
+
+/** Los INSERT de las filas de ejemplo, y las que ya se sabe que no se pueden escribir. */
+export function filasDe(
+  motor: MotorSql,
+  c: ContenidoDiagrama,
+  tablas: Tabla[],
+  prueba?: Prueba,
+): Pick<PlanPrueba, 'filas' | 'avisos'> {
   const ejemplos = new Ejemplos(motor, c, prueba);
   const avisos: string[] = [];
   const filas = tablas.flatMap((t) =>
@@ -215,33 +266,28 @@ export function planear(
       return [];
     }),
   );
-  return {
-    motor,
-    objeto: o.id,
-    tablas: tablas.map((t) => {
-      const clave = t.campos.filter((x) => x.pk).map((x) => x.nombre);
-      const orden = clave.length ? ` ORDER BY ${clave.map(nombrar).join(', ')}` : '';
-      return { nombre: t.nombre, sql: `SELECT * FROM ${nombrar(t.nombre)}${orden}`, clave };
-    }),
-    estructura: partir(motor, generarScript(motor, soloCon(c, tablas))).map((x) => x.sql),
-    filas,
-    objetos: objetos.flatMap((x) => {
-      const escrito = sqlDe(motor, c, x, true);
-      if (!escrito) return [];
-      // En Oracle, el punto y coma final de una rutina es parte de ella.
-      const sql = motor === 'oracle' && x.clase !== 'vista' ? `${escrito};` : escrito;
-      const antes = x.armado ? '' : (/^\s*/.exec(x.sql)?.[0] ?? '');
-      return [
-        {
-          id: x.id,
-          nombre: x.nombre,
-          sql,
-          linea: antes.split('\n').length,
-          rutinas: rutinasDe(motor, sql),
-        },
-      ];
-    }),
-    llamada: partirLlamada(motor, prueba?.llamada || llamadaInicial(motor, c, o)),
-    avisos,
-  };
+  return { filas, avisos };
 }
+
+/** Lo que crea cada vista, función, procedimiento o trigger, en el orden en que hay que crearlos. */
+export const objetosDe = (
+  motor: MotorSql,
+  c: ContenidoDiagrama,
+  objetos: Objeto[],
+): PlanPrueba['objetos'] =>
+  objetos.flatMap((x) => {
+    const escrito = sqlDe(motor, c, x, true);
+    if (!escrito) return [];
+    // En Oracle, el punto y coma final de una rutina es parte de ella.
+    const sql = motor === 'oracle' && x.clase !== 'vista' ? `${escrito};` : escrito;
+    const antes = x.armado ? '' : (/^\s*/.exec(x.sql)?.[0] ?? '');
+    return [
+      {
+        id: x.id,
+        nombre: x.nombre,
+        sql,
+        linea: antes.split('\n').length,
+        rutinas: rutinasDe(motor, sql),
+      },
+    ];
+  });

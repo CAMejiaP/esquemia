@@ -1,8 +1,9 @@
-import { FalloSql, recortar, type Sesion } from '@esquemia/nucleo';
+import { FalloSql, type PiezaSqlite, recortar } from '@esquemia/nucleo';
 import iniciar from '@sqlite.org/sqlite-wasm';
+import type { BaseAqui } from './trabajar.ts';
 
 /** Una base de SQLite nueva, que vive en la memoria de esta página. */
-export async function abrirSqlite(): Promise<Sesion & { cerrar(): void }> {
+export async function abrirSqlite(): Promise<BaseAqui> {
   const sqlite = await iniciar();
   const { capi } = sqlite;
   const base = new sqlite.oo1.DB(':memory:');
@@ -28,6 +29,14 @@ export async function abrirSqlite(): Promise<Sesion & { cerrar(): void }> {
       }
     },
     mensajes: () => [],
+    async leer() {
+      const piezas = base.exec({
+        sql: 'SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY rowid',
+        rowMode: 'object',
+        returnValue: 'resultRows',
+      });
+      return { piezas: piezas as unknown as PiezaSqlite[], base: '', esquema: '' };
+    },
     cerrar: () => base.close(),
   };
 }

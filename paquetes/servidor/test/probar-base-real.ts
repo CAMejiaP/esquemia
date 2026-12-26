@@ -164,6 +164,10 @@ export function probarConexion(motor: MotorConConexion, direcciones: string[]) {
         const cifrada = await leer({ cifrado: 'verificar' });
         expect(cifrada.estado).toBe(422);
         expect(cifrada.datos.error).toMatch(/no es de confianza|no acepta conexiones cifradas/);
+        if (motor === 'sqlserver' || motor === 'mysql') {
+          // Con un certificado propio también se lee, si la persona lo acepta.
+          expect((await leer({ cifrado: 'sin verificar' })).estado).toBe(200);
+        }
         const cerrado = await leer({ puerto: 1 });
         expect(cerrado.datos.error).toContain(':1 no responde');
       } finally {

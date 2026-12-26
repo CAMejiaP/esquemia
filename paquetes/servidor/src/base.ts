@@ -135,6 +135,13 @@ export interface Tablas {
     elementos: Generated<string>;
     en_base: Generated<number>;
     fecha_modificacion: string;
+    ensayo_por: number | null;
+    ensayo_fecha: string | null;
+    ensayo_bien: Generated<number>;
+    /** Con qué se ensayó: si ya no es lo de ahora, hay que ensayarlo otra vez. */
+    ensayo_revision: number | null;
+    ensayo_revision_destino: number | null;
+    ensayo_foto: string | null;
   };
   propuesta_revisor: { propuesta_id: number; usuario_id: number };
   propuesta_comentario: {

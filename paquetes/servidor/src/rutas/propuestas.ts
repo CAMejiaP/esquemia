@@ -8,7 +8,9 @@ import {
   cierre,
   comentarioNuevo,
   contenidoDiagrama,
+  type EnsayoPropuesta,
   eleccionChoques,
+  ensayoHecho,
   estaAbierta,
   juntar,
   type Motor,
@@ -25,7 +27,7 @@ import {
   VERSION_FORMATO,
 } from '@esquemia/nucleo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Kysely, Transaction } from 'kysely';
+import { type Kysely, sql, type Transaction } from 'kysely';
 import {
   aLaVista,
   alAlcance,
@@ -69,6 +71,9 @@ export function rutasPropuestas(
       .select(['propuesta.diagrama_id', 'propuesta.autor_id', 'propuesta.titulo'])
       .select(['propuesta.estado', 'propuesta.en_base', 'propuesta.elementos'])
       .select(['propuesta.fecha_fin', 'propuesta.fecha_modificacion', 'propuesta.motivo'])
+      .select(['propuesta.ensayo_por', 'propuesta.ensayo_fecha', 'propuesta.ensayo_bien'])
+      .select(['propuesta.ensayo_revision', 'propuesta.ensayo_revision_destino'])
+      .select(['propuesta.ensayo_foto'])
       .select(['propuesta.aprobada_por', 'autor.nombre as autor', 'r.usuario_id as revisor']);
 
   /** Una propuesta, y lo que puede hacer con ella quien pregunta. */
@@ -148,6 +153,41 @@ export function rutasPropuestas(
       )
       .orderBy('usuario.nombre')
       .execute();
+
+  /** Cuándo se leyó la base de un diagrama. */
+  const fechaDeFoto = async (diagrama: number) => {
+    const fila = await base
+      .selectFrom('foto_base')
+      .select(sql<string | null>`json_extract(contenido, '$.fecha')`.as('fecha'))
+      .where('diagrama_id', '=', diagrama)
+      .executeTakeFirst();
+    return fila?.fecha ?? null;
+  };
+
+  /** Si el script de ahora es el que se ensayó. */
+  const sigueEnsayada = async (p: Fila, revision: number, revisionDestino: number) =>
+    p.ensayo_revision === revision &&
+    // Lo aprobado ya no cambia, aunque el diagrama siga cambiando.
+    (!estaAbierta(p.estado) || p.ensayo_revision_destino === revisionDestino) &&
+    p.ensayo_foto === (await fechaDeFoto(p.destino));
+
+  const ensayoDe = async (p: Fila, revision: number, revisionDestino: number) => {
+    if (!p.ensayo_fecha) return null;
+    const quien =
+      p.ensayo_por === null
+        ? undefined
+        : await base
+            .selectFrom('usuario')
+            .select(['id', 'nombre'])
+            .where('id', '=', p.ensayo_por)
+            .executeTakeFirst();
+    return {
+      persona: quien ?? null,
+      fecha: p.ensayo_fecha,
+      bien: !!p.ensayo_bien,
+      vigente: await sigueEnsayada(p, revision, revisionDestino),
+    };
+  };
 
   const partidaDe = async (id: number): Promise<ContenidoDiagrama> => {
     const { partida } = await base
@@ -343,6 +383,7 @@ export function rutasPropuestas(
       atrasada: abierta && !mismaEstructura(partida, destino.contenido),
       revision: copia.revision,
       revisionDestino: destino.revision,
+      ensayo: await ensayoDe(p, copia.revision, destino.revision),
       comentarios: comentarios.map((c) => ({
         id: c.id,
         clase: c.clase,
@@ -419,6 +460,42 @@ export function rutasPropuestas(
 
   const demasiadas = () =>
     new ErrorApi(429, tr('Demasiados intentos. Espera un rato y vuelve a probar.'));
+
+  /**
+   * Anota quién ensayó el script y cómo salió. Se ensaya en el navegador o en el laboratorio, y esto lo
+   * dice quien lo hizo: informa a los demás, pero no da ni quita ningún permiso.
+   */
+  app.post('/api/propuestas/:id/ensayo', async (peticion, respuesta) => {
+    const { usuario, p } = await abrir(peticion);
+    const { revision, revisionDestino, foto, bien } = leer(ensayoHecho, peticion.body);
+    if (p.rol === 'lector') throw new ErrorApi(403, tr('No puedes ensayar en este proyecto.'));
+    if (!limitador.intentar(`ensayo:${usuario.id}`, 200, HORA)) throw demasiadas();
+    const [destino, copia] = [await documentos.leer(p.destino), await documentos.leer(p.id)];
+    if (
+      copia.revision !== revision ||
+      (estaAbierta(p.estado) && destino.revision !== revisionDestino) ||
+      (await fechaDeFoto(p.destino)) !== foto
+    ) {
+      throw cambio();
+    }
+    const fecha = new Date().toISOString();
+    await base
+      .updateTable('propuesta')
+      .set({
+        ensayo_por: usuario.id,
+        ensayo_fecha: fecha,
+        ensayo_bien: Number(bien),
+        ensayo_revision: revision,
+        ensayo_revision_destino: revisionDestino,
+        ensayo_foto: foto,
+      })
+      .where('diagrama_id', '=', p.id)
+      .execute();
+    salas.avisar(p.id);
+    const persona = { id: usuario.id, nombre: usuario.nombre };
+    const hecho: EnsayoPropuesta = { persona, fecha, bien, vigente: true };
+    return respuesta.code(201).send(hecho);
+  });
 
   app.post('/api/propuestas/:id/comentarios', async (peticion, respuesta) => {
     const { usuario, p } = await abrir(peticion);
@@ -513,6 +590,7 @@ export function rutasPropuestas(
       }
       const final = comprobar(p.motor, contenido);
       const elementos = cambiosEntre(p.motor, destino.contenido, final).map((d) => d.id);
+      const ensayada = await sigueEnsayada(p, copia.revision, destino.revision);
       await documentos.guardar(p.destino, p.proyecto_id, destino, final, {
         envio: randomUUID(),
         aparte: true,
@@ -534,6 +612,7 @@ export function rutasPropuestas(
               fecha_fin: ahora,
               partida: JSON.stringify(destino.contenido),
               elementos: JSON.stringify(elementos),
+              ensayo_revision: ensayada ? copia.revision + 1 : null,
             })
             .where('diagrama_id', '=', p.id)
             .execute();

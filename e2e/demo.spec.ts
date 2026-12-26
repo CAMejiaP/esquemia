@@ -198,6 +198,55 @@ test('la demo lee un archivo de SQLite, y lo recuerda', async ({ page }) => {
   await expect(page.getByRole('checkbox', { name: /Es la base que ya tengo/ })).toBeVisible();
 });
 
+test('la demo ensaya los cambios y da el script para deshacerlos', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto(DEMO);
+  await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
+  await page.getByRole('link', { name: 'Tienda en PostgreSQL' }).click();
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  const script = page.locator('.salida pre');
+  await page.getByRole('button', { name: 'Base real' }).click();
+  await page.getByRole('button', { name: 'Importar un script' }).click();
+  await page
+    .getByRole('textbox', { name: 'Script SQL' })
+    .fill('CREATE TABLE cliente (id serial CONSTRAINT mia PRIMARY KEY, nombre text NOT NULL);');
+  await page.getByRole('radio', { name: 'Reemplazar todo el diagrama' }).check();
+  await page.getByRole('checkbox', { name: /Es la base que ya tengo/ }).check();
+  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await page.locator('.nodo-titulo', { hasText: 'cliente' }).click();
+  await page.getByRole('button', { name: 'Agregar campo' }).click();
+  await page.keyboard.type('telefono');
+  await page.keyboard.press('Tab');
+  await page.getByRole('radio', { name: 'Solo los cambios' }).check();
+  await expect(script).toContainText('ADD COLUMN');
+  await page.getByRole('radio', { name: 'Deshacerlos' }).check();
+  await expect(page.getByText('sale del ensayo, ya probado')).toBeVisible();
+  await page.getByRole('button', { name: 'Ensayar', exact: true }).click();
+  await expect(page.locator('.ensayo')).toContainText('Funciona, y se puede deshacer', {
+    timeout: 60_000,
+  });
+  await expect(script).toContainText('-- ALTER TABLE cliente');
+  await expect(script).toContainText('DROP COLUMN telefono');
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/ensayo.png` });
+  // En un teléfono, el resultado va encima del script y nada se sale de la pantalla.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const [resultado, codigo] = [
+    await page.locator('.ensayo').boundingBox(),
+    await script.boundingBox(),
+  ];
+  expect(resultado?.width).toBeGreaterThan(380);
+  expect(codigo?.y).toBeGreaterThanOrEqual((resultado?.y ?? 0) + (resultado?.height ?? 0) - 1);
+  if (process.env.CAPTURAS)
+    await page.screenshot({ path: `${process.env.CAPTURAS}/ensayo-telefono.png` });
+  for (const nombre of ['Ensayar otra vez', 'Copiar', /^Descargar/, 'Cerrar'])
+    await expect(page.locator('.salida').getByRole('button', { name: nombre })).toBeInViewport({
+      ratio: 1,
+    });
+  await script.scrollIntoViewIfNeeded();
+  await expect(script).toBeInViewport({ ratio: 0.9 });
+});
+
 test('la demo conserva lo que se guardó con la versión anterior', async ({ page }) => {
   // Así la dejaba la 1.3, sin dónde guardar lo que se lee de una base.
   await page.route('**/vacia.html', (r) =>

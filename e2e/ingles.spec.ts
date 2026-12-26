@@ -213,6 +213,9 @@ test('una propuesta se hace, se revisa y se aprueba en inglés', async ({ page }
   await page.getByRole('tab', { name: 'Script' }).click();
   await expect(page.getByText('NOT APPROVED')).toBeVisible();
   await enIngles(page);
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await expect(page.locator('.ensayo')).toContainText('separate MongoDB');
+  await enIngles(page);
   await page.getByRole('button', { name: 'Approve' }).click();
   await enIngles(page);
   await page.getByRole('link', { name: 'See the script' }).click();

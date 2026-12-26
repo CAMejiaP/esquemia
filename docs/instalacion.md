@@ -8,6 +8,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 - [Configurar](#configurar)
 - [Entrar con Active Directory u OpenLDAP](#entrar-con-active-directory-u-openldap)
 - [Conectarse a bases que ya existen](#conectarse-a-bases-que-ya-existen)
+- [Ensayar los cambios y deshacerlos](#ensayar-los-cambios-y-deshacerlos)
 - [Aprobar los cambios antes de que lleguen](#aprobar-los-cambios-antes-de-que-lleguen)
 - [Probar en otros motores](#probar-en-otros-motores)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
@@ -160,6 +161,18 @@ Viene apagado. Lo activa quien puede conectar bases, porque el servidor se conec
 
 Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en ella. Lo que borra datos va al final, comentado.
 
+## Ensayar los cambios y deshacerlos
+
+En **Script**, con **Solo los cambios**, el botón **Ensayar** ejecuta el script en una base vacía que se borra al terminar. Esquemia copia ahí la estructura de la última lectura de tu base, pone filas inventadas, ejecuta los cambios, mira si todo quedó como en el diagrama y al final los deshace. Si algo falla, marca la línea y explica por qué.
+
+Después, **Deshacerlos** tiene el script que deja la base como estaba, ya probado en ese ensayo. También se puede ensayar dentro de una propuesta: quienes la revisan ven quién lo hizo, cuándo y cómo salió. Es un aviso para ellos, y no hace falta para aprobar.
+
+- **Dónde corre:** PostgreSQL y SQLite, en el navegador. Los demás, en los [motores de prueba](#probar-en-otros-motores). Tu base real no se toca, ni se usan sus conexiones.
+- **Quién ensaya:** el dueño y los editores. En PostgreSQL y SQLite, también los lectores desde el editor.
+- **Deshacer no recupera datos.** Si un cambio borró una columna, el script la vuelve a crear vacía. Y quitar lo nuevo borra lo que ya se haya guardado ahí, así que esa parte va comentada.
+- **Lo que un ensayo no puede ver:** cuánto tardará con tus datos, si alguno no cabe en el tipo nuevo, ni lo que tu base tiene y Esquemia no dibuja. Tampoco ensaya lo que va comentado al final del script. La copia de seguridad sigue haciendo falta.
+- **Límite:** 60 segundos.
+
 ## Aprobar los cambios antes de que lleguen
 
 Los diagramas que se leyeron de una base real, y los que tienen el escudo encendido, no cambian directamente. Editas como siempre, y tu primer cambio crea una copia que solo ves tú: el editor te avisa y sigues en la misma pantalla. Si lo deshaces todo, la copia se va sola.
@@ -203,6 +216,7 @@ CLAVE_DE_PRUEBAS=la clave que salió
 Después ejecuta `docker compose up -d`. La primera vez tardan un momento en estar listos. Para apagar uno, quítalo de la lista, ejecuta otra vez `docker compose up -d` y después `docker compose rm -sf pruebas-mysql`, con su nombre.
 
 - **Si algo falla,** se ve en qué línea, qué pasó y cómo se arregla, junto al mensaje original del motor. Cuando se sabe la corrección, un botón la escribe.
+- **También sirven para ensayar** los scripts de cambios de esos motores.
 - **Prueban** el dueño del proyecto y los editores. Los lectores ven el código, pero no lo ejecutan.
 - **Cada prueba** tiene su propia base y su propia cuenta, que no llega a ninguna otra, y las dos se borran al terminar. Lo que tarde más de 10 segundos se corta.
 - **Nunca se usan tus bases.** Las conexiones de tus proyectos no sirven para probar, y los contenedores de prueba están en una red sin salida y sin puertos publicados. Si Esquemia encuentra en ellos una base que no creó, no prueba ahí.

@@ -35,6 +35,56 @@ function esPatron(cuerpo: string, opciones: string): boolean {
 }
 
 export function leerValorMongo(texto: string): Valor {
+  const { valor, saltar, lugar, fallar } = lectorMongo(texto);
+  const leido = valor();
+  saltar();
+  if (lugar() < texto.length) fallar(tr('Sobra algo al final'));
+  return leido;
+}
+
+/** Una orden de mongosh, leída como datos. */
+export interface OrdenMongo {
+  /** La de `db.getCollection("…")`, o vacía si es de `db`. */
+  coleccion: string;
+  orden: string;
+  datos: unknown[];
+}
+
+const LLAMADA = /db(?:\.getCollection(?=\())?/y;
+const PUNTO = /\.\s*([a-zA-Z]+)(?=\()/y;
+
+/**
+ * Las órdenes de un script que escribió Esquemia, y en qué línea empieza cada una. Tampoco se
+ * ejecutan: quien las recibe decide qué hacer con cada una.
+ */
+export function ordenesMongo(texto: string): { orden: OrdenMongo; linea: number }[] {
+  const lector = lectorMongo(texto);
+  const { saltar, coincidir, lugar, fallar } = lector;
+  const ordenes: { orden: OrdenMongo; linea: number }[] = [];
+  let linea = 1;
+  let contado = 0;
+  for (;;) {
+    saltar();
+    if (lugar() >= texto.length) return ordenes;
+    if (coincidir(/;/y)) continue;
+    // Elegir la base: en una de prueba solo hay una.
+    if (coincidir(/db\s*=\s*db\.getSiblingDB(?=\()/y)) {
+      lector.lista(')');
+      continue;
+    }
+    linea += texto.slice(contado, lugar()).split('\n').length - 1;
+    contado = lugar();
+    const [inicio] =
+      coincidir(LLAMADA) ?? fallar(tr('No se esperaba {letra}', { letra: texto[lugar()] }));
+    const [coleccion = ''] = inicio === 'db' ? [] : lector.lista(')');
+    const [, orden = ''] =
+      coincidir(PUNTO) ?? fallar(tr('No se esperaba {letra}', { letra: texto[lugar()] }));
+    const datos = lector.lista(')').map(aJson);
+    ordenes.push({ orden: { coleccion: String(coleccion), orden, datos }, linea });
+  }
+}
+
+function lectorMongo(texto: string) {
   let i = 0;
   const fallar = (mensaje: string): never => {
     throw new ErrorLectura(mensaje, i);
@@ -136,10 +186,19 @@ export function leerValorMongo(texto: string): Valor {
     );
   };
 
-  const leido = valor(0);
-  saltar();
-  if (i < texto.length) fallar(tr('Sobra algo al final'));
-  return leido;
+  return {
+    valor: () => valor(0),
+    /** Los valores entre `(` y el cierre. */
+    lista(cierre: string): Valor[] {
+      const lista: Valor[] = [];
+      separados(cierre, () => lista.push(valor(0)));
+      return lista;
+    },
+    saltar,
+    coincidir,
+    fallar,
+    lugar: () => i,
+  };
 }
 
 export type Paso = { [clave: string]: Valor };

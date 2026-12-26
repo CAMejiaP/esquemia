@@ -65,6 +65,7 @@ export function generarCambios(
     'La última lectura de la base trae algo que no debe ir en un script, y se dejó fuera. Vuelve a leerla antes de usarlo.',
   );
   return {
+    ...cambios,
     script: `${comentar(mensaje)}\n${cambios.script}`,
     advertencias: [{ mensaje }, ...cambios.advertencias],
   };

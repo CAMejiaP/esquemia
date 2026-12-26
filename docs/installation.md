@@ -8,6 +8,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 - [Configure](#configure)
 - [Sign in with Active Directory or OpenLDAP](#sign-in-with-active-directory-or-openldap)
 - [Connect to existing databases](#connect-to-existing-databases)
+- [Rehearse the changes and undo them](#rehearse-the-changes-and-undo-them)
 - [Approve changes before they go in](#approve-changes-before-they-go-in)
 - [Testing on other engines](#testing-on-other-engines)
 - [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
@@ -160,6 +161,18 @@ It is off by default. People who can connect databases turn it on, because the s
 
 Before you run a change script, make a copy of the database and try it there. Anything that deletes data is at the end, commented out.
 
+## Rehearse the changes and undo them
+
+In **Script**, with **Only the changes**, the **Rehearse** button runs the script on an empty database that is deleted when it finishes. Esquemia copies there the structure from the last time your database was read, adds made-up rows, runs the changes, checks that everything matches the diagram, and finally undoes them. If something fails, it marks the line and explains why.
+
+After that, **Undo them** has the script that puts the database back as it was, already tested in that rehearsal. You can also rehearse inside a proposal: its reviewers see who did it, when and how it went. It is there to inform them, and is not required to approve.
+
+- **Where it runs:** PostgreSQL and SQLite, in the browser. The others, on the [test engines](#testing-on-other-engines). Your real database is not touched, and its connections are not used.
+- **Who can rehearse:** the owner and the editors. On PostgreSQL and SQLite, viewers can too, from the editor.
+- **Undoing does not bring data back.** If a change deleted a column, the script creates it again, empty. And removing what is new deletes anything already saved in it, so that part is commented out.
+- **What a rehearsal cannot see:** how long it will take with your data, whether some of it does not fit the new type, or what your database has that Esquemia does not draw. It does not rehearse what is commented out at the end of the script either. You still need the backup.
+- **Limit:** 60 seconds.
+
 ## Approve changes before they go in
 
 Diagrams that were read from a real database, and those with the shield on, do not change directly. You edit as usual, and your first change creates a copy that only you see: the editor tells you, and you go on in the same screen. If you undo everything, the copy goes away by itself.
@@ -203,6 +216,7 @@ CLAVE_DE_PRUEBAS=the password you got
 Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn one off, take it out of the list, run `docker compose up -d` again and then `docker compose rm -sf pruebas-mysql`, with its name.
 
 - **If something fails,** you see the line, what happened and how to fix it, next to the engine's original message. When the fix is known, a button writes it.
+- **They are also used to rehearse** the change scripts of those engines.
 - **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
 - **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
 - **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.
