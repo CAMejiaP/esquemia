@@ -1,5 +1,6 @@
 import type { Campo, ContenidoDiagrama, Tabla } from '../diagrama.ts';
 import { opcionesBase } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
 import {
   BYTES_NOMBRE,
   bytesDe,
@@ -26,6 +27,7 @@ import type { CambioCampo, Comparacion } from './comparar.ts';
 import type { Pieza } from './piezas.ts';
 import { Plan, type Poner, type Quitar, type ScriptCambios } from './plan.ts';
 import {
+  camposDeMadre,
   condicionesDeMadre,
   conversionDeGrupo,
   llegaDeMadre,
@@ -70,6 +72,7 @@ export function cambiosPostgres(comparacion: Comparacion): ScriptCambios {
   function tablaDe(p: Pieza) {
     return cmp.foto.contenido.tablas.find((t) => t.id === p.tabla);
   }
+  const pendientes = new Map(plan.tablas.map((p) => [p.cambio.antes.id, p.cambio.quitados]));
   const { deMadre, borrarEnHijas } = sinLoHeredado(plan);
   plan.revisar();
   plan.revisarBorrados();
@@ -202,7 +205,7 @@ export function cambiosPostgres(comparacion: Comparacion): ScriptCambios {
     enOrden
       .filter((t) => nuevas.has(t.id) && esperan.has(t.id) === espera)
       .map((t) => tablaPostgres(t, enums, nombresMadres(t, cmp.despues.tablas)));
-  const { dejar, tomar } = cambiosDeMadres(cmp, enOrden);
+  const { dejar, tomar, borrarPrestados } = cambiosDeMadres(cmp, enOrden, plan, pendientes);
   const partes = [
     lineas(plan.objetos.quitar),
     lineas(dejar),
@@ -288,6 +291,7 @@ export function cambiosPostgres(comparacion: Comparacion): ScriptCambios {
     ...plan.objetos.borrar,
     ...quitados,
     ...borrarEnHijas,
+    ...borrarPrestados,
     ...tipos.quitarPartes,
     ...(cmp.borradas.length
       ? [`DROP TABLE ${cmp.borradas.map((t) => nombrePostgres(plan.nombreDe(t))).join(', ')};`]
@@ -401,8 +405,15 @@ function sinLoHeredado(plan: Plan): { deMadre: string[]; borrarEnHijas: string[]
 }
 
 /** Las sentencias para dejar de heredar de una tabla, y para empezar. */
-function cambiosDeMadres(cmp: Comparacion, enOrden: Tabla[]) {
+function cambiosDeMadres(
+  cmp: Comparacion,
+  enOrden: Tabla[],
+  plan: Plan,
+  /** Los campos que cada tabla tendrá en la base hasta que la persona los borre. */
+  pendientes: Map<string, Campo[]>,
+) {
   const dejar: string[] = [];
+  const borrarPrestados: string[] = [];
   const tomar: string[] = [];
   const nombreEn = (c: ContenidoDiagrama, id: string) =>
     c.tablas.find((t) => t.id === id)?.nombre ?? '';
@@ -429,15 +440,38 @@ function cambiosDeMadres(cmp: Comparacion, enOrden: Tabla[]) {
   }
   const comunes = new Map(cmp.comunes.map((c) => [c.despues.id, c]));
   for (const t of enOrden) {
+    const suyos = [...(pendientes.get(t.id) ?? [])];
+    const tiene = new Set([...t.campos.map((c) => c.nombre), ...suyos.map(plan.nombreDe)]);
     for (const id of comunes.get(t.id)?.madres.poner ?? []) {
       const madre = nombreEn(cmp.despues, id);
+      const faltan = (pendientes.get(id) ?? []).filter((c) => !tiene.has(plan.nombreDe(c)));
+      if (faltan.length) {
+        // PostgreSQL pide que la hija tenga todos los campos de la madre, también los que se irán.
+        tomar.push(citarBloque(camposDeMadre(t.nombre, madre)));
+        for (const c of faltan) {
+          const nombre = plan.nombreDe(c);
+          tiene.add(nombre);
+          suyos.push(c);
+          borrarPrestados.push(
+            `ALTER TABLE ${nombrePostgres(t.nombre)} DROP COLUMN IF EXISTS ${nombrePostgres(nombre)};`,
+          );
+          if (c.nulo) continue;
+          plan.advertir(
+            tr(
+              '{campo} es obligatorio y no tiene valor por defecto: el script falla si {tabla} ya tiene filas. Ponle un valor por defecto, o déjalo opcional y llénalo antes.',
+              { campo: `${t.nombre}.${nombre}`, tabla: t.nombre },
+            ),
+          );
+        }
+        pendientes.set(t.id, suyos);
+      }
       if (conCondiciones(cmp.despues, id)) {
         tomar.push(citarBloque(condicionesDeMadre(t.nombre, madre, true)));
       }
       tomar.push(`ALTER TABLE ${nombrePostgres(t.nombre)} INHERIT ${nombrePostgres(madre)};`);
     }
   }
-  return { dejar, tomar };
+  return { dejar, tomar, borrarPrestados };
 }
 
 const citarBloque = (cuerpo: string) =>
@@ -590,12 +624,9 @@ function conversion(
   const listas = [campoPostgres(antes).lista, campoPostgres(despues).lista];
   const nombre = nombrePostgres(despues.nombre);
   if (a === 'compuesto' && b === a && !listas[0] && !listas[1]) {
-    const [viejo, nuevo] = [
-      foto.contenido.tipos?.find((t) => t.id === antes.postgres?.propio),
-      diagrama.tipos?.find((t) => t.id === despues.postgres?.propio),
-    ];
-    if (viejo && nuevo && viejo.id === nuevo.id) {
-      return conversionDeGrupo(nombre, viejo, nuevo, diagrama.tipos ?? [], destino);
+    const id = despues.postgres?.propio;
+    if (id && antes.postgres?.propio === id) {
+      return conversionDeGrupo(nombre, id, foto.contenido, diagrama, destino);
     }
   }
   if (listas[0] !== listas[1]) {

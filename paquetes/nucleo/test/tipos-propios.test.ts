@@ -22,6 +22,7 @@ import {
   madresDe,
   mezclar,
   normalizar,
+  nuevaParte,
   nuevoTipo,
   quitarMadre,
   relacionarTablas,
@@ -277,5 +278,22 @@ CREATE TABLE sola (a int) INHERITS (no_esta);`,
   expect(tarde?.campos.filter(esHeredado).length).toBe(4);
   expect(c.tipos?.find((t) => t.nombre === 'nota')?.regla).toBe('(VALUE >= 0) AND (VALUE <= 100)');
   expect(avisos.map((a) => a.mensaje).join()).toContain('lo que hereda de no_esta');
+  expect(errores(c)).toEqual([]);
+});
+
+test('mil grupos, uno dentro de otro y en círculo, se ordenan sin demora', () => {
+  const tipos = Array.from({ length: 1000 }, (_, i) =>
+    nuevoTipo({
+      id: `g${i}`,
+      nombre: `g${i}`,
+      clase: 'grupo',
+      campos: [nuevaParte({ nombre: 'x', propio: `g${(i + 1) % 1000}` })],
+    }),
+  );
+  const inicio = performance.now();
+  const c = normalizar({ ...diagramaVacio('postgresql'), tipos });
+  expect(performance.now() - inicio).toBeLessThan(1000);
+  // Uno solo deja de llevar a otro dentro: con eso ya no hay círculo.
+  expect(c.tipos?.filter((t) => t.campos[0]?.propio === undefined)).toHaveLength(1);
   expect(errores(c)).toEqual([]);
 });

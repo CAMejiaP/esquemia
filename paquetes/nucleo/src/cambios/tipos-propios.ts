@@ -238,7 +238,7 @@ export function planearTipos(
     [...usanA(r.rehechos)].filter((id) => despues.tipos?.some((t) => t.id === id)),
   );
 
-  const conNombre = new Set(nuevos.map((t) => t.nombre));
+  const conNombre = new Set([...(despues.tipos ?? []), ...despues.tablas].map((t) => t.nombre));
   const aparte = new Map<string, string>();
   for (const t of viejos) {
     if (t.clase === 'otro') continue;
@@ -376,21 +376,60 @@ export function planearTipos(
   return r;
 }
 
-/** Cómo pasar un grupo guardado al nuevo, campo por campo. */
+/** Los grupos dentro de grupos se escriben campo por campo hasta aquí: si no, crecería sin fin. */
+const MAXIMO_PARTES = 1000;
+
+/** Cómo pasar un grupo guardado al nuevo, campo por campo, también los que lleva dentro. */
 export function conversionDeGrupo(
   nombre: string,
-  antes: TipoPropio,
-  despues: TipoPropio,
-  tipos: TipoPropio[],
+  id: string,
+  antes: ContenidoDiagrama,
+  despues: ContenidoDiagrama,
   destino: string,
 ): string {
-  const nombres = new Map(tipos.map((t) => [t.id, t.nombre]));
-  const partes = despues.campos.map((p) => {
-    const vieja = antes.campos.find((x) => x.id === p.id);
-    const tipo = partePostgres({ ...p, nombre: 'x' }, (id) => nombres.get(id)).slice(2);
-    return vieja ? `(${nombre}).${nombrePostgres(vieja.nombre)}::text::${tipo}` : 'NULL';
-  });
-  return ` USING CASE WHEN ${nombre} IS NOT DISTINCT FROM NULL THEN NULL ELSE ROW(${partes.join(', ')})::${destino} END`;
+  const viejos = new Map(antes.tipos?.map((t) => [t.id, t]));
+  const nuevos = new Map(despues.tipos?.map((t) => [t.id, t]));
+  let escritas = 0;
+  const pasar = (valor: string, tipo: string, suyo: string, sigue: boolean): string => {
+    const [viejo, nuevo] = [viejos.get(suyo), nuevos.get(suyo)];
+    if (
+      !sigue ||
+      viejo?.clase !== 'grupo' ||
+      nuevo?.clase !== 'grupo' ||
+      escritas > MAXIMO_PARTES
+    ) {
+      return `${valor}::text::${tipo}`;
+    }
+    escritas += nuevo.campos.length;
+    const partes = nuevo.campos.map((p) => {
+      const vieja = viejo.campos.find((x) => x.id === p.id);
+      if (!vieja) return 'NULL';
+      const deParte = partePostgres({ ...p, nombre: 'x' }, (x) => nuevos.get(x)?.nombre).slice(2);
+      const igual = vieja.propio === p.propio && !vieja.lista && !p.lista;
+      return pasar(`(${valor}).${nombrePostgres(vieja.nombre)}`, deParte, p.propio ?? '', igual);
+    });
+    return `CASE WHEN ${valor} IS NOT DISTINCT FROM NULL THEN NULL ELSE ROW(${partes.join(', ')})::${tipo} END`;
+  };
+  return ` USING ${pasar(nombre, destino, id, true)}`;
+}
+
+/** Agrega a una tabla los campos que su nueva madre todavía tiene y el diagrama ya no. */
+export function camposDeMadre(hija: string, madre: string): string {
+  const [h, m] = [hija, madre].map((x) => `${textoPostgres(nombrePostgres(x))}::regclass`);
+  return `
+DECLARE
+  r record;
+BEGIN
+  FOR r IN SELECT attname, format_type(atttypid, atttypmod) AS tipo,
+      CASE WHEN attnotnull THEN ' NOT NULL' ELSE '' END AS nulo
+    FROM pg_attribute WHERE attrelid = ${m} AND attnum > 0 AND NOT attisdropped
+      AND attname NOT IN (SELECT attname FROM pg_attribute WHERE attrelid = ${h} AND NOT attisdropped)
+    ORDER BY attnum
+  LOOP
+    EXECUTE format('ALTER TABLE %s ADD COLUMN %I %s%s', ${h}, r.attname, r.tipo, r.nulo);
+  END LOOP;
+END
+`;
 }
 
 /** Copia o quita de una tabla las condiciones de otra, que PostgreSQL pide iguales para heredar. */

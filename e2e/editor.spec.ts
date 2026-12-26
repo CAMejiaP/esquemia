@@ -716,12 +716,12 @@ test('importa un script de PostgreSQL con su enum y su referencia', async ({ pag
     CREATE TYPE public.nivel AS ENUM ('bajo', 'alto');
     CREATE TABLE public.rol (id bigserial PRIMARY KEY, nivel public.nivel DEFAULT 'bajo'::public.nivel);
     CREATE TABLE public.usuario (id uuid PRIMARY KEY, rol_id bigint REFERENCES public.rol);`);
-  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación');
+  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación, 1 tipo');
   await expect(dialogo.getByRole('listitem')).toHaveCount(0);
   await dialogo.getByRole('button', { name: 'Importar', exact: true }).click();
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   const salida = page.getByRole('region', { name: 'Script PostgreSQL' });
-  await expect(salida).toContainText("CREATE TYPE rol_nivel AS ENUM ('bajo', 'alto');");
+  await expect(salida).toContainText("CREATE TYPE nivel AS ENUM ('bajo', 'alto');");
 });
 
 /** Lo propio de cada motor que se ve en su tienda: un tipo que ofrece y algo de su script. */

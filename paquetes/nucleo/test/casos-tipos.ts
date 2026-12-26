@@ -305,4 +305,39 @@ export const CAMBIOS_TIPOS: Record<string, [string, Cambiar]> = {
       conCampo('gerente', { nombre: 'oficina' }),
     ),
   ],
+  'hereda de una madre con un campo que se va': [
+    CON_HERENCIA,
+    y(sinCampo('persona', 'mail'), hereda('suelta', 'persona'), (c) => {
+      const quitar = tabla(c, 'suelta');
+      return borrarCampo(c, quitar.id, campo(quitar, 'extra').id);
+    }),
+  ],
+  'un tipo nuevo con el nombre que otro deja': [
+    CON_TIPOS,
+    y(
+      conTipo('positivo', { nombre: 'mayor' }),
+      (c) => crearTipo(c, 'lista', 'l'),
+      (c) => cambiarTipo(c, 'l', { nombre: 'positivo', valores: ['si', 'no'] }),
+    ),
+  ],
+  'un grupo que se rehace y un campo suyo que se borra': [
+    CON_TIPOS,
+    y(
+      conTipo(
+        'direccion',
+        partes((x) => x.map((p, i) => (i !== 1 ? p : { ...p, parametros: '30' }))),
+      ),
+      sinCampo('cliente', 'casa'),
+    ),
+  ],
+  'el grupo de adentro con otro tipo y un campo más': [
+    CON_TIPOS,
+    conTipo(
+      'punto',
+      partes((x) => [
+        ...x.map((p) => ({ ...p, tipo: 'bigint' })),
+        nuevaParte({ nombre: 'z', tipo: 'integer' }),
+      ]),
+    ),
+  ],
 };

@@ -7,7 +7,7 @@ import { fotoDe } from '../cambios/leer.ts';
 import { SIN_VALIDADOR } from '../cambios/leer-mongo.ts';
 import { type Advertencia, resumir } from '../cambios/plan.ts';
 import type { Lectura } from '../conexion.ts';
-import { type ContenidoDiagrama, contenidoDiagrama, type Tabla } from '../diagrama.ts';
+import { type Campo, type ContenidoDiagrama, contenidoDiagrama, type Tabla } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { ErrorLectura } from '../importar/lexico.ts';
 import { indicesMongo, validadorMongo } from '../mongo.ts';
@@ -17,6 +17,7 @@ import { ordenarObjetos, vistaLeida } from '../objetos.ts';
 import { nombrePostgres } from '../postgres.ts';
 import { NOMBRAR } from '../renombrar.ts';
 import type { MotorSql } from '../tipos.ts';
+import { heredar, madresDe } from '../tipos-propios.ts';
 import { aJson, type OrdenMongo, ordenesMongo } from '../tuberia.ts';
 import { FalloSql } from './correr.ts';
 import { doblesDe } from './dobles.ts';
@@ -212,7 +213,16 @@ function conLoQueQueda(
     ...despues.tablas.map((t): Tabla => {
       const propios = new Set(t.campos.map((x) => x.id));
       const sobran = (viejas.get(t.id)?.campos ?? []).filter((x) => !propios.has(x.id));
-      return { ...t, campos: [...t.campos, ...sobran.map(nombrada)] };
+      const deMadres = new Set(
+        madresDe(t).flatMap((id) => viejas.get(id)?.campos.map((x) => x.id) ?? []),
+      );
+      // Lo que venía de una tabla de la que ya no hereda se queda aquí como propio.
+      const sueltos = sobran.map(nombrada).map((x): Campo => {
+        if (!x.postgres || deMadres.has(x.postgres.heredado ?? '')) return x;
+        const { heredado: _, ...postgres } = x.postgres;
+        return { ...x, postgres };
+      });
+      return { ...t, campos: [...t.campos, ...sueltos] };
     }),
     ...antes.tablas.filter((t) => !siguen.has(t.id)).map(nombrada),
   ];
@@ -228,7 +238,8 @@ function conLoQueQueda(
   return {
     ...despues,
     ...(tipos.length && { tipos }),
-    tablas,
+    // Lo que una madre todavía tiene, también lo tienen las que heredan de ella.
+    tablas: heredar(tablas, true),
     relaciones: [...despues.relaciones, ...antes.relaciones.filter((r) => !relaciones.has(r.id))],
     ...((despues.objetos || sobran.length) && { objetos: [...(despues.objetos ?? []), ...sobran] }),
   };

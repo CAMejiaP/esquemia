@@ -116,6 +116,8 @@ export class Plan {
         ...t.indices.map((i) => i.nombre),
         ...t.restricciones.map((r) => r.nombre),
       ]),
+      // En PostgreSQL, un tipo tampoco se puede llamar como una tabla.
+      ...[...(this.antes.tipos ?? []), ...(this.despues.tipos ?? [])].map((t) => t.nombre),
     ].filter(Boolean);
     this.tocados = new Map(
       cmp.comunes.flatMap((t) => t.campos.map((c) => [c.antes.id, c] as const)),
@@ -124,7 +126,7 @@ export class Plan {
     this.#planearForaneas();
     this.objetos = cambiosObjetos(cmp);
     for (const x of this.objetos.avisos) this.advertir(x);
-    this.#apartar(cmp.borradas, this.despues.tablas, []);
+    this.#apartar(cmp.borradas, [...this.despues.tablas, ...(this.despues.tipos ?? [])], []);
     for (const { copian, cambio } of this.tablas) {
       const { antes, despues, quitados } = cambio;
       this.#apartar(quitados, despues.campos, antes.campos);
