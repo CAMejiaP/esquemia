@@ -78,11 +78,24 @@ export function camino(a: Punta, b: Punta) {
 }
 
 const PUNTA = 13;
+/** La mitad de la franja con el nombre de una tabla. */
+const NOMBRE = 15;
 
 /** La línea que va de una tabla a aquella de la que hereda, con un triángulo vacío en esta. */
 export function trazoHerencia(hija: Caja, madre: Caja): { linea: string; punta: string } {
   const [x1, x2] = [hija, madre].map((c) => c.x + c.ancho / 2) as [number, number];
   const [bajoHija, bajoMadre] = [hija.y + hija.alto, madre.y + madre.alto];
+  // Con espacio entre las dos va de costado, a la altura de los nombres: no cruza otras hijas.
+  const derecha = hija.x >= madre.x + madre.ancho + 60;
+  if (derecha || hija.x + hija.ancho + 60 <= madre.x) {
+    const h = derecha ? 1 : -1;
+    const borde = derecha ? madre.x + madre.ancho : madre.x;
+    const [y1, y2] = [hija.y + NOMBRE, madre.y + NOMBRE];
+    return {
+      linea: `M${derecha ? hija.x : hija.x + hija.ancho} ${y1}H${borde + 34 * h}V${y2}H${borde + PUNTA * h}`,
+      punta: `M${borde} ${y2}l${PUNTA * h} -8v16z`,
+    };
+  }
   if (bajoHija + 2 * PUNTA <= madre.y) {
     const medio = Math.max(madre.y - 34, bajoHija + 6);
     return {
@@ -90,7 +103,7 @@ export function trazoHerencia(hija: Caja, madre: Caja): { linea: string; punta: 
       punta: `M${x2} ${madre.y}l8 ${-PUNTA}h-16z`,
     };
   }
-  // Las hijas de una misma tabla comparten el tramo del medio. Si están al lado, va por debajo.
+  // Las hijas de una misma tabla comparten el tramo del medio. Si se tapan a lo alto, va por debajo.
   const abajo = hija.y >= bajoMadre + 2 * PUNTA;
   const medio = abajo ? Math.min(bajoMadre + 34, hija.y - 6) : Math.max(bajoHija, bajoMadre) + 34;
   return {
