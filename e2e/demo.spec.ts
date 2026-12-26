@@ -449,31 +449,3 @@ test('recuerda guardar una copia después de una semana', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Escuela' })).toBeVisible();
   await expect(aviso).toHaveCount(0);
 });
-
-test('en la dirección vieja avisa de la mudanza a quien tiene algo que llevarse', async ({
-  page,
-}) => {
-  const VIEJA = 'https://camejiap.github.io/esquemia/app/';
-  await page.route(`${VIEJA}**`, async (r) => {
-    const url = r.request().url().replace(VIEJA, DEMO);
-    // Sin las cabeceras de la petición: Firefox manda ahí la dirección vieja, y el servidor la rechaza.
-    await r.fulfill({ response: await page.request.get(url) });
-  });
-  await page.goto(VIEJA);
-  await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
-  const aviso = page.locator('.aviso-copia');
-  await expect(aviso).toHaveCount(0);
-  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
-  await page.getByLabel('Nombre').fill('Escuela');
-  await page.getByRole('button', { name: 'Crear proyecto' }).click();
-  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
-  await page.getByLabel('Nombre').fill('Notas');
-  await page.getByRole('button', { name: 'Crear diagrama' }).click();
-  await guardado(page);
-  await page.goto(VIEJA);
-  await expect(aviso).toContainText('Esquemia se muda a esquemia.com.');
-  const descarga = page.waitForEvent('download');
-  await aviso.getByRole('button', { name: 'Guardar todo en un archivo' }).click();
-  await descarga;
-  await expect(aviso).toContainText('Ya tienes tu copia.');
-});

@@ -28,7 +28,7 @@ npm run dev:web        # interface at http://localhost:5173
 | `paquetes/servidor` | API, accounts, commands and storage in SQLite                        |
 | `paquetes/web`      | Interface                                                            |
 
-The [online version](https://camejiap.github.io/esquemia/app/) is the same interface without a server: `paquetes/web/src/demo` answers instead of the API and saves in the browser. If the interface uses a new API route, add it there too. Build it with `npm run build:demo`.
+The [online version](https://esquemia.com/app/) is the same interface without a server: `paquetes/web/src/demo` answers instead of the API and saves in the browser. If the interface uses a new API route, add it there too. Build it with `npm run build:demo`.
 
 ## Before sending a change
 

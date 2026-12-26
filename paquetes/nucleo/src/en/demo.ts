@@ -23,11 +23,6 @@ export const demo = {
   '1 diagrama con cambios sin copia.': '1 diagram has changes with no copy.',
   '{n} diagramas con cambios sin copia.': '{n} diagrams have changes with no copy.',
   'Solo están en este navegador.': 'They exist only in this browser.',
-  'Esquemia se muda a {direccion}.': 'Esquemia is moving to {direccion}.',
-  'Ya tienes tu copia. Allá, ábrela desde Guardar copia.':
-    'You have your copy. Over there, open it from Save a copy.',
-  'Lo que diseñaste aquí no se pasa solo: guárdalo en un archivo y ábrelo allá.':
-    'What you designed here does not move by itself: save it to a file and open it there.',
   'Ese archivo no es una copia de Esquemia.': 'That file is not an Esquemia copy.',
   'Ese archivo es de un solo diagrama. Ábrelo desde Nuevo diagrama, en un proyecto.':
     'That file holds a single diagram. Open it from New diagram, inside a project.',

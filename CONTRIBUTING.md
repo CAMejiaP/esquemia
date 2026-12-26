@@ -28,7 +28,7 @@ npm run dev:web        # interfaz en http://localhost:5173
 | `paquetes/servidor` | API, cuentas, comandos y guardado en SQLite                              |
 | `paquetes/web`      | Interfaz                                                                 |
 
-La [versión en línea](https://camejiap.github.io/esquemia/app/) es la misma interfaz sin servidor: `paquetes/web/src/demo` contesta en lugar de la API y guarda en el navegador. Si la interfaz usa una ruta nueva de la API, agrégala también ahí. Se compila con `npm run build:demo`.
+La [versión en línea](https://esquemia.com/app/) es la misma interfaz sin servidor: `paquetes/web/src/demo` contesta en lugar de la API y guarda en el navegador. Si la interfaz usa una ruta nueva de la API, agrégala también ahí. Se compila con `npm run build:demo`.
 
 ## Antes de enviar un cambio
 

@@ -197,7 +197,7 @@ export function documentacionMarkdown(
   if (conMarca) {
     partes.push(
       '---',
-      tr('Hecho con {esquemia}', { esquemia: '[Esquemia](https://camejiap.github.io/esquemia/)' }),
+      tr('Hecho con {esquemia}', { esquemia: '[Esquemia](https://esquemia.com/)' }),
     );
   }
   return `${partes.filter(Boolean).join('\n\n')}\n`;

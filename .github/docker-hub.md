@@ -2,7 +2,7 @@
 
 **Design SQL and MongoDB databases in a diagram, and export the script that creates them.** Free, open source and self-hosted.
 
-[Try it online](https://camejiap.github.io/esquemia/demo/) · [Website](https://camejiap.github.io/esquemia/en/) · [GitHub](https://github.com/CAMejiaP/esquemia) · [Installation guide](https://github.com/CAMejiaP/esquemia/blob/main/docs/installation.md) · [Guía en español](https://github.com/CAMejiaP/esquemia/blob/main/docs/instalacion.md)
+[Use it online](https://esquemia.com/app/) · [Website](https://esquemia.com/en/) · [GitHub](https://github.com/CAMejiaP/esquemia) · [Installation guide](https://github.com/CAMejiaP/esquemia/blob/main/docs/installation.md) · [Guía en español](https://github.com/CAMejiaP/esquemia/blob/main/docs/instalacion.md)
 
 ![Esquemia editor with the diagram of a store](https://raw.githubusercontent.com/CAMejiaP/esquemia/main/docs/editor-en.png)
 
@@ -163,7 +163,7 @@ Esquemia es una herramienta gratuita y de código abierto para diseñar bases de
 
 Para instalarla, guarda el `compose.yaml` de arriba, ejecuta `docker compose up -d` y abre <http://localhost:3000>. La primera cuenta que se crea es la administradora.
 
-[Probar en línea](https://camejiap.github.io/esquemia/demo/) · [Página](https://camejiap.github.io/esquemia/) · [Guía de instalación](https://github.com/CAMejiaP/esquemia/blob/main/docs/instalacion.md)
+[Usarla en línea](https://esquemia.com/app/) · [Página](https://esquemia.com/) · [Guía de instalación](https://github.com/CAMejiaP/esquemia/blob/main/docs/instalacion.md)
 
 ## Help and license
 
