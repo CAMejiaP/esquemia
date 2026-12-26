@@ -5,6 +5,7 @@ import {
   clavesForaneas,
   conectarCampos,
   contiene,
+  envolver,
   esObligatoria,
   esUnica,
   esVacio,
@@ -26,7 +27,7 @@ import {
   useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Acciones } from './Acciones.tsx';
 import { NodoArea, type NodoAreaTipo, NodoNota, type NodoNotaTipo } from './Adornos.tsx';
 import { AristaRelacion, type AristaTipo } from './AristaRelacion.tsx';
@@ -39,6 +40,9 @@ type NodoLienzo = NodoTablaTipo | NodoAreaTipo | NodoNotaTipo;
 
 /** Con menos tablas, el mapa solo estorba. */
 const TABLAS_CON_MAPA = 8;
+
+/** Todo el diagrama a la vista, sin agrandarlo de más. */
+export const ENTERO = { maxZoom: 1, padding: '6%' } as const;
 
 const NODOS = { tabla: NodoTabla, area: NodoArea, nota: NodoNota };
 const ARISTAS = { relacion: AristaRelacion };
@@ -78,7 +82,32 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     avisar,
     marcas,
   } = editor;
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, fitView, getViewport } = useReactFlow();
+  // Al abrir o cerrar un panel, lo que se veía entero se sigue viendo entero.
+  const caja = useRef<HTMLDivElement>(null);
+  const seVeiaEntero = (ancho: number, alto: number) => {
+    const { x, y, zoom } = getViewport();
+    const todo = envolver([...cajasDe(contenido), ...(contenido.areas ?? [])]);
+    return (
+      todo.x * zoom + x >= 0 &&
+      todo.y * zoom + y >= 0 &&
+      (todo.x + todo.ancho) * zoom + x <= ancho &&
+      (todo.y + todo.alto) * zoom + y <= alto
+    );
+  };
+  const mirar = useRef(seVeiaEntero);
+  mirar.current = seVeiaEntero;
+  useEffect(() => {
+    if (!caja.current || vistaPrevia) return;
+    let antes: DOMRectReadOnly | undefined;
+    const observador = new ResizeObserver(([e]) => {
+      const entero = antes && mirar.current(antes.width, antes.height);
+      antes = e?.contentRect;
+      if (entero) fitView(ENTERO);
+    });
+    observador.observe(caja.current);
+    return () => observador.disconnect();
+  }, [vistaPrevia, fitView]);
   // Mientras se arrastra, la posición vive aquí; al soltar pasa al diagrama como un solo cambio.
   const [arrastre, setArrastre] = useState<Record<string, Punto>>({});
   const ajeno = useSyncExternalStore(gente.escuchar, gente.arrastre);
@@ -299,6 +328,7 @@ export function Lienzo({ children }: { children?: ReactNode }) {
 
   return (
     <ReactFlow
+      ref={caja}
       // Puede haber dos a la vez, y sus identificadores no deben repetirse.
       id={vistaPrevia ? 'vista-previa' : 'editor'}
       nodesDraggable={!soloVer}
@@ -334,11 +364,12 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       deleteKeyCode={null}
       minZoom={0.1}
       fitView={ajustarAlAbrir}
-      fitViewOptions={{ maxZoom: 1, padding: '10%' }}
+      fitViewOptions={ENTERO}
       ariaLabelConfig={ayudas}
     >
-      <Background gap={24} size={1.75} color="var(--punto)" />
-      <Controls showInteractive={false} fitViewOptions={{ maxZoom: 1, padding: '10%' }} />
+      <Background gap={20} size={1} color="var(--punto)" />
+      {/* En el editor, el zoom está en la línea de abajo. */}
+      {vistaPrevia && <Controls showInteractive={false} fitViewOptions={ENTERO} />}
       {contenido.tablas.length > TABLAS_CON_MAPA && (
         <MiniMap<NodoLienzo>
           pannable

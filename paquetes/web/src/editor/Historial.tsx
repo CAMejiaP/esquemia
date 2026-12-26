@@ -13,17 +13,19 @@ import { Lienzo } from './Lienzo.tsx';
 interface Props {
   id: number;
   guardar: () => Promise<boolean>;
+  /** La que se quiere ver al abrirlo. */
+  inicial?: number | undefined;
   volverA: (contenido: ContenidoDiagrama, cual: string) => void;
   cerrar: () => void;
 }
 
-const tituloDe = (v: ResumenVersion) => v.nombre || momento(v.fecha);
+export const tituloDe = (v: ResumenVersion) => v.nombre || momento(v.fecha);
 
 /** Las versiones guardadas del diagrama, para verlas y volver a una. */
-export function Historial({ id, guardar, volverA, cerrar }: Props) {
+export function Historial({ id, guardar, inicial, volverA, cerrar }: Props) {
   const { motor, soloVer } = useEditor();
   const [versiones, setVersiones] = useState<ResumenVersion[]>();
-  const [elegida, setElegida] = useState<number>();
+  const [elegida, setElegida] = useState(inicial);
   const [vista, setVista] = useState<{ id: number; contenido: ContenidoDiagrama }>();
   const [error, setError] = useState('');
   const ruta = `/diagramas/${id}/versiones`;

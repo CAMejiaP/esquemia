@@ -1,6 +1,16 @@
 import type { Marca, Motor, TipoRelacion } from '@esquemia/nucleo';
-import { BaseEdge, type Edge, type EdgeProps, type Position } from '@xyflow/react';
-import { burbuja, CORTADA, camino, diseno, etiqueta, flecha, type Punta, salida } from './trazo.ts';
+import { BaseEdge, type Edge, type EdgeProps, Position } from '@xyflow/react';
+import {
+  CORTADA,
+  type Cuantos,
+  camino,
+  etiqueta,
+  flecha,
+  type Punta,
+  pata,
+  salida,
+  textoDeTipo,
+} from './trazo.ts';
 
 export type AristaTipo = Edge<
   {
@@ -14,32 +24,40 @@ export type AristaTipo = Edge<
   'relacion'
 >;
 
-function Burbuja(props: { x: number; y: number; lado: Position; texto: string }) {
-  const { x, y, ancho, alto } = burbuja(props.x, props.y, props.lado, props.texto);
+/** El conector sobresale la mitad de lo que mide: la línea llega hasta la tabla. */
+const SOBRESALE = 5.5;
+
+const enLaTabla = (x: number, y: number, lado: Position): Punta => ({
+  x: lado === Position.Left ? x + SOBRESALE : x - SOBRESALE,
+  y,
+  lado,
+});
+
+function Pata({ punta, cuantos }: { punta: Punta; cuantos: Cuantos }) {
+  const { rayas, circulo } = pata(punta, cuantos);
+  const x = punta.lado === Position.Left ? punta.x - 24 : punta.x;
   return (
-    <g className="burbuja" data-muchos={props.texto === 'N' || undefined}>
-      <rect x={x - ancho / 2} y={y - alto / 2} width={ancho} height={alto} rx={alto / 2} />
-      <text x={x} y={y + 4} textAnchor="middle">
-        {props.texto}
-      </text>
+    <g className="pata" data-cuantos={cuantos}>
+      <rect x={x} y={punta.y - 11} width={24} height={22} />
+      <path d={rayas} />
+      {circulo && <circle {...circulo} />}
     </g>
   );
 }
 
 export function AristaRelacion(props: EdgeProps<AristaTipo>) {
   const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data } = props;
-  const a: Punta = { x: sourceX, y: sourceY, lado: sourcePosition };
-  const b: Punta = { x: targetX, y: targetY, lado: targetPosition };
+  const a = enLaTabla(sourceX, sourceY, sourcePosition);
+  const b = enLaTabla(targetX, targetY, targetPosition);
   const { linea, x, y } = camino(a, b);
   const tipo = data?.tipo ?? 'uno-muchos';
   const motor = data?.motor ?? 'mysql';
-  const { color, texto } = diseno(motor, tipo);
+  const texto = textoDeTipo(motor, tipo);
   const { ancho, alto } = etiqueta(texto);
   return (
     <g
       className="relacion"
       data-tipo={tipo}
-      data-color={color}
       data-elegida={props.selected || undefined}
       data-marca={data?.marca}
       data-resaltada={data?.resaltada || undefined}
@@ -51,12 +69,6 @@ export function AristaRelacion(props: EdgeProps<AristaTipo>) {
         style={data?.obligatoria ? undefined : { strokeDasharray: CORTADA }}
       />
       {tipo === 'muchos-muchos' && <path className="relacion-hueco" d={linea} />}
-      <g className="relacion-tipo">
-        <rect x={x - ancho / 2} y={y - alto / 2} width={ancho} height={alto} rx={5} />
-        <text x={x} y={y + 4} textAnchor="middle">
-          {texto}
-        </text>
-      </g>
       {motor === 'mongodb' ? (
         <g className="referencia">
           <circle {...salida(a)} />
@@ -64,10 +76,16 @@ export function AristaRelacion(props: EdgeProps<AristaTipo>) {
         </g>
       ) : (
         <>
-          <Burbuja {...a} texto={data?.unica ? '1' : 'N'} />
-          <Burbuja {...b} texto={data?.obligatoria ? '1' : '0..1'} />
+          <Pata punta={a} cuantos={data?.unica ? 'uno' : 'muchos'} />
+          <Pata punta={b} cuantos={data?.obligatoria ? 'uno' : 'cero-uno'} />
         </>
       )}
+      <g className="relacion-tipo">
+        <rect x={x - ancho / 2} y={y - alto / 2} width={ancho} height={alto} rx={4} />
+        <text x={x} y={y + 4} textAnchor="middle">
+          {texto}
+        </text>
+      </g>
     </g>
   );
 }

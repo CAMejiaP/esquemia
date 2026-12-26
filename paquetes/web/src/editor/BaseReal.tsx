@@ -10,7 +10,7 @@ import {
   tr,
 } from '@esquemia/nucleo';
 import { FileUp } from 'lucide-react';
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { EN_DEMO } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
@@ -18,7 +18,6 @@ import type { RecienLeida } from '../conexiones/lectura.ts';
 import { momento } from '../fecha.ts';
 import { Comparar } from './Comparar.tsx';
 import { useEditor } from './contexto.ts';
-import { Revisada } from './Revisada.tsx';
 import type { Lectura as LecturaGuardada } from './useFoto.ts';
 import type { EnRevision } from './useRevision.ts';
 
@@ -26,6 +25,8 @@ interface Props {
   diagrama: Diagrama;
   /** Lo que se leyó para crear este diagrama, si se acaba de crear así. */
   recien: RecienLeida | null;
+  /** Lo que ya se leyó al revisarla, para compararlo sin volver a leer. */
+  revisada: { foto: FotoBase; conexion: number | null } | undefined;
   lectura: LecturaGuardada;
   enRevision: EnRevision;
   cerrar: () => void;
@@ -37,6 +38,7 @@ interface Props {
 export function BaseReal({
   diagrama,
   recien,
+  revisada,
   lectura,
   enRevision,
   cerrar,
@@ -46,6 +48,7 @@ export function BaseReal({
   const { motor, contenido } = useEditor();
   const [inicial] = useState((): { leida: FotoBase | null; fallo: string } => {
     try {
+      if (revisada) return { leida: revisada.foto, fallo: '' };
       const { lectura, origen } = recien ?? {};
       const leida = lectura && origen ? fotoDe(motor, lectura, origen, contenido, null) : null;
       return { leida, fallo: '' };
@@ -56,10 +59,11 @@ export function BaseReal({
   const [leida, setLeida] = useState(inicial.leida);
   const [fallo, setFallo] = useState(inicial.fallo);
   /** De cuál salió lo que se está comparando. */
-  const [conexion, setConexion] = useState<number | null>(recien?.conexion ?? null);
+  const [conexion, setConexion] = useState<number | null>(
+    revisada?.conexion ?? recien?.conexion ?? null,
+  );
   const { foto: anterior, cargar } = lectura;
   const { revision } = enRevision;
-  const revisada = revision && (revision.conexion || revision.diaria) ? revision : null;
 
   // Lo que se leyó antes dice qué cambió desde entonces, y de qué lado.
   const actualizar = enRevision.cargar;
@@ -83,8 +87,8 @@ export function BaseReal({
       titulo={
         leida
           ? tr('La base y el diagrama')
-          : revisada
-            ? tr('La base de este diagrama')
+          : revision?.conexion
+            ? tr('Cambiar de base')
             : tr('Leer una base que ya existe')
       }
       ancho
@@ -104,16 +108,6 @@ export function BaseReal({
         />
       ) : (
         <>
-          {revisada && (
-            <Revisada
-              revision={revisada}
-              en={enRevision}
-              comparar={(foto, cual) => {
-                setConexion(cual);
-                setLeida(foto);
-              }}
-            />
-          )}
           <p className="nota">
             {tr(
               'Esquemia solo mira cómo es la base: nunca la cambia ni lee lo que guarda. Después te da un script con los cambios, para que lo ejecutes tú.',
@@ -126,24 +120,22 @@ export function BaseReal({
           ) : (
             seConecta(motor) &&
             anterior !== undefined && (
-              <Aparte cuando={!!revisada?.conexion}>
-                <ElegirConexion
-                  proyecto={diagrama.proyecto.id}
-                  esDueno={diagrama.rol === 'dueno'}
-                  motor={motor}
-                  inicial={revisada?.conexion?.id}
-                  alLeer={(cruda, { id, nombre }) => {
-                    setConexion(id);
-                    alLeer(cruda, nombre);
-                  }}
-                  cerrar={cerrar}
-                />
-              </Aparte>
+              <ElegirConexion
+                proyecto={diagrama.proyecto.id}
+                esDueno={diagrama.rol === 'dueno'}
+                motor={motor}
+                inicial={revision?.conexion?.id}
+                alLeer={(cruda, { id, nombre }) => {
+                  setConexion(id);
+                  alLeer(cruda, nombre);
+                }}
+                cerrar={cerrar}
+              />
             )
           )}
           {anterior && (
             <p className="nota">
-              {!revisada?.fecha && (
+              {!revision?.fecha && (
                 <>
                   {tr('Se leyó por última vez {origen}, el {fecha}.', {
                     origen: anterior.origen,
@@ -165,7 +157,7 @@ export function BaseReal({
                     .catch((e: Error) => setFallo(e.message))
                 }
               >
-                {revisada?.fecha ? tr('Olvidar lo que se leyó') : tr('Olvidarla')}
+                {revision?.fecha ? tr('Olvidar lo que se leyó') : tr('Olvidarla')}
               </button>
             </p>
           )}
@@ -174,17 +166,6 @@ export function BaseReal({
     </Dialogo>
   );
 }
-
-/** Con una conexión ya elegida, las demás se guardan para quien las busque. */
-const Aparte = ({ cuando, children }: { cuando: boolean; children: ReactNode }) =>
-  cuando ? (
-    <details className="desplegable">
-      <summary>{tr('Leer con otra conexión, o cambiar esta')}</summary>
-      {children}
-    </details>
-  ) : (
-    children
-  );
 
 function EnDemo({ importar }: { importar: () => void }) {
   const { motor } = useEditor();
