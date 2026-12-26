@@ -1,3 +1,4 @@
+import { nombreEscrito, parecido } from './codigo/palabras.ts';
 import { expresionCerradaComun } from './defecto-comun.ts';
 import type { ClaseObjeto, ContenidoDiagrama, Objeto } from './diagrama.ts';
 import { tr } from './idioma.ts';
@@ -242,25 +243,52 @@ function espacio(motor: Motor, clase: ClaseObjeto): string | null {
 }
 
 /** Lo que nombra y ya no está. Son avisos: hay nombres que solo conoce la base. */
-function revisarUso(motor: Motor, c: ContenidoDiagrama, o: Objeto): Problema[] {
+function revisarUso(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Problema[] {
   const { rotos, ajenas } = analizar(motor, c, o);
   const vistos = new Set<string>();
+  const tablas = c.tablas.map((t) => t.nombre);
+  const campos = (tabla: string) =>
+    c.tablas.find((t) => t.nombre === tabla)?.campos.map((x) => x.nombre) ?? [];
+  const vistas = (c.objetos ?? []).filter((x) => x.clase === 'vista').map((x) => x.nombre);
   return [
     ...rotos.map((x) => ({
-      linea: x.linea,
+      ...x,
       mensaje: tr('{tabla} no tiene {campo}', { tabla: x.tabla, campo: x.campo }),
+      otro: parecido(x.campo, campos(x.tabla)),
     })),
     ...ajenas.map((x) => ({
-      linea: x.linea,
+      ...x,
       mensaje: tr('{tabla} no está en el diagrama', { tabla: x.nombre }),
+      otro: parecido(x.nombre, [...tablas, ...vistas]),
     })),
-  ].flatMap(({ linea, mensaje }) => {
+  ].flatMap(({ linea, mensaje, otro, desde, hasta }): Problema[] => {
     if (vistos.has(mensaje)) return [];
     vistos.add(mensaje);
     const texto = tr('{mensaje}, en la línea {linea}', { mensaje, linea });
-    return [{ nivel: 'aviso' as const, objeto: o.id, linea, mensaje: `${o.nombre}: ${texto}.` }];
+    return [
+      {
+        nivel: 'aviso',
+        objeto: o.id,
+        linea,
+        mensaje: `${o.nombre}: ${texto}.`,
+        ...(otro && {
+          arreglo: {
+            etiqueta: tr('Cambiar por {nombre}', { nombre: otro }),
+            aplicar: enCodigo(o, { desde, hasta }, nombreEscrito(motor, otro)),
+          },
+        }),
+      },
+    ];
   });
 }
+
+/** Cambia un trozo del código de un objeto, si sigue siendo el que se leyó. */
+export const enCodigo =
+  (o: Objeto, { desde, hasta }: { desde: number; hasta: number }, texto: string) =>
+  (c: ContenidoDiagrama): ContenidoDiagrama =>
+    cambiarObjeto(c, o.id, (x) =>
+      x.sql === o.sql ? { ...x, sql: x.sql.slice(0, desde) + texto + x.sql.slice(hasta) } : x,
+    );
 
 /** Busca lo que haría fallar la parte del script que crea vistas, funciones y lo demás. */
 export function revisarObjetos(motor: Motor, c: ContenidoDiagrama): Problema[] {

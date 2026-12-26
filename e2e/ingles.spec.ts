@@ -14,20 +14,20 @@ async function objetosEnIngles(page: Page, motor: string) {
   for (let i = 0; i < Math.max(cuantas, 1); i++) {
     if (i) await nuevo.click();
     if (cuantas) await clases.nth(i).check();
-    const parametro = dialogo.getByRole('button', { name: 'Add parameter' });
-    if (await parametro.isVisible()) await parametro.click();
     await enIngles(page);
     await dialogo.getByRole('button', { name: 'Create' }).click();
-    await expect(dialogo.getByRole('button', { name: 'Try it' })).toBeVisible();
+    const parametro = page.getByRole('button', { name: 'Add parameter' });
+    await expect(page.getByRole('textbox', { name: 'Code' })).toBeVisible();
+    if (await parametro.isVisible()) await parametro.click();
     await enIngles(page);
-    await dialogo.getByRole('button', { name: 'Try it' }).click();
-    const panel = dialogo.getByRole('region', { name: 'Try it' });
+    await page.getByRole('button', { name: 'Try it', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Try it', exact: true });
     if (motor === 'PostgreSQL' || motor === 'SQLite') {
       await panel.getByRole('button', { name: 'Run' }).click();
       await expect(panel).toContainText('It worked', { timeout: 30_000 });
     } else await expect(panel).toContainText('How to turn it on');
     await enIngles(page);
-    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Diagram', exact: true }).click();
   }
 }
 
@@ -175,13 +175,17 @@ test('una propuesta se hace, se revisa y se aprueba en inglés', async ({ page }
   await page.getByRole('button', { name: 'Require approval' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByRole('button', { name: 'New collection' }).first().click();
-  await expect(page.getByRole('button', { name: 'Propose this change' })).toBeVisible();
+  await expect(page.getByText('The original did not change')).toBeVisible();
   await enIngles(page);
-  await page.getByRole('button', { name: 'Propose this change' }).click();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await enIngles(page);
   await page.getByRole('button', { name: 'Request review' }).click();
   await enIngles(page);
   await page.getByRole('dialog').getByLabel('Title').fill('First collection');
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Awaiting approval')).toBeVisible();
+  await enIngles(page);
+  await page.getByRole('link', { name: 'See changes' }).click();
   await expect(page.getByRole('heading', { name: 'First collection' })).toBeVisible();
   await enIngles(page);
   await page.getByLabel('Comment', { exact: true }).fill('Looks good');

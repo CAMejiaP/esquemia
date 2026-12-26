@@ -60,7 +60,17 @@ const crearConexion = async (cambios: object = {}, en = proyecto) =>
 
 const contenido = async (id = diagrama): Promise<ContenidoDiagrama> =>
   (await ana('GET', `/api/diagramas/${id}`)).datos.contenido;
-const dibujar = async (nuevo: ContenidoDiagrama, id = diagrama) => {
+/** Con la base ya leída, los cambios van en una propuesta, que aquí aplica quien la hace. */
+const dibujar = async (nuevo: ContenidoDiagrama) => {
+  const { protegido, contenido: actual } = (await ana('GET', `/api/diagramas/${diagrama}`)).datos;
+  if (!protegido || !actual.tablas.length) return cambiar(nuevo, diagrama);
+  const { id } = (await ana('POST', `/api/diagramas/${diagrama}/propuestas`, {})).datos;
+  await cambiar(nuevo, id);
+  const { revision, revisionDestino } = (await ana('GET', `/api/propuestas/${id}`)).datos;
+  const r = await ana('POST', `/api/propuestas/${id}/aplicar`, { revision, revisionDestino });
+  expect(r.estado).toBe(204);
+};
+const cambiar = async (nuevo: ContenidoDiagrama, id: number) => {
   const { revision, contenido: actual } = (await ana('GET', `/api/diagramas/${id}`)).datos;
   const parche = diferencia(actual, nuevo);
   expect(aplicarCambio(actual, parche)).not.toHaveProperty('motivo');

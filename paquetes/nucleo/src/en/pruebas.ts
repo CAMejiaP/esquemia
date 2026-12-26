@@ -36,7 +36,6 @@ export const pruebas = {
   Ejecutar: 'Run',
   Detener: 'Stop',
   'Ctrl+Enter': 'Ctrl+Enter',
-  'Primero corrige los errores de arriba': 'Fix the errors above first',
   'Volver a la sugerida': 'Back to the suggested one',
   'Probando…': 'Trying it…',
   'Datos de ejemplo': 'Sample data',

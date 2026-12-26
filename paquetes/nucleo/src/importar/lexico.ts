@@ -141,7 +141,8 @@ function finComillas(s: string, inicio: number, escapes: boolean): number {
   throw new ErrorLectura(tr('Hay una comilla sin cerrar'), inicio);
 }
 
-function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean): Pieza {
+/** Una pieza a partir de `desde`, que no puede ser un blanco. */
+export function leerPieza(s: string, desde: number, lexico: Lexico, conValor: boolean): Pieza {
   const letra = s[desde] as string;
   const dolares = lexico.psql && letra === '$' && coincidir(DOLARES, s, desde);
   if (dolares) {

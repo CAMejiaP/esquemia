@@ -5,6 +5,8 @@ import {
   cambiarObjeto,
   Documentos,
   Ejemplos,
+  explicarFallo,
+  type FalloExplicado,
   type Fila,
   idiomaActual,
   llamadaInicial,
@@ -19,25 +21,43 @@ import {
   type Tabla,
   tr,
 } from '@esquemia/nucleo';
-import { CircleAlert, CircleCheck, Lightbulb, Play, Plus, Square, Trash2 } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  Lightbulb,
+  Play,
+  Plus,
+  Square,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EN_DEMO, pedir } from '../api.ts';
 import { CODIGO } from '../componentes/Marco.tsx';
 import { enNavegador, probarAqui } from '../probar/probar.ts';
 import { useSesion } from '../sesion.tsx';
 import { useEditor } from './contexto.ts';
+import type { MarcaCodigo } from './EditorCodigo.tsx';
 
 type Estado =
   | { tipo: 'quieto' }
   | { tipo: 'corriendo'; cancelar: AbortController }
-  | { tipo: 'listo'; resultado: Resultado }
+  | { tipo: 'listo'; resultado: Resultado; explicado: FalloExplicado | null; sql: string }
   | { tipo: 'error'; mensaje: string };
 
 /** Un motor en el que se prueba sin salir de la página. */
 const VERSION: Partial<Record<Motor, string>> = { postgresql: 'PostgreSQL 19' };
 
+interface Props {
+  objeto: Objeto;
+  errores: boolean;
+  irA: (linea: number) => void;
+  /** Marca en el código la línea que falló, o quita la marca. */
+  alFallar: (marca: MarcaCodigo | null) => void;
+}
+
 /** Prueba un objeto en una base de usar y tirar, con filas inventadas. */
-export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolean }) {
+export function Probar({ objeto: o, errores, irA, alFallar }: Props) {
   const { id: diagrama, motor, contenido, aplicar, terminarFusion, abrirObjeto } = useEditor();
   const { motoresDePrueba } = useSesion();
   const aqui = enNavegador(motor);
@@ -71,13 +91,19 @@ export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolea
     const cancelar = new AbortController();
     corriendo.current = cancelar;
     setEstado({ tipo: 'corriendo', cancelar });
+    alFallar(null);
     try {
       const plan = planDe(motor, contenido, o);
       const resultado = aqui
         ? await probarAqui(plan as PlanPrueba, cancelar.signal)
         : await pedir<Resultado>('POST', `/diagramas/${diagrama}/probar`, plan, cancelar.signal);
       if (cancelar.signal.aborted) return setEstado({ tipo: 'quieto' });
-      setEstado({ tipo: 'listo', resultado });
+      const { fallo } = resultado;
+      const explicado = fallo ? explicarFallo(motor, contenido, o, fallo) : null;
+      const linea = explicado?.linea ?? fallo?.linea;
+      const suyo = !fallo?.objeto || fallo.objeto === o.id;
+      alFallar(fallo && linea && suyo ? { linea, mensaje: explicado?.que ?? fallo.mensaje } : null);
+      setEstado({ tipo: 'listo', resultado, explicado, sql: o.sql });
     } catch (e) {
       if (cancelar.signal.aborted) return setEstado({ tipo: 'quieto' });
       setEstado({ tipo: 'error', mensaje: (e as Error).message });
@@ -89,6 +115,8 @@ export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolea
     }
   }, [estado]);
 
+  const conSalida = estado.tipo === 'listo' || estado.tipo === 'error';
+
   if (!aqui && !motoresDePrueba.includes(motor)) {
     return (
       <section className="probar" aria-label={tr('Probar')}>
@@ -97,106 +125,116 @@ export function Probar({ objeto: o, errores }: { objeto: Objeto; errores: boolea
     );
   }
   return (
-    <section className="probar" aria-label={tr('Probar')}>
-      {motor !== 'mongodb' && (
-        <div className="campo">
-          <label htmlFor={id}>{tr('Qué se ejecuta')}</label>
-          <textarea
-            id={id}
-            className="probar-llamada"
-            rows={Math.min(Math.max((o.prueba?.llamada || inicial).split('\n').length, 2), 8)}
-            spellCheck={false}
-            maxLength={20_000}
-            value={o.prueba?.llamada || inicial}
-            onChange={(e) => {
-              const llamada = e.target.value === inicial ? '' : e.target.value;
-              guardar((p) => ({ ...p, llamada }), 'llamada');
-            }}
-            onBlur={terminarFusion}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ejecutar();
-            }}
-          />
+    <section className="probar" aria-label={tr('Probar')} data-listo={conSalida || undefined}>
+      <div className="probar-entrada">
+        {motor !== 'mongodb' && (
+          <div className="campo">
+            <label htmlFor={id}>{tr('Qué se ejecuta')}</label>
+            <textarea
+              id={id}
+              className="probar-llamada"
+              rows={Math.min(Math.max((o.prueba?.llamada || inicial).split('\n').length, 2), 8)}
+              spellCheck={false}
+              maxLength={20_000}
+              value={o.prueba?.llamada || inicial}
+              onChange={(e) => {
+                const llamada = e.target.value === inicial ? '' : e.target.value;
+                guardar((p) => ({ ...p, llamada }), 'llamada');
+              }}
+              onBlur={terminarFusion}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ejecutar();
+              }}
+            />
+          </div>
+        )}
+        <div className="acciones">
+          {estado.tipo === 'corriendo' ? (
+            <button type="button" className="boton" onClick={() => estado.cancelar.abort()}>
+              <Square />
+              {tr('Detener')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="boton boton-principal"
+              disabled={errores}
+              title={errores ? tr('Primero corrige los errores del código') : tr('Ctrl+Enter')}
+              onClick={ejecutar}
+            >
+              <Play />
+              {tr('Ejecutar')}
+            </button>
+          )}
+          {o.prueba?.llamada && (
+            <button
+              type="button"
+              className="enlace"
+              onClick={() => guardar((p) => ({ ...p, llamada: '' }), 'llamada')}
+            >
+              {tr('Volver a la sugerida')}
+            </button>
+          )}
+          <span className="nota" role="status">
+            {estado.tipo === 'corriendo' && tr('Probando…')}
+          </span>
         </div>
-      )}
-      <div className="acciones">
-        {estado.tipo === 'corriendo' ? (
-          <button type="button" className="boton" onClick={() => estado.cancelar.abort()}>
-            <Square />
-            {tr('Detener')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="boton boton-principal"
-            disabled={errores}
-            title={errores ? tr('Primero corrige los errores de arriba') : tr('Ctrl+Enter')}
-            onClick={ejecutar}
-          >
-            <Play />
-            {tr('Ejecutar')}
-          </button>
+        {tablas.length > 0 && (
+          <div className="probar-datos">
+            <h3>{tr('Datos de ejemplo')}</h3>
+            {tablas.map((t) =>
+              motor === 'mongodb' ? (
+                <DocumentosDe
+                  key={t.id}
+                  tabla={t}
+                  objeto={o}
+                  abierta={tablas.length === 1}
+                  guardar={guardar}
+                />
+              ) : (
+                <DatosDe
+                  key={t.id}
+                  tabla={t}
+                  objeto={o}
+                  abierta={usadas.has(t.id) && usadas.size === 1}
+                  guardar={guardar}
+                />
+              ),
+            )}
+          </div>
         )}
-        {o.prueba?.llamada && (
-          <button
-            type="button"
-            className="enlace"
-            onClick={() => guardar((p) => ({ ...p, llamada: '' }), 'llamada')}
-          >
-            {tr('Volver a la sugerida')}
-          </button>
-        )}
-        <span className="nota" role="status">
-          {estado.tipo === 'corriendo' && tr('Probando…')}
-        </span>
+        <p className="nota">
+          {tr(
+            aqui
+              ? 'Se prueba en una base vacía de {motor} que se crea en tu navegador y se borra al terminar, con filas inventadas. Nunca toca tu base real.'
+              : 'Se prueba en una base vacía de {motor} que se crea en el servidor de Esquemia y se borra al terminar, con datos inventados. Nunca toca tu base real.',
+            { motor: VERSION[motor] ?? nombreMotor(motor) },
+          )}
+        </p>
       </div>
-      <div ref={salida}>
-        {estado.tipo === 'error' && (
-          <p className="probar-fallo" role="alert">
-            <CircleAlert />
-            <span>{estado.mensaje}</span>
-          </p>
-        )}
-        {estado.tipo === 'listo' && (
-          <Salida
-            resultado={estado.resultado}
-            objeto={o}
-            ir={(cual, linea) => abrirObjeto(cual, linea)}
-          />
-        )}
-      </div>
-      {tablas.length > 0 && (
-        <div className="probar-datos">
-          <h3>{tr('Datos de ejemplo')}</h3>
-          {tablas.map((t) =>
-            motor === 'mongodb' ? (
-              <DocumentosDe
-                key={t.id}
-                tabla={t}
-                objeto={o}
-                abierta={tablas.length === 1}
-                guardar={guardar}
-              />
-            ) : (
-              <DatosDe
-                key={t.id}
-                tabla={t}
-                objeto={o}
-                abierta={usadas.has(t.id) && usadas.size === 1}
-                guardar={guardar}
-              />
-            ),
+      {conSalida && (
+        <div ref={salida} className="probar-resultado">
+          {estado.tipo === 'error' && (
+            <p className="probar-fallo" role="alert">
+              <CircleAlert />
+              <span>{estado.mensaje}</span>
+            </p>
+          )}
+          {estado.tipo === 'listo' && (
+            <Salida
+              resultado={estado.resultado}
+              explicado={estado.explicado}
+              vigente={estado.sql === o.sql}
+              objeto={o}
+              ir={(cual, linea) => (cual === o.id ? irA(linea) : abrirObjeto(cual, linea))}
+              alArreglar={() => {
+                alFallar(null);
+                setEstado({ tipo: 'quieto' });
+              }}
+            />
           )}
         </div>
       )}
-      <p className="nota">
-        {tr(
-          aqui
-            ? 'Se prueba en una base vacía de {motor} que se crea en tu navegador y se borra al terminar, con filas inventadas. Nunca toca tu base real.'
-            : 'Se prueba en una base vacía de {motor} que se crea en el servidor de Esquemia y se borra al terminar, con datos inventados. Nunca toca tu base real.',
-          { motor: VERSION[motor] ?? nombreMotor(motor) },
-        )}
-      </p>
     </section>
   );
 }
@@ -396,13 +434,19 @@ function DocumentosDe({ tabla: t, objeto: o, abierta, guardar }: PropsDatos) {
 
 interface PropsSalida {
   resultado: Resultado;
+  explicado: FalloExplicado | null;
+  /** El código es el mismo que se probó. */
+  vigente: boolean;
   objeto: Objeto;
   ir: (objeto: string, linea: number) => void;
+  alArreglar: () => void;
 }
 
-function Salida({ resultado: r, objeto: o, ir }: PropsSalida) {
-  const { motor } = useEditor();
+function Salida({ resultado: r, explicado, vigente, objeto: o, ir, alArreglar }: PropsSalida) {
+  const { motor, aplicar } = useEditor();
   const { fallo } = r;
+  const linea = explicado?.linea ?? fallo?.linea;
+  const arreglo = vigente ? explicado?.arreglo : undefined;
   const enOtro = fallo?.objeto && fallo.objeto !== o.id ? fallo.nombre : null;
   return (
     <div className="probar-salida">
@@ -410,24 +454,50 @@ function Salida({ resultado: r, objeto: o, ir }: PropsSalida) {
         <div className="probar-fallo" role="alert">
           <CircleAlert />
           <div>
-            <strong>
+            <p className="probar-donde">
               {fallo.fase === 'tablas'
                 ? tr('No se pudieron crear las tablas')
                 : fallo.fase === 'objeto'
                   ? tr('No se pudo crear')
                   : tr('Falló al ejecutarlo')}
               {enOtro && ` · ${enOtro}`}
-              {fallo.linea !== undefined && ` · ${tr('línea {n}', { n: fallo.linea })}`}
-            </strong>
-            <p>{fallo.mensaje}</p>
-            {fallo.objeto && fallo.linea !== undefined && (
-              <button
-                type="button"
-                className="enlace"
-                onClick={() => ir(fallo.objeto ?? '', fallo.linea ?? 1)}
-              >
-                {tr('Ir a la línea')}
-              </button>
+              {linea !== undefined && ` · ${tr('línea {n}', { n: linea })}`}
+            </p>
+            {explicado && (
+              <>
+                <strong>{explicado.que}</strong>
+                <p>{explicado.como}</p>
+              </>
+            )}
+            <p className="probar-original">
+              {explicado && <span>{tr('{motor} dijo:', { motor: nombreMotor(motor) })} </span>}
+              <code>{fallo.mensaje}</code>
+            </p>
+            {(arreglo || linea !== undefined) && (
+              <div className="acciones">
+                {arreglo && (
+                  <button
+                    type="button"
+                    className="boton"
+                    onClick={() => {
+                      aplicar(arreglo.aplicar);
+                      alArreglar();
+                    }}
+                  >
+                    <Wrench />
+                    {arreglo.etiqueta}
+                  </button>
+                )}
+                {linea !== undefined && (
+                  <button
+                    type="button"
+                    className="enlace"
+                    onClick={() => ir(fallo.objeto ?? o.id, linea)}
+                  >
+                    {tr('Ir a la línea')}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>

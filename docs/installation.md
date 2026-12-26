@@ -162,15 +162,20 @@ Before you run a change script, make a copy of the database and try it there. An
 
 ## Approve changes before they go in
 
-In the editor, **Propose** opens a copy of the diagram. Change whatever you want and, with **Request review**, say what changes and who reviews it. That person sees the changes marked on the diagram and the script that would have to be run, comments on them and chooses:
+Diagrams that were read from a real database, and those with the shield on, do not change directly. You edit as usual, and your first change creates a copy that only you see: the editor tells you, and you go on in the same screen. If you undo everything, the copy goes away by itself.
+
+When you finish, **Send for approval** asks what changes and who reviews it. You can also **Discard** the copy, or see the **Original** without leaving it. In other diagrams, **Propose** opens the copy when you want one.
+
+The reviewer sees the changes marked on the diagram and the script that would have to be run, comments on them and chooses:
 
 - **Approve:** the changes go into the diagram, and the history keeps a version with the title of the proposal. The real database does not change: you run the script yourself.
 - **Request changes:** the proposal goes back to the person who made it, with the comment.
 
-They are all in **Proposals**, on the project page, where you also see which ones are waiting for you. With `SMTP_URL`, whoever has to review or fix one also gets an email.
+They are all in **Proposals**, on the project page, where you also see which ones are waiting for you. Only their author sees the ones that have not been sent yet, and **Withdraw** takes a sent one back to that state. With `SMTP_URL`, whoever has to review or fix one also gets an email.
 
-- **Who approves:** the project owner, and the editors given **Editor, can approve** in **Share**. One is enough. Viewers can look and comment. Only the owner can approve their own proposals, and it is recorded that nobody else reviewed them.
-- **Require it on a diagram:** the owner turns it on with the shield next to its name. From then on nobody changes its tables directly, not even by importing, bringing something from the real database or going back to an earlier version. Moving, coloring, grouping, adding notes and describing the database or its views and routines stays free. It is off by default.
+- **Who approves:** the project owner, and the editors given **Editor, can approve** in **Share**. One is enough. Viewers can look and comment. Whoever can approve can also put their own changes in with **Apply to the diagram**, and it is recorded that nobody else reviewed them.
+- **Require it on a diagram:** the owner turns it on with the shield next to its name. From then on nobody changes its tables directly, not even by importing, bringing something from the real database or going back to an earlier version. Moving, coloring, grouping, adding notes and describing the database or its views and routines stays free. It is off by default. In a diagram read from a real database it is always required, except when it is drawn for the first time.
+- **If another proposal is approved**, the other copies receive what is new without losing their own changes.
 - **If two people change the same thing**, the proposal says so, and the person who made it chooses what to keep before it is approved.
 - **When it reaches the database:** when the real database is read after the approval, the proposal becomes "Already in the database", or says that the script still has to be run.
 
@@ -197,6 +202,7 @@ CLAVE_DE_PRUEBAS=the password you got
 
 Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn one off, take it out of the list, run `docker compose up -d` again and then `docker compose rm -sf pruebas-mysql`, with its name.
 
+- **If something fails,** you see the line, what happened and how to fix it, next to the engine's original message. When the fix is known, a button writes it.
 - **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
 - **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
 - **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.

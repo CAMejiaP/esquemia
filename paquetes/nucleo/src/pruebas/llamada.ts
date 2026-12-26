@@ -1,90 +1,14 @@
+import { type Parametro, parametrosDe } from '../codigo/firma.ts';
+import { leerTrigger } from '../codigo/trigger.ts';
 import type { ContenidoDiagrama, Objeto, Tabla } from '../diagrama.ts';
-import type { Pieza } from '../importar/lexico.ts';
 import type { Motor } from '../motor.ts';
-import { cabeceraDe, partesDe, sqlDe } from '../objetos.ts';
+import { sqlDe } from '../objetos.ts';
 import { NOMBRAR } from '../renombrar.ts';
 import type { MotorSql } from '../tipos.ts';
 import { analizar } from '../uso.ts';
 import { Ejemplos, FILAS_DE_EJEMPLO, insertar, valorDeTipo, valorSql } from './ejemplos.ts';
 
 /** Lo que se ejecuta para probar un objeto, escrito de una vez con valores de ejemplo. */
-
-export interface Parametro {
-  nombre: string;
-  tipo: string;
-  modo: 'entra' | 'sale' | 'ambos';
-}
-
-const palabra = (p: Pieza | undefined) => (p?.clase === 'palabra' ? p.valor.toUpperCase() : '');
-
-function suya(motor: MotorSql, sql: string, clase: Objeto['clase']): Pieza[] {
-  try {
-    return partesDe(motor, sql).find((p) => cabeceraDe(p)?.clase === clase) ?? [];
-  } catch {
-    return [];
-  }
-}
-
-/** Los parámetros de una función o un procedimiento, tal como están escritos. */
-export function parametrosDe(motor: MotorSql, o: Objeto): Parametro[] {
-  const piezas = suya(motor, o.sql, o.clase);
-  const cabecera = cabeceraDe(piezas);
-  if (!cabecera) return [];
-  let i = piezas.findIndex((p) => p.desde === cabecera.desde) + 1;
-  // En SQL Server, un procedimiento no necesita paréntesis.
-  const sueltos = motor === 'sqlserver' && piezas[i]?.valor !== '(';
-  if (!sueltos && piezas[i]?.valor !== '(') return [];
-  if (!sueltos) i++;
-  const partes: Pieza[][] = [[]];
-  let nivel = 0;
-  for (; i < piezas.length; i++) {
-    const p = piezas[i] as Pieza;
-    if (p.clase === 'signo' && p.valor === '(') nivel++;
-    if (p.clase === 'signo' && p.valor === ')' && --nivel < 0) break;
-    if (sueltos && !nivel && /^(AS|WITH|FOR)$/.test(palabra(p)) && partes.at(-1)?.length !== 1)
-      break;
-    if (!nivel && p.clase === 'signo' && p.valor === ',') partes.push([]);
-    else partes.at(-1)?.push(p);
-  }
-  return partes.flatMap((suyas) => {
-    let quedan = suyas;
-    const modos = new Set<string>();
-    const quitarModos = () => {
-      while (/^(IN|OUT|INOUT|VARIADIC|NOCOPY)$/.test(palabra(quedan[0])) && quedan.length > 1) {
-        modos.add(palabra(quedan[0]));
-        quedan = quedan.slice(1);
-      }
-    };
-    quitarModos();
-    // `@x` son dos piezas.
-    const conArroba = quedan[0]?.valor === '@';
-    const [primera] = conArroba ? quedan.slice(1) : quedan;
-    if (!primera) return [];
-    // En PostgreSQL el nombre es opcional: `f(int)`.
-    const sinNombre = motor === 'postgresql' && quedan.length === 1;
-    const nombre = sinNombre ? '' : `${conArroba ? '@' : ''}${primera.valor}`;
-    if (!sinNombre) quedan = quedan.slice(conArroba ? 2 : 1);
-    quitarModos();
-    if (sueltos || motor === 'sqlserver') {
-      if (palabra(quedan[0]) === 'AS') quedan = quedan.slice(1);
-      if (quedan.some((p) => /^(OUTPUT|OUT)$/.test(palabra(p)))) modos.add('INOUT');
-    }
-    const fin = quedan.findIndex(
-      (p) => /^(DEFAULT|OUTPUT|OUT|READONLY)$/.test(palabra(p)) || /^[=:]$/.test(p.valor),
-    );
-    const delTipo = fin < 0 ? quedan : quedan.slice(0, fin);
-    const [desde, hasta] = [delTipo[0], delTipo.at(-1)];
-    if (!desde || !hasta) return [];
-    const modo = modos.has('INOUT') || (modos.has('IN') && modos.has('OUT'));
-    return [
-      {
-        nombre,
-        tipo: o.sql.slice(desde.desde, hasta.hasta),
-        modo: modo ? 'ambos' : modos.has('OUT') ? 'sale' : 'entra',
-      } as const,
-    ];
-  });
-}
 
 const NUMERICO = /int|dec|num|float|double|real|money|serial|^bit$/i;
 
@@ -169,22 +93,14 @@ export function vigila(
   c: ContenidoDiagrama,
   o: Objeto,
 ): { tabla: Tabla; eventos: string[] } | null {
-  const piezas = suya(motor, o.sql, 'trigger');
-  const on = piezas.findIndex(
-    (p, i) => palabra(p) === 'ON' && i > 2 && !/^OF$/.test(palabra(piezas[i - 1])),
-  );
-  if (on < 0) return null;
-  let n = on + 1;
-  while (piezas[n + 1]?.valor === '.') n += 2;
-  const nombre = piezas[n]?.valor.toLowerCase();
+  const suyo = leerTrigger(motor, o.sql);
+  const nombre = suyo?.tabla.toLowerCase();
   const tabla = c.tablas.find((t) => t.nombre.toLowerCase() === nombre);
-  // En SQL Server los eventos van después de la tabla.
-  const donde = motor === 'sqlserver' ? piezas.slice(n + 1, n + 12) : piezas.slice(0, on);
-  const corte = donde.findIndex((p) => palabra(p) === 'AS');
-  const eventos = (corte < 0 ? donde : donde.slice(0, corte))
-    .map(palabra)
+  if (!suyo || !tabla) return null;
+  const eventos = suyo.eventos
+    .map((x) => x.evento)
     .filter((x) => /^(INSERT|UPDATE|DELETE)$/.test(x));
-  return tabla ? { tabla, eventos } : null;
+  return { tabla, eventos };
 }
 
 function deTrigger(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): string {

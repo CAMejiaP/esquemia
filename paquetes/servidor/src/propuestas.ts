@@ -1,4 +1,11 @@
-import { type ContenidoDiagrama, diferencias, type FotoBase } from '@esquemia/nucleo';
+import {
+  type ContenidoDiagrama,
+  diferencias,
+  type EnPropuesta,
+  type FotoBase,
+  mismaEstructura,
+} from '@esquemia/nucleo';
+import { aLaVista, exigirDiagrama } from './acceso.ts';
 import type { Base } from './base.ts';
 
 const ABIERTAS = ['borrador', 'revision', 'cambios'] as const;
@@ -20,6 +27,7 @@ export async function contarPropuestas(base: Base, usuarioId: number, proyecto?:
     .select(['proyecto.id', 'proyecto.usuario_id as dueno', 'miembro.rol', 'miembro.aprueba'])
     .select(['propuesta.estado', 'propuesta.autor_id', 'r.usuario_id as revisor'])
     .where('propuesta.estado', 'in', ABIERTAS)
+    .where(aLaVista(usuarioId))
     .where((e) =>
       e.or([e('proyecto.usuario_id', '=', usuarioId), e('miembro.usuario_id', 'is not', null)]),
     )
@@ -36,6 +44,91 @@ export async function contarPropuestas(base: Base, usuarioId: number, proyecto?:
     cuentas.set(f.id, cuenta);
   }
   return cuentas;
+}
+
+/** La propuesta que una cuenta tiene abierta sobre un diagrama. Si son varias, la última que tocó. */
+export async function miAbierta(base: Base, diagrama: number, usuarioId: number) {
+  const fila = await base
+    .selectFrom('propuesta')
+    .innerJoin('diagrama', 'diagrama.id', 'propuesta.diagrama_id')
+    .select('propuesta.diagrama_id')
+    .where('diagrama.propuesta_de', '=', diagrama)
+    .where('propuesta.autor_id', '=', usuarioId)
+    .where('propuesta.estado', 'in', ABIERTAS)
+    .orderBy('diagrama.fecha_modificacion', 'desc')
+    .orderBy('diagrama.id', 'desc')
+    .executeTakeFirst();
+  return fila?.diagrama_id ?? null;
+}
+
+/** Lo que el editor necesita saber de la propuesta que tiene abierta. */
+export async function enPropuesta(
+  base: Base,
+  d: Awaited<ReturnType<typeof exigirDiagrama>>,
+  usuarioId: number,
+): Promise<EnPropuesta> {
+  const diagrama = d.propuesta_de ?? d.id;
+  const p = await base
+    .selectFrom('propuesta')
+    .leftJoin('usuario as quien', 'quien.id', 'propuesta.aprobada_por')
+    .select(['titulo', 'estado', 'partida', 'en_base', 'aprobada_por', 'quien.nombre'])
+    .where('diagrama_id', '=', d.id)
+    .executeTakeFirstOrThrow();
+  const comun = { titulo: p.titulo, estado: p.estado, diagrama };
+  if (d.rol === 'lector') {
+    return {
+      ...comun,
+      original: null,
+      aplica: false,
+      revisores: [],
+      corregir: null,
+      aprobada:
+        p.estado === 'aprobada'
+          ? { nombre: p.nombre ?? '', esMia: p.aprobada_por === usuarioId, enBase: !!p.en_base }
+          : null,
+    };
+  }
+  const original = await exigirDiagrama(base, diagrama, usuarioId, 'lector');
+  const { contenido: texto } = await base
+    .selectFrom('diagrama')
+    .select('contenido')
+    .where('id', '=', diagrama)
+    .executeTakeFirstOrThrow();
+  const contenido: ContenidoDiagrama = JSON.parse(texto);
+  const partida: ContenidoDiagrama = JSON.parse(p.partida);
+  const revisores = await base
+    .selectFrom('propuesta_revisor')
+    .innerJoin('usuario', 'usuario.id', 'propuesta_revisor.usuario_id')
+    .select('usuario.nombre')
+    .where('propuesta_id', '=', d.id)
+    .orderBy('usuario.nombre')
+    .execute();
+  const corregir =
+    p.estado === 'cambios'
+      ? await base
+          .selectFrom('propuesta_comentario as c')
+          .leftJoin('usuario', 'usuario.id', 'c.usuario_id')
+          .select(['c.texto', 'usuario.nombre'])
+          .where('c.propuesta_id', '=', d.id)
+          .where('c.clase', '=', 'corregir')
+          .orderBy('c.id', 'desc')
+          .executeTakeFirst()
+      : undefined;
+  return {
+    ...comun,
+    original: {
+      rol: original.rol,
+      protegido: original.pideAprobacion,
+      deBase: !!original.de_base,
+      revision: original.revision,
+      contenido,
+      partida: mismaEstructura(partida, contenido) ? null : partida,
+    },
+    aplica: d.aprueba,
+    revisores: revisores.map((r) => r.nombre),
+    corregir: corregir ? { nombre: corregir.nombre ?? '', texto: corregir.texto } : null,
+    aprobada: null,
+  };
 }
 
 /** Le toca a quien se le pidió revisarla, o a quien la hizo si hay algo que corregir. */
@@ -92,6 +185,17 @@ async function compararConBase(base: Base, diagrama: number): Promise<Visto | nu
   }
 }
 
+const faltaAlgo = (visto: Visto, elementos: string[]) => elementos.some((x) => visto.faltan.has(x));
+/** Una cuenta que no ve las funciones no puede decir si ya están. */
+const noSeSabe = (visto: Visto, elementos: string[]) =>
+  visto.sinRutinas && elementos.some((x) => x.startsWith('objeto:'));
+
+/** Si lo que se acaba de aprobar ya estaba en la base: se trajo de ella, y no hay nada que ejecutar. */
+export async function yaEstabaEnLaBase(base: Base, diagrama: number, elementos: string[]) {
+  const visto = elementos.length ? await compararConBase(base, diagrama) : null;
+  return !!visto && !noSeSabe(visto, elementos) && !faltaAlgo(visto, elementos);
+}
+
 /**
  * Si lo aprobado ya está en la base real, según la última vez que se leyó. Nulo si no se sabe.
  * Una vez que llegó, se recuerda: lo que cambie después ya no es de esa propuesta.
@@ -120,9 +224,8 @@ export async function llegoALaBase(
   }
   if (!visto) return null;
   if (visto.fecha <= p.fecha_fin) return false;
-  // Una cuenta que no ve las funciones no puede decir si ya están.
-  if (visto.sinRutinas && elementos.some((x) => x.startsWith('objeto:'))) return null;
-  if (elementos.some((x) => visto.faltan.has(x))) return false;
+  if (noSeSabe(visto, elementos)) return null;
+  if (faltaAlgo(visto, elementos)) return false;
   await base
     .updateTable('propuesta')
     .set({ en_base: 1 })

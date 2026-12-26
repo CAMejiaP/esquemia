@@ -162,15 +162,20 @@ Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en 
 
 ## Aprobar los cambios antes de que lleguen
 
-En el editor, **Proponer** abre una copia del diagrama. Cambias lo que quieras y, con **Pedir revisión**, dices qué cambia y quién lo revisa. Esa persona ve los cambios marcados en el diagrama y el script que habría que ejecutar, los comenta y elige:
+Los diagramas que se leyeron de una base real, y los que tienen el escudo encendido, no cambian directamente. Editas como siempre, y tu primer cambio crea una copia que solo ves tú: el editor te avisa y sigues en la misma pantalla. Si lo deshaces todo, la copia se va sola.
+
+Al terminar, con **Enviar a aprobación** dices qué cambia y quién lo revisa. También puedes **Descartar** la copia, o ver el **Original** sin salir de ella. En los demás diagramas, **Proponer** abre la copia cuando la quieras.
+
+Quien revisa ve los cambios marcados en el diagrama y el script que habría que ejecutar, los comenta y elige:
 
 - **Aprobar:** los cambios pasan al diagrama, y en el historial queda una versión con el título de la propuesta. La base real no cambia: ejecutas el script tú.
 - **Pedir cambios:** la propuesta vuelve a quien la hizo, con el comentario.
 
-Todas están en **Propuestas**, en la página del proyecto, y ahí se ve cuáles te tocan. Con `SMTP_URL` llega además un correo a quien tiene que revisar o corregir.
+Todas están en **Propuestas**, en la página del proyecto, y ahí se ve cuáles te tocan. Las que alguien todavía no envía solo las ve esa persona, y **Retirar** devuelve a ese estado una que ya envió. Con `SMTP_URL` llega además un correo a quien tiene que revisar o corregir.
 
-- **Quién aprueba:** el dueño del proyecto y los editores a quienes elija **Editor, y aprueba** en **Compartir**. Basta con uno. Los lectores ven y comentan. Solo el dueño puede aprobar lo suyo, y queda anotado que nadie más lo revisó.
-- **Exigirla en un diagrama:** el dueño la activa con el escudo que está junto al nombre. Desde ahí nadie cambia sus tablas directamente, tampoco al importar, al traer algo de la base real o al volver a una versión anterior. Mover, colorear, agrupar, anotar y describir la base o sus vistas y rutinas sigue siendo libre. Viene apagada.
+- **Quién aprueba:** el dueño del proyecto y los editores a quienes elija **Editor, y aprueba** en **Compartir**. Basta con uno. Los lectores ven y comentan. Quien puede aprobar también puede pasar lo suyo con **Aplicar al diagrama**, y queda anotado que nadie más lo revisó.
+- **Exigirla en un diagrama:** el dueño la activa con el escudo que está junto al nombre. Desde ahí nadie cambia sus tablas directamente, tampoco al importar, al traer algo de la base real o al volver a una versión anterior. Mover, colorear, agrupar, anotar y describir la base o sus vistas y rutinas sigue siendo libre. Viene apagada. En un diagrama leído de una base real siempre se exige, menos al dibujarla por primera vez.
+- **Si se aprueba otra propuesta**, las demás copias reciben lo nuevo sin perder lo suyo.
 - **Si dos cambian lo mismo**, la propuesta lo dice, y quien la hizo elige con qué quedarse antes de que se apruebe.
 - **Cuándo llegó a la base:** al leer la base real después de aprobar, la propuesta pasa a «Ya está en la base», o avisa que falta ejecutar el script.
 
@@ -197,6 +202,7 @@ CLAVE_DE_PRUEBAS=la clave que salió
 
 Después ejecuta `docker compose up -d`. La primera vez tardan un momento en estar listos. Para apagar uno, quítalo de la lista, ejecuta otra vez `docker compose up -d` y después `docker compose rm -sf pruebas-mysql`, con su nombre.
 
+- **Si algo falla,** se ve en qué línea, qué pasó y cómo se arregla, junto al mensaje original del motor. Cuando se sabe la corrección, un botón la escribe.
 - **Prueban** el dueño del proyecto y los editores. Los lectores ven el código, pero no lo ejecutan.
 - **Cada prueba** tiene su propia base y su propia cuenta, que no llega a ninguna otra, y las dos se borran al terminar. Lo que tarde más de 10 segundos se corta.
 - **Nunca se usan tus bases.** Las conexiones de tus proyectos no sirven para probar, y los contenedores de prueba están en una red sin salida y sin puertos publicados. Si Esquemia encuentra en ellos una base que no creó, no prueba ahí.

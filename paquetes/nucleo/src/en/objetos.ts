@@ -48,7 +48,6 @@ export const objetos = {
   Funciones: 'Functions',
   Procedimientos: 'Procedures',
   Triggers: 'Triggers',
-  'Vista {nombre}': 'View {nombre}',
   'Una consulta guardada, que se lee como una tabla': 'A saved query that reads like a table',
   'Una consulta guardada con su nombre': 'A query saved under a name',
   'Recibe datos y devuelve un resultado': 'Takes data and returns a result',
@@ -93,11 +92,6 @@ export const objetos = {
     'Add it again, to count it and sum it at the same time',
   'Solo las filas donde…': 'Only the rows where…',
   'Opcional, en SQL: {ejemplo}': 'Optional, in SQL: {ejemplo}',
-  'Sin campos': 'No fields',
-  'Escrita a mano': 'Written by hand',
-  'Escribirla a mano': 'Write it by hand',
-  'Deja de armarla con el ratón: sigue desde esta consulta':
-    'Stop building it with the mouse: carry on from this query',
   'Cargando…': 'Loading…',
   Código: 'Code',
   'Ver los dos textos': 'See both texts',
@@ -107,9 +101,6 @@ export const objetos = {
   '{tabla} no tiene {campo}': '{tabla} does not have {campo}',
   '{tabla} no está en el diagrama': '{tabla} is not in the diagram',
   'Usada en': 'Used in',
-  'Usa {nombres}.': 'Uses {nombres}.',
-  'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.':
-    'On line {linea} it builds a query at run time: there is no way to know which tables it uses there.',
   '{cual} todavía se usa en {objetos}. Corrígelo ahí o deshaz el cambio.':
     '{cual} is still used in {objetos}. Fix it there or undo the change.',
   'Tienen algo que corregir, y no van en el script: {nombres}.':
@@ -118,4 +109,56 @@ export const objetos = {
     'They are already in the database, but the reading could not see how they are made, and the script does not touch them: {nombres}.',
   'El script quita y vuelve a crear {nombres}: después hay que darles otra vez sus permisos, y sus índices si tenían.':
     'The script drops and recreates {nombres}: afterwards, give them their permissions again, and their indexes if they had any.',
+
+  // Sugerencias del código.
+  tabla: 'table',
+  vista: 'view',
+  parámetro: 'parameter',
+  variable: 'variable',
+  función: 'function',
+  colección: 'collection',
+  paso: 'stage',
+  operador: 'operator',
+  'de esta consulta': 'from this query',
+  'las filas del trigger': 'the trigger rows',
+  'alias de {nombre}': 'alias of {nombre}',
+  'la fila de antes': 'the old row',
+  'la fila nueva': 'the new row',
+  'la fila que se quiso guardar': 'the row that was being saved',
+  'Así todavía no se puede escribir en el código': 'It can’t go in the code like this yet',
+  'Aquí van los parámetros, cuando se pueda leer el código.':
+    'The parameters go here, once the code can be read.',
+  'Quitar el parámetro {nombre}': 'Remove parameter {nombre}',
+  'No recibe ninguno.': 'It takes none.',
+  'Aquí van la tabla y cuándo se ejecuta, cuando se pueda leer el código.':
+    'The table and when it runs go here, once the code can be read.',
+  'En lugar de guardar': 'Instead of saving',
+  'En varios momentos': 'At several points',
+  'Aquí van las tablas que usa, cuando el código tenga un FROM.':
+    'The tables it uses go here, once the code has a FROM.',
+  'Para qué sirve. Va en la documentación': 'What it is for. It goes in the documentation',
+  'Línea {n}': 'Line {n}',
+  'Si escribes en la consulta, la vista sigue a mano desde ahí.':
+    'If you type in the query, the view continues by hand from there.',
+  'Sin problemas a la vista.': 'No problems in sight.',
+  'Sin problemas a la vista. Ctrl+Espacio abre las sugerencias.':
+    'No problems in sight. Ctrl+Space opens the suggestions.',
+  'Ver menos': 'Show less',
+  'Ver los {n}': 'Show all {n}',
+  'No tiene nada dibujado, solo {cosas}.': 'It has nothing drawn, only {cosas}.',
+  'La usa la consulta en la que estás': 'Used by the query you are in',
+  'Todavía no hay {varias}.': 'There are no {varias} yet.',
+  'Datos de {nombre}': 'Details of {nombre}',
+  'Escribirlo donde está el cursor': 'Type it where the cursor is',
+  'Índice único': 'Unique index',
+  'De dónde lee y qué muestra se elige en el siguiente paso, al lado del código.':
+    'What it reads from and shows is chosen in the next step, next to the code.',
+  'Los parámetros y lo que devuelve se ponen en el siguiente paso, al lado del código.':
+    'The parameters and what it returns are set in the next step, next to the code.',
+  'Los parámetros se ponen en el siguiente paso, al lado del código.':
+    'The parameters are set in the next step, next to the code.',
+  'La tabla y cuándo se ejecuta se eligen en el siguiente paso, al lado del código.':
+    'The table and when it runs are chosen in the next step, next to the code.',
+  'Primero corrige los errores del código': 'Fix the errors in the code first',
+  '{motor} dijo:': '{motor} said:',
 } as const;

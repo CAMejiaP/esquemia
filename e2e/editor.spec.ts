@@ -22,7 +22,7 @@ async function abrirDiagrama(page: Page, correo: string, plantilla = 'En blanco'
   await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
   await page.getByLabel('Nombre').fill('Ventas');
   await page.getByRole('radio', { name: motor }).check();
-  await page.getByRole('radio', { name: plantilla }).check();
+  await page.getByRole('radio', { name: plantilla, exact: true }).check();
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
   await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
 }
@@ -705,7 +705,7 @@ test('importa un script pegado, y otro desde un archivo junto a lo que ya había
   await importar.click();
   await expect(page.locator('.nodo')).toHaveCount(1);
   await page.getByRole('button', { name: 'Deshacer' }).click();
-  await expect(page.locator('.nodo')).toHaveCount(4);
+  await expect(page.locator('.nodo')).toHaveCount(3);
 });
 
 test('importa un script de PostgreSQL con su enum y su referencia', async ({ page }) => {

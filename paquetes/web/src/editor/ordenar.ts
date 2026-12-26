@@ -1,13 +1,5 @@
 import { Graph, layout } from '@dagrejs/dagre';
-import {
-  type Caja,
-  type ContenidoDiagrama,
-  cajasDe,
-  contiene,
-  envolver,
-  nombresEn,
-  vistasDe,
-} from '@esquemia/nucleo';
+import { type Caja, type ContenidoDiagrama, cajasDe, contiene, envolver } from '@esquemia/nucleo';
 
 const SEPARACION = 60;
 /** Espacio dentro de un área, con más arriba para su nombre. */
@@ -99,15 +91,6 @@ export function ordenar(c: ContenidoDiagrama): ContenidoDiagrama {
   );
   // De la tabla a la que se apunta hacia la que lleva la clave foránea.
   const lineas = c.relaciones.map((r): [string, string] => [r.destino, r.origen]);
-  // Una vista queda después de la tabla de la que parte.
-  for (const o of vistasDe(c)) {
-    const usa = o.armado ? null : nombresEn(o.sql);
-    const origen =
-      o.armado?.tabla ??
-      o.coleccion ??
-      c.tablas.find((t) => usa?.has(t.nombre.toLowerCase()) && cajas.has(t.id))?.id;
-    if (origen && cajas.has(origen)) lineas.push([origen, o.id]);
-  }
   const suelto = ({ ancho, alto }: Caja, id: string): Bloque => ({
     cajas: new Map([[id, { x: 0, y: 0, ancho, alto }]]),
     ancho,
@@ -153,7 +136,6 @@ export function ordenar(c: ContenidoDiagrama): ContenidoDiagrama {
     ...c,
     tablas: c.tablas.map(poner),
     ...(c.notas && { notas: c.notas.map(poner) }),
-    ...(c.objetos && { objetos: c.objetos.map(poner) }),
     ...(c.areas && {
       areas: c.areas.map((a) => {
         const caja = final.cajas.get(a.id);
@@ -163,29 +145,22 @@ export function ordenar(c: ContenidoDiagrama): ContenidoDiagrama {
   };
 }
 
-/** Acomoda las tablas y las vistas recién importadas a la derecha de lo que ya había, sin moverlo. */
+/** Acomoda las tablas recién importadas a la derecha de lo que ya había, sin moverlo. */
 export function colocarNuevas(c: ContenidoDiagrama, nuevas: string[]): ContenidoDiagrama {
   const ids = new Set(nuevas);
   const antes = [...cajasDe(c).filter((x) => !ids.has(x.id)), ...(c.areas ?? [])];
   const ordenadas = ordenar({
     tablas: c.tablas.filter((t) => ids.has(t.id)),
     relaciones: c.relaciones.filter((r) => ids.has(r.origen) && ids.has(r.destino)),
-    ...(c.objetos && { objetos: c.objetos.filter((o) => ids.has(o.id)) }),
   });
   const caja = antes.length ? envolver(antes) : null;
   const [x, y] = caja
     ? [Math.round(caja.x + caja.ancho) + SEPARACION * 2, Math.round(caja.y)]
     : [0, 0];
-  const lugares = new Map(
-    [...ordenadas.tablas, ...(ordenadas.objetos ?? [])].map((t) => [
-      t.id,
-      { x: t.x + x, y: t.y + y },
-    ]),
-  );
+  const lugares = new Map(ordenadas.tablas.map((t) => [t.id, { x: t.x + x, y: t.y + y }]));
   const poner = <T extends { id: string }>(t: T): T => ({ ...t, ...lugares.get(t.id) });
   return {
     ...c,
     tablas: c.tablas.map(poner),
-    ...(c.objetos && { objetos: c.objetos.map(poner) }),
   };
 }

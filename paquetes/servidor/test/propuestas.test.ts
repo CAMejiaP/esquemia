@@ -1,5 +1,6 @@
 import {
   agregarCampo,
+  borrarCampo,
   borrarNodos,
   type ContenidoDiagrama,
   cambiarCampo,
@@ -85,6 +86,21 @@ const proponer = async (quien: Quien, diagrama: number, nombre = 'nit') => {
   await cambiar(quien, datos.id, campo(nombre));
   return datos.id as number;
 };
+/** Se la pide a todos los que pueden aprobar. */
+const enviar = async (quien: Quien, id: number, titulo = 'x') => {
+  const revisores = (await ver(quien, id)).posibles.map((x) => x.id);
+  return quien('POST', `/api/propuestas/${id}/pedir`, { titulo, revisores });
+};
+/** Lo que hace el editor cuando el diagrama no acepta un cambio. */
+const seguir = async (quien: Quien, diagrama: number) =>
+  (await quien('POST', `/api/diagramas/${diagrama}/propuestas`, { seguir: true })).datos as {
+    id: number;
+    nueva: boolean;
+  };
+const leida = (c: ContenidoDiagrama, fecha = '2026-01-01T00:00:00.000Z') => ({
+  ...fotoDe('mysql', { script: generarScript('mysql', c), base: 'b', esquema: '' }, 'x', c, null),
+  fecha,
+});
 /** Con lo que ve en ese momento. */
 const decidir = async (quien: Quien, id: number, paso: string, datos: object = {}) => {
   const { revision, revisionDestino } = await ver(quien, id);
@@ -97,10 +113,11 @@ test('se propone, se corrige, se aprueba y llega al diagrama', async () => {
   const { ana, beto, caro, proyecto, diagrama } = await preparar();
   const id = await proponer(beto, diagrama);
   expect(await tieneCampo(ana, diagrama, 'nit')).toBe(false);
-  // La copia no sale entre los diagramas, pero sí se cuenta.
-  const p = (await ana('GET', `/api/proyectos/${proyecto}`)).datos;
-  expect(p.diagramas).toHaveLength(1);
-  expect(p.propuestas).toEqual({ abiertas: 1, teTocan: 0 });
+  // La copia no sale entre los diagramas. Hasta que se envía, solo la cuenta quien la hace.
+  const p = async (q: Quien) => (await q('GET', `/api/proyectos/${proyecto}`)).datos;
+  expect((await p(ana)).diagramas).toHaveLength(1);
+  expect((await p(ana)).propuestas).toEqual({ abiertas: 0, teTocan: 0 });
+  expect((await p(beto)).propuestas).toEqual({ abiertas: 1, teTocan: 0 });
 
   const { posibles } = await ver(beto, id);
   expect(posibles.map((x) => x.nombre)).toEqual(['Ana', 'Caro']);
@@ -175,7 +192,25 @@ test('cada quien puede lo suyo, también pidiéndolo sin la pantalla', async () 
     return r;
   };
   const visto = { revision: 1, revisionDestino: 1 };
+  // Un borrador no existe para nadie más, ni siquiera para el dueño.
+  const nadie = [404, 404, 404, 401];
+  for (const url of [ruta, `/api/diagramas/${id}`, `/api/diagramas/${id}/versiones`]) {
+    expect(await estados('GET', url)).toEqual(nadie);
+    expect((await ana('GET', url)).estado).toBe(404);
+  }
+  for (const paso of ['pedir', 'cerrar', 'traer', 'aprobar', 'aplicar', 'retirar', 'comentarios']) {
+    const datos = { ...visto, titulo: 'x', elegidas: {}, texto: 'x' };
+    expect(await estados('POST', `${ruta}/${paso}`, datos)).toEqual(nadie);
+    expect((await ana('POST', `${ruta}/${paso}`, datos)).estado).toBe(404);
+  }
+  const lista = `/api/proyectos/${proyecto}/propuestas`;
+  for (const q of [ana, caro, dani]) expect((await q('GET', lista)).datos).toEqual([]);
+  expect((await beto('GET', lista)).datos).toHaveLength(1);
+
+  expect((await enviar(beto, id)).estado).toBe(204);
   expect(await estados('GET', ruta)).toEqual([200, 200, 404, 401]);
+  expect(await estados('POST', `${ruta}/aplicar`, visto)).toEqual([403, 403, 404, 401]);
+  expect(await estados('POST', `${ruta}/retirar`)).toEqual([403, 403, 404, 401]);
   expect(await estados('GET', `/api/proyectos/${proyecto}/propuestas`)).toEqual([
     200, 200, 404, 401,
   ]);
@@ -210,7 +245,8 @@ test('cada quien puede lo suyo, también pidiéndolo sin la pantalla', async () 
   for (const u of deDani) expect(await pedir([u.id])).toBe(400);
   expect(await pedir([deCaro])).toBe(204);
 
-  // Quien propone no se aprueba solo, y quien no tiene permiso tampoco aprueba.
+  // Quien no tiene permiso no aprueba, tampoco lo suyo.
+  expect((await decidir(beto, id, 'aplicar')).estado).toBe(403);
   expect((await decidir(beto, id, 'aprobar')).estado).toBe(403);
   expect((await beto('POST', `${ruta}/cambios`, { texto: 'x' })).estado).toBe(403);
   expect((await decidir(dani, id, 'aprobar')).estado).toBe(403);
@@ -242,7 +278,10 @@ test('perder el permiso cuenta desde ese momento', async () => {
   expect((await cambiar(beto, id, campo('x'))).estado).toBe(403);
   expect((await beto('POST', `/api/propuestas/${id}/cerrar`)).estado).toBe(403);
   // El dueño la puede cerrar.
-  expect((await ana('POST', `/api/propuestas/${id}/cerrar`)).estado).toBe(204);
+  expect(await ana('POST', `/api/propuestas/${id}/cerrar`)).toMatchObject({
+    estado: 200,
+    datos: { borrada: false },
+  });
   expect((await ana('POST', `/api/propuestas/${id}/cerrar`)).estado).toBe(409);
   expect(await ver(ana, id)).toMatchObject({ estado: 'cerrada', puedeCerrar: false });
   expect(await tieneCampo(ana, diagrama, 'nit')).toBe(false);
@@ -276,17 +315,127 @@ test('un diagrama protegido solo cambia con una propuesta', async () => {
   for (const q of [ana, beto]) expect((await cambiar(q, diagrama, campo('nit'))).estado).toBe(422);
   const mover = (c: ContenidoDiagrama) => moverNodos(c, { cli: { x: 50, y: 60 } });
   expect((await cambiar(beto, diagrama, mover)).estado).toBe(200);
-  // Lo que no se pudo guardar sirve para empezar la propuesta.
-  const antes = await contenido(beto, diagrama);
-  const parche = diferencia(antes, campo('nit')(antes));
-  const { estado, datos } = await beto('POST', `${url}/propuestas`, { parche });
-  expect(estado).toBe(201);
-  expect(await tieneCampo(beto, datos.id, 'nit')).toBe(true);
+  // Quien lo intenta sigue en su copia, la misma aunque empiece dos veces.
+  const rechazo = await cambiar(beto, diagrama, campo('nit'));
+  expect(rechazo.datos.campo).toBe('aprobacion');
+  const dos = await Promise.all([seguir(beto, diagrama), seguir(beto, diagrama)]);
+  expect(dos.map((x) => x.nueva).sort()).toEqual([false, true]);
+  expect(dos[0]?.id).toBe(dos[1]?.id);
+  const { id } = await seguir(beto, diagrama);
+  expect((await cambiar(beto, id, campo('nit'))).estado).toBe(200);
   expect(await tieneCampo(beto, diagrama, 'nit')).toBe(false);
-  const roto = { parche: { tablas: { cambios: 'x' } } };
-  expect((await beto('POST', `${url}/propuestas`, roto)).estado).toBe(400);
+  expect((await beto('GET', url)).datos.miPropuesta).toBe(id);
+  // La de una persona no es la de otra.
+  expect((await ana('GET', url)).datos.miPropuesta).toBe(null);
+  expect((await seguir(ana, diagrama)).id).not.toBe(id);
+  const copia = (await beto('GET', `/api/diagramas/${id}`)).datos;
+  expect(copia).toMatchObject({
+    protegido: false,
+    propuesta: { diagrama, aplica: false, original: { rol: 'editor', protegido: true } },
+  });
   await ana('PUT', `${url}/proteccion`, { protegido: false });
   expect((await cambiar(beto, diagrama, campo('dpi'))).estado).toBe(200);
+  expect((await beto('GET', url)).datos.miPropuesta).toBe(null);
+});
+
+test('un diagrama de una base real también pide aprobación', async () => {
+  const { ana, beto, proyecto, diagrama } = await preparar();
+  const url = `/api/diagramas/${diagrama}`;
+  const c = await contenido(ana, diagrama);
+  expect((await beto('PUT', `${url}/foto`, leida(c))).estado).toBe(204);
+  const visto = (await beto('GET', url)).datos;
+  expect(visto).toMatchObject({ protegido: true, deBase: true });
+  expect((await ana('GET', `/api/proyectos/${proyecto}`)).datos.diagramas[0].protegido).toBe(true);
+  expect((await cambiar(ana, diagrama, campo('nit'))).datos.campo).toBe('aprobacion');
+  // Quien no aprueba no se salta la aprobación olvidando la base.
+  expect((await beto('DELETE', `${url}/foto`)).estado).toBe(403);
+  expect((await ana('DELETE', `${url}/foto`)).estado).toBe(204);
+  expect((await cambiar(beto, diagrama, campo('nit'))).estado).toBe(200);
+
+  // Al dibujar por primera vez lo que se leyó no hay nada que aprobar; después sí.
+  const vacio = (
+    await beto('POST', `/api/proyectos/${proyecto}/diagramas`, { nombre: 'b', motor: 'mysql' })
+  ).datos.id;
+  await beto('PUT', `/api/diagramas/${vacio}/foto`, leida(c));
+  const dibujar = (x: ContenidoDiagrama) => ({ ...x, tablas: c.tablas });
+  expect((await cambiar(beto, vacio, dibujar)).estado).toBe(200);
+  expect((await cambiar(beto, vacio, campo('nit'))).estado).toBe(422);
+  // Con el escudo, ni eso.
+  const cuidado = (
+    await ana('POST', `/api/proyectos/${proyecto}/diagramas`, { nombre: 'c', motor: 'mysql' })
+  ).datos.id;
+  await ana('PUT', `/api/diagramas/${cuidado}/proteccion`, { protegido: true });
+  expect((await cambiar(ana, cuidado, dibujar)).estado).toBe(422);
+});
+
+test('quien puede aprobar aplica lo suyo, y queda anotado', async () => {
+  const { ana, beto, caro, diagrama } = await preparar();
+  await ana('PUT', `/api/diagramas/${diagrama}/proteccion`, { protegido: true });
+  const deBeto = await proponer(beto, diagrama, 'fax');
+  const queChoca = await proponer(beto, diagrama, 'nit');
+  const { id } = await seguir(caro, diagrama);
+  // Sin cambios no hay nada que aplicar.
+  expect((await decidir(caro, id, 'aplicar')).estado).toBe(409);
+  await cambiar(caro, id, (c) => cambiarCampo(campo('nit')(c), 'cli', 'nit', { parametros: '9' }));
+  const vieja = await ver(caro, id);
+  await cambiar(caro, id, campo('dpi'));
+  const visto = { revision: vieja.revision, revisionDestino: vieja.revisionDestino };
+  expect((await caro('POST', `/api/propuestas/${id}/aplicar`, visto)).datos.campo).toBe('visto');
+  expect((await decidir(caro, id, 'aplicar')).estado).toBe(204);
+  expect((await decidir(caro, id, 'aplicar')).estado).toBe(409);
+  expect(await tieneCampo(ana, diagrama, 'dpi')).toBe(true);
+  expect(await ver(ana, id)).toMatchObject({
+    estado: 'aprobada',
+    titulo: 'Cambios de Caro',
+    autor: { nombre: 'Caro' },
+    aprobadaPor: { nombre: 'Caro' },
+  });
+  expect((await caro('GET', `/api/diagramas/${id}`)).datos).toMatchObject({
+    rol: 'lector',
+    propuesta: { original: null, aprobada: { nombre: 'Caro', esMia: true, enBase: false } },
+  });
+  // Las otras copias reciben lo nuevo sin perder lo suyo, y la que choca espera.
+  expect(await ver(beto, deBeto)).toMatchObject({ atrasada: false, choques: [] });
+  for (const x of ['fax', 'dpi']) expect(await tieneCampo(beto, deBeto, x)).toBe(true);
+  expect((await ver(beto, queChoca)).choques.map((d) => d.id)).toEqual(['campo:nit']);
+  expect(await tieneCampo(beto, queChoca, 'dpi')).toBe(false);
+  const { original } = (await beto('GET', `/api/diagramas/${queChoca}`)).datos.propuesta;
+  expect(original.partida).not.toBe(null);
+});
+
+test('retirarla la vuelve privada, y la que nunca se envió se borra al cerrarla', async () => {
+  const { ana, beto, diagrama } = await preparar();
+  const id = await proponer(beto, diagrama);
+  expect((await beto('POST', `/api/propuestas/${id}/retirar`)).estado).toBe(409);
+  await enviar(beto, id);
+  expect((await ana('GET', `/api/propuestas/${id}`)).estado).toBe(200);
+  expect((await beto('POST', `/api/propuestas/${id}/retirar`)).estado).toBe(204);
+  expect((await ana('GET', `/api/propuestas/${id}`)).estado).toBe(404);
+  expect(await ver(beto, id)).toMatchObject({ estado: 'borrador', revisores: [], titulo: 'x' });
+  expect((await beto('POST', `/api/propuestas/${id}/cerrar`)).datos).toEqual({ borrada: false });
+  expect((await ana('GET', `/api/propuestas/${id}`)).datos.estado).toBe('cerrada');
+
+  const otra = await proponer(beto, diagrama);
+  const cerrar = (datos?: object) => beto('POST', `/api/propuestas/${otra}/cerrar`, datos);
+  expect((await cerrar({ vacia: true })).estado).toBe(409);
+  await cambiar(beto, otra, (c) => borrarCampo(c, 'cli', 'nit'));
+  expect((await cerrar({ vacia: true })).datos).toEqual({ borrada: true });
+  expect((await beto('GET', `/api/propuestas/${otra}`)).estado).toBe(404);
+  expect((await beto('GET', `/api/diagramas/${otra}`)).estado).toBe(404);
+});
+
+test('traer algo de la base no deja nada por ejecutar', async () => {
+  const { ana, diagrama } = await preparar();
+  const enBase = campo('nit')(await contenido(ana, diagrama));
+  await ana('PUT', `/api/diagramas/${diagrama}/foto`, leida(enBase));
+  const { id } = await seguir(ana, diagrama);
+  await cambiar(ana, id, campo('nit'));
+  await decidir(ana, id, 'aplicar');
+  expect((await ver(ana, id)).enBase).toBe(true);
+  const otra = (await seguir(ana, diagrama)).id;
+  await cambiar(ana, otra, campo('fax'));
+  await decidir(ana, otra, 'aplicar');
+  expect((await ver(ana, otra)).enBase).toBe(false);
 });
 
 test('dos propuestas sobre lo mismo chocan, y quien la hizo elige', async () => {
@@ -324,6 +473,7 @@ test('dos propuestas sobre lo mismo chocan, y quien la hizo elige', async () => 
 test('los comentarios se pueden hacer sobre un cambio', async () => {
   const { beto, dani, diagrama } = await preparar();
   const id = await proponer(beto, diagrama);
+  await enviar(beto, id);
   const comentar = (elemento: string | null) =>
     dani('POST', `/api/propuestas/${id}/comentarios`, { texto: '<b>hola</b>', elemento });
   expect((await comentar('campo:nit')).estado).toBe(201);
@@ -331,10 +481,11 @@ test('los comentarios se pueden hacer sobre un cambio', async () => {
   expect((await comentar('campo:nada')).estado).toBe(409);
   const { comentarios } = await ver(beto, id);
   expect(comentarios).toMatchObject([
+    { clase: 'pide' },
     { persona: { nombre: 'Dani' }, elemento: 'campo:nit', texto: '<b>hola</b>' },
     { elemento: null, sobre: '' },
   ]);
-  expect(comentarios[0]?.sobre).toMatch(/\.nit$/);
+  expect(comentarios[1]?.sobre).toMatch(/\.nit$/);
 });
 
 test('se nota cuando lo aprobado ya está en la base', async () => {

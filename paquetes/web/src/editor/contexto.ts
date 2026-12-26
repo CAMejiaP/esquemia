@@ -5,7 +5,7 @@ import type { Cambio } from './documento.ts';
 import type { Gente } from './gente.ts';
 
 export interface Seleccion {
-  /** Tablas, áreas, notas y vistas. */
+  /** Tablas, áreas y notas. */
   nodos: string[];
   relacion: string | null;
   /** Campo de la tabla seleccionada cuyos atributos están desplegados. */

@@ -10,14 +10,19 @@ export const propuestas = {
     'That is done in the diagram, not in a proposal.',
   'Este diagrama solo cambia con una propuesta aprobada.':
     'This diagram only changes with an approved proposal.',
+  'Solo puede olvidarla quien aprueba los cambios.':
+    'Only someone who approves changes can forget it.',
+  'Cambios de {nombre}': 'Changes by {nombre}',
+  'No se pudo poner al día una propuesta': 'Could not bring a proposal up to date',
+  'Esta propuesta sí cambia algo.': 'This proposal does change something.',
   'Eso solo lo hace quien hizo la propuesta.': 'Only the person who made the proposal can do that.',
   'Esta propuesta ya terminó.': 'This proposal is already finished.',
   'No puedes aprobar en este proyecto.': 'You cannot approve in this project.',
   'Esta propuesta no está en revisión.': 'This proposal is not in review.',
   'Algo cambió mientras lo veías. Míralo otra vez.':
     'Something changed while you were looking at it. Look at it again.',
-  'Este diagrama ya tiene demasiadas propuestas abiertas. Cierra alguna.':
-    'This diagram already has too many open proposals. Close one of them.',
+  'Ya tienes demasiadas propuestas abiertas en este diagrama. Cierra alguna.':
+    'You already have too many open proposals for this diagram. Close one of them.',
   'Alguien de los que elegiste ya no puede aprobar.': 'Someone you chose can no longer approve.',
   'Elige quién la revisa.': 'Choose who reviews it.',
   'Resuelve primero lo que choca con el diagrama.':
@@ -51,11 +56,7 @@ export const propuestas = {
   'Aprobación de cambios': 'Change approval',
   Aprobada: 'Approved',
   Aprobar: 'Approve',
-  'Aquí los cambios se aprueban antes. Lo que hiciste puede ir en una propuesta.':
-    'Changes here are approved first. What you did can go in a proposal.',
-  Borrador: 'Draft',
   'Buscar propuesta, diagrama o persona': 'Search for a proposal, diagram or person',
-  'Cambiar el pedido': 'Edit request',
   Cambios: 'Changes',
   Cerrada: 'Closed',
   'Cerrar propuesta': 'Close proposal',
@@ -93,8 +94,6 @@ export const propuestas = {
     'This proposal does not change anything in the diagram.',
   'Esta propuesta no cambia nada en la base.':
     'This proposal does not change anything in the database.',
-  'Está en revisión. Si cambias algo, quien la revisa lo ve antes de aprobar.':
-    'It is in review. If you change something, the reviewer sees it before approving.',
   'Hoy este diagrama solo cambia con una propuesta aprobada.':
     'Right now this diagram only changes with an approved proposal.',
   'Hoy, quien edita cambia este diagrama directamente.':
@@ -104,7 +103,6 @@ export const propuestas = {
   'La aprobó {nombre}. Los cambios ya están en el diagrama.':
     'Approved by {nombre}. The changes are already in the diagram.',
   'La revisa {nombres}': 'Reviewed by {nombres}',
-  'Leer los comentarios': 'Read the comments',
   'Los cambios ya están en el diagrama.': 'The changes are already in the diagram.',
   'Mientras trabajabas, el diagrama cambió en lo mismo que tú. Elige primero con qué quedarte.':
     'While you were working, the diagram changed the same things as you. First choose what to keep.',
@@ -121,7 +119,6 @@ export const propuestas = {
   'Por corregir': 'Needs fixes',
   'Por qué (opcional)': 'Why (optional)',
   Proponer: 'Propose',
-  'Proponer este cambio': 'Propose this change',
   'Proponer un cambio': 'Propose a change',
   Propuesta: 'Proposal',
   'Propuesta sin título': 'Untitled proposal',
@@ -130,21 +127,15 @@ export const propuestas = {
     'Proposals waiting for you to review or fix them',
   'Quien aprueba puede aceptar los cambios que otra persona propone en un diagrama.':
     'People who can approve may accept the changes someone else proposes to a diagram.',
-  'Quién la revisa': 'Who reviews it',
-  'Quién la revisa (opcional)': 'Who reviews it (optional)',
   'SIN APROBAR: nadie ha aprobado esta propuesta. No ejecutes esto en tu base.':
     'NOT APPROVED: nobody has approved this proposal. Do not run this on your database.',
   'Se quita: {clase}': 'Removed: {clase}',
   'Se quita: {clase}, con los datos que tenga': 'Removed: {clase}, with any data in it',
   'Seguir editando': 'Keep editing',
-  'Si la pides, los cambios se hacen en una propuesta y alguien los aprueba. También los tuyos. Mover, colorear, agrupar y anotar sigue siendo libre.':
-    'If you require it, changes are made in a proposal and someone approves them. Yours too. Moving, coloring, grouping and adding notes stays free.',
   'Si lo quitas, vuelve a cambiar sin que nadie lo revise. Las propuestas abiertas siguen ahí.':
     'If you stop requiring it, the diagram changes without anyone reviewing it. Open proposals stay there.',
   Sobre: 'About',
   'Sus cambios necesitan aprobación': 'Its changes need approval',
-  'Te pidieron corregir algo. Cámbialo aquí y vuelve a pedir la revisión.':
-    'You were asked to fix something. Change it here and request the review again.',
   'Te toca': 'Your turn',
   'Te tocan {n}': '{n} waiting for you',
   Terminadas: 'Finished',
@@ -155,16 +146,11 @@ export const propuestas = {
   'Todavía no hay propuestas terminadas.': 'There are no finished proposals yet.',
   'Trabajar en una copia, para que otra persona la revise antes':
     'Work on a copy, so someone else reviews it first',
-  'Trabajas en una copia. El diagrama no cambia hasta que alguien lo apruebe.':
-    'You are working on a copy. The diagram does not change until someone approves it.',
   'Traer lo nuevo': 'Bring in what is new',
   Título: 'Title',
-  'Una propuesta cambia una copia del diagrama, y otra persona la revisa antes de que llegue. Ábrelo y elige «Proponer un cambio».':
-    'A proposal changes a copy of the diagram, and someone else reviews it before it goes in. Open the diagram and choose “Propose a change”.',
   'Ver el script': 'See the script',
   'Ver las propuestas': 'See the proposals',
   'Ver lo que choca': 'See the conflicts',
-  'Ver los cambios': 'See the changes',
   'Volver al diagrama': 'Back to the diagram',
   'Ya está en la base': 'Already in the database',
   'alguien que ya no tiene cuenta': 'someone who no longer has an account',
@@ -182,7 +168,54 @@ export const propuestas = {
   sigue: 'stays',
   '{n} cambios': '{n} changes',
   '{n} comentarios': '{n} comments',
-  '«{titulo}» ya está en el diagrama. Falta ejecutar su script en la base real.':
-    '“{titulo}” is now in the diagram. Its script still has to be run on the real database.',
   '¿Cerrar {nombre}?': 'Close {nombre}?',
+  Alguien: 'Someone',
+  'Aplicar al diagrama': 'Apply to the diagram',
+  'Choca con lo que cambió en el original.': 'It conflicts with what changed in the original.',
+  'Con mis cambios': 'With my changes',
+  Descartar: 'Discard',
+  'El original cambia cuando alguien la aprueba. Lo tuyo lo puedes aplicar tú. Mover, colorear, agrupar y anotar sigue siendo libre.':
+    'The original changes when someone approves it. You can apply your own changes yourself. Moving, coloring, grouping and adding notes is still free.',
+  'El original no cambió. Esto va en tu propuesta.':
+    'The original did not change. This goes in your proposal.',
+  'En aprobación · {cuantos}': 'Awaiting approval · {cuantos}',
+  'Enviar a aprobación': 'Send for approval',
+  'Este diagrama viene de una base real, así que lo que cambies va siempre en una propuesta.':
+    'This diagram comes from a real database, so whatever you change always goes in a proposal.',
+  'Falta ejecutar su script en la base real.':
+    'Its script still has to be run on the real database.',
+  'Guardado en tu copia': 'Saved in your copy',
+  'La apruebas tú': 'You approve it',
+  'La puede aprobar {nombres}': '{nombres} can approve it',
+  'La pueden aprobar {nombres}': 'Any of these can approve it: {nombres}',
+  Original: 'Original',
+  'Quién la aprueba (opcional)': 'Who approves it (optional)',
+  'Quién la aprueba': 'Who approves it',
+  'Qué se ve': 'What to show',
+  Resolverlo: 'Resolve it',
+  Retirar: 'Withdraw',
+  'Se pierden estos cambios. El original sigue igual.':
+    'These changes are lost. The original stays the same.',
+  'Si la pides, lo que cada quien cambie va en una copia que solo esa persona ve, hasta que la envía para aprobación. Mover, colorear, agrupar y anotar sigue siendo libre.':
+    'If you require it, what each person changes goes in a copy only they can see, until they send it for approval. Moving, coloring, grouping and adding notes is still free.',
+  'Sigue editando aquí. Al terminar la aplicas tú, o pides que otra persona la revise.':
+    'Keep editing here. When you finish, apply it yourself or ask someone else to review it.',
+  'Sigue editando aquí. Solo tú ves esta copia, hasta que la envíes para aprobación.':
+    'Keep editing here. Only you see this copy, until you send it for approval.',
+  'Solo tú la ves': 'Only you can see it',
+  'Son quienes tienen ese permiso en el proyecto. Basta con una persona.':
+    'These are the people with that permission in the project. One person is enough.',
+  'Tu propuesta · {cuantos}': 'Your proposal · {cuantos}',
+  'Tu propuesta': 'Your proposal',
+  'Ver cambios': 'See changes',
+  'Viendo el original': 'Viewing the original',
+  'Volver a enviar': 'Send again',
+  'orden o comentarios': 'order or comments',
+  '{nombre} aprobó «{titulo}», y ya está en el diagrama.':
+    '{nombre} approved “{titulo}”, and it is now in the diagram.',
+  '{nombre} pidió: {texto}': '{nombre} asked: {texto}',
+  '«{titulo}» ya está en el diagrama.': '“{titulo}” is now in the diagram.',
+  '¿Descartar tus cambios?': 'Discard your changes?',
+  'Una propuesta empieza sola cuando cambias algo en un diagrama que pide aprobación. Solo tú la ves hasta que la envías.':
+    'A proposal starts on its own when you change something in a diagram that requires approval. Only you can see it until you send it.',
 };
