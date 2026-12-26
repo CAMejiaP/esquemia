@@ -1,18 +1,32 @@
-import { ajustes, cambioNivel, type EstadoAdministracion, tr } from '@esquemia/nucleo';
-import type { FastifyInstance } from 'fastify';
+import {
+  ajustes,
+  cambioNivel,
+  datosCorreo,
+  type EstadoAdministracion,
+  type EstadoServicios,
+  guardarCorreo,
+  guardarDirectorio,
+  type PruebaDirectorio,
+  probarDirectorio,
+  quitarServicio,
+  tr,
+} from '@esquemia/nucleo';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { guardarAjustes, leerAjustes } from '../ajustes.ts';
 import { type Contexto, idDe } from '../app.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
-import { DIA } from '../seguridad.ts';
+import { DIA, MINUTO } from '../seguridad.ts';
+import { porPreparar, terminarDePreparar } from '../servicios.ts';
 import { aUsuario } from '../sesiones.ts';
 import { emitirToken } from '../tokens.ts';
 
 export function rutasAdministracion(
   app: FastifyInstance,
-  { base, sesiones, enviar, directorio }: Contexto,
+  { base, sesiones, servicios, credenciales }: Contexto,
 ) {
   app.get('/api/administracion', async (peticion): Promise<EstadoAdministracion> => {
     await sesiones.exigirAdministrador(peticion);
+    const { directorio, enviar } = servicios;
     const filas = await base
       .selectFrom('usuario')
       .selectAll()
@@ -56,9 +70,78 @@ export function rutasAdministracion(
     return respuesta.code(204).send();
   });
 
+  /**
+   * El directorio recibe las contraseñas de todo el mundo, y el correo, los enlaces para cambiarlas.
+   * Por eso no basta con una sesión abierta, salvo al preparar una instalación nueva.
+   */
+  const confirmar = async (peticion: FastifyRequest, contrasena: string) => {
+    const usuario = await sesiones.exigirAdministrador(peticion);
+    if (await porPreparar(base)) return;
+    await credenciales.exigir(peticion.ip, usuario.id, contrasena, 'contrasena');
+  };
+
+  app.delete('/api/administracion/preparar', async (peticion, respuesta) => {
+    await sesiones.exigirAdministrador(peticion);
+    await terminarDePreparar(base);
+    return respuesta.code(204).send();
+  });
+
+  app.get('/api/administracion/servicios', async (peticion): Promise<EstadoServicios> => {
+    await sesiones.exigirAdministrador(peticion);
+    return servicios.estado();
+  });
+
+  app.put('/api/administracion/directorio', async (peticion, respuesta) => {
+    await sesiones.exigirAdministrador(peticion);
+    const { contrasena, ...datos } = leer(guardarDirectorio, peticion.body);
+    await confirmar(peticion, contrasena);
+    await servicios.guardarDirectorio(datos);
+    return respuesta.code(204).send();
+  });
+
+  app.put('/api/administracion/correo', async (peticion, respuesta) => {
+    await sesiones.exigirAdministrador(peticion);
+    const { contrasena, verificarCorreo, ...datos } = leer(guardarCorreo, peticion.body);
+    await confirmar(peticion, contrasena);
+    await servicios.guardarCorreo(datos);
+    await guardarAjustes(base, { ...(await leerAjustes(base)), verificarCorreo });
+    return respuesta.code(204).send();
+  });
+
+  for (const cual of ['directorio', 'correo'] as const) {
+    app.post(`/api/administracion/${cual}/quitar`, async (peticion, respuesta) => {
+      await sesiones.exigirAdministrador(peticion);
+      const { contrasena } = leer(quitarServicio, peticion.body);
+      await confirmar(peticion, contrasena);
+      await servicios.quitar(cual);
+      return respuesta.code(204).send();
+    });
+  }
+
+  app.post('/api/administracion/directorio/probar', async (peticion): Promise<PruebaDirectorio> => {
+    const usuario = await sesiones.exigirAdministrador(peticion);
+    const { persona, ...datos } = leer(probarDirectorio, peticion.body);
+    credenciales.limitar(`probar|${usuario.id}`, 30, 15 * MINUTO);
+    return { persona: await servicios.probarDirectorio(datos, persona) };
+  });
+
+  /** Siempre al correo de quien la pide. */
+  app.post('/api/administracion/correo/probar', async (peticion, respuesta) => {
+    const usuario = await sesiones.exigirAdministrador(peticion);
+    const datos = leer(datosCorreo, peticion.body);
+    credenciales.limitar(`probar|${usuario.id}`, 30, 15 * MINUTO);
+    await servicios.probarCorreo(datos, {
+      para: usuario.correo,
+      asunto: tr('Prueba de correo de Esquemia'),
+      texto: tr('Si lees esto, Esquemia ya puede enviar correos.'),
+    });
+    return respuesta.code(204).send();
+  });
+
   app.patch('/api/administracion/cuentas/:id', async (peticion, respuesta) => {
     await sesiones.exigirAdministrador(peticion);
     const id = idDe(peticion);
+    const { directorio } = servicios;
     const { nivel, borrarConexiones } = leer(cambioNivel, peticion.body);
     await base.transaction().execute(async (tx) => {
       const cuenta = await tx
@@ -114,7 +197,7 @@ export function rutasAdministracion(
       .where('id', '=', id)
       .executeTakeFirst();
     if (!cuenta) throw noEncontrado();
-    if (directorio && cuenta.hash_contrasena === null) {
+    if (servicios.directorio && cuenta.hash_contrasena === null) {
       throw new ErrorApi(409, tr('Esta cuenta entra con la contraseña de su organización.'));
     }
     const token = await emitirToken(base, id, 'recuperar', DIA);

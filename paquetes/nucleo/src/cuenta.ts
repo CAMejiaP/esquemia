@@ -99,6 +99,8 @@ export interface EstadoSesion {
   hayCuentas: boolean;
   hayServidorCorreo: boolean;
   hayDirectorio: boolean;
+  /** Instalación nueva, y quien pregunta la administra: falta que elija las opciones. */
+  porPreparar: boolean;
   /** En cuáles se pueden probar los objetos, además de los que corren en el navegador. */
   motoresDePrueba: Motor[];
 }

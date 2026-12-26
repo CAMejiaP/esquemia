@@ -2222,11 +2222,6 @@ dialog > .boton-icono {
   margin-right: auto;
 }
 
-.preparar .selector-idioma,
-.preparar .selector-idioma select {
-  width: 100%;
-}
-
 .elegir {
   display: grid;
   gap: 0.6rem;
@@ -2280,7 +2275,21 @@ dialog > .boton-icono {
   border: 0;
 }
 
-.segmentos-campo .modos {
+.segmentos-campo > strong {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 500;
+}
+
+.preparar-cuerpo h2 {
+  outline: none;
+}
+
+.confirmar-servicio {
+  max-width: 18rem;
+}
+
+.segmentos-campo :is(.modos, .segmentos) {
   width: fit-content;
   max-width: 100%;
 }

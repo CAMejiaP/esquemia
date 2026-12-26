@@ -43,6 +43,7 @@ const SESION: EstadoSesion = {
   hayCuentas: true,
   hayServidorCorreo: false,
   hayDirectorio: false,
+  porPreparar: false,
   motoresDePrueba: [],
 };
 

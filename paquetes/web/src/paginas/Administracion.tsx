@@ -10,7 +10,7 @@ import { Inicial } from '../componentes/Inicial.tsx';
 import { fecha } from '../fecha.ts';
 import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
-import { AjustesOpcionales } from './Preparar.tsx';
+import { SeccionServicios } from './Servicios.tsx';
 
 const NOMBRES: Record<Nivel, Frase> = {
   usuario: 'Usuario',
@@ -95,7 +95,7 @@ export function Administracion() {
             <small>
               {datos.hayServidorCorreo
                 ? tr('Reciben un enlace antes de poder entrar.')
-                : tr('Para activarlo, configura SMTP_URL en el servidor.')}
+                : tr('Para activarlo, configura antes el correo.')}
             </small>
           </span>
           <input
@@ -108,7 +108,12 @@ export function Administracion() {
         </label>
       </section>
 
-      <AjustesOpcionales />
+      <SeccionServicios
+        verificarCorreo={datos.ajustes.verificarCorreo}
+        alGuardar={async () => {
+          await Promise.all([recargar(), actualizar()]);
+        }}
+      />
 
       <section className="seccion">
         <h2>

@@ -22,44 +22,35 @@ import { leerAjustes } from '../ajustes.ts';
 import type { Contexto } from '../app.ts';
 import type { Base } from '../base.ts';
 import { entrarConDirectorio, unirADirectorio } from '../cuentas-directorio.ts';
-import type { Persona } from '../directorio.ts';
 import { ErrorApi, leer } from '../errores.ts';
-import {
-  contrasenaCorrecta,
-  crearHashContrasena,
-  DIA,
-  HORA,
-  Limitador,
-  MINUTO,
-  red,
-} from '../seguridad.ts';
+import { contrasenaCorrecta, crearHashContrasena, DIA, HORA, MINUTO, red } from '../seguridad.ts';
+import { empezarAPreparar, porPreparar } from '../servicios.ts';
 import { aUsuario } from '../sesiones.ts';
 import { consumirToken, emitirToken } from '../tokens.ts';
 
-const DEMASIADOS = 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
 const CORREO_OCUPADO = 'Ya hay una cuenta con ese correo.';
 const DE_LA_ORGANIZACION =
   'Entras con el usuario de tu organización. El correo y la contraseña se cambian allá.';
 
 export function rutasCuentas(
   app: FastifyInstance,
-  { base, sesiones, enviar, directorio, urlPublica, laboratorio }: Contexto,
+  { base, sesiones, servicios, credenciales, laboratorio }: Contexto,
 ) {
-  const limitador = new Limitador();
-  const limitar = (clave: string, maximo: number, ventana: number) => {
-    if (!limitador.intentar(clave, maximo, ventana)) throw new ErrorApi(429, tr(DEMASIADOS));
-  };
+  const { limitador } = credenciales;
+  const limitar = credenciales.limitar.bind(credenciales);
 
   /** No se espera al servidor de correo: la demora revelaría si la cuenta existe. */
   const mandar = (para: string, asunto: string, parrafos: string[]) => {
+    const { enviar } = servicios;
     if (!enviar || !limitador.intentar(`correo|${para}`, 5, HORA)) return;
     enviar({ para, asunto, texto: parrafos.join('\n\n') }).catch((error) =>
       app.log.error(error, tr('No se pudo enviar un correo')),
     );
   };
-  const enlace = (ruta: string, token: string) => `${urlPublica}${ruta}#token=${token}`;
+  const enlace = (ruta: string, token: string) => `${servicios.direccion}${ruta}#token=${token}`;
 
-  const seVerifica = async () => enviar !== null && (await leerAjustes(base)).verificarCorreo;
+  const seVerifica = async () =>
+    servicios.enviar !== null && (await leerAjustes(base)).verificarCorreo;
 
   const mandarVerificacion = async (usuarioId: number, correo: string) => {
     const token = await emitirToken(base, usuarioId, 'verificar', DIA);
@@ -74,64 +65,10 @@ export function rutasCuentas(
     mandar(correo, tr('Ya tienes una cuenta en Esquemia'), [
       tr('Alguien intentó usar este correo para una cuenta nueva, pero ya tienes una.'),
       tr('Si fuiste tú y no recuerdas la contraseña, recupérala aquí: {urlPublica}/recuperar', {
-        urlPublica,
+        urlPublica: servicios.direccion,
       }),
       tr('Si no fuiste tú, no tienes que hacer nada.'),
     ]);
-
-  const preguntar = async <T>(consulta: Promise<T>): Promise<T> => {
-    try {
-      return await consulta;
-    } catch (error) {
-      app.log.error(error, tr('No se pudo consultar el directorio'));
-      throw new ErrorApi(
-        503,
-        tr(
-          'No se pudo consultar el directorio de tu organización. Mientras tanto solo entran las cuentas con contraseña de Esquemia.',
-        ),
-      );
-    }
-  };
-
-  /** Comprueba las credenciales en el directorio. `null` si no hay directorio o no son correctas. */
-  const identificar = async (
-    ip: string,
-    buscada: Promise<Persona | null> | undefined,
-    contrasena: string,
-  ): Promise<Persona | null> => {
-    if (!directorio || !buscada) return null;
-    const persona = await preguntar(buscada);
-    // Una persona tiene varios nombres (usuario, correo…): se cuentan juntos, para no bloquearle la
-    // cuenta en el directorio.
-    const clave = `directorio|${red(ip)}|${persona?.id}`;
-    if (persona) limitar(clave, 5, 15 * MINUTO);
-    if (!(await preguntar(directorio.comprobar(persona, contrasena)))) return null;
-    limitador.olvidar(clave);
-    return persona;
-  };
-
-  const exigirContrasena = async (
-    ip: string,
-    usuarioId: number,
-    contrasena: string,
-    campo: string,
-  ) => {
-    const clave = `confirmar|${usuarioId}`;
-    limitar(clave, 10, 15 * MINUTO);
-    const fila = await base
-      .selectFrom('usuario')
-      .select(['hash_contrasena', 'ldap_id'])
-      .where('id', '=', usuarioId)
-      .executeTakeFirst();
-    const correcta =
-      fila?.hash_contrasena === null && fila.ldap_id
-        ? await identificar(ip, directorio?.buscarPorId(fila.ldap_id), contrasena)
-        : await contrasenaCorrecta(fila?.hash_contrasena, contrasena);
-    if (!correcta) {
-      throw new ErrorApi(400, tr('La contraseña no es correcta.'), campo);
-    }
-    limitador.olvidar(clave);
-  };
 
   /**
    * Quien conocía la contraseña anterior queda fuera: se cierran las sesiones y se anulan los
@@ -160,8 +97,9 @@ export function rutasCuentas(
       usuario,
       hayCuentas: alguna !== undefined,
       registroAbierto: registroAbierto || !alguna,
-      hayServidorCorreo: enviar !== null,
-      hayDirectorio: directorio !== null,
+      hayServidorCorreo: servicios.enviar !== null,
+      hayDirectorio: servicios.directorio !== null,
+      porPreparar: usuario?.esAdministrador === true && (await porPreparar(base)),
       // Qué hay encendido solo le sirve a quien ya entró.
       motoresDePrueba: usuario ? laboratorio.motores : [],
     };
@@ -228,6 +166,7 @@ export function rutasCuentas(
         })
         .returning('id')
         .executeTakeFirstOrThrow();
+      if (primera) await empezarAPreparar(tx);
       return { tipo: primera || !verificar ? ('lista' as const) : ('pendiente' as const), id };
     });
 
@@ -245,6 +184,7 @@ export function rutasCuentas(
   });
 
   app.post('/api/sesion', async (peticion, respuesta) => {
+    const { directorio } = servicios;
     const datos = leer(directorio ? entradaDirectorio : entrada, peticion.body);
     const clave = `entrar|${red(peticion.ip)}|${datos.correo}`;
     limitar(`entrar|${red(peticion.ip)}`, 100, 15 * MINUTO);
@@ -256,9 +196,9 @@ export function rutasCuentas(
       .where('correo', '=', datos.correo)
       .executeTakeFirst();
     if (!(await contrasenaCorrecta(fila?.hash_contrasena, datos.contrasena)) || !fila) {
-      const persona = await identificar(
+      const persona = await credenciales.identificar(
         peticion.ip,
-        directorio?.buscar(datos.correo),
+        { nombre: datos.correo },
         datos.contrasena,
       );
       if (!persona) {
@@ -321,7 +261,7 @@ export function rutasCuentas(
   app.post('/api/cuenta/recuperar', async (peticion, respuesta) => {
     const { correo } = leer(soloCorreo, peticion.body);
     limitar(`recuperar|${red(peticion.ip)}`, 20, HORA);
-    if (!enviar) {
+    if (!servicios.enviar) {
       throw new ErrorApi(
         409,
         tr('Esta instalación no envía correos. Pide un enlace a quien administra Esquemia.'),
@@ -332,7 +272,7 @@ export function rutasCuentas(
       .select(['id', 'hash_contrasena'])
       .where('correo', '=', correo)
       .executeTakeFirst();
-    if (fila && directorio && fila.hash_contrasena === null) {
+    if (fila && servicios.directorio && fila.hash_contrasena === null) {
       mandar(correo, tr('Tu contraseña de Esquemia es la de tu organización'), [
         tr('Alguien pidió recuperar la contraseña de tu cuenta de Esquemia.'),
         tr(DE_LA_ORGANIZACION),
@@ -368,7 +308,7 @@ export function rutasCuentas(
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(cambioContrasena, peticion.body);
     if (!usuario.conContrasena) throw new ErrorApi(409, tr(DE_LA_ORGANIZACION));
-    await exigirContrasena(peticion.ip, usuario.id, datos.actual, 'actual');
+    await credenciales.exigir(peticion.ip, usuario.id, datos.actual, 'actual');
     await guardarContrasena(usuario.id, await crearHashContrasena(datos.nueva));
     await sesiones.abrir(respuesta, usuario.id);
     return respuesta.code(204).send();
@@ -378,13 +318,14 @@ export function rutasCuentas(
   app.post('/api/cuenta/directorio', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(union, peticion.body);
-    if (!directorio) throw new ErrorApi(409, tr('Esta instalación no usa un directorio.'));
+    if (!servicios.directorio)
+      throw new ErrorApi(409, tr('Esta instalación no usa un directorio.'));
     if (!usuario.conContrasena) throw new ErrorApi(409, tr(DE_LA_ORGANIZACION));
-    await exigirContrasena(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
+    await credenciales.exigir(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
     limitar(`unir|${usuario.id}`, 10, 15 * MINUTO);
-    const persona = await identificar(
+    const persona = await credenciales.identificar(
       peticion.ip,
-      directorio.buscar(datos.usuario),
+      { nombre: datos.usuario },
       datos.contrasenaDirectorio,
     );
     if (!persona) {
@@ -431,7 +372,7 @@ export function rutasCuentas(
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(cambioCorreo, peticion.body);
     if (!usuario.conContrasena) throw new ErrorApi(409, tr(DE_LA_ORGANIZACION));
-    await exigirContrasena(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
+    await credenciales.exigir(peticion.ip, usuario.id, datos.contrasena, 'contrasena');
     if (datos.correo === usuario.correo) {
       throw new ErrorApi(400, tr('Ese ya es tu correo.'), 'correo');
     }
@@ -512,7 +453,7 @@ export function rutasCuentas(
   app.post('/api/cuenta/borrar', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
     const { contrasena, proyectos } = leer(borradoCuenta, peticion.body);
-    await exigirContrasena(peticion.ip, usuario.id, contrasena, 'contrasena');
+    await credenciales.exigir(peticion.ip, usuario.id, contrasena, 'contrasena');
     await base.transaction().execute(async (tx) => {
       if ((await sinEsta(tx, usuario)).unicaAdministradora) {
         throw new ErrorApi(

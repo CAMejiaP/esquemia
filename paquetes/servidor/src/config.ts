@@ -1,5 +1,6 @@
 import { tr } from '@esquemia/nucleo';
 import { FilterParser } from 'ldapts';
+import type { ConfigSmtp } from './correo.ts';
 import type { ConfigLdap } from './directorio.ts';
 import { leerEntrada } from './permitidos.ts';
 import type { DestinoPrueba, MotorDePrueba } from './pruebas/comun.ts';
@@ -10,7 +11,7 @@ export interface Config {
   carpetaDatos: string;
   /** Dirección con la que se entra a Esquemia, sin barra final. Va en los enlaces de los correos. */
   urlPublica: string | null;
-  smtp: { url: string; remitente: string } | null;
+  smtp: ConfigSmtp | null;
   ldap: ConfigLdap | null;
   /** Detrás de un proxy inverso, la IP real llega en `X-Forwarded-For`. */
   confiarProxy: boolean;

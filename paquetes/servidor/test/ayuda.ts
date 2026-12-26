@@ -8,6 +8,7 @@ import type { Mensaje } from '../src/correo.ts';
 import type { Directorio } from '../src/directorio.ts';
 import { Llavero } from '../src/llavero.ts';
 import type { Laboratorio } from '../src/pruebas/laboratorio.ts';
+import { Servicios } from '../src/servicios.ts';
 
 export const CLAVE = 'una clave larga';
 
@@ -17,18 +18,32 @@ export function crearEntorno({
   directorio = null as Directorio | null,
   servidoresPermitidos = [] as string[],
   laboratorio = undefined as Laboratorio | undefined,
+  crear = undefined as ConstructorParameters<typeof Servicios>[0]['crear'],
+  /** Las demás pruebas crean varias cuentas: no empiezan con el registro cerrado. */
+  registroAbierto = true,
 } = {}) {
   const carpeta = mkdtempSync(join(tmpdir(), 'esquemia-'));
   const base = abrirBase(carpeta);
   const correos: Mensaje[] = [];
+  if (registroAbierto) {
+    base.insertInto('ajuste').values({ clave: 'registroAbierto', valor: 'si' }).execute();
+  }
+  const llavero = new Llavero(carpeta);
+  const servicios = new Servicios({
+    base,
+    llavero,
+    directorio,
+    enviar: conCorreo ? async (m) => correos.push(m) : null,
+    urlPublica,
+    ...(crear && { crear }),
+  });
   const app = crearApp({
     base,
-    llavero: new Llavero(carpeta),
+    llavero,
+    servicios,
     urlPublica,
-    directorio,
     servidoresPermitidos,
     ...(laboratorio && { laboratorio }),
-    enviar: conCorreo ? async (m) => correos.push(m) : null,
   });
 
   /** Un navegador con su propia cookie. */

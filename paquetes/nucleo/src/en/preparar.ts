@@ -20,8 +20,6 @@ export const preparar = {
   'Podrá crear su cuenta. No verá tus proyectos si no los compartes.':
     'They can create an account. They won’t see your projects unless you share them.',
   'Cuentas nuevas': 'New accounts',
-  Cerrado: 'Closed',
-  Abierto: 'Open',
   'Para entrar a Esquemia con el usuario de siempre, en lugar de crear otra cuenta.':
     'So people sign in to Esquemia with the user they already have, instead of creating another account.',
   Directorio: 'Directory',
@@ -38,9 +36,6 @@ export const preparar = {
   'Usuario de alguien, para probar': 'Someone’s user, to test',
   'Probar conexión': 'Test connection',
   'Funciona. Encontró a {nombre} ({correo}).': 'It works. It found {nombre} ({correo}).',
-  'El certificado no corresponde a una IP. Escribe el nombre del servidor.':
-    'The certificate doesn’t match an IP address. Enter the server’s name.',
-  'Debe empezar con ldaps:// o ldap://.': 'It must start with ldaps:// or ldap://.',
   'Falta este dato.': 'This is missing.',
   'Sin directorio, cada persona entra con una cuenta de Esquemia. Tu cuenta siempre conserva su contraseña, aunque conectes uno.':
     'Without a directory, each person signs in with an Esquemia account. Your account always keeps its own password, even if you connect one.',
@@ -61,4 +56,47 @@ export const preparar = {
   'Directorio y correo': 'Directory and email',
   Configurar: 'Set up',
   'Guardada. Escríbela solo para cambiarla.': 'Saved. Enter it only to change it.',
+  'Registro abierto': 'Registration open',
+  'Registro cerrado': 'Registration closed',
+  'Configurado en .env': 'Set in .env',
+  'Está configurado en el archivo .env del servidor. Cámbialo allá.':
+    'It is set in the server’s .env file. Change it there.',
+  'La conexión funciona.': 'The connection works.',
+  'La conexión funciona, pero no hay una sola persona activa con ese nombre.':
+    'The connection works, but there isn’t exactly one active person with that name.',
+  'Encontró a {nombre}, pero sin correo no puede entrar.':
+    'It found {nombre}, but without an email they can’t sign in.',
+  'Administra por su grupo.': 'Administers through their group.',
+  'Conecta bases por su grupo.': 'Connects databases through their group.',
+  'No funciona: hay que volver a escribir su contraseña.':
+    'Not working: its password must be entered again.',
+  'Para guardar, confirma que eres tú.': 'To save, confirm it’s you.',
+  'Escribe una dirección como ldaps://dc.ejemplo.com.':
+    'Enter an address like ldaps://dc.example.com.',
+  'Escribe una dirección como https://esquemia.ejemplo.com.':
+    'Enter an address like https://esquemia.example.com.',
+  'Escribe solo el nombre del servidor, como smtp.ejemplo.com.':
+    'Enter only the server’s name, like smtp.example.com.',
+  'Escribe un puerto, como 587.': 'Enter a port, like 587.',
+  'Pega el certificado completo, desde -----BEGIN CERTIFICATE-----.':
+    'Paste the whole certificate, starting with -----BEGIN CERTIFICATE-----.',
+  'No es un filtro válido, como (memberOf=CN=Equipo,DC=ejemplo,DC=com).':
+    'That is not a valid filter, like (memberOf=CN=Team,DC=example,DC=com).',
+  'Escribe otra vez la contraseña: la guardada solo sirve con los datos anteriores.':
+    'Enter the password again: the saved one only works with the previous details.',
+  'La cuenta o su contraseña no son correctas.': 'The account or its password is not correct.',
+  'Eso no existe en el directorio.': 'That doesn’t exist in the directory.',
+  'El certificado es de otro nombre. Escribe el nombre del servidor, no su IP.':
+    'The certificate is for another name. Enter the server’s name, not its IP address.',
+  'El certificado del servidor no es de confianza. Pega aquí el de tu autoridad.':
+    'The server’s certificate is not trusted. Paste your authority’s certificate here.',
+  'No se pudo conectar: {mensaje}': 'Could not connect: {mensaje}',
+  'El servidor no lo aceptó: {mensaje}': 'The server did not accept it: {mensaje}',
+  'Prueba de correo de Esquemia': 'Test email from Esquemia',
+  'Si lees esto, Esquemia ya puede enviar correos.':
+    'If you are reading this, Esquemia can now send email.',
+  'No se puede abrir la contraseña del directorio. Escríbela otra vez en Administración.':
+    'The directory password can’t be opened. Enter it again in Administration.',
+  'No se puede abrir la contraseña del correo. Escríbela otra vez en Administración.':
+    'The email password can’t be opened. Enter it again in Administration.',
 };

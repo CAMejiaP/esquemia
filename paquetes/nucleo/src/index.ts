@@ -66,6 +66,7 @@ export * from './revision-oracle.ts';
 export * from './revision-postgres.ts';
 export * from './revision-sqlite.ts';
 export * from './revision-sqlserver.ts';
+export * from './servicios.ts';
 export * from './sqlite.ts';
 export * from './sqlserver.ts';
 export * from './tipos.ts';

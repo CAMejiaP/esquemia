@@ -17,6 +17,30 @@ export const TEMAS = [
   { id: 'oscuro', nombre: 'Oscuro', Icono: Moon },
 ] as const satisfies { id: Tema; nombre: Frase; Icono: typeof Sun }[];
 
+/** Se guarda al elegirlo. */
+export function ElegirTema(props: { tema: Tema; alElegir: (tema: Tema) => void }) {
+  return (
+    <fieldset className="segmentos">
+      <legend className="oculto">{tr('Tema')}</legend>
+      {TEMAS.map(({ id, nombre, Icono }) => (
+        <label key={id}>
+          <input
+            type="radio"
+            name="tema"
+            checked={props.tema === id}
+            onChange={() => {
+              guardarTema(id);
+              props.alElegir(id);
+            }}
+          />
+          <Icono />
+          {tr(nombre)}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function Seccion(props: { titulo: string; detalle: ReactNode; children: ReactNode }) {
   return (
     <section className="seccion seccion-doble">
@@ -48,24 +72,7 @@ export function Perfil() {
       <h1>{tr('Tu cuenta')}</h1>
 
       <Seccion titulo={tr('Apariencia')} detalle={tr('Se guarda en este navegador.')}>
-        <fieldset className="segmentos">
-          <legend className="oculto">{tr('Tema')}</legend>
-          {TEMAS.map(({ id, nombre, Icono }) => (
-            <label key={id}>
-              <input
-                type="radio"
-                name="tema"
-                checked={tema === id}
-                onChange={() => {
-                  guardarTema(id);
-                  setTema(id);
-                }}
-              />
-              <Icono />
-              {tr(nombre)}
-            </label>
-          ))}
-        </fieldset>
+        <ElegirTema tema={tema} alElegir={setTema} />
         <SelectorIdioma />
       </Seccion>
 

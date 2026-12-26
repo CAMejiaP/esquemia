@@ -385,8 +385,7 @@ export const web = {
     'If you turn it off, only existing accounts can sign in.',
   'Pedir que confirmen su correo': 'Ask people to confirm their email',
   'Reciben un enlace antes de poder entrar.': 'They get a link before they can sign in.',
-  'Para activarlo, configura SMTP_URL en el servidor.':
-    'To turn it on, set SMTP_URL on the server.',
+  'Para activarlo, configura antes el correo.': 'To turn it on, set up email first.',
   Cuentas: 'Accounts',
   Cuenta: 'Account',
   Desde: 'Since',
