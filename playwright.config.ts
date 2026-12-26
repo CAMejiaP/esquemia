@@ -46,7 +46,7 @@ export default defineConfig({
     {
       // Sin servidor y dentro de una carpeta, como en la página de Esquemia.
       command: `npm run build:demo && npx vite preview --outDir sitio --port ${PUERTO_DEMO} --strictPort`,
-      url: `http://localhost:${PUERTO_DEMO}/demo/`,
+      url: `http://localhost:${PUERTO_DEMO}/app/`,
     },
   ],
 });

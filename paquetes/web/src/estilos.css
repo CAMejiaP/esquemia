@@ -171,10 +171,79 @@ textarea {
   text-decoration: none;
 }
 
-.demo-aviso {
+.aviso-copia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
   padding: 0.6rem 0.85rem;
   background: var(--acento-suave);
   border-radius: 7px;
+}
+
+.aviso-copia > p {
+  flex: 1 1 20rem;
+}
+
+.barra-en-linea > .boton ~ .boton {
+  margin-left: 0;
+}
+
+.punto-pendiente {
+  width: 8px;
+  height: 8px;
+  background: var(--atento);
+  border-radius: 50%;
+}
+
+.copia-estado {
+  display: grid;
+  gap: 0.15rem;
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--acento);
+}
+
+.copia-estado[data-falta] {
+  border-color: var(--atento);
+}
+
+.copia-hecho {
+  color: var(--acento);
+}
+
+.copia-lista {
+  max-height: 14rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.copia-lista li {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--borde);
+}
+
+.acciones.copia-acciones {
+  justify-content: flex-end;
+}
+
+@media (width < 36rem) {
+  .barra-en-linea > .boton > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .acciones.copia-acciones {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
 }
 
 .selector-idioma {

@@ -2552,7 +2552,7 @@ dialog:has(.exportar) {
   }
 
   .linea-propuesta span,
-  .linea-estado [role="status"] > span {
+  .linea-estado :is([role="status"] > span, [aria-live]) {
     display: none;
   }
 

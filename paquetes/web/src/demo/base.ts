@@ -84,7 +84,19 @@ export class Operaciones {
   }
 }
 
+export async function borrarDiagrama(op: Operaciones, id: number) {
+  for (const v of await op.de('version', id)) await op.borrar('version', v.id);
+  await op.borrar('foto', id);
+  await op.borrar('diagrama', id);
+}
+
 let abierta: Promise<IDBDatabase> | undefined;
+
+/** Lo que hay en la primera visita. Lo pone `api.ts`, que sabe crearlo. */
+let ejemplo: (op: Operaciones) => void = () => {};
+export const usarEjemplo = (crear: typeof ejemplo) => {
+  ejemplo = crear;
+};
 
 function abrir(alCrear: (op: Operaciones) => void): Promise<IDBDatabase> {
   abierta ??= (async () => {
@@ -120,11 +132,11 @@ function abrir(alCrear: (op: Operaciones) => void): Promise<IDBDatabase> {
 /** Hace un trabajo entero, o nada si algo falla. `alCrear` pone lo que hay en la primera visita. */
 export async function enTransaccion<T>(
   modo: 'readonly' | 'readwrite',
-  alCrear: (op: Operaciones) => void,
+  alCrear: ((op: Operaciones) => void) | undefined,
   trabajo: (op: Operaciones) => Promise<T>,
 ): Promise<T> {
   try {
-    const tx = (await abrir(alCrear)).transaction(ALMACENES, modo);
+    const tx = (await abrir(alCrear ?? ejemplo)).transaction(ALMACENES, modo);
     const fin = new Promise<void>((resolver, rechazar) => {
       tx.oncomplete = () => resolver();
       tx.onabort = () => rechazar(tx.error);

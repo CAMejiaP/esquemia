@@ -20,11 +20,11 @@
 }
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Diseña bases de datos MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB en un diagrama y descarga el script que las crea. De código abierto y en tu propio servidor.">
+<meta name="description" content="Diseña bases de datos MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB en un diagrama y descarga el script que las crea. Gratis y de código abierto, en línea o en tu servidor.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es">
 <meta property="og:title" content="Esquemia: bases de datos SQL y MongoDB en un diagrama">
-<meta property="og:description" content="Dibuja tu base de datos y descarga el script que la crea. De código abierto y en tu propio servidor.">
+<meta property="og:description" content="Dibuja tu base de datos y descarga el script que la crea. Gratis y de código abierto, en línea o en tu servidor.">
 <meta property="og:url" content="https://camejiap.github.io/esquemia/">
 <meta property="og:image" content="https://camejiap.github.io/esquemia/pagina/compartir.png">
 <meta property="og:image:alt" content="Diagrama de una tienda en el editor de Esquemia">
@@ -49,11 +49,10 @@
     <div class="lema">
       <h1>Dibuja tu base de datos, en el motor que ya usas</h1>
       <div>
-        <p>Para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB. Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Pruébala aquí mismo, sin cuenta, o instálala en tu propio servidor. Es de código abierto.</p>
+        <p>Para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB. Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Gratis, sin cuenta y sin instalar nada. Es de código abierto.</p>
         <div class="botones">
-          <a class="boton lleno" href="demo/">Probar en línea</a>
-          <a class="boton" href="#instalar">Instalar</a>
-          <a class="boton" href="https://github.com/CAMejiaP/esquemia">Ver el código</a>
+          <a class="boton lleno" href="app/">Empezar a diseñar</a>
+          <a class="boton" href="#instalar">Instalar en tu servidor</a>
         </div>
       </div>
     </div>
@@ -149,12 +148,41 @@
     <div><dt>Scripts probados</dt><dd>Cada cambio de Esquemia se prueba en bases reales: MySQL 5.7 a 9.7, MariaDB 10.6 a 12.3, PostgreSQL 14 a 19, SQL Server 2017 a 2025, Oracle 18c a 26ai, SQLite y MongoDB 7.0 a 9.0.</dd></div>
     <div><dt>Vuelve atrás</dt><dd>El historial guarda versiones del diagrama, y puedes ponerles nombre.</dd></div>
     <div><dt>Documéntala de una vez</dt><dd>Un archivo Markdown que explica la base: el diagrama, qué guarda cada tabla y cada campo, y cómo se relacionan. También puedes exportar solo el diagrama a PNG, SVG, Mermaid o DBML, o guardarlo entero en JSON para abrirlo en otro Esquemia.</dd></div>
-    <div><dt>Tus datos, en tu servidor</dt><dd>Con cuentas propias o de Active Directory y OpenLDAP. Todo se guarda en tu instalación.</dd></div>
+    <div><dt>Tus datos, en tu servidor</dt><dd>Si la instalas, con cuentas propias o de Active Directory y OpenLDAP. Todo se guarda en tu instalación.</dd></div>
     <div><dt>En ocho idiomas</dt><dd>Español, inglés, portugués, francés, alemán, italiano, chino y japonés. Cada persona elige el suyo.</dd></div>
   </dl>
 </section>
 
-<section class="franja" id="instalar">
+<section class="franja" id="donde">
+  <h2>Úsala en línea o en tu servidor</h2>
+  <p class="entrada"><span>Es el mismo editor en los dos sitios, y un diagrama se lleva de uno a otro en un archivo.</span></p>
+  <div class="lados donde">
+    <article>
+      <h3>En línea</h3>
+      <p>Para diseñar por tu cuenta, desde ya.</p>
+      <ul>
+        <li>Los siete motores, importar tu script SQL y exportar</li>
+        <li>Tus diagramas se quedan en tu navegador: no se envían a ningún servidor</li>
+        <li>Guardas todo en un archivo y lo abres en otra computadora</li>
+        <li>Pruebas vistas y funciones en PostgreSQL y SQLite</li>
+      </ul>
+      <a class="boton lleno" href="app/">Empezar a diseñar</a>
+    </article>
+    <article>
+      <h3>En tu servidor</h3>
+      <p>Para un equipo, o para trabajar con bases que ya existen.</p>
+      <ul>
+        <li>Todo lo de en línea, con los diagramas guardados en tu servidor</li>
+        <li>Cuentas propias o de Active Directory y OpenLDAP</li>
+        <li>Compartir, editar a la vez y aprobar cambios</li>
+        <li>Leer tus bases reales y avisarte si cambian</li>
+      </ul>
+      <a class="boton" href="#instalar">Instalar con Docker</a>
+    </article>
+  </div>
+</section>
+
+<section class="franja funciones" id="instalar">
   <div class="instalar">
     <div>
       <h2>Instálala con Docker</h2>

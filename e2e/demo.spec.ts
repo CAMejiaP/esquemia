@@ -1,12 +1,13 @@
+import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { PUERTO_DEMO } from '../playwright.config.ts';
 import { menu, opcionesDe } from './ayuda.ts';
 import { crearTienda } from './ayuda-sqlite.ts';
 import { enIngles } from './ingles.ts';
 
-const DEMO = `http://localhost:${PUERTO_DEMO}/demo/`;
+const DEMO = `http://localhost:${PUERTO_DEMO}/app/`;
 const guardado = (page: Page) =>
-  expect(page.getByRole('status')).toHaveText('Guardado en este navegador');
+  expect(page.getByRole('button', { name: 'Guardado en este navegador' })).toBeVisible();
 const tabla = (page: Page, nombre: string) =>
   page.getByRole('group', { name: `Tabla ${nombre}`, exact: true });
 
@@ -16,7 +17,8 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
   page.on('request', (r) => peticiones.push(r.url()));
   page.on('pageerror', (e) => errores.push(e.message));
   await page.goto(DEMO);
-  await expect(page.getByText('Versión de prueba.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar copia' })).toBeVisible();
+  await expect(page.locator('.aviso-copia')).toHaveCount(0);
 
   // Trae la misma tienda en cada motor, y nada de lo que pide un servidor.
   await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
@@ -115,7 +117,10 @@ test('la demo se usa en inglés', async ({ browser }) => {
   const contexto = await browser.newContext({ locale: 'en' });
   const page = await contexto.newPage();
   await page.goto(DEMO);
-  await expect(page.getByText('Trial version.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save a copy' }).click();
+  await expect(page.getByText('You have not changed anything yet.')).toBeVisible();
+  await enIngles(page);
+  await page.keyboard.press('Escape');
   await enIngles(page);
   await page.getByRole('link', { name: 'Sample project' }).click();
   await expect(page.getByRole('button', { name: 'New diagram' })).toBeVisible();
@@ -123,12 +128,12 @@ test('la demo se usa en inglés', async ({ browser }) => {
   await page.goto(DEMO);
   await page.getByRole('link', { name: 'Sample project' }).click();
   await page.getByRole('link', { name: 'Store in MySQL' }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved in this browser');
+  await expect(page.getByRole('button', { name: 'Saved in this browser' })).toBeVisible();
   await enIngles(page);
   await page.goto(DEMO);
   await page.getByRole('button', { name: 'English' }).click();
   await page.getByRole('button', { name: 'Español' }).click();
-  await expect(page.getByText('Versión de prueba.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar copia' })).toBeVisible();
   await contexto.close();
 });
 
@@ -188,6 +193,11 @@ test('la demo lee un archivo de SQLite, y lo recuerda', async ({ page }) => {
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   await page.getByRole('radio', { name: 'Solo los cambios' }).check();
   await expect(script).toContainText('Cambios para tienda.db');
+  // Va también en la copia.
+  await page.getByRole('button', { name: 'Guardado en este navegador' }).click();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar todo en un archivo' }).click();
+  expect(await readFile(await (await descarga).path(), 'utf8')).toContain('"tienda.db"');
   expect(peticiones.filter((u) => !u.startsWith(DEMO) && !/^(blob|data):/.test(u))).toEqual([]);
 
   // Sin servidor no hay a quién conectarse, y se dice qué hacer.
@@ -308,4 +318,162 @@ END;`,
     await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
     await expect(panel.locator('[data-marca="nueva"]')).toContainText('99');
   }
+});
+
+/** Un proyecto propio con un diagrama, y se vuelve a la lista. */
+async function crearEscuela(page: Page) {
+  await page.goto(DEMO);
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Escuela');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByLabel('Nombre').fill('Notas');
+  await page.getByRole('button', { name: 'Crear diagrama' }).click();
+  await page.getByRole('button', { name: 'Crear la primera tabla' }).click();
+  await expect(page.locator('.nodo')).toHaveCount(1);
+  await guardado(page);
+}
+
+test('una copia de todo se abre en otro navegador sin tocar lo que hay', async ({
+  page,
+  browser,
+}) => {
+  await crearEscuela(page);
+  // Desde el editor, donde se lee que está guardado.
+  await page.getByRole('button', { name: 'Guardado en este navegador' }).click();
+  const dialogo = page.getByRole('dialog');
+  await expect(dialogo).toContainText('Todavía no has guardado una copia');
+  await expect(dialogo).toContainText('1 diagrama con cambios sin copia.');
+  const descarga = page.waitForEvent('download');
+  await dialogo.getByRole('button', { name: 'Guardar todo en un archivo' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toMatch(/^Esquemia-\d{4}-\d\d-\d\d\.json$/);
+  await expect(dialogo).toContainText('No has cambiado nada desde entonces.');
+  const copia = await readFile(await archivo.path(), 'utf8');
+  const abrir = (en: Page, texto: string) =>
+    en
+      .getByRole('dialog')
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'copia.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(texto),
+      });
+  await abrir(page, copia);
+  await dialogo.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(dialogo).toContainText('Ya tenías todo lo de esa copia.');
+
+  const contexto = await browser.newContext({
+    locale: 'es',
+    viewport: { width: 390, height: 800 },
+  });
+  const otra = await contexto.newPage();
+  await otra.goto(DEMO);
+  await otra.getByRole('button', { name: 'Guardar copia' }).click();
+  expect(await otra.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const suyo = otra.getByRole('dialog');
+
+  // Lo que no es una copia no cambia nada, y se dice por qué.
+  for (const [texto, motivo] of [
+    ['no es json', 'no es una copia de Esquemia'],
+    ['null', 'no es una copia de Esquemia'],
+    ['{"esquemiaCopia":99,"proyectos":[]}', 'no es una copia de Esquemia'],
+    ['{"esquemia":1,"nombre":"x"}', 'es de un solo diagrama'],
+  ] as const) {
+    await abrir(otra, texto);
+    await expect(suyo.getByRole('alert')).toContainText(motivo);
+  }
+
+  // Un diagrama dañado no impide abrir los demás, y su nombre no se lee como HTML.
+  const datos = JSON.parse(copia);
+  datos.proyectos.push({
+    nombre: '<img src=x onerror=alert(1)>',
+    descripcion: '',
+    diagramas: [{ nombre: '<b>Roto</b>', motor: 'mysql', contenido: { tablas: 'nada' } }],
+  });
+  await abrir(otra, JSON.stringify(datos));
+  await expect(suyo.getByRole('alert')).toContainText('<b>Roto</b>');
+  await expect(suyo.getByRole('listitem')).toHaveCount(3);
+  await suyo.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(suyo).toContainText('Se agregaron 3 proyectos.');
+  await suyo.getByRole('button', { name: 'Cerrar' }).click();
+  // Los ejemplos que nadie tocó no se repiten.
+  await expect(otra.getByRole('link', { name: /^Proyecto de ejemplo/ })).toHaveCount(1);
+  await expect(otra.getByRole('link', { name: '<img src=x onerror=alert(1)>' })).toBeVisible();
+  await expect(otra.locator('.punto-pendiente')).toHaveCount(0);
+  await otra.getByRole('link', { name: 'Escuela' }).click();
+  await otra.getByRole('link', { name: 'Notas' }).click();
+  await expect(otra.locator('.nodo')).toHaveCount(1);
+  await contexto.close();
+});
+
+test('la copia no reemplaza un proyecto que cambió', async ({ page }) => {
+  await crearEscuela(page);
+  await page.goto(DEMO);
+  await page.getByRole('button', { name: 'Guardar copia' }).click();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar todo en un archivo' }).click();
+  const ruta = await (await descarga).path();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.punto-pendiente')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Escuela' }).click();
+  await page.getByRole('link', { name: 'Notas' }).click();
+  await page.getByRole('button', { name: 'Nueva tabla' }).click();
+  await expect(page.locator('.nodo')).toHaveCount(2);
+  await guardado(page);
+  await page.goto(DEMO);
+  await expect(page.locator('.punto-pendiente')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Guardar copia' }).click();
+  await page.getByRole('dialog').locator('input[type=file]').setInputFiles(ruta);
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByText('Se agregó 1 proyecto.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('link', { name: 'Escuela', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Escuela (de la copia)' })).toBeVisible();
+  // Lo propio sigue sin copia.
+  await expect(page.locator('.punto-pendiente')).toHaveCount(1);
+});
+
+test('recuerda guardar una copia después de una semana', async ({ page }) => {
+  await crearEscuela(page);
+  await page.evaluate(() => {
+    const desde = new Date(Date.now() - 8 * 24 * 60 * 60_000).toISOString();
+    localStorage.setItem('esquemia-copia', JSON.stringify({ desde, hecha: true }));
+  });
+  await page.goto(DEMO);
+  const aviso = page.locator('.aviso-copia');
+  await expect(aviso).toContainText('con cambios sin copia');
+  await aviso.getByRole('button', { name: 'Ahora no' }).click();
+  await expect(aviso).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Escuela' })).toBeVisible();
+  await expect(aviso).toHaveCount(0);
+});
+
+test('en la dirección vieja avisa de la mudanza a quien tiene algo que llevarse', async ({
+  page,
+}) => {
+  const VIEJA = 'https://camejiap.github.io/esquemia/app/';
+  await page.route(`${VIEJA}**`, async (r) => {
+    const url = r.request().url().replace(VIEJA, DEMO);
+    // Sin las cabeceras de la petición: Firefox manda ahí la dirección vieja, y el servidor la rechaza.
+    await r.fulfill({ response: await page.request.get(url) });
+  });
+  await page.goto(VIEJA);
+  await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
+  const aviso = page.locator('.aviso-copia');
+  await expect(aviso).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Escuela');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByLabel('Nombre').fill('Notas');
+  await page.getByRole('button', { name: 'Crear diagrama' }).click();
+  await guardado(page);
+  await page.goto(VIEJA);
+  await expect(aviso).toContainText('Esquemia se muda a esquemia.com.');
+  const descarga = page.waitForEvent('download');
+  await aviso.getByRole('button', { name: 'Guardar todo en un archivo' }).click();
+  await descarga;
+  await expect(aviso).toContainText('Ya tienes tu copia.');
 });
