@@ -24,6 +24,14 @@ export function buscar(c: ContenidoDiagrama, texto: string, tabla: string): Resu
   });
   const resultados = [
     ...c.tablas.filter((t) => coincide(t.nombre)).map((t) => nodo(t.id, t.nombre, tabla)),
+    ...(c.tipos ?? [])
+      .filter((t) => coincide(t.nombre))
+      .map((t) => ({
+        clave: t.id,
+        titulo: t.nombre,
+        detalle: tr('Tipo'),
+        seleccion: { nodos: [], relacion: null, tipo: t.id },
+      })),
     ...(c.areas ?? [])
       .filter((a) => coincide(a.nombre))
       .map((a) => nodo(a.id, a.nombre, tr('Área'))),

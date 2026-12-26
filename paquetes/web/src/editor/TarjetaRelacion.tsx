@@ -39,6 +39,7 @@ const EXPLICACION: Record<AccionFk, Frase> = {
   RESTRICT: 'Impedirlo',
   CASCADE: 'Hacer lo mismo aquí',
   'SET NULL': 'Dejar el campo vacío',
+  'SET DEFAULT': 'Poner su valor por defecto',
   'NO ACTION': 'Sin acción (en {motor}, igual que impedirlo)',
 };
 

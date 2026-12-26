@@ -49,7 +49,7 @@ export function tipoDe(motor: MotorSql, c: Campo): string {
 const POR_OMISION: Partial<Record<MotorSql, Record<string, string>>> = {
   mysql: { DECIMAL: '10,0', CHAR: '1', BINARY: '1', BIT: '1' },
   mariadb: { DECIMAL: '10,0', CHAR: '1', BINARY: '1', BIT: '1' },
-  postgresql: { char: '1', bit: '1', timestamptz: '6', timestamp: '6', time: '6' },
+  postgresql: { char: '1', bit: '1', timestamptz: '6', timestamp: '6', time: '6', timetz: '6' },
   sqlserver: {
     decimal: '18,0',
     char: '1',
@@ -70,6 +70,10 @@ export function tipoCanonico(motor: MotorSql, c: Campo): string {
     parametros = parametros.replace(/^0$/, '');
   }
   if (CON_ESCALA.test(c.tipo) && /^\d+$/.test(parametros)) parametros += ',0';
+  // Lo que cambia en un tipo propio se dice una vez, en el tipo.
+  const { propio, lista } = campoPostgres(c);
+  if (motor === 'postgresql' && propio !== undefined)
+    return JSON.stringify(['propio', propio, lista]);
   // El de un enum de SQL Server u Oracle lo da el valor más largo.
   const conLista = motor === 'postgresql' && c.tipo === 'enum';
   return conLista

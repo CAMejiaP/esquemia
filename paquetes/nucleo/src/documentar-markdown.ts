@@ -5,6 +5,7 @@ import type { Motor } from './motor.ts';
 import { clavesForaneas, esObligatoria, esUnica } from './operaciones.ts';
 import { tipoRelacion } from './operaciones-relacion.ts';
 import { rutaCampo } from './tipos-mongo.ts';
+import { madresDe, nombreDeTipo } from './tipos-propios.ts';
 
 /** El documento de una base en Markdown, con el diagrama en Mermaid: GitHub y GitLab lo dibujan. */
 
@@ -78,7 +79,7 @@ export function diagramaMermaid(c: ContenidoDiagrama): string {
         const campos = t.campos.map((x) => {
           const claves = [x.pk && 'PK', foraneas.has(x.id) && 'FK', x.unico && 'UK'];
           const suyas = claves.filter(Boolean).join(', ');
-          const tipo = `${palabra(x.tipo)}${x.mongo?.lista ? '[]' : ''}`;
+          const tipo = `${palabra(nombreDeTipo(c, x)?.replace('[]', '') ?? x.tipo)}${x.mongo?.lista ? '[]' : ''}`;
           return `    ${tipo} ${palabra(rutaCampo(t.campos, x))}${suyas && ` ${suyas}`}`;
         });
         return `${inicio} {\n${campos.join('\n')}\n  }`;
@@ -95,6 +96,14 @@ export function diagramaMermaid(c: ContenidoDiagrama): string {
               : '|o';
         return `  ${numero.get(r.destino)} ${destino}--${varias ? 'o{' : 'o|'} ${numero.get(r.origen)} : ""`;
       }),
+      ...c.tablas.flatMap((t) =>
+        madresDe(t).flatMap((id) => {
+          const madre = numero.get(id);
+          return madre
+            ? `  ${numero.get(t.id)} |o..|| ${madre} : "${etiqueta(tr('Hereda de'))}"`
+            : [];
+        }),
+      ),
     ].join('\n');
   for (const conCampos of [true, false]) {
     const texto = dibujar(conCampos);
@@ -149,6 +158,16 @@ export function documentacionMarkdown(
               [c.comentario, c.detalles.join(' · ')].filter(Boolean).map(enCelda).join('<br>'),
             ]),
           ),
+        t.reglas.map((x) => `- ${enCelda(x)}`).join('\n'),
+      );
+    }
+  }
+  if (d.tipos.length) {
+    partes.push(`## ${tr('Tipos propios')}`);
+    for (const t of d.tipos) {
+      partes.push(
+        `### ${enTitulo(t.nombre)}`,
+        enParrafos(t.comentario),
         t.reglas.map((x) => `- ${enCelda(x)}`).join('\n'),
       );
     }

@@ -3,11 +3,15 @@ import { describe, expect, test } from 'vitest';
 import {
   type Campo,
   type ContenidoDiagrama,
+  diagramaMermaid,
+  diagramaVacio,
   escribirArchivo,
   exportarDbml,
+  importarSql,
   leerArchivo,
   MOTORES,
   type Motor,
+  normalizar,
   nuevoCampo,
   type Relacion,
   type Tabla,
@@ -135,6 +139,40 @@ test('DBML conserva claves, listas cerradas, valores por defecto, índices y com
   expect(texto).toContain(
     'Ref: envio.(pedido, numero) > linea.(pedido, numero) [delete: set null, update: cascade]',
   );
+});
+
+test('los tipos propios y la herencia de PostgreSQL llegan a DBML, Mermaid y JSON', () => {
+  const leido = importarSql(
+    'postgresql',
+    `CREATE TYPE estado AS ENUM ('activo', 'baja');
+     CREATE TYPE direccion AS (calle text, numero integer);
+     CREATE DOMAIN correo AS text CHECK (VALUE LIKE '%@%');
+     CREATE TABLE persona (id integer PRIMARY KEY, estado estado, antes estado[], casa direccion);
+     CREATE TABLE empleado (id integer PRIMARY KEY, correo correo) INHERITS (persona);`,
+    diagramaVacio('postgresql'),
+  );
+  const c = normalizar(leido.contenido);
+  const texto = exportarDbml('postgresql', c, 'Personas');
+  const dbml = leerDbml(texto);
+  // Una sola vez, aunque lo usen cuatro campos.
+  expect(dbml.enums.map((e) => [e.name, e.values.map((v) => v.name)])).toEqual([
+    ['estado', ['activo', 'baja']],
+  ]);
+  const tipos = (nombre: string) =>
+    dbml.tables.find((t) => t.name === nombre)?.fields.map((f) => `${f.name} ${f.type.type_name}`);
+  expect(tipos('persona')).toEqual([
+    'id integer',
+    'estado estado',
+    'antes estado[]',
+    'casa direccion',
+  ]);
+  expect(tipos('empleado')).toEqual([...(tipos('persona') ?? []), 'correo correo']);
+  expect(texto).toContain('calle: text');
+  expect(texto).toContain('VALUE LIKE');
+  expect(texto).toContain('Hereda de persona');
+  expect(diagramaMermaid(c)).toMatch(/t\d \|o\.\.\|\| t\d : "Hereda de"/);
+  const datos = { nombre: 'Personas', motor: 'postgresql' as const, contenido: c };
+  expect(leerArchivo(escribirArchivo(datos))).toEqual(datos);
 });
 
 test('DBML se puede abrir aunque el diagrama esté a medias o lleve nombres raros', () => {

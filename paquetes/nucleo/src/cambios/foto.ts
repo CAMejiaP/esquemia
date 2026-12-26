@@ -13,7 +13,7 @@ const ids = z.array(z.string().max(60)).max(100_000);
 const reales = z.object({
   /**
    * Cómo se llama cada cosa en la base. La llave junta qué es y su id: `pk:` y una tabla; `uq:`,
-   * `tipo:`, `df:` o `tr:` y un campo; `in:` y un índice; `ck:` y una condición; `fk:` o `ix:` (su
+   * `tipo:`, `df:` o `tr:` y un campo; `dom:` y la regla de un tipo propio; `in:` y un índice; `ck:` y una condición; `fk:` o `ix:` (su
    * índice) y una relación; `nn:`, la condición de Oracle que solo hace obligatorio un campo. Si hay varias iguales, las otras terminan en `#2`, `#3`…
    */
   nombres: textos,
@@ -75,6 +75,8 @@ export const fotoBase = z.object({
   fechasSolas: z.boolean().optional(),
   /** La cuenta no puede ver si hay funciones, procedimientos o triggers. */
   sinRutinas: z.boolean().optional(),
+  /** No es una base: es otro diagrama, y lo que le falta se quitó a propósito. */
+  deDiagrama: z.boolean().optional(),
   fecha: z.iso.datetime(),
 });
 export type FotoBase = z.infer<typeof fotoBase>;
@@ -87,6 +89,7 @@ export const fotoVacia = (contenido: ContenidoDiagrama): FotoBase => ({
   origen: '',
   base: '',
   esquema: '',
+  deDiagrama: true,
   fecha: new Date().toISOString(),
 });
 

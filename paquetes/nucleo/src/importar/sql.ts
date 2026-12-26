@@ -6,10 +6,12 @@ import {
   type ClaseObjeto,
   type ContenidoDiagrama,
   contenidoDiagrama,
+  diagramaVacio,
   type Indice,
   intercalacionesDe,
   opcionesBase,
   type Tabla,
+  type TipoPropio,
 } from '../diagrama.ts';
 import { type Frase, tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
@@ -24,9 +26,11 @@ import {
   nuevoCampo,
 } from '../operaciones.ts';
 import { tablasPuente } from '../operaciones-relacion.ts';
+import { nombreGeneradoPostgres } from '../postgres.ts';
 import { recibeRelacion } from '../sqlserver.ts';
 import type { MotorSql } from '../tipos.ts';
 import { admiteIndice, campoPostgres } from '../tipos-postgres.ts';
+import { copiaDe, esHeredado, madresDe } from '../tipos-propios.ts';
 import { ATRIBUTOS, sinCitar } from './comun.ts';
 import { Lector } from './lector.ts';
 import { ErrorLectura, type Lexico, type Pieza, sentencias } from './lexico.ts';
@@ -78,13 +82,15 @@ export interface Dialecto {
   expresion?(texto: string): string;
   /** Lee algo propio del motor después de los campos de una tabla. */
   opcion?(l: Lector, t: Tabla, mesa: Mesa): boolean;
+  /** Los tipos propios que creó el script, o que usa sin crearlos. */
+  tipos?(): TipoPropio[];
   /** Lee una sentencia propia del motor. Devuelve falso si no lo es. */
   sentencia?(l: Lector, mesa: Mesa): boolean;
 }
 
 /** Motores de los que se puede importar un script. Cada lectura empieza con un dialecto nuevo. */
-const DIALECTOS: Partial<Record<Motor, () => Dialecto>> = {
-  mysql: dialectoMysql,
+const DIALECTOS: Partial<Record<Motor, (base: ContenidoDiagrama) => Dialecto>> = {
+  mysql: () => dialectoMysql(),
   mariadb: () => dialectoMysql('mariadb'),
   sqlite: dialectoSqlite,
   sqlserver: dialectoSqlserver,
@@ -96,7 +102,7 @@ export const seImporta = (motor: Motor): boolean => !!DIALECTOS[motor];
 
 /** La tabla como quedaría al importarla: sin las condiciones que solo dicen el tipo de un campo. */
 export function sinCondicionesDeTipo(motor: Motor, t: Tabla): Tabla {
-  const dialecto = DIALECTOS[motor]?.();
+  const dialecto = DIALECTOS[motor]?.(diagramaVacio(motor));
   const leida = { ...t, campos: t.campos.map((c) => ({ ...c })) };
   const restricciones = t.restricciones.filter(
     (r) => !dialecto?.condicion?.(r.expresion.trim(), leida),
@@ -112,6 +118,8 @@ export interface Importacion {
   /** Cuántas de las que ya estaban cambia el script con ALTER TABLE. */
   cambiadas: number;
   relaciones: number;
+  /** Ids de los tipos propios nuevos. */
+  tipos: string[];
   /** Ids de las vistas, funciones, procedimientos y triggers nuevos. */
   objetos: string[];
   avisos: AvisoImportacion[];
@@ -426,8 +434,55 @@ class Importador implements Mesa {
       (this.dialecto.restricciones.includes(parte.palabra()) ? restricciones : campos).push(parte);
     }
     for (const parte of campos) this.intentar(() => this.agregarCampo(parte, t), nombre);
+    // Sus claves pueden nombrar campos que solo están en la tabla madre.
+    if (this.c.motor === 'postgresql') this.leerMadres(l.copia(), t);
     for (const parte of restricciones) this.intentar(() => this.restriccion(parte, t), nombre);
     this.opciones(l, t);
+  }
+
+  private leerMadres(l: Lector, t: Tabla) {
+    while (!l.fin) {
+      if (!l.tomar('INHERITS')) l.avanzar();
+      else for (const parte of l.grupo().partes()) this.heredarDe(t, parte.nombreTabla());
+    }
+  }
+
+  private heredarDe(t: Tabla, nombre: string) {
+    const madre = this.buscar(nombre);
+    if (!madre || madre === t || !this.nuevas.has(t.id)) {
+      this.agrupar(tr('no se importa lo que hereda de {valor}', { valor: nombre }), t);
+      return;
+    }
+    if (madresDe(t).includes(madre.id)) return;
+    t.postgres = { hereda: [...madresDe(t), madre.id] };
+    for (const c of madre.campos) this.copiarEn(t, c);
+    // Van delante de los suyos, como los pone PostgreSQL.
+    t.campos.sort((a, b) => Number(esHeredado(b)) - Number(esHeredado(a)));
+  }
+
+  /** Si la hija ya tiene uno con ese nombre, es el mismo. */
+  private copiarEn(t: Tabla, c: Campo) {
+    const suyo = this.buscarCampo(t, c.nombre);
+    if (suyo) {
+      if (!esHeredado(suyo)) {
+        suyo.postgres = { ...campoPostgres(suyo), heredado: c.id };
+      }
+      return;
+    }
+    const copia = copiaDe(c, {
+      id: crearId(),
+      pk: false,
+      unico: false,
+      // Con `serial` se numera por su valor por defecto, y ese sí se hereda.
+      autoincremento: c.autoincremento && this.reales.seriales.includes(c.id),
+    });
+    if (copia.autoincremento) this.reales.seriales.push(copia.id);
+    t.campos.push(copia);
+    this.enHijas(t, (h) => this.copiarEn(h, copia));
+  }
+
+  private enHijas(t: Tabla, hacer: (hija: Tabla) => void) {
+    for (const h of this.c.tablas) if (madresDe(h).includes(t.id)) hacer(h);
   }
 
   private borrar(l: Lector) {
@@ -479,11 +534,7 @@ class Importador implements Mesa {
         break;
       }
       if (l.tomar('INHERITS')) {
-        if (t)
-          this.agrupar(
-            tr('no se importa lo que hereda de {valor}', { valor: l.grupo().expresion() }),
-            t,
-          );
+        l.grupo();
         continue;
       }
       if (t && this.dialecto.opcion?.(l, t, this)) continue;
@@ -630,6 +681,18 @@ class Importador implements Mesa {
         const indice = t.indices.find((i) => this.clave(i.nombre) === this.clave(viejo));
         if (indice) indice.nombre = nuevo;
       }
+    } else if (l.tomar('INHERIT')) this.heredarDe(t, l.nombreTabla());
+    else if (l.tomar('NO', 'INHERIT')) {
+      const madre = this.buscar(l.nombreTabla());
+      const suyos = new Set(madre?.campos.map((c) => c.id));
+      for (const c of t.campos) {
+        if (!suyos.has(c.postgres?.heredado ?? '')) continue;
+        const { heredado: _, ...resto } = campoPostgres(c);
+        c.postgres = resto;
+      }
+      const hereda = madresDe(t).filter((id) => id !== madre?.id);
+      if (hereda.length) t.postgres = { hereda };
+      else delete t.postgres;
     } else this.opciones(l, t);
   }
 
@@ -703,6 +766,10 @@ class Importador implements Mesa {
       f.camposDestino = f.camposDestino.map((x) => (this.clave(x) === viejo ? nombre : x));
     }
     campo.nombre = nombre;
+    this.enHijas(t, (h) => {
+      const suyo = h.campos.find((x) => x.postgres?.heredado === campo.id);
+      if (suyo) this.renombrarCampo(h, suyo, nombre);
+    });
   }
 
   // --- Campos ---
@@ -720,7 +787,10 @@ class Importador implements Mesa {
       this.renombrarCampo(t, viejo, nombre);
       const { id, pk, unico } = viejo;
       Object.assign(viejo, campo, { id, pk, unico: unico || campo.unico });
-    } else t.campos.push(campo);
+    } else {
+      t.campos.push(campo);
+      this.enHijas(t, (h) => this.copiarEn(h, campo));
+    }
     const actual = viejo ?? campo;
     this.reales.tipos[actual.id] = escrito.slice(0, 4000);
     delete this.reales.colaciones[actual.id];
@@ -1108,7 +1178,9 @@ class Importador implements Mesa {
     if (l.tomar('NO', 'ACTION')) return 'NO ACTION';
     if (l.tomar('SET', 'DEFAULT')) {
       if (l.esSigno('(')) l.grupo();
-      const [accion = 'RESTRICT'] = accionesDe(this.c.motor).alBorrar;
+      const { alBorrar } = accionesDe(this.c.motor);
+      if (alBorrar.includes('SET DEFAULT')) return 'SET DEFAULT';
+      const [accion = 'RESTRICT'] = alBorrar;
       this.avisar(
         tr('SET DEFAULT queda como {accion}, porque Esquemia no lo tiene.', { accion }),
         l.posicion,
@@ -1296,6 +1368,50 @@ class Importador implements Mesa {
     }
   }
 
+  /**
+   * Un tipo que usa un solo campo, y que se llama como los que pone Esquemia, es la lista de valores
+   * de ese campo: no hace falta verlo aparte.
+   */
+  private guardarTipos() {
+    const nuevos = this.dialecto.tipos?.() ?? [];
+    if (!nuevos.length) return;
+    const destinos = new Map(
+      this.c.relaciones.flatMap((r) => r.pares.map((p) => [p.origen, p.destino] as const)),
+    );
+    const usan = new Map<string, { t: Tabla; c: Campo }[]>();
+    const enGrupos = new Set(nuevos.flatMap((x) => x.campos.map((p) => p.propio)));
+    for (const t of this.c.tablas) {
+      for (const c of t.campos) {
+        const propio = c.postgres?.propio;
+        if (propio !== undefined) usan.set(propio, [...(usan.get(propio) ?? []), { t, c }]);
+      }
+    }
+    const quedan = nuevos.filter((x) => {
+      const suyos = usan.get(x.id) ?? [];
+      const ids = new Set(suyos.map(({ c }) => c.id));
+      const [sola, ...mas] = suyos.filter(
+        ({ c }) => !ids.has(destinos.get(c.id) ?? '') && !esHeredado(c),
+      );
+      const deUno =
+        x.clase === 'lista' &&
+        !x.comentario &&
+        !enGrupos.has(x.id) &&
+        sola &&
+        !mas.length &&
+        x.nombre.replace(/_\d+$/, '') ===
+          nombreGeneradoPostgres(`${sola.t.nombre}_${sola.c.nombre}`, []).replace(/_\d+$/, '');
+      if (!deUno) return true;
+      for (const { c } of suyos) {
+        const { propio: _, ...resto } = campoPostgres(c);
+        c.valores = x.valores;
+        if (resto.lista || resto.actualizar || resto.heredado !== undefined) c.postgres = resto;
+        else delete c.postgres;
+      }
+      return false;
+    });
+    if (quedan.length) this.c.tipos = [...(this.c.tipos ?? []), ...quedan];
+  }
+
   private elegirIntercalacion() {
     if (this.c.motor && this.c.motor !== 'mariadb') return;
     const veces = (x: string) => this.deTablas.get(x) ?? 0;
@@ -1320,6 +1436,7 @@ class Importador implements Mesa {
   private terminar(): Importacion {
     const antes = this.c.relaciones.length;
     this.relacionar();
+    this.guardarTipos();
     this.ordenarIndices();
     this.ajustar();
     this.elegirIntercalacion();
@@ -1387,6 +1504,7 @@ class Importador implements Mesa {
         nuevas: [],
         cambiadas: 0,
         relaciones: 0,
+        tipos: [],
         objetos: [],
         avisos: [{ mensaje }],
         reales: sinReales(),
@@ -1400,6 +1518,9 @@ class Importador implements Mesa {
         (t) => antesDe.has(t.id) && antesDe.get(t.id) !== JSON.stringify(t),
       ).length,
       relaciones: final.relaciones.length - antes,
+      tipos: (final.tipos ?? [])
+        .filter((t) => !this.base.tipos?.some((x) => x.id === t.id))
+        .map((t) => t.id),
       objetos: objetos.map((o) => o.id),
       avisos: this.conLineas(),
       reales: this.reales,
@@ -1431,5 +1552,5 @@ class Importador implements Mesa {
 export function importarSql(motor: Motor, script: string, base: ContenidoDiagrama): Importacion {
   const dialecto = DIALECTOS[motor];
   if (!dialecto) throw new Error(tr('No se puede importar un script de {motor}', { motor }));
-  return new Importador(motor as MotorSql, script, dialecto(), base).importar();
+  return new Importador(motor as MotorSql, script, dialecto(base), base).importar();
 }

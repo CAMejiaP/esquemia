@@ -1,6 +1,6 @@
 import { defectoDe } from './cambios/campos.ts';
 import type { Campo, ContenidoDiagrama, Indice, Relacion, Tabla } from './diagrama.ts';
-import { gruposDe, limitesDe, reglasMongo, tipoDocumentado } from './documentar.ts';
+import { gruposDe, limitesDe, reglasDeTipo, reglasMongo, tipoDocumentado } from './documentar.ts';
 import { COLOR_IMPRESO } from './geometria.ts';
 import { tr } from './idioma.ts';
 import { type Motor, nombreMotor } from './motor.ts';
@@ -9,10 +9,11 @@ import { tipoRelacion } from './operaciones-relacion.ts';
 import { nombresEnum } from './postgres.ts';
 import { rutaCampo } from './tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
+import { madresDe, tipoPropioDe } from './tipos-propios.ts';
 
 /**
  * El diagrama en DBML, el lenguaje de dbdiagram.io. No tiene vistas, funciones ni triggers, y lo
- * demás que no sabe decir va en una nota.
+ * demás que no sabe decir, como la herencia o un tipo propio que no es una lista, va en una nota.
  */
 
 const enUnaLinea = (texto: string) => texto.replace(/[\s\0]+/g, ' ').trim();
@@ -87,15 +88,17 @@ export function exportarDbml(motor: Motor, c: ContenidoDiagrama, titulo: string)
 
   const campo = (x: Campo, unicaClave: boolean) => {
     const { valor, alCambiar } = defectoDbml(motor, x);
+    const suTipo = tipoPropioDe(c, x);
     const nota = [
       x.comentario.trim(),
       ...limitesDe(x),
+      ...(suTipo && suTipo.clase !== 'lista' ? reglasDeTipo(c, suTipo) : []),
       alCambiar ||
         (campoPostgres(x).actualizar && tr('Cambia solo cada vez que se modifica la fila')),
     ].filter(Boolean);
     const suyo = enumDe.get(x.id);
     const lista = campoPostgres(x).lista || x.mongo?.lista ? '[]' : '';
-    return `  ${campoDe(x.id)} ${suyo ? nombrar(`${suyo}${lista}`) : tipoDbml(tipoDocumentado(motor, x, true))}${opciones(
+    return `  ${campoDe(x.id)} ${suyo ? nombrar(`${suyo}${lista}`) : tipoDbml(tipoDocumentado(motor, c, x, true))}${opciones(
       [
         x.pk && unicaClave && 'pk',
         x.autoincremento && 'increment',
@@ -130,7 +133,17 @@ export function exportarDbml(motor: Motor, c: ContenidoDiagrama, titulo: string)
 
   const tabla = (t: Tabla) => {
     const claves = t.campos.filter((x) => x.pk).map((x) => x.id);
-    const nota = [t.comentario.trim(), ...reglasMongo(t)].filter(Boolean).join('\n');
+    const madres = madresDe(t).flatMap((id) => nombreTabla.get(id) ?? []);
+    const nota = [
+      t.comentario.trim(),
+      madres.length > 0 &&
+        tr('Hereda de {tablas}: sus filas también aparecen al consultar ahí', {
+          tablas: madres.join(', '),
+        }),
+      ...reglasMongo(t),
+    ]
+      .filter(Boolean)
+      .join('\n');
     const indices = [
       ...(claves.length > 1 ? [`    ${listaDe(claves)} [pk]`] : []),
       ...t.indices.filter((i) => i.campos.length).map(indice),
@@ -198,8 +211,10 @@ function enumsDe(c: ContenidoDiagrama) {
       })),
     })),
   });
+  // Uno creado aparte se escribe una sola vez, aunque lo usen varios campos.
+  const compartidos = (c.tipos ?? []).filter((t) => t.clase === 'lista');
   const libre = sinRepetir();
-  const enums = tipos
+  const enums = [...compartidos, ...tipos]
     .map(({ nombre, valores }) => ({
       suNombre: nombre,
       nombre: libre(nombre),

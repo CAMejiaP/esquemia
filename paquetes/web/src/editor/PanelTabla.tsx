@@ -3,6 +3,7 @@ import {
   agregarFechas,
   agregarIndice,
   borrarCampo,
+  buscarTabla,
   type Campo,
   cambiarCampo,
   cambiarIndice,
@@ -10,12 +11,16 @@ import {
   campoPostgres,
   clavesForaneas,
   crearId,
+  esHeredado,
   type Frase,
   type Indice,
+  idiomaActual,
   indicePostgres,
   type MetodoIndice,
   type Motor,
+  madresDe,
   moverCampo,
+  nombreDeTipo,
   type Tabla,
   terminarNombre,
   tieneFechas,
@@ -26,8 +31,10 @@ import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, Plus, Trash2 } from 'lu
 import { useState } from 'react';
 import { useEditor } from './contexto.ts';
 import { Casilla, Texto } from './controles.tsx';
+import { HeredaDe } from './Herencia.tsx';
 import { Identidad } from './Identidad.tsx';
 import { RelacionesDe } from './RelacionesDe.tsx';
+import { SelectorTipo } from './SelectorTipo.tsx';
 import { UsadaEn } from './UsadaEn.tsx';
 
 const AHORA = 'CURRENT_TIMESTAMP';
@@ -65,7 +72,7 @@ const CALCULADOS: Partial<Record<Motor, Record<string, string[]>>> = {
 };
 
 export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
-  const { contenido, aplicar, seleccion, seleccionar } = useEditor();
+  const { motor, contenido, aplicar, seleccion, seleccionar } = useEditor();
   const abierto = seleccion.campo;
   const claves = t.campos.filter((c) => c.pk).length;
   const foraneas = clavesForaneas(contenido);
@@ -77,12 +84,44 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
     aplicar((c) => agregarCampo(c, t.id, { id }));
   };
 
+  const heredados = t.campos.filter(esHeredado);
+  const propios = t.campos.filter((c) => !esHeredado(c));
+  const madres = madresDe(t).flatMap((id) => buscarTabla(contenido, id)?.nombre ?? []);
+
   return (
     <>
       <Identidad tabla={t} alEntrar={agregar} />
 
+      {motor === 'postgresql' && <HeredaDe tabla={t} />}
+      {heredados.length > 0 && (
+        <section>
+          <h4>
+            {tr('Campos que recibe de {tablas}', {
+              tablas: new Intl.ListFormat(idiomaActual()).format(madres),
+            })}
+          </h4>
+          <ul className="campos">
+            {heredados.map((campo) => (
+              <CampoHeredado
+                key={campo.id}
+                tablaId={t.id}
+                campo={campo}
+                unicaClave={campo.pk && claves === 1}
+              />
+            ))}
+          </ul>
+          <p className="nota">
+            {tr(
+              'Se cambian en la tabla de la que vienen. PostgreSQL no hereda las claves: Esquemia repite aquí la clave primaria.',
+            )}
+          </p>
+        </section>
+      )}
+
       <section>
-        <h2 className="oculto">{tr('Campos')}</h2>
+        <h2 className={heredados.length ? 'titulo-campos' : 'oculto'}>
+          {heredados.length ? tr('Campos propios') : tr('Campos')}
+        </h2>
         <div className="campos-columnas" aria-hidden="true">
           <span>{tr('Campo')}</span>
           <span>{tr('Tipo')}</span>
@@ -90,7 +129,7 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
           <span title={tr('Acepta NULL: puede quedar vacío')}>NULL</span>
         </div>
         <ul className="campos">
-          {t.campos.map((campo, i) => (
+          {propios.map((campo, i) => (
             <EditorCampo
               key={campo.id}
               tablaId={t.id}
@@ -98,7 +137,7 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
               unicaClave={campo.pk && claves === 1}
               sigueA={foraneas.get(campo.id)}
               primero={i === 0}
-              ultimo={i === t.campos.length - 1}
+              ultimo={i === propios.length - 1}
               nuevo={campo.id === agregado}
               agregar={agregar}
               abierto={abierto === campo.id}
@@ -159,6 +198,76 @@ export function PanelTabla({ tabla: t }: { tabla: Tabla }) {
   );
 }
 
+/** Es de la tabla madre. Aquí solo se decide lo que PostgreSQL no hereda. */
+function CampoHeredado(props: { tablaId: string; campo: Campo; unicaClave: boolean }) {
+  const { tablaId, campo, unicaClave } = props;
+  const { contenido, soloVer, aplicar } = useEditor();
+  const [abierto, setAbierto] = useState(false);
+  const nombre = campo.nombre || tr('campo sin nombre');
+  const cambiar = (datos: Partial<Campo>) => (c: Parameters<typeof cambiarCampo>[0]) =>
+    cambiarCampo(c, tablaId, campo.id, datos);
+  const tipo = nombreDeTipo(contenido, campo) ?? campo.tipo;
+  const entero = tiposDe('postgresql').find((x) => x.nombre === campo.tipo)?.entero;
+  return (
+    <li>
+      <div className="campo-fila" data-heredado>
+        <input type="text" aria-label={tr('Nombre del campo')} value={campo.nombre} disabled />
+        <input
+          type="text"
+          aria-label={tr('Tipo de {nombre}', { nombre })}
+          title={tipo}
+          value={tipo}
+          disabled
+        />
+        <input
+          type="checkbox"
+          aria-label={tr('{nombre}: clave primaria', { nombre })}
+          title={tr('Clave primaria')}
+          checked={campo.pk}
+          disabled={soloVer}
+          onChange={(e) => aplicar(cambiar({ pk: e.target.checked }))}
+        />
+        <input
+          type="checkbox"
+          aria-label={tr('{nombre}: acepta NULL', { nombre })}
+          title={tr('Acepta NULL')}
+          checked={campo.nulo}
+          disabled
+        />
+        <button
+          type="button"
+          className="boton-icono"
+          aria-expanded={abierto}
+          aria-label={tr('Atributos de {nombre}', { nombre })}
+          title={tr('Más atributos')}
+          onClick={() => setAbierto(!abierto)}
+        >
+          <ChevronDown />
+        </button>
+      </div>
+      {abierto && (
+        <div className="campo-detalle">
+          <div className="casillas">
+            <Casilla
+              etiqueta={tr('Único')}
+              valor={campo.unico || unicaClave}
+              desactivada={unicaClave}
+              cambio={(unico) => cambiar({ unico })}
+            />
+            {entero && !campoPostgres(campo).lista && campo.postgres?.propio === undefined && (
+              <Casilla
+                etiqueta={tr('Autoincremento')}
+                valor={campo.autoincremento}
+                cambio={(autoincremento) => cambiar({ autoincremento })}
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
 interface PropsCampo {
   tablaId: string;
   campo: Campo;
@@ -176,15 +285,18 @@ interface PropsCampo {
 
 function EditorCampo(props: PropsCampo) {
   const { tablaId, campo, sigueA, abierto } = props;
-  const { motor, aplicar, soloVer } = useEditor();
+  const { motor, contenido, aplicar, soloVer } = useEditor();
   const enPostgres = motor === 'postgresql';
   const tipos = tiposDe(motor === 'mongodb' ? undefined : motor);
   const tipo = tipos.find((t) => t.nombre === campo.tipo);
   const propias = campoPostgres(campo);
+  const propio = nombreDeTipo(contenido, campo);
+  const conPropio = propio !== null;
   const nombre = campo.nombre || tr('campo sin nombre');
   const cambiar = (datos: Partial<Campo>) => (c: Parameters<typeof cambiarCampo>[0]) =>
     cambiarCampo(c, tablaId, campo.id, datos);
-  const calculados = !propias.lista && (CALCULADOS[motor] ?? CALCULADOS.mysql)?.[campo.tipo];
+  const calculados =
+    !propias.lista && !conPropio && (CALCULADOS[motor] ?? CALCULADOS.mysql)?.[campo.tipo];
 
   return (
     <li>
@@ -201,23 +313,20 @@ function EditorCampo(props: PropsCampo) {
           }
           alTerminar={(antes) => (c) => terminarNombre(c, tablaId, campo.id, antes)}
         />
-        <select
-          aria-label={tr('Tipo de {nombre}', { nombre })}
-          value={campo.tipo}
-          disabled={soloVer || sigueA !== undefined}
-          title={sigueA && tr('Sigue a {sigueA}', { sigueA })}
-          onChange={(e) => aplicar(cambiar({ tipo: e.target.value }))}
-        >
-          {[...new Set(tipos.map((x) => x.grupo))].map((grupo) => (
-            <optgroup key={grupo} label={tr(grupo)}>
-              {tipos
-                .filter((x) => x.grupo === grupo)
-                .map((x) => (
-                  <option key={x.nombre}>{x.nombre}</option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
+        <SelectorTipo
+          etiqueta={tr('Tipo de {nombre}', { nombre })}
+          tipo={campo.tipo}
+          propio={campo.postgres?.propio}
+          desactivado={sigueA !== undefined}
+          titulo={sigueA && tr('Sigue a {sigueA}', { sigueA })}
+          cambio={(x) =>
+            cambiar(
+              'tipo' in x
+                ? x
+                : { autoincremento: false, postgres: { ...propias, actualizar: false, ...x } },
+            )
+          }
+        />
         <input
           type="checkbox"
           aria-label={tr('{nombre}: clave primaria', { nombre })}
@@ -250,26 +359,28 @@ function EditorCampo(props: PropsCampo) {
           {sigueA && (
             <p className="nota">{tr('Clave foránea: su tipo sigue a {sigueA}.', { sigueA })}</p>
           )}
-          {!sigueA && (tipo?.parametros === 'longitud' || tipo?.parametros === 'precision') && (
-            <Texto
-              etiqueta={
-                tipo.parametros === 'precision'
-                  ? tr('Precisión y decimales')
-                  : tipo.grupo === 'Fecha y hora'
-                    ? tr('Decimales de segundo (0 a 6)')
-                    : tr('Longitud')
-              }
-              valor={campo.parametros}
-              clave={`${campo.id}:parametros`}
-              maximo={10}
-              cambio={(v) =>
-                cambiar({
-                  parametros: v.replace(tipo.parametros === 'precision' ? /[^\d,]/g : /\D/g, ''),
-                })
-              }
-            />
-          )}
-          {!sigueA && tipo?.parametros === 'valores' && (
+          {!sigueA &&
+            !conPropio &&
+            (tipo?.parametros === 'longitud' || tipo?.parametros === 'precision') && (
+              <Texto
+                etiqueta={
+                  tipo.parametros === 'precision'
+                    ? tr('Precisión y decimales')
+                    : tipo.grupo === 'Fecha y hora'
+                      ? tr('Decimales de segundo (0 a 6)')
+                      : tr('Longitud')
+                }
+                valor={campo.parametros}
+                clave={`${campo.id}:parametros`}
+                maximo={10}
+                cambio={(v) =>
+                  cambiar({
+                    parametros: v.replace(tipo.parametros === 'precision' ? /[^\d,]/g : /\D/g, ''),
+                  })
+                }
+              />
+            )}
+          {!sigueA && !conPropio && tipo?.parametros === 'valores' && (
             <Texto
               etiqueta={tr('Valores permitidos, uno por línea')}
               valor={campo.valores.join('\n')}
@@ -300,7 +411,7 @@ function EditorCampo(props: PropsCampo) {
                 cambio={(sinSigno) => cambiar({ sinSigno })}
               />
             )}
-            {tipo?.entero && !propias.lista && (
+            {tipo?.entero && !propias.lista && !conPropio && (
               <Casilla
                 etiqueta={tr('Autoincremento')}
                 valor={campo.autoincremento}
@@ -308,9 +419,11 @@ function EditorCampo(props: PropsCampo) {
                 cambio={(autoincremento) => cambiar({ autoincremento })}
               />
             )}
-            {enPostgres && tipo && !campo.autoincremento && (
+            {enPostgres && (tipo || conPropio) && !campo.autoincremento && (
               <Casilla
-                etiqueta={tr('Lista ({tipo}[])', { tipo: campo.tipo })}
+                etiqueta={tr('Lista ({tipo}[])', {
+                  tipo: propio?.replace(/\[\]$/, '') ?? campo.tipo,
+                })}
                 valor={propias.lista}
                 desactivada={sigueA !== undefined}
                 cambio={(lista) => cambiar({ postgres: { ...propias, lista } })}

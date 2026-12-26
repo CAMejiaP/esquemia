@@ -12,6 +12,7 @@ import { propuestas } from './propuestas.ts';
 import { pruebas } from './pruebas.ts';
 import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
+import { tiposPropios } from './tipos-propios.ts';
 import { web } from './web.ts';
 
 /** Cada frase en español, tal como está en el código, con su traducción. Si falta una, no compila. */
@@ -30,6 +31,7 @@ export const en = {
   ...pruebas,
   ...revision,
   ...servidor,
+  ...tiposPropios,
   ...web,
 };
 

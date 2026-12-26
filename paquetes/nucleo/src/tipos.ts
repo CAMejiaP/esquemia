@@ -18,12 +18,17 @@ const TIPOS: Record<MotorSql, readonly TipoSql[]> = {
   oracle: TIPOS_ORACLE,
 };
 
+const OFRECIDOS = {
+  ...TIPOS,
+  postgresql: TIPOS_POSTGRES.filter((t) => !t.oculto),
+};
+
 const porNombre = new Map(
   Object.entries(TIPOS).map(([motor, tipos]) => [motor, new Map(tipos.map((t) => [t.nombre, t]))]),
 );
 
 /** Los tipos que ofrece un motor, en el orden en que se muestran. */
-export const tiposDe = (motor: MotorSql = 'mysql'): readonly TipoSql[] => TIPOS[motor];
+export const tiposDe = (motor: MotorSql = 'mysql'): readonly TipoSql[] => OFRECIDOS[motor];
 
 export const tipoSqlDe = (motor: MotorSql | undefined, nombre: string): TipoSql | undefined =>
   porNombre.get(motor ?? 'mysql')?.get(nombre);

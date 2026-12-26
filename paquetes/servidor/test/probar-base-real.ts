@@ -43,8 +43,25 @@ export function direccionesDe(variable: string): string[] {
 }
 
 /** Lo que cambia, en pocas letras: así se entiende por qué falla una prueba. */
-export function resumir({ motor, nuevas, borradas, cambiadas, objetos }: Comparacion): string[] {
+export function resumir({
+  motor,
+  nuevas,
+  borradas,
+  cambiadas,
+  objetos,
+  tipos,
+}: Comparacion): string[] {
   return [
+    ...tipos.nuevos.map((t) => `+ tipo ${t.nombre}`),
+    ...tipos.sobran.map((t) => `- tipo ${t.nombre}`),
+    ...tipos.cambian.map(({ antes, despues, contenido, nombre, comentario }) => {
+      const siguen = new Set(despues.campos.map((p) => p.id));
+      const sobran = antes.campos.filter((p) => !siguen.has(p.id));
+      const demas = antes.campos.length - sobran.length === despues.campos.length;
+      return contenido && sobran.length && demas && !nombre && !comentario
+        ? `tipo ${despues.nombre} - ${sobran.map((p) => p.nombre)}`
+        : `tipo ${JSON.stringify({ antes, despues })}`;
+    }),
     ...objetos.nuevos.map((o) => `+ ${o.clase} ${o.nombre}`),
     ...objetos.sobran.map((o) => `- ${o.clase} ${o.nombre}`),
     ...objetos.ilegibles.map((o) => `? ${o.clase} ${o.nombre}`),
@@ -55,6 +72,9 @@ export function resumir({ motor, nuevas, borradas, cambiadas, objetos }: Compara
     ...borradas.map((t) => `- ${t.nombre}`),
     ...cambiadas.flatMap((t) => [
       ...(t.nombre ? [`${t.antes.nombre} => ${t.despues.nombre}`] : []),
+      ...(t.madres.quitar.length || t.madres.poner.length
+        ? [`${t.antes.nombre} hereda ${JSON.stringify(t.madres)}`]
+        : []),
       ...(t.comentario ? [`${t.antes.comentario} => ${t.despues.comentario}`] : []),
       ...t.agregados.map((c) => `${t.antes.nombre} + ${c.nombre}`),
       ...t.quitados.map((c) => `${t.antes.nombre} - ${c.nombre}`),
@@ -83,6 +103,8 @@ export function probarLectura(
         await crearDiagrama(motor, base, c).catch((e: Error) => {
           // Solo se omite lo que Esquemia ya avisa que pide una versión más nueva.
           const pide = versionesMinimas(motor, c).filter((v) => !v.enSilencio);
+          // La imagen oficial no trae pgvector: para probarlo está la de pgvector.
+          if (/extension "vector" is not available/.test(e.message)) skip(e.message);
           if (!pide.length) throw e;
           skip(`pide ${pide.map((v) => v.version).join(', ')}: ${e.message}`);
         });
@@ -275,7 +297,10 @@ async function llenar(motor: MotorSql, base: BaseDePaso, c: ContenidoDiagrama) {
 
 /** Las filas de una tabla con sus valores por id de campo. */
 async function filasDe(motor: MotorSql, base: BaseDePaso, t: Tabla) {
-  const filas = await base.consultar(`SELECT * FROM ${NOMBRAR[motor](t.nombre)}`);
+  const filas = await base.consultar(
+    // Una tabla de PostgreSQL también enseña las filas de las que heredan de ella.
+    `SELECT * FROM ${motor === 'postgresql' ? 'ONLY ' : ''}${NOMBRAR[motor](t.nombre)}`,
+  );
   return filas.map((f) =>
     Object.fromEntries(t.campos.map((c) => [c.id, JSON.stringify(f[c.nombre.toLowerCase()])])),
   );
@@ -314,6 +339,7 @@ async function comprobarCambios(
     const primera = await leerFoto(motor, base, antes ?? diagramaVacio(motor));
     const partida = antes ?? primera.contenido;
     const despues = cambiar(partida);
+    if (!antes) expect(sinCambios(comparar(motor, primera, despues))).toBe(false);
     await llenar(motor, base, partida);
     const foto = desdeScript
       ? fotoDe(motor, { script: desdeScript, base: '', esquema: '' }, 'script', partida)
@@ -363,7 +389,8 @@ async function comprobarCambios(
             const otro = t.campos.find((x) => x.id === c.id);
             if (!otro) continue;
             const valores = (x: typeof ahora) => x.map((f) => f[c.id]).sort();
-            if (tipoCanonico(motor, otro) !== tipoCanonico(motor, c)) {
+            const canonico = tipoCanonico(motor, otro);
+            if (canonico !== tipoCanonico(motor, c) || c.tipo === 'compuesto') {
               // Escritos de otra forma, pero ninguno se pierde.
               const llenos = (x: typeof ahora) => valores(x).filter((v) => v !== 'null').length;
               expect(llenos(ahora), `${t.nombre}.${c.nombre}\n${script}`).toBe(llenos(suyas));

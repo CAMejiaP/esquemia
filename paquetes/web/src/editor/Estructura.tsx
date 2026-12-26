@@ -4,13 +4,16 @@ import {
   buscarTabla,
   type Campo,
   CLASES_OBJETO,
+  CLASES_TIPO,
   type ClaseObjeto,
   cajaTabla,
   clasesDe,
   nombreClase,
+  nombreDeTipo,
   type Objeto,
   rutaCampo,
   type Tabla,
+  type TipoPropio,
   tablasPuente,
   tipoRelacion,
   tr,
@@ -21,6 +24,7 @@ import {
   ListOrdered,
   type LucideIcon,
   Plus,
+  Shapes,
   Spline,
   SquareDashed,
   StickyNote,
@@ -32,6 +36,7 @@ import { ICONO_OBJETO, VARIOS } from './clases.ts';
 import { NADA, palabras, useEditor } from './contexto.ts';
 import { PanelColeccion } from './PanelColeccion.tsx';
 import { PanelTabla } from './PanelTabla.tsx';
+import { CLASES_DE_TIPO, PanelTipo } from './PanelTipo.tsx';
 import { textoDeTipo } from './trazo.ts';
 
 /** Lo que se está escribiendo en un objeto, visto desde la lista. */
@@ -64,9 +69,12 @@ const NUEVO: Record<ClaseObjeto, () => string> = {
  * sus campos. En el diagrama la tabla abierta se edita aquí; en el código, sus campos se escriben.
  */
 export function Estructura({ objeto, enCodigo, crear, buscador }: Props) {
-  const { motor, contenido, soloVer, seleccion, ir, abrirObjeto } = useEditor();
+  const { motor, contenido, soloVer, seleccion, ir, abrirObjeto, crearTipo } = useEditor();
   const palabra = palabras(motor);
-  const { tablas, relaciones, areas = [], notas = [], objetos = [] } = contenido;
+  const { tablas, relaciones, areas = [], notas = [], objetos = [], tipos = [] } = contenido;
+  const [creandoTipo, setCreandoTipo] = useState(false);
+  const conTipos = motor === 'postgresql' && (tipos.length > 0 || !soloVer);
+  const tipoAbierto = objeto ? null : (seleccion.tipo ?? null);
   const [texto, setTexto] = useState('');
   const [cerrados, setCerrados] = useState<ReadonlySet<string>>(new Set(['relaciones']));
   const alternar = (id: string) =>
@@ -88,6 +96,11 @@ export function Estructura({ objeto, enCodigo, crear, buscador }: Props) {
     [...porArea].find(([, ts]) => ts.some((t) => t.id === id))?.[0];
   const suArea = areaDeTabla(abierta);
   const [ultima, setUltima] = useState(abierta);
+  const [ultimoTipo, setUltimoTipo] = useState(tipoAbierto);
+  if (ultimoTipo !== tipoAbierto) {
+    setUltimoTipo(tipoAbierto);
+    if (tipoAbierto && cerrados.has('tipos')) alternar('tipos');
+  }
   if (ultima !== abierta) {
     setUltima(abierta);
     if (suArea !== undefined && cerrados.has(suArea)) alternar(suArea);
@@ -170,6 +183,48 @@ export function Estructura({ objeto, enCodigo, crear, buscador }: Props) {
                 lista(sueltas)
               ) : (
                 <p className="nota">{tr('Aquí verás tus {varias}.', { varias: palabra.varias })}</p>
+              )}
+            </Grupo>
+          )}
+
+          {conTipos && (
+            <Grupo
+              Icono={Shapes}
+              titulo={tr('Tipos')}
+              cuantos={tipos.length}
+              {...(!soloVer && {
+                crear: () => {
+                  setCreandoTipo(!creandoTipo);
+                  if (cerrados.has('tipos')) alternar('tipos');
+                },
+                creando: creandoTipo,
+                etiquetaCrear: tr('Nuevo tipo'),
+              })}
+              {...grupo('tipos')}
+            >
+              {creandoTipo && !soloVer && (
+                <div className="nuevo-tipo">
+                  {CLASES_TIPO.map((clase) => (
+                    <button
+                      key={clase}
+                      type="button"
+                      onClick={() => {
+                        setCreandoTipo(false);
+                        crearTipo(clase);
+                      }}
+                    >
+                      {tr(CLASES_DE_TIPO[clase].nombre)}
+                      <small>{tr(CLASES_DE_TIPO[clase].ejemplo)}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {tipos.length > 0 && (
+                <ul className="estructura-tablas">
+                  {tipos.map((t) => (
+                    <FilaTipo key={t.id} tipo={t} abierto={t.id === tipoAbierto} />
+                  ))}
+                </ul>
               )}
             </Grupo>
           )}
@@ -410,6 +465,8 @@ interface PropsGrupo {
   elegir?: (() => void) | undefined;
   crear?: () => void;
   etiquetaCrear?: string;
+  /** Si ya se está eligiendo qué crear. */
+  creando?: boolean;
   children: ReactNode;
 }
 
@@ -443,6 +500,7 @@ function Grupo(props: PropsGrupo) {
             className="boton-icono"
             aria-label={props.etiquetaCrear}
             title={props.etiquetaCrear}
+            aria-expanded={props.creando}
             onClick={crear}
           >
             <Plus />
@@ -454,8 +512,8 @@ function Grupo(props: PropsGrupo) {
   );
 }
 
-function FilaTabla({ tabla: t, abierta }: { tabla: Tabla; abierta: boolean }) {
-  const { motor, soloVer, seleccion, seleccionar, ir } = useEditor();
+/** Lleva a la vista lo que se abre en la lista. */
+function useALaVista(abierta: boolean) {
   const fila = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const e = fila.current;
@@ -465,6 +523,38 @@ function FilaTabla({ tabla: t, abierta }: { tabla: Tabla; abierta: boolean }) {
     // Si ya se ve arriba, moverla solo distrae.
     if (alto < 0 || alto > panel.clientHeight / 2) e.scrollIntoView({ block: 'start' });
   }, [abierta]);
+  return fila;
+}
+
+function FilaTipo({ tipo: t, abierto }: { tipo: TipoPropio; abierto: boolean }) {
+  const { soloVer, seleccionar, ir } = useEditor();
+  const fila = useALaVista(abierto);
+  return (
+    <li ref={fila} data-abierta={abierto || undefined}>
+      <button
+        type="button"
+        className="fila-tabla"
+        aria-expanded={abierto}
+        aria-current={abierto || undefined}
+        onClick={() =>
+          abierto ? seleccionar(NADA) : ir({ nodos: [], relacion: null, tipo: t.id })
+        }
+      >
+        <code>{t.nombre || tr('Sin nombre')}</code>
+        <small>{tr(CLASES_DE_TIPO[t.clase].corto)}</small>
+      </button>
+      {abierto && (
+        <div className="propiedades" data-solo-ver={soloVer || undefined}>
+          <PanelTipo tipo={t} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function FilaTabla({ tabla: t, abierta }: { tabla: Tabla; abierta: boolean }) {
+  const { motor, soloVer, seleccion, seleccionar, ir } = useEditor();
+  const fila = useALaVista(abierta);
   return (
     <li ref={fila} data-abierta={abierta || undefined}>
       <button
@@ -496,7 +586,7 @@ interface PropsDeCodigo {
 
 /** Una tabla mientras se escribe un objeto: sus campos se escriben con un clic. */
 function FilaDeCodigo({ tabla: t, usada, abierta, alternar, insertar }: PropsDeCodigo) {
-  const { soloVer } = useEditor();
+  const { soloVer, contenido } = useEditor();
   const ruta = (x: Campo) => rutaCampo(t.campos, x);
   return (
     <li id={`en-lista-${t.id}`} data-abierta={abierta || undefined}>
@@ -517,7 +607,7 @@ function FilaDeCodigo({ tabla: t, usada, abierta, alternar, insertar }: PropsDeC
             const partes = (
               <>
                 <code>{ruta(x) || tr('sin nombre')}</code>
-                <small>{x.tipo}</small>
+                <small>{nombreDeTipo(contenido, x) ?? x.tipo}</small>
               </>
             );
             return (

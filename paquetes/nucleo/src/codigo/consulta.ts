@@ -1,6 +1,7 @@
 import type { ContenidoDiagrama, Objeto } from '../diagrama.ts';
 import type { Pieza } from '../importar/lexico.ts';
 import type { MotorSql } from '../tipos.ts';
+import { nombreDeTipo } from '../tipos-propios.ts';
 import { NO_ALIAS } from '../uso.ts';
 import { columnasDe } from '../vistas.ts';
 import { cabeceraEn, leerFirma } from './firma.ts';
@@ -195,7 +196,7 @@ const deTabla = (c: ContenidoDiagrama, nombre: string) => {
       tabla: t.id,
       columnas: t.campos.map((x) => ({
         nombre: x.nombre,
-        tipo: x.parametros ? `${x.tipo}(${x.parametros})` : x.tipo,
+        tipo: nombreDeTipo(c, x) ?? (x.parametros ? `${x.tipo}(${x.parametros})` : x.tipo),
       })),
     }
   );
@@ -211,7 +212,7 @@ export function columnasDeVista(
   if (o.armado) {
     return columnasDe(c, o.armado).map((x) => ({
       nombre: x.nombre,
-      tipo: x.resumen ? '' : x.campo.tipo,
+      tipo: x.resumen ? '' : (nombreDeTipo(c, x.campo) ?? x.campo.tipo),
     }));
   }
   if (hondo > 4) return null;

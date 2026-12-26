@@ -1967,6 +1967,120 @@ dialog:has(.exportar) {
   overflow-y: auto;
 }
 
+/* --- Tipos propios y herencia de PostgreSQL --- */
+
+.propiedades :is(h4, .titulo-campos) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.nuevo-tipo {
+  display: grid;
+  margin: 2px 10px 8px;
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+}
+
+.nuevo-tipo button {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  background: var(--hoja);
+  border: 0;
+  cursor: pointer;
+}
+
+.nuevo-tipo button + button {
+  border-top: 1px solid var(--borde);
+}
+
+.nuevo-tipo button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--acento) 14%, transparent);
+}
+
+.nuevo-tipo small {
+  color: var(--tenue);
+}
+
+.hereda-de {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.hereda-de .madre {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding-left: 9px;
+  overflow-wrap: anywhere;
+  font-family: var(--codigo);
+  font-size: 0.89rem;
+  border: 1px solid var(--borde);
+  border-radius: 5px;
+}
+
+.hereda-de select {
+  flex: 1;
+  width: auto;
+  min-width: 8rem;
+}
+
+.campo-fila.parte {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 20px;
+}
+
+.campo-fila[data-heredado] input[type="text"] {
+  color: var(--tenue);
+  font-style: italic;
+  text-overflow: ellipsis;
+}
+
+.nodo li[data-heredado] :is(.nodo-campo, .nodo-tipo) {
+  color: var(--tenue);
+  font-style: italic;
+}
+
+.nodo li[data-usa] {
+  background: color-mix(in srgb, var(--acento) 18%, transparent);
+  box-shadow: inset 3px 0 var(--acento);
+}
+
+.editor .react-flow__viewport-portal:has(.herencias) {
+  z-index: -1;
+}
+
+.herencias {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.herencias path {
+  fill: none;
+  stroke: var(--borde-control);
+  stroke-width: 1.5;
+}
+
+.herencias .punta {
+  fill: var(--fondo);
+}
+
+.herencias [data-resaltada] path {
+  stroke: var(--acento);
+}
+
 /* --- Dibujo --- */
 
 .editor .react-flow {

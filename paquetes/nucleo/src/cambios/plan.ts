@@ -2,6 +2,7 @@ import type { Campo, ContenidoDiagrama, Relacion, Tabla } from '../diagrama.ts';
 import { foraneaSql, listaDe, type Nombrar, nombreGenerado } from '../generar-comun.ts';
 import { tr } from '../idioma.ts';
 import type { MotorSql } from '../tipos.ts';
+import { campoPostgres } from '../tipos-postgres.ts';
 import type { CambioCampo, CambioTabla, Comparacion } from './comparar.ts';
 import { type FotoBase, nombresReales, sinDibujar } from './foto.ts';
 import { type CambiosObjetos, cambiosObjetos } from './objetos.ts';
@@ -115,6 +116,8 @@ export class Plan {
         ...t.indices.map((i) => i.nombre),
         ...t.restricciones.map((r) => r.nombre),
       ]),
+      // En PostgreSQL, un tipo tampoco se puede llamar como una tabla.
+      ...[...(this.antes.tipos ?? []), ...(this.despues.tipos ?? [])].map((t) => t.nombre),
     ].filter(Boolean);
     this.tocados = new Map(
       cmp.comunes.flatMap((t) => t.campos.map((c) => [c.antes.id, c] as const)),
@@ -123,7 +126,7 @@ export class Plan {
     this.#planearForaneas();
     this.objetos = cambiosObjetos(cmp);
     for (const x of this.objetos.avisos) this.advertir(x);
-    this.#apartar(cmp.borradas, this.despues.tablas, []);
+    this.#apartar(cmp.borradas, [...this.despues.tablas, ...(this.despues.tipos ?? [])], []);
     for (const { copian, cambio } of this.tablas) {
       const { antes, despues, quitados } = cambio;
       this.#apartar(quitados, despues.campos, antes.campos);
@@ -521,7 +524,11 @@ export class Plan {
           campo,
           valores: sobran.join(', '),
         }),
-        contar(`${nombre} IN (${lista})`),
+        contar(
+          campoPostgres(antes).lista && this.cmp.motor === 'postgresql'
+            ? `${nombre}::text[] && ARRAY[${lista}]`
+            : `${nombre} IN (${lista})`,
+        ),
       );
       return;
     }
@@ -629,7 +636,7 @@ export function escribirScript(
         ? `${comentar(tr('Paso {n} de {total}', { n: i + 1, total: length }), marca)}\n${x}`
         : x,
     );
-  if (!llenas.length && !borrar.length) return '';
+  if (!llenas.length && !borrar.length && !antes.some((x) => /^ALTER /.test(x))) return '';
   const cabecera = [
     tr('Cambios para {base}', { base: foto.base || foto.origen }),
     ...CABECERAS.map((x) => tr(x)),

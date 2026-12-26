@@ -76,6 +76,7 @@ export * from './tipos-mongo.ts';
 export * from './tipos-mysql.ts';
 export * from './tipos-oracle.ts';
 export * from './tipos-postgres.ts';
+export * from './tipos-propios.ts';
 export * from './tipos-sqlite.ts';
 export * from './tipos-sqlserver.ts';
 export * from './tuberia.ts';

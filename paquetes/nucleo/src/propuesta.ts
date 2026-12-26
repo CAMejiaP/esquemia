@@ -166,6 +166,7 @@ function sinPresentacion(contenido: ContenidoDiagrama) {
   const { areas: _, notas: __, callados: ___, descripcion: ____, ...c } = contenido;
   return {
     ...c,
+    tipos: c.tipos ?? [],
     tablas: c.tablas.map((t) => ({ ...t, x: 0, y: 0, color: '' })),
     objetos: (c.objetos ?? []).map(({ prueba: _, descripcion: __, ...o }) => ({
       ...o,
@@ -181,6 +182,7 @@ export const mismaEstructura = (a: ContenidoDiagrama, b: ContenidoDiagrama) =>
   (a.tablas === b.tablas &&
     a.relaciones === b.relaciones &&
     a.objetos === b.objetos &&
+    a.tipos === b.tipos &&
     a.base === b.base) ||
   iguales(sinPresentacion(a), sinPresentacion(b));
 
@@ -294,7 +296,11 @@ export function cambiosMenores(
     return b.flatMap((x) => (iguales(suyos.get(x.id), x) ? [] : [x.nombre]));
   };
   return {
-    en: [...distintos(contado.tablas, final.tablas), ...distintos(contado.objetos, final.objetos)],
+    en: [
+      ...distintos(contado.tipos, final.tipos),
+      ...distintos(contado.tablas, final.tablas),
+      ...distintos(contado.objetos, final.objetos),
+    ],
     opciones: !iguales(opcionesBase(antes), opcionesBase(despues)),
   };
 }

@@ -5,6 +5,7 @@ import { opcionesDe } from './campos.ts';
 import { expresionCanonica } from './expresion.ts';
 import type { FotoBase, Reales } from './foto.ts';
 import { mismoObjeto } from './huella.ts';
+import { comoEnElDiagrama } from './tipos-propios.ts';
 
 /**
  * Lo que se lee de una base llega con ids nuevos. Para comparar hace falta que cada tabla y cada
@@ -59,9 +60,17 @@ export function cambiarIds(foto: FotoBase, ids: Map<string, string>): FotoBase {
       tablas: contenido.tablas.map((t) => ({
         ...t,
         id: de(t.id),
+        ...(t.postgres && { postgres: { hereda: t.postgres.hereda.map(de) } }),
         campos: t.campos.map((c) => ({
           ...c,
           id: de(c.id),
+          ...(c.postgres && {
+            postgres: {
+              ...c.postgres,
+              ...(c.postgres.propio !== undefined && { propio: de(c.postgres.propio) }),
+              ...(c.postgres.heredado !== undefined && { heredado: de(c.postgres.heredado) }),
+            },
+          }),
           ...(c.mongo && { mongo: { ...c.mongo, padre: c.mongo.padre && de(c.mongo.padre) } }),
         })),
         indices: t.indices.map((i) => ({
@@ -81,6 +90,17 @@ export function cambiarIds(foto: FotoBase, ids: Map<string, string>): FotoBase {
         destino: de(r.destino),
         pares: r.pares.map((p) => ({ origen: de(p.origen), destino: de(p.destino) })),
       })),
+      ...(contenido.tipos && {
+        tipos: contenido.tipos.map((t) => ({
+          ...t,
+          id: de(t.id),
+          campos: t.campos.map((p) => ({
+            ...p,
+            id: de(p.id),
+            ...(p.propio !== undefined && { propio: de(p.propio) }),
+          })),
+        })),
+      }),
       ...(contenido.objetos && {
         objetos: contenido.objetos.map((o) => ({
           ...o,
@@ -215,7 +235,31 @@ export function alinear(
     );
     for (const r of foto.contenido.relaciones) usar(r.id, porPares.get(paresDe(r)));
   }
-  const conIds = cambiarIds(foto, ids);
+  const tiposEn = (c: ContenidoDiagrama | null) => c?.tipos ?? [];
+  const siguenTipos = new Set(tiposEn(diagrama).map((t) => t.id));
+  for (const t of tiposEn(foto.contenido)) {
+    const iguales = [
+      ...tiposEn(anterior).filter((x) => siguenTipos.has(x.id)),
+      ...tiposEn(diagrama),
+      ...tiposEn(anterior),
+    ].filter(
+      (x) =>
+        x.clase === t.clase &&
+        x.nombre === t.nombre &&
+        // De uno que Esquemia no crea puede haber varios: `geometry(Point)` y `geometry(Polygon)`.
+        (t.clase !== 'otro' || x.parametros === t.parametros),
+    );
+    for (const x of iguales) usar(t.id, x.id);
+    const suyo = ids.get(t.id);
+    for (const p of t.campos) {
+      for (const x of [...tiposEn(anterior), ...tiposEn(diagrama)]) {
+        if (x.id === suyo) usar(p.id, x.campos.find((y) => y.nombre === p.nombre)?.id);
+      }
+    }
+  }
+  const conSusIds = cambiarIds(foto, ids);
+  const conIds =
+    motor === 'postgresql' ? comoEnElDiagrama(conSusIds, diagrama, anterior) : conSusIds;
   const deObjetos = new Map<string, string>();
   const enUso = new Set((diagrama.objetos ?? []).map((o) => o.id));
   const vigentesDe = anterior && {

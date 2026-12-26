@@ -42,7 +42,7 @@ export const cajaDe = (c: ContenidoDiagrama, id: string): Caja | undefined =>
 
 /** Un diagrama en el que todavía no hay nada. */
 export const esVacio = (c: ContenidoDiagrama) =>
-  ![c.tablas, c.areas, c.notas, c.objetos].some((x) => x?.length);
+  ![c.tablas, c.areas, c.notas, c.objetos, c.tipos].some((x) => x?.length);
 
 /** No hay nada que dibujar, aunque pueda tener vistas o funciones. */
 export const sinDibujo = (c: ContenidoDiagrama) =>

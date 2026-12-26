@@ -9,6 +9,7 @@ import {
   type Objeto,
   type Relacion,
   type Tabla,
+  type TipoPropio,
 } from './diagrama.ts';
 import { areaDe, cajaTabla } from './geometria.ts';
 import { type Frase, tr } from './idioma.ts';
@@ -18,6 +19,7 @@ import { esUnica } from './operaciones.ts';
 import { tipoRelacion } from './operaciones-relacion.ts';
 import { rutaCampo } from './tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
+import { esHeredado, madresDe, nombreConParametros, nombreDeTipo } from './tipos-propios.ts';
 
 /** El documento que explica una base: qué dice, sin decidir cómo se ve. */
 export interface Documentacion {
@@ -28,6 +30,8 @@ export interface Documentacion {
   /** De una propuesta que nadie aprobó todavía. */
   sinAprobar: boolean;
   grupos: GrupoTablas[];
+  /** Los que alguien creó en PostgreSQL. */
+  tipos: TipoDocumentado[];
   relaciones: { columnas: string[]; filas: string[][] };
   objetos: { titulo: string; objetos: ObjetoDocumentado[] }[];
   notas: string[];
@@ -52,6 +56,12 @@ export interface CampoDocumentado {
   comentario: string;
   /** Lo que el diagrama ya dice del campo. */
   detalles: string[];
+}
+export interface TipoDocumentado {
+  nombre: string;
+  comentario: string;
+  /** Qué es, y lo que lleva o exige. */
+  reglas: string[];
 }
 export interface ObjetoDocumentado {
   nombre: string;
@@ -109,6 +119,7 @@ export function resumir(motor: Motor, c: ContenidoDiagrama): string {
     mongo
       ? contar(c.relaciones.length, 'referencia', 'referencias')
       : contar(c.relaciones.length, 'relación', 'relaciones'),
+    ...(c.tipos?.length ? [contar(c.tipos.length, 'tipo propio', 'tipos propios')] : []),
     ...enOrdenDeClase(c).map(([clase, o]) => contar(o.length, ...CUENTA_OBJETOS[clase])),
   ].join(' · ');
 }
@@ -135,8 +146,15 @@ export function gruposDe(c: ContenidoDiagrama): { nombre: string; area?: Area; t
 }
 
 /** El tipo como se escribe en el motor. Los valores de una lista cerrada van aparte, si no se piden. */
-export function tipoDocumentado(motor: Motor, c: Campo, conValores = false): string {
+export function tipoDocumentado(
+  motor: Motor,
+  d: ContenidoDiagrama,
+  c: Campo,
+  conValores = false,
+): string {
   if (motor === 'mongodb') return `${c.tipo}${c.mongo?.lista ? '[]' : ''}`;
+  const propio = nombreDeTipo(d, c);
+  if (propio) return propio;
   const tipo = tipoDe(motor, c);
   return !conValores && c.valores.length && tipo.includes("'")
     ? `${c.tipo}${campoPostgres(c).lista ? '[]' : ''}`
@@ -161,7 +179,13 @@ export function limitesDe(c: Campo): string[] {
   ].filter((x): x is string => !!x);
 }
 
-function detallesDe(motor: Motor, t: Tabla, c: Campo, apunta: string[]): string[] {
+function detallesDe(
+  motor: Motor,
+  t: Tabla,
+  c: Campo,
+  apunta: string[],
+  vieneDe: string | undefined,
+): string[] {
   const claves = t.campos.filter((x) => x.pk).length;
   return [
     c.pk &&
@@ -170,6 +194,7 @@ function detallesDe(motor: Motor, t: Tabla, c: Campo, apunta: string[]): string[
         : claves > 1
           ? tr('Parte de la clave primaria')
           : tr('Clave primaria')),
+    vieneDe !== undefined && tr('Heredado de {tabla}', { tabla: vieneDe }),
     c.autoincremento && tr('Se numera solo'),
     ...apunta.map((tabla) =>
       motor === 'mongodb'
@@ -179,7 +204,10 @@ function detallesDe(motor: Motor, t: Tabla, c: Campo, apunta: string[]): string[
         : tr('Apunta a {tabla}', { tabla }),
     ),
     c.unico && tr('No se repite'),
-    c.valores.length > 0 && tr('Valores: {valores}', { valores: valoresEscritos(c.valores) }),
+    // Los de un tipo propio se dicen una vez, donde se explica ese tipo.
+    c.valores.length > 0 &&
+      !campoPostgres(c).propio &&
+      tr('Valores: {valores}', { valores: valoresEscritos(c.valores) }),
     ...limitesDe(c),
     c.porDefecto !== null && tr('Por defecto: {valor}', { valor: c.porDefecto || "''" }),
     campoPostgres(c).actualizar && tr('Cambia solo cada vez que se modifica la fila'),
@@ -213,17 +241,46 @@ export const reglasMongo = (t: Tabla): string[] => [
     : []),
 ];
 
-const reglasDe = (t: Tabla): string[] => [
+const reglasDe = (t: Tabla, madres: string[]): string[] => [
+  ...(madres.length
+    ? [
+        tr('Hereda de {tablas}: sus filas también aparecen al consultar ahí', {
+          tablas: madres.join(', '),
+        }),
+      ]
+    : []),
   ...reglasMongo(t),
   ...t.restricciones.map((x) => tr('Se comprueba que {condicion}', { condicion: x.expresion })),
   ...t.indices.map((i) => indiceEscrito(t, i)),
 ];
+
+/** Qué lleva dentro un tipo propio, o qué comprueba. */
+export function reglasDeTipo(c: ContenidoDiagrama, t: TipoPropio): string[] {
+  if (t.clase === 'lista') {
+    return [tr('Valores: {valores}', { valores: valoresEscritos(t.valores) })];
+  }
+  if (t.clase === 'regla') {
+    const tipo = `${t.tipo}${t.parametros && `(${t.parametros})`}`;
+    return [
+      tr('Se guarda como {tipo}', { tipo }),
+      ...(t.regla.trim()
+        ? [tr('Se comprueba que {condicion}', { condicion: t.regla.trim() })]
+        : []),
+    ];
+  }
+  if (t.clase === 'otro') return [tr('Ya está en la base: Esquemia no lo crea')];
+  return t.campos.map((p) => {
+    const suelto = `${p.tipo}${p.parametros && `(${p.parametros})`}${p.lista ? '[]' : ''}`;
+    return `${llamar(p.nombre)}: ${nombreDeTipo(c, p) ?? suelto}`;
+  });
+}
 
 const AL_BORRAR: Record<Relacion['alBorrar'], Frase> = {
   RESTRICT: 'No deja, si está en uso',
   'NO ACTION': 'No deja, si está en uso',
   CASCADE: 'Se borran también',
   'SET NULL': 'Quedan sin ese dato',
+  'SET DEFAULT': 'Quedan con su valor por defecto',
 };
 
 function relacionesDe(motor: Motor, c: ContenidoDiagrama): Documentacion['relaciones'] {
@@ -280,6 +337,7 @@ export function documentar(
   { titulo, conCodigo, conNotas, sinAprobar }: OpcionesDocumentacion,
 ): Documentacion {
   const nombres = new Map(c.tablas.map((t) => [t.id, llamar(t.nombre)]));
+  const tablaDe = new Map(c.tablas.flatMap((t) => t.campos.map((x) => [x.id, llamar(t.nombre)])));
   const apunta = new Map<string, Set<string>>();
   for (const r of c.relaciones) {
     for (const p of r.pares) {
@@ -299,13 +357,27 @@ export function documentar(
         comentario: t.comentario.trim(),
         campos: t.campos.map((x) => ({
           nombre: motor === 'mongodb' ? rutaCampo(t.campos, x) : llamar(x.nombre),
-          tipo: tipoDocumentado(motor, x),
+          tipo: tipoDocumentado(motor, c, x),
           obligatorio: !x.nulo,
           comentario: x.comentario.trim(),
-          detalles: detallesDe(motor, t, x, [...(apunta.get(x.id) ?? [])]),
+          detalles: detallesDe(
+            motor,
+            t,
+            x,
+            [...(apunta.get(x.id) ?? [])],
+            tablaDe.get(campoPostgres(x).heredado ?? ''),
+          ),
         })),
-        reglas: reglasDe(t),
+        reglas: reglasDe(
+          t,
+          madresDe(t).map((id) => nombres.get(id) ?? '?'),
+        ),
       })),
+    })),
+    tipos: (c.tipos ?? []).map((t) => ({
+      nombre: nombreConParametros({ ...t, nombre: llamar(t.nombre) }),
+      comentario: t.comentario.trim(),
+      reglas: reglasDeTipo(c, t),
     })),
     relaciones: relacionesDe(motor, c),
     objetos: enOrdenDeClase(c).map(([clase, objetos]) => ({
@@ -335,7 +407,7 @@ export interface PorDescribir {
 
 /**
  * Lo que necesita que una persona diga para qué sirve. Una clave o una referencia no: el documento ya
- * dice qué son.
+ * dice qué son. Lo heredado se describe en la tabla de la que viene.
  */
 export function porDescribir(motor: Motor, c: ContenidoDiagrama): PorDescribir[] {
   const enlazan = new Set(c.relaciones.flatMap((r) => r.pares.map((p) => p.origen)));
@@ -350,14 +422,14 @@ export function porDescribir(motor: Motor, c: ContenidoDiagrama): PorDescribir[]
         falta: !t.comentario.trim(),
       },
       ...t.campos
-        .filter((x) => !x.pk && !enlazan.has(x.id))
+        .filter((x) => !x.pk && !enlazan.has(x.id) && !esHeredado(x))
         .map(
           (x): PorDescribir => ({
             clase: 'campo',
             id: x.id,
             tabla: t.id,
             nombre: `${llamar(t.nombre)}.${rutaCampo(t.campos, x)}`,
-            que: tipoDocumentado(motor, x),
+            que: tipoDocumentado(motor, c, x),
             falta: !x.comentario.trim(),
           }),
         ),
