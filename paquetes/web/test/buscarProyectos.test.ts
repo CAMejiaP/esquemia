@@ -11,6 +11,7 @@ const proyecto = (
   id,
   nombre,
   descripcion: '',
+  mcp: true,
   fechaModificacion: '2026-01-01T00:00:00.000Z',
   rol: 'dueno',
   dueno: 'Ana',

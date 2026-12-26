@@ -1,15 +1,17 @@
 import { type AntesDeBorrar, CONTRASENA_MINIMA, type Frase, tr } from '@esquemia/nucleo';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { Seccion } from '../componentes/Seccion.tsx';
 import { SelectorIdioma, trNodos } from '../idioma.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { guardarTema, leerTema, type Tema } from '../tema.ts';
 import { useDatos } from '../useDatos.ts';
+import { ConexionesMcp } from './ConexionesMcp.tsx';
 
 const TEMAS = [
   { id: 'sistema', nombre: 'Automático', Icono: Monitor },
@@ -17,20 +19,8 @@ const TEMAS = [
   { id: 'oscuro', nombre: 'Oscuro', Icono: Moon },
 ] as const satisfies { id: Tema; nombre: Frase; Icono: typeof Sun }[];
 
-function Seccion(props: { titulo: string; detalle: ReactNode; children: ReactNode }) {
-  return (
-    <section className="seccion seccion-doble">
-      <div>
-        <h2>{props.titulo}</h2>
-        <p className="tenue">{props.detalle}</p>
-      </div>
-      <div className="seccion-control">{props.children}</div>
-    </section>
-  );
-}
-
 export function Perfil() {
-  const { actualizar, hayDirectorio } = useSesion();
+  const { actualizar, hayDirectorio, hayMcp } = useSesion();
   const usuario = useUsuario();
   const [avisos, setAvisos] = useState<Record<string, string>>({});
   const [tema, setTema] = useState(leerTema);
@@ -133,7 +123,11 @@ export function Perfil() {
 
           <Seccion
             titulo={tr('Contraseña')}
-            detalle={tr('Al cambiarla se cierran tus otras sesiones.')}
+            detalle={
+              hayMcp
+                ? tr('Al cambiarla se cierran tus otras sesiones y se borran tus claves de MCP.')
+                : tr('Al cambiarla se cierran tus otras sesiones.')
+            }
           >
             <Formulario
               boton={tr('Cambiar contraseña')}
@@ -212,9 +206,17 @@ export function Perfil() {
         </Seccion>
       )}
 
+      {hayMcp && <ConexionesMcp />}
+
       <Seccion
         titulo={tr('Sesiones')}
-        detalle={tr('Sal de Esquemia en todos los dispositivos, incluido este.')}
+        detalle={
+          hayMcp
+            ? tr(
+                'Sal de Esquemia en todos los dispositivos, incluido este. También se borran tus claves de MCP.',
+              )
+            : tr('Sal de Esquemia en todos los dispositivos, incluido este.')
+        }
       >
         <Formulario
           boton={tr('Cerrar todas las sesiones')}

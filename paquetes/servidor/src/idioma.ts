@@ -19,6 +19,9 @@ export function enIdiomaDe<T>(peticion: FastifyRequest, hacer: () => T): T {
   return dePeticion.run(preferidos ? idiomaPreferido(preferidos) : delProceso, hacer);
 }
 
+/** Hace algo en un idioma ya sabido, como el de una clave. */
+export const enIdioma = <T>(idioma: Idioma, hacer: () => T): T => dePeticion.run(idioma, hacer);
+
 export function idiomaPorPeticion(app: FastifyInstance) {
   app.addHook('onRequest', (peticion, _, seguir) => enIdiomaDe(peticion, seguir));
   // Al terminar de leer el cuerpo de la petición se pierde el contexto: se vuelve a poner.

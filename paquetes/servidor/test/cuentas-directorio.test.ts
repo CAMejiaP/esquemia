@@ -49,7 +49,7 @@ afterEach(() => e.cerrar());
 
 test('la cuenta se crea sola la primera vez, aunque el registro esté cerrado', async () => {
   const admin = await e.registrar('Admin', 'admin@x.com');
-  const ajustes = { registroAbierto: false, verificarCorreo: true };
+  const ajustes = { registroAbierto: false, verificarCorreo: true, mcp: false };
   await admin('PUT', '/api/administracion/ajustes', ajustes);
 
   const ana = await entrar('ANA');
@@ -208,7 +208,11 @@ test('un registro sin confirmar con el que ya se comparte algo no se reemplaza',
   e = crearEntorno({ directorio, conCorreo: true });
   const admin = await e.registrar('Admin', 'admin@x.com');
   const verificar = (verificarCorreo: boolean) =>
-    admin('PUT', '/api/administracion/ajustes', { registroAbierto: true, verificarCorreo });
+    admin('PUT', '/api/administracion/ajustes', {
+      registroAbierto: true,
+      verificarCorreo,
+      mcp: false,
+    });
   await verificar(false);
   const ana = await e.registrar('Ana', 'ana@x.com');
   const { id } = (await admin('POST', '/api/proyectos', { nombre: 'Tienda' })).datos;

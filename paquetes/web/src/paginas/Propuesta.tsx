@@ -14,7 +14,7 @@ import {
   tr,
 } from '@esquemia/nucleo';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
-import { MessageSquare, Pencil, TriangleAlert, X } from 'lucide-react';
+import { MessageSquare, Pencil, Plug, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ErrorPeticion, pedir } from '../api.ts';
@@ -440,6 +440,12 @@ function Revision({
                 ` · ${tr('La revisa {nombres}', { nombres: p.revisores.map((r) => r.nombre).join(', ') })}`}
             </small>
             {p.motivo && <p className="texto-libre">{p.motivo}</p>}
+            {p.claveMcp && (
+              <p className="sello-ensayo">
+                <Plug />
+                {tr('Llegó por MCP, con la clave «{nombre}»', { nombre: p.claveMcp })}
+              </p>
+            )}
             {(p.estado !== 'cerrada' || p.ensayo) && <SelloEnsayo ensayo={p.ensayo} />}
             {p.estado === 'aprobada' && (
               <p className="nota">

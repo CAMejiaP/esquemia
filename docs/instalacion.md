@@ -11,6 +11,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 - [Ensayar los cambios y deshacerlos](#ensayar-los-cambios-y-deshacerlos)
 - [Aprobar los cambios antes de que lleguen](#aprobar-los-cambios-antes-de-que-lleguen)
 - [Probar en otros motores](#probar-en-otros-motores)
+- [Conectar otros programas por MCP](#conectar-otros-programas-por-mcp)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
 - [Actualizar](#actualizar)
 - [Copias de seguridad](#copias-de-seguridad)
@@ -224,6 +225,31 @@ Después ejecuta `docker compose up -d`. La primera vez tardan un momento en est
 - **SQL Server** solo arranca si aceptas [su licencia](https://go.microsoft.com/fwlink/?linkid=857698) con `ACCEPT_EULA=Y` en `.env`. Se usa la edición Express.
 - **Oracle** usa la imagen gratuita de [gvenzl/oracle-free](https://github.com/gvenzl/oci-oracle-free).
 - **Procesadores:** SQL Server solo tiene imagen para `amd64`. MongoDB necesita AVX, y MySQL 8.4 un procesador `x86-64-v2`: los equipos de antes de 2011 no suelen poder con ellos.
+
+## Conectar otros programas por MCP
+
+[MCP](https://modelcontextprotocol.io) es un estándar abierto para que un asistente o un editor use otras herramientas. Con él, cualquier programa compatible puede leer tus diagramas y proponer cambios.
+
+Está apagado al instalar. Quien administra lo enciende en **Administración**, y desde entonces cada persona crea sus claves en **Tu cuenta**. Al crear una se ve la dirección, que es la de Esquemia con `/mcp` al final, y la clave, que va en la cabecera `Authorization` como `Bearer`. Muchos programas lo piden así:
+
+```json
+{
+  "mcpServers": {
+    "esquemia": {
+      "type": "http",
+      "url": "https://esquemia.ejemplo.com/mcp",
+      "headers": { "Authorization": "Bearer esq_…" }
+    }
+  }
+}
+```
+
+- **Cada clave** solo lee, o lee y propone, y solo llega a los proyectos que elijas. Nunca puede más que su persona: si le quitan el acceso a un proyecto, la clave también lo pierde.
+- **Los cambios** quedan en una propuesta en borrador, incluso en los diagramas que no piden aprobación. Por MCP no se puede aplicar, enviar, aprobar ni borrar nada. Lo único que se crea directamente son diagramas nuevos.
+- **No se ven** las conexiones a tus bases, sus contraseñas, los correos ni las filas de ninguna tabla. Tampoco los borradores que hizo una persona a mano.
+- **Lo que un programa lee sale de Esquemia** hacia donde ese programa lo mande. El dueño puede cerrar un proyecto a todas las claves, en **Editar proyecto**.
+- **Las claves vencen** a los 30, 90 o 365 días. Se borran una por una, y todas a la vez al cambiar la contraseña o al cerrar todas las sesiones. Esquemia solo guarda su huella, así que una clave perdida se reemplaza por otra.
+- **Se conectan** los programas que llegan a la dirección de Esquemia y dejan escribir una cabecera. Si Esquemia está en una red privada, un servicio que corre en internet no la alcanza.
 
 ## Abrirla a otros equipos con HTTPS
 

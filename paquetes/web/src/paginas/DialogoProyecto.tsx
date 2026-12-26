@@ -3,11 +3,14 @@ import { LogOut, Pencil, Trash2 } from 'lucide-react';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
-import { useUsuario } from '../sesion.tsx';
+import { useSesion, useUsuario } from '../sesion.tsx';
 
 export type QueProyecto = 'editar' | 'borrar' | 'salir';
 
-type Suyo = Pick<ResumenProyecto, 'id' | 'nombre' | 'descripcion' | 'dueno' | 'miembros' | 'rol'>;
+type Suyo = Pick<
+  ResumenProyecto,
+  'id' | 'nombre' | 'descripcion' | 'dueno' | 'miembros' | 'rol' | 'mcp'
+>;
 
 export const cuantosDiagramas = (n: number) =>
   n === 0 ? tr('Sin diagramas') : n === 1 ? tr('1 diagrama') : tr('{n} diagramas', { n });
@@ -48,6 +51,7 @@ interface Props {
 
 export function DialogoProyecto({ que, proyecto, cerrar, alCambiar, alPerder }: Props) {
   const usuario = useUsuario();
+  const { hayMcp } = useSesion();
   const ruta = `/proyectos/${proyecto.id}`;
   if (que === 'salir') {
     return (
@@ -96,8 +100,8 @@ export function DialogoProyecto({ que, proyecto, cerrar, alCambiar, alPerder }: 
       <Formulario
         boton={tr('Guardar')}
         cancelar={cerrar}
-        enviar={async (campos) => {
-          await pedir('PUT', ruta, campos);
+        enviar={async ({ mcp, ...campos }) => {
+          await pedir('PUT', ruta, { ...campos, ...(hayMcp && { mcp: mcp !== undefined }) });
           await alCambiar();
         }}
       >
@@ -107,6 +111,22 @@ export function DialogoProyecto({ que, proyecto, cerrar, alCambiar, alPerder }: 
           etiqueta={tr('Descripción (opcional)')}
           defaultValue={proyecto.descripcion}
         />
+        {hayMcp && (
+          <label className="ajuste">
+            <span>
+              <strong>{tr('Permitir conexiones MCP')}</strong>
+              <small>
+                {tr('Si lo apagas, ninguna clave llega a este proyecto, tampoco las que ya hay.')}
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              name="mcp"
+              className="interruptor"
+              defaultChecked={proyecto.mcp}
+            />
+          </label>
+        )}
       </Formulario>
     </Dialogo>
   );

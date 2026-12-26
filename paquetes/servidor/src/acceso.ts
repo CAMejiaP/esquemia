@@ -90,7 +90,7 @@ export async function exigirDiagrama(
     // Sin el contenido, que puede ser grande y casi nunca hace falta.
     .select(['diagrama.id', 'diagrama.nombre', 'diagrama.motor', 'diagrama.proyecto_id'])
     .select(['diagrama.revision', 'diagrama.protegido', 'diagrama.propuesta_de'])
-    .select(['propuesta.autor_id', 'propuesta.estado', 'propuesta.titulo'])
+    .select(['propuesta.autor_id', 'propuesta.estado', 'propuesta.titulo', 'propuesta.clave_mcp'])
     .select(['proyecto.nombre as proyecto_nombre', 'miembro.rol as rol_miembro'])
     .select(['miembro.aprueba', vieneDeBase.as('de_base')])
     .where('diagrama.id', '=', id)

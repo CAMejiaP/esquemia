@@ -4,6 +4,7 @@ import type {
   Cifrado,
   ClaseComentario,
   EstadoPropuesta,
+  Idioma,
   Motor,
   MotorConConexion,
   RolMiembro,
@@ -49,11 +50,26 @@ export interface Tablas {
     hash_token: string;
     fecha_expiracion: string;
   };
+  clave_mcp: {
+    id: Generated<number>;
+    usuario_id: number;
+    nombre: string;
+    hash_token: string;
+    /** Con 0 solo lee. */
+    propone: number;
+    idioma: Idioma;
+    fecha_creacion: string;
+    fecha_expiracion: string;
+    ultimo_uso: string | null;
+  };
+  clave_mcp_proyecto: { clave_id: number; proyecto_id: number };
   proyecto: {
     id: Generated<number>;
     usuario_id: number;
     nombre: string;
     descripcion: string | null;
+    /** Con 0, ninguna clave de MCP llega a él. */
+    mcp: Generated<number>;
     fecha_creacion: string;
     fecha_modificacion: string;
   };
@@ -142,6 +158,8 @@ export interface Tablas {
     ensayo_revision: number | null;
     ensayo_revision_destino: number | null;
     ensayo_foto: string | null;
+    /** El nombre de la clave de MCP con la que se hizo. `null` si la hizo una persona. */
+    clave_mcp: string | null;
   };
   propuesta_revisor: { propuesta_id: number; usuario_id: number };
   propuesta_comentario: {
@@ -182,9 +200,10 @@ function guardarCopia(db: Database.Database, destino: string) {
   renameSync(parcial, destino);
 }
 
-/** Quita las sesiones y los enlaces que ya no sirven. */
+/** Quita las sesiones, los enlaces y las claves que ya no sirven. */
 export async function borrarVencidos(base: Base) {
   const ahora = new Date().toISOString();
   await base.deleteFrom('sesion').where('fecha_expiracion', '<=', ahora).execute();
   await base.deleteFrom('token_correo').where('fecha_expiracion', '<=', ahora).execute();
+  await base.deleteFrom('clave_mcp').where('fecha_expiracion', '<=', ahora).execute();
 }

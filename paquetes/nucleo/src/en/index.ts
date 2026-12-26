@@ -5,6 +5,7 @@ import { demo } from './demo.ts';
 import { documentar } from './documentar.ts';
 import { ensayo } from './ensayo.ts';
 import { errores } from './errores.ts';
+import { mcp } from './mcp.ts';
 import { nucleo } from './nucleo.ts';
 import { objetos } from './objetos.ts';
 import { propuestas } from './propuestas.ts';
@@ -22,6 +23,7 @@ export const en = {
   ...consejos,
   ...demo,
   ...documentar,
+  ...mcp,
   ...nucleo,
   ...objetos,
   ...propuestas,

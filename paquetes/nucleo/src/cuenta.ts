@@ -68,6 +68,8 @@ export const borradoCuenta = z.object({
 export const ajustes = z.object({
   registroAbierto: z.boolean(),
   verificarCorreo: z.boolean(),
+  /** Otros programas pueden entrar por MCP, con una clave. */
+  mcp: z.boolean(),
 });
 /** Lo que puede hacer una cuenta en toda la instalación, de menos a más. */
 export const NIVELES = ['usuario', 'conecta', 'administra'] as const;
@@ -101,6 +103,8 @@ export interface EstadoSesion {
   hayDirectorio: boolean;
   /** En cuáles se pueden probar los objetos, además de los que corren en el navegador. */
   motoresDePrueba: Motor[];
+  /** Se pueden crear claves para entrar por MCP. */
+  hayMcp: boolean;
 }
 
 export interface CuentaAdministrada extends Usuario {

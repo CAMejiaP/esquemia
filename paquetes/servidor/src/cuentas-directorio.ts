@@ -3,6 +3,7 @@ import { tieneProyectos } from './acceso.ts';
 import type { Base } from './base.ts';
 import type { Directorio, Persona } from './directorio.ts';
 import { ErrorApi } from './errores.ts';
+import { dejarFuera } from './sesiones.ts';
 
 /**
  * Los grupos dan su nivel y solo quitan el que dieron: quien lo recibió en Esquemia lo conserva
@@ -140,21 +141,26 @@ export function unirADirectorio(base: Base, usuarioId: number, persona: Persona)
 }
 
 /**
- * Pone al día a quienes tienen una sesión abierta: a quien ya no está activo en el directorio se le
- * cierra, salvo que su cuenta tenga contraseña propia.
+ * Pone al día a quienes tienen una sesión abierta o una clave: a quien ya no está activo en el
+ * directorio se le quitan, salvo que su cuenta tenga contraseña propia.
  */
 export async function repasarCuentas(base: Base, directorio: Directorio) {
   const cuentas = await base
     .selectFrom('usuario')
     .select(['id', 'ldap_id', 'hash_contrasena'])
-    .where('id', 'in', (e) => e.selectFrom('sesion').select('usuario_id'))
+    .where((e) =>
+      e.or([
+        e('id', 'in', e.selectFrom('sesion').select('usuario_id')),
+        e('id', 'in', e.selectFrom('clave_mcp').select('usuario_id')),
+      ]),
+    )
     .where('ldap_id', 'is not', null)
     .execute();
   for (const { id, ldap_id, hash_contrasena } of cuentas) {
     const persona = await directorio.buscarPorId(ldap_id as string);
     await aplicarNivel(base, id, persona ?? NINGUNO);
     if (!persona && hash_contrasena === null) {
-      await base.deleteFrom('sesion').where('usuario_id', '=', id).execute();
+      await dejarFuera(base, id);
     }
   }
 }

@@ -7,13 +7,11 @@ import {
   cambiosEntre,
   cierre,
   comentarioNuevo,
-  contenidoDiagrama,
   type EnsayoPropuesta,
   eleccionChoques,
   ensayoHecho,
   estaAbierta,
   juntar,
-  type Motor,
   mismaEstructura,
   type PersonaPropuesta,
   type Propuesta,
@@ -24,7 +22,6 @@ import {
   type ResumenPropuesta,
   resolverChoques,
   tr,
-  VERSION_FORMATO,
 } from '@esquemia/nucleo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Kysely, sql, type Transaction } from 'kysely';
@@ -40,12 +37,17 @@ import { type Contexto, idDe } from '../app.ts';
 import type { Tablas } from '../base.ts';
 import type { Guardado } from '../documentos.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
-import { leToca, llegoALaBase, miAbierta, type Vistos, yaEstabaEnLaBase } from '../propuestas.ts';
+import {
+  comprobar,
+  empezarPropuesta,
+  leToca,
+  llegoALaBase,
+  miAbierta,
+  type Vistos,
+  yaEstabaEnLaBase,
+} from '../propuestas.ts';
 import { HORA, Limitador } from '../seguridad.ts';
-import { anotarVersion } from '../versiones.ts';
 
-/** De cada persona en un diagrama: las que otra todavía no envía no se ven, y no deben estorbar. */
-const MAXIMO_ABIERTAS = 50;
 const MAXIMO_COMENTARIOS = 1000;
 
 export function rutasPropuestas(
@@ -73,7 +75,7 @@ export function rutasPropuestas(
       .select(['propuesta.fecha_fin', 'propuesta.fecha_modificacion', 'propuesta.motivo'])
       .select(['propuesta.ensayo_por', 'propuesta.ensayo_fecha', 'propuesta.ensayo_bien'])
       .select(['propuesta.ensayo_revision', 'propuesta.ensayo_revision_destino'])
-      .select(['propuesta.ensayo_foto'])
+      .select(['propuesta.ensayo_foto', 'propuesta.clave_mcp'])
       .select(['propuesta.aprobada_por', 'autor.nombre as autor', 'r.usuario_id as revisor']);
 
   /** Una propuesta, y lo que puede hacer con ella quien pregunta. */
@@ -122,6 +124,7 @@ export function rutasPropuestas(
       titulo: p.titulo,
       estado: p.estado,
       autor: persona(p.autor_id, p.autor),
+      claveMcp: p.clave_mcp,
       diagrama: { id: p.propuesta_de ?? 0, nombre: p.nombre, motor: p.motor },
       fechaModificacion: p.fecha_modificacion,
       teToca: leToca(
@@ -288,48 +291,7 @@ export function rutasPropuestas(
       const d = await exigirOriginal(base, original, usuario.id, 'editor');
       const abierta = seguir ? await miAbierta(base, d.id, usuario.id) : null;
       if (abierta !== null) return { id: abierta, nueva: false };
-      const { cuantas } = await base
-        .selectFrom('propuesta')
-        .innerJoin('diagrama', 'diagrama.id', 'propuesta.diagrama_id')
-        .select((e) => e.fn.countAll<number>().as('cuantas'))
-        .where('diagrama.propuesta_de', '=', d.id)
-        .where('propuesta.autor_id', '=', usuario.id)
-        .where('propuesta.estado', 'in', ['borrador', 'revision', 'cambios'])
-        .executeTakeFirstOrThrow();
-      if (cuantas >= MAXIMO_ABIERTAS) {
-        throw new ErrorApi(
-          409,
-          tr('Ya tienes demasiadas propuestas abiertas en este diagrama. Cierra alguna.'),
-        );
-      }
-      const { contenido: partida } = await documentos.leer(d.id);
-      const ahora = new Date().toISOString();
-      const id = await base.transaction().execute(async (tx) => {
-        const copia = await tx
-          .insertInto('diagrama')
-          .values({
-            proyecto_id: d.proyecto_id,
-            nombre: d.nombre,
-            motor: d.motor,
-            contenido: JSON.stringify(partida),
-            version_formato: VERSION_FORMATO,
-            fecha_modificacion: ahora,
-            propuesta_de: d.id,
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow();
-        await tx
-          .insertInto('propuesta')
-          .values({
-            diagrama_id: copia.id,
-            autor_id: usuario.id,
-            partida: JSON.stringify(partida),
-            fecha_modificacion: ahora,
-          })
-          .execute();
-        await anotarVersion(tx, copia.id, partida, ahora);
-        return copia.id;
-      });
+      const id = await empezarPropuesta(base, documentos, d, usuario.id);
       respuesta.code(201);
       return { id, nueva: true };
     });
@@ -724,20 +686,6 @@ export function rutasPropuestas(
     salas.avisar(vista.id);
     return respuesta.code(204).send();
   });
-
-  const comprobar = (motor: Motor, c: ContenidoDiagrama) => {
-    const leido = contenidoDiagrama.safeParse(c);
-    if (!leido.success) {
-      throw new ErrorApi(
-        422,
-        leido.error.issues[0]?.message ?? tr('Ese cambio no se puede aplicar.'),
-      );
-    }
-    if (leido.data.motor && leido.data.motor !== motor) {
-      throw new ErrorApi(422, tr('El motor de un diagrama no se puede cambiar.'));
-    }
-    return leido.data;
-  };
 
   /** Trae a la propuesta lo que cambió en el diagrama, con lo que se eligió en cada choque. */
   app.post('/api/propuestas/:id/traer', async (peticion, respuesta) => {

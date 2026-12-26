@@ -1,7 +1,7 @@
 import type { Ajustes } from '@esquemia/nucleo';
 import type { Base } from './base.ts';
 
-const INICIALES: Ajustes = { registroAbierto: true, verificarCorreo: true };
+const INICIALES: Ajustes = { registroAbierto: true, verificarCorreo: true, mcp: false };
 
 export async function leerAjustes(base: Base): Promise<Ajustes> {
   const filas = await base

@@ -19,6 +19,7 @@ import { rutasAdministracion } from './rutas/administracion.ts';
 import { rutasConexiones } from './rutas/conexiones.ts';
 import { rutasCuentas } from './rutas/cuentas.ts';
 import { rutasEnVivo } from './rutas/en-vivo.ts';
+import { rutasMcp } from './rutas/mcp.ts';
 import { rutasMiembros } from './rutas/miembros.ts';
 import { rutasPropuestas } from './rutas/propuestas.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
@@ -137,7 +138,7 @@ export function crearApp({
   app.addHook('onSend', async (peticion, respuesta) => {
     respuesta.headers(CABECERAS);
     // Los datos de una cuenta no se quedan en el navegador al salir de ella.
-    if (peticion.url.startsWith('/api/')) respuesta.header('cache-control', 'no-store');
+    if (/^\/(api\/|mcp\b)/.test(peticion.url)) respuesta.header('cache-control', 'no-store');
   });
 
   // Otra página no puede hacer cambios con la sesión de quien la visita.
@@ -181,13 +182,16 @@ export function crearApp({
   rutasConexiones(app, contexto);
   rutasPropuestas(app, contexto);
   rutasPruebas(app, contexto);
+  rutasMcp(app, contexto);
 
   const hayWeb = existsSync(WEB);
   if (hayWeb) app.register(estaticos, { root: WEB, preCompressed: true });
 
   app.setNotFoundHandler((peticion, respuesta) => {
     // Las rutas de la interfaz las resuelve el navegador, así que reciben index.html.
-    if (hayWeb && peticion.method === 'GET' && !peticion.url.startsWith('/api/')) {
+    // Un programa que busca algo en /.well-known/ tiene que saber que no está.
+    const esPagina = !/^\/(api|\.well-known)\//.test(peticion.url);
+    if (hayWeb && peticion.method === 'GET' && esPagina) {
       return respuesta.sendFile('index.html');
     }
     return respuesta.code(404).send({ error: tr('No encontrado.') });

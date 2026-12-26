@@ -33,7 +33,7 @@ import {
   MINUTO,
   red,
 } from '../seguridad.ts';
-import { aUsuario } from '../sesiones.ts';
+import { aUsuario, dejarFuera } from '../sesiones.ts';
 import { consumirToken, emitirToken } from '../tokens.ts';
 
 const DEMASIADOS = 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
@@ -134,8 +134,8 @@ export function rutasCuentas(
   };
 
   /**
-   * Quien conocía la contraseña anterior queda fuera: se cierran las sesiones y se anulan los
-   * enlaces, también el que pondría otro correo en la cuenta.
+   * Quien conocía la contraseña anterior queda fuera: se cierran las sesiones y se anulan las claves y
+   * los enlaces, también el que pondría otro correo en la cuenta.
    */
   const guardarContrasena = (usuarioId: number, hash: string) =>
     base.transaction().execute(async (tx) => {
@@ -149,12 +149,12 @@ export function rutasCuentas(
         .where('usuario_id', '=', usuarioId)
         .where('uso', 'in', ['recuperar', 'cambiar'])
         .execute();
-      await tx.deleteFrom('sesion').where('usuario_id', '=', usuarioId).execute();
+      await dejarFuera(tx, usuarioId);
     });
 
   app.get('/api/sesion', async (peticion): Promise<EstadoSesion> => {
     const alguna = await base.selectFrom('usuario').select('id').limit(1).executeTakeFirst();
-    const { registroAbierto } = await leerAjustes(base);
+    const { registroAbierto, mcp } = await leerAjustes(base);
     const usuario = await sesiones.usuario(peticion);
     return {
       usuario,
@@ -164,6 +164,7 @@ export function rutasCuentas(
       hayDirectorio: directorio !== null,
       // Qué hay encendido solo le sirve a quien ya entró.
       motoresDePrueba: usuario ? laboratorio.motores : [],
+      hayMcp: !!usuario && mcp,
     };
   });
 
@@ -211,7 +212,7 @@ export function rutasCuentas(
           .set({ nombre: datos.nombre, hash_contrasena: hash })
           .where('id', '=', existente.id)
           .execute();
-        await tx.deleteFrom('sesion').where('usuario_id', '=', existente.id).execute();
+        await dejarFuera(tx, existente.id);
         return { tipo: 'pendiente' as const, id: existente.id };
       }
 

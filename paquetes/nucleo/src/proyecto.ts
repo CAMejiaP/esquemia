@@ -22,6 +22,8 @@ export const datosProyecto = z.object({
     .trim()
     .max(500, mensaje('Usa como máximo {maximo} caracteres.', { maximo: 500 }))
     .default(''),
+  /** Si las claves de MCP pueden llegar a él. Sin decirlo, se queda como estaba. */
+  mcp: z.boolean().optional(),
 });
 
 export const datosDiagrama = z.object({
@@ -87,6 +89,8 @@ export interface ResumenProyecto {
   id: number;
   nombre: string;
   descripcion: string;
+  /** Si las claves de MCP pueden llegar a él. */
+  mcp: boolean;
   fechaModificacion: string;
   /** El de quien pregunta. */
   rol: RolProyecto;

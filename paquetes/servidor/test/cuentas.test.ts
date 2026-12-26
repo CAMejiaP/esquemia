@@ -184,6 +184,7 @@ describe('sin servidor de correo', () => {
     await admin('PUT', '/api/administracion/ajustes', {
       registroAbierto: false,
       verificarCorreo: true,
+      mcp: false,
     });
     expect((await e.registrar('Ana', 'ana@x.com')).registro.estado).toBe(403);
   });

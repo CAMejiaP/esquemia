@@ -11,6 +11,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 - [Rehearse the changes and undo them](#rehearse-the-changes-and-undo-them)
 - [Approve changes before they go in](#approve-changes-before-they-go-in)
 - [Testing on other engines](#testing-on-other-engines)
+- [Connect other programs over MCP](#connect-other-programs-over-mcp)
 - [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
 - [Update](#update)
 - [Backups](#backups)
@@ -224,6 +225,31 @@ Then run `docker compose up -d`. The first time, they take a moment to be ready.
 - **SQL Server** only starts if you accept [its license](https://go.microsoft.com/fwlink/?linkid=857698) with `ACCEPT_EULA=Y` in `.env`. The Express edition is used.
 - **Oracle** uses the free [gvenzl/oracle-free](https://github.com/gvenzl/oci-oracle-free) image.
 - **Processors:** SQL Server only has an image for `amd64`. MongoDB needs AVX, and MySQL 8.4 an `x86-64-v2` processor: computers from before 2011 usually cannot run them.
+
+## Connect other programs over MCP
+
+[MCP](https://modelcontextprotocol.io) is an open standard that lets an assistant or an editor use other tools. With it, any compatible program can read your diagrams and propose changes.
+
+It is off when you install. An admin turns it on in **Administration**, and from then on each person creates their keys in **Your account**. When you create one you get the address, which is that of Esquemia ending in `/mcp`, and the key, which goes in the `Authorization` header as `Bearer`. Many programs ask for it like this:
+
+```json
+{
+  "mcpServers": {
+    "esquemia": {
+      "type": "http",
+      "url": "https://esquemia.example.com/mcp",
+      "headers": { "Authorization": "Bearer esq_…" }
+    }
+  }
+}
+```
+
+- **Each key** reads only, or reads and proposes, and only reaches the projects you choose. It can never do more than its person: if they lose access to a project, so does the key.
+- **Changes** stay in a draft proposal, even in diagrams that do not ask for approval. Nothing can be applied, sent, approved or deleted over MCP. The only thing created directly is new diagrams.
+- **It never shows** the connections to your databases, their passwords, email addresses or the rows of any table. Nor the drafts a person made by hand.
+- **What a program reads leaves Esquemia** for wherever that program sends it. The owner can close a project to every key, in **Edit project**.
+- **Keys expire** after 30, 90 or 365 days. They are deleted one by one, and all at once when you change your password or close all your sessions. Esquemia only stores their hash, so a lost key is replaced with another one.
+- **Programs can connect** if they reach the address of Esquemia and let you write a header. If Esquemia is on a private network, a service running on the internet cannot reach it.
 
 ## Open it to other machines over HTTPS
 

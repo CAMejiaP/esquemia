@@ -1,14 +1,23 @@
 import {
   type ContenidoDiagrama,
+  contenidoDiagrama,
   diferencias,
   type EnPropuesta,
   type FotoBase,
+  type Motor,
   mismaEstructura,
+  tr,
+  VERSION_FORMATO,
 } from '@esquemia/nucleo';
 import { aLaVista, exigirDiagrama } from './acceso.ts';
 import type { Base } from './base.ts';
+import type { Documentos } from './documentos.ts';
+import { ErrorApi } from './errores.ts';
+import { anotarVersion } from './versiones.ts';
 
 const ABIERTAS = ['borrador', 'revision', 'cambios'] as const;
+/** De cada persona en un diagrama: las que otra todavía no envía no se ven, y no deben estorbar. */
+const MAXIMO_ABIERTAS = 50;
 
 export const SIN_PROPUESTAS = { abiertas: 0, teTocan: 0 };
 
@@ -46,7 +55,88 @@ export async function contarPropuestas(base: Base, usuarioId: number, proyecto?:
   return cuentas;
 }
 
-/** La propuesta que una cuenta tiene abierta sobre un diagrama. Si son varias, la última que tocó. */
+/** Comprueba lo que se va a guardar en un diagrama de ese motor. */
+export function comprobar(motor: Motor, c: ContenidoDiagrama): ContenidoDiagrama {
+  const leido = contenidoDiagrama.safeParse(c);
+  if (!leido.success) {
+    throw new ErrorApi(
+      422,
+      leido.error.issues[0]?.message ?? tr('Ese cambio no se puede aplicar.'),
+    );
+  }
+  if (leido.data.motor && leido.data.motor !== motor) {
+    throw new ErrorApi(422, tr('El motor de un diagrama no se puede cambiar.'));
+  }
+  return leido.data;
+}
+
+/** Lo que trae una propuesta que empieza ya hecha, por MCP. */
+interface PorMcp {
+  clave: string;
+  titulo: string;
+  motivo: string;
+  cambiar: (c: ContenidoDiagrama) => ContenidoDiagrama;
+}
+
+/** Copia un diagrama para proponer cambios en él. Va en el turno del diagrama. */
+export async function empezarPropuesta(
+  base: Base,
+  documentos: Documentos,
+  d: { id: number; proyecto_id: number; nombre: string; motor: Motor },
+  usuarioId: number,
+  mcp?: PorMcp,
+): Promise<number> {
+  const { cuantas } = await base
+    .selectFrom('propuesta')
+    .innerJoin('diagrama', 'diagrama.id', 'propuesta.diagrama_id')
+    .select((e) => e.fn.countAll<number>().as('cuantas'))
+    .where('diagrama.propuesta_de', '=', d.id)
+    .where('propuesta.autor_id', '=', usuarioId)
+    .where('propuesta.estado', 'in', ABIERTAS)
+    .executeTakeFirstOrThrow();
+  if (cuantas >= MAXIMO_ABIERTAS) {
+    throw new ErrorApi(
+      409,
+      tr('Ya tienes demasiadas propuestas abiertas en este diagrama. Cierra alguna.'),
+    );
+  }
+  const { contenido: partida } = await documentos.leer(d.id);
+  const contenido = mcp ? mcp.cambiar(partida) : partida;
+  const ahora = new Date().toISOString();
+  return base.transaction().execute(async (tx) => {
+    const { id } = await tx
+      .insertInto('diagrama')
+      .values({
+        proyecto_id: d.proyecto_id,
+        nombre: d.nombre,
+        motor: d.motor,
+        contenido: JSON.stringify(contenido),
+        version_formato: VERSION_FORMATO,
+        fecha_modificacion: ahora,
+        propuesta_de: d.id,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto('propuesta')
+      .values({
+        diagrama_id: id,
+        autor_id: usuarioId,
+        partida: JSON.stringify(partida),
+        fecha_modificacion: ahora,
+        ...(mcp && { titulo: mcp.titulo, motivo: mcp.motivo, clave_mcp: mcp.clave }),
+      })
+      .execute();
+    await anotarVersion(tx, id, partida, ahora);
+    if (mcp) await anotarVersion(tx, id, contenido, ahora, true);
+    return id;
+  });
+}
+
+/**
+ * La propuesta que una cuenta tiene abierta sobre un diagrama. Si son varias, la última que tocó. Las
+ * que llegaron por MCP no cuentan: esa persona no las empezó, y no debe mezclar ahí lo suyo sin querer.
+ */
 export async function miAbierta(base: Base, diagrama: number, usuarioId: number) {
   const fila = await base
     .selectFrom('propuesta')
@@ -54,6 +144,7 @@ export async function miAbierta(base: Base, diagrama: number, usuarioId: number)
     .select('propuesta.diagrama_id')
     .where('diagrama.propuesta_de', '=', diagrama)
     .where('propuesta.autor_id', '=', usuarioId)
+    .where('propuesta.clave_mcp', 'is', null)
     .where('propuesta.estado', 'in', ABIERTAS)
     .orderBy('diagrama.fecha_modificacion', 'desc')
     .orderBy('diagrama.id', 'desc')

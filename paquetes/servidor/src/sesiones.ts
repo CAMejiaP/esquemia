@@ -80,8 +80,14 @@ export class Sesiones {
   }
 
   async cerrarTodas(usuarioId: number) {
-    await this.#base.deleteFrom('sesion').where('usuario_id', '=', usuarioId).execute();
+    await dejarFuera(this.#base, usuarioId);
   }
+}
+
+/** Cierra las sesiones de una cuenta, y borra las claves con las que otros programas entran como ella. */
+export async function dejarFuera(base: Base, usuarioId: number) {
+  await base.deleteFrom('sesion').where('usuario_id', '=', usuarioId).execute();
+  await base.deleteFrom('clave_mcp').where('usuario_id', '=', usuarioId).execute();
 }
 
 export function aUsuario(fila: {

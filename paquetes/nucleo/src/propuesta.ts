@@ -120,6 +120,8 @@ export interface ResumenPropuesta {
   titulo: string;
   estado: EstadoPropuesta;
   autor: PersonaPropuesta | null;
+  /** El nombre de la clave con la que llegó por MCP. Nulo si la hizo una persona. */
+  claveMcp: string | null;
   diagrama: { id: number; nombre: string; motor: Motor };
   fechaModificacion: string;
   /** Quien pregunta tiene que revisarla o corregirla. */

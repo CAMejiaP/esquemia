@@ -67,6 +67,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       id: p.id,
       nombre: p.nombre,
       descripcion: p.descripcion ?? '',
+      mcp: !!p.mcp,
       fechaModificacion: p.fecha_modificacion,
       rol: rolDe(p.rol_miembro),
       dueno: p.dueno,
@@ -91,6 +92,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
         usuario_id: usuario.id,
         nombre: datos.nombre,
         descripcion: datos.descripcion || null,
+        mcp: datos.mcp === false ? 0 : 1,
         fecha_creacion: ahora,
         fecha_modificacion: ahora,
       })
@@ -131,6 +133,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       id: proyecto.id,
       nombre: proyecto.nombre,
       descripcion: proyecto.descripcion ?? '',
+      mcp: !!proyecto.mcp,
       fechaModificacion: proyecto.fecha_modificacion,
       rol: proyecto.rol,
       dueno: proyecto.dueno,
@@ -160,6 +163,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       .set({
         nombre: datos.nombre,
         descripcion: datos.descripcion || null,
+        ...(datos.mcp !== undefined && { mcp: Number(datos.mcp) }),
         fecha_modificacion: new Date().toISOString(),
       })
       .where('id', '=', id)

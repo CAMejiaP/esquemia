@@ -33,6 +33,7 @@ export * from './geometria.ts';
 export * from './guardado.ts';
 export * from './idioma.ts';
 export * from './importar/sql.ts';
+export * from './mcp.ts';
 export * from './miniatura.ts';
 export * from './mongo.ts';
 export * from './motor.ts';

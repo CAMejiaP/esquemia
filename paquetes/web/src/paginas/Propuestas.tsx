@@ -103,7 +103,12 @@ export function Propuestas({ proyecto, pestanas }: Props) {
                 <div>
                   <Link to={`/propuestas/${p.id}`}>{tituloPropuesta(p)}</Link>
                   <small title={momento(p.fechaModificacion)}>
-                    {[p.diagrama.nombre, p.autor?.nombre, haceCuanto(p.fechaModificacion)]
+                    {[
+                      p.diagrama.nombre,
+                      p.autor?.nombre,
+                      p.claveMcp && tr('por MCP'),
+                      haceCuanto(p.fechaModificacion),
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </small>

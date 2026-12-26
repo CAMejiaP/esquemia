@@ -45,7 +45,11 @@ export function Administracion() {
   };
 
   const cambiarAjuste = (cambio: Partial<Ajustes>) =>
-    hacer(() => pedir('PUT', '/administracion/ajustes', { ...datos?.ajustes, ...cambio }));
+    hacer(async () => {
+      await pedir('PUT', '/administracion/ajustes', { ...datos?.ajustes, ...cambio });
+      // Lo que hay encendido decide qué se ve en las demás páginas.
+      await actualizar();
+    });
 
   const crearEnlace = (cuenta: CuentaAdministrada) =>
     hacer(async () => {
@@ -103,6 +107,26 @@ export function Administracion() {
             checked={datos.hayServidorCorreo && datos.ajustes.verificarCorreo}
             disabled={!datos.hayServidorCorreo}
             onChange={(e) => cambiarAjuste({ verificarCorreo: e.target.checked })}
+          />
+        </label>
+      </section>
+
+      <section className="seccion">
+        <h2>{tr('Otros programas')}</h2>
+        <label className="ajuste">
+          <span>
+            <strong>{tr('Permitir conexiones MCP')}</strong>
+            <small>
+              {tr(
+                'Cada persona puede crear claves en su cuenta para que otro programa lea sus diagramas o proponga cambios. Lo que ese programa lee sale de Esquemia. Si lo apagas, ninguna clave entra.',
+              )}
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            className="interruptor"
+            checked={datos.ajustes.mcp}
+            onChange={(e) => cambiarAjuste({ mcp: e.target.checked })}
           />
         </label>
       </section>
