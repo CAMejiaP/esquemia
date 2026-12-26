@@ -13,7 +13,7 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 - **Change a real database without touching it:** Esquemia connects to read its structure, draws the diagram and, once you edit it, gives you the script with the changes (`ALTER TABLE`) for you to review and run. In SQLite you just open the file.
 - **Rehearse the changes before you run them:** the script runs on a database that is deleted when it finishes, with made-up rows. If it fails, you see the line; if it works, you also get the script that undoes it, already tested.
 - **Views, functions, procedures and triggers:** build a view by choosing tables and fields, or write the code with suggestions from your tables and the engine. Parameters, and the table and events of a trigger, can be changed next to the code at any time. Esquemia tells you what each one uses and what would break when you change a table. Try them on a throwaway database with made-up rows: you see what they return, what they changed, or the line that failed.
-- **Complete for each engine:** keys, UNSIGNED, auto-increment, default values, CHECK and indexes in MySQL; arrays, `jsonb`, enums, schemas, and GIN, GiST and partial indexes in PostgreSQL; the types and rules of MariaDB, SQL Server, Oracle and SQLite; nested fields, arrays, validation and indexes in MongoDB.
+- **Complete for each engine:** keys, UNSIGNED, auto-increment, default values, CHECK and indexes in MySQL; arrays, `jsonb`, schemas, custom types (enums, composites and domains), inheritance, and GIN, GiST and partial indexes in PostgreSQL; the types and rules of MariaDB, SQL Server, Oracle and SQLite; nested fields, arrays, validation and indexes in MongoDB.
 - **Tested scripts:** with every change to Esquemia, the ones that create the database and the ones that modify it run on real databases, from MySQL 5.7 to 9.7, MariaDB 10.6 to 12.3, PostgreSQL 14 to 19, SQL Server 2017 to 2025, Oracle 18c to 26ai, SQLite, and MongoDB 7.0 to 9.0. You do not choose a version: the script uses what all of them understand, and tells you if something needs a newer one.
 - **Warns you before it fails:** the warning list takes you to whatever would make the script fail, and suggests how to improve the design: indexes that are missing or not needed, money in approximate numbers, tables with no relationships.
 - **Tells you if the database changed:** if you turn it on, it compares the real database with the diagram every day, and tells you if someone modified it or if your script has not been run.
@@ -22,8 +22,8 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 - **With history:** go back to any earlier version of the diagram, and name the ones you want to keep.
 - **For teams:** share a project with other accounts in your installation, to edit or just to view. People can work on the same diagram at the same time and see each other's changes and cursors.
 - **With approval:** changes are proposed on a copy; someone else sees them marked on the diagram, comments and approves. Diagrams of a real database always work this way, and you can require it on the ones that matter.
-- **Yours:** its own accounts or those in Active Directory and OpenLDAP, several projects, and all the data on your server.
-- **In eight languages:** English, Spanish, Portuguese, French, German, Italian, Chinese and Japanese. It uses your browser's language, and you can change it at the bottom of the page.
+- **Yours:** its own accounts or those in Active Directory and OpenLDAP, several projects, and all the data on your server. The directory and the mail server are set up from the interface.
+- **In eight languages:** English, Spanish, Portuguese, French, German, Italian, Chinese and Japanese. It uses your browser's language, and you can change it at the top of the page.
 
 ## Install
 

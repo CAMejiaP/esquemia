@@ -1,6 +1,6 @@
 {
   "name": "@esquemia/servidor",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -9,7 +9,7 @@
     "start": "node src/index.ts"
   },
   "dependencies": {
-    "@esquemia/nucleo": "^2.4.0",
+    "@esquemia/nucleo": "^2.5.0",
     "@fastify/cookie": "^11.1.6",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",

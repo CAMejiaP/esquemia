@@ -199,8 +199,10 @@ jobs:
       - name: Se restaura una copia como dice la guía
         run: |
           entrar() { curl -sS -o /dev/null -w '%{http_code}' localhost:3000/api/sesion -H 'content-type: application/json' -d "{\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
-          crear() { curl -fsS localhost:3000/api/cuenta -H 'content-type: application/json' -d "{\"nombre\":\"Ana\",\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
+          crear() { curl -fsS -c "$1.txt" localhost:3000/api/cuenta -H 'content-type: application/json' -d "{\"nombre\":\"Ana\",\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
           crear antes@x.com
+          # Una instalación nueva empieza con el registro cerrado.
+          curl -fsS -X PUT -b antes@x.com.txt localhost:3000/api/administracion/ajustes -H 'content-type: application/json' -d '{"registroAbierto":true,"verificarCorreo":true}'
           docker compose exec -T esquemia esquemia copiar < /dev/null > esquemia-copia.db
           crear despues@x.com
           docker compose down -v

@@ -13,7 +13,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Cambia una base real sin tocarla:** Esquemia se conecta para leer su estructura, dibuja el diagrama y, cuando lo editas, te da el script con los cambios (`ALTER TABLE`) para que lo revises y lo ejecutes tú. En SQLite basta con abrir el archivo.
 - **Ensaya los cambios antes de ejecutarlos:** el script corre en una base que se borra al terminar, con filas inventadas. Si falla, ves en qué línea; si funciona, te da también el script que lo deshace, ya probado.
 - **Vistas, funciones, procedimientos y triggers:** arma una vista eligiendo tablas y campos, o escribe el código con sugerencias de tus tablas y del motor. Los parámetros, y la tabla y los eventos de un trigger, se cambian al lado del código cuando quieras. Esquemia te dice qué usa cada uno y qué se rompería al cambiar una tabla. Los pruebas en una base de usar y tirar con filas inventadas: ves lo que devuelven, lo que cambiaron o la línea que falló.
-- **Completo por motor:** claves, UNSIGNED, autoincremento, valores por defecto, CHECK e índices en MySQL; listas, `jsonb`, enums, esquemas e índices GIN, GiST y parciales en PostgreSQL; los tipos y las reglas propias de MariaDB, SQL Server, Oracle y SQLite; campos anidados, listas, validaciones e índices en MongoDB.
+- **Completo por motor:** claves, UNSIGNED, autoincremento, valores por defecto, CHECK e índices en MySQL; listas, `jsonb`, esquemas, tipos propios (enums, compuestos y dominios), herencia e índices GIN, GiST y parciales en PostgreSQL; los tipos y las reglas propias de MariaDB, SQL Server, Oracle y SQLite; campos anidados, listas, validaciones e índices en MongoDB.
 - **Scripts probados:** con cada cambio de Esquemia, los que crean la base y los que la modifican se ejecutan en bases reales, de MySQL 5.7 a 9.7, MariaDB 10.6 a 12.3, PostgreSQL 14 a 19, SQL Server 2017 a 2025, Oracle 18c a 26ai, SQLite y MongoDB 7.0 a 9.0. No eliges la versión: el script usa lo que todas entienden, y te avisa si algo necesita una más nueva.
 - **Avisa antes de fallar:** la lista de avisos te lleva a lo que haría fallar el script, y aconseja cómo mejorar el diseño: índices que sobran o faltan, dinero en números aproximados, tablas sueltas.
 - **Avisa si la base cambió:** si lo activas, compara cada día la base real con el diagrama, y te dice si alguien la modificó o si falta ejecutar tu script.
@@ -22,8 +22,8 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean. Pueden trabajar a la vez en el mismo diagrama, con los cambios y los cursores de cada quien a la vista.
 - **Con aprobación:** los cambios se proponen en una copia, otra persona los ve marcados en el diagrama, los comenta y los aprueba. En los diagramas de una base real va siempre así, y puedes exigirlo en los que importan.
-- **Tuya:** cuentas propias o de Active Directory y OpenLDAP, varios proyectos y todos los datos en tu servidor.
-- **En ocho idiomas:** español, inglés, portugués, francés, alemán, italiano, chino y japonés. Usa el idioma de tu navegador, y se cambia al pie de la página.
+- **Tuya:** cuentas propias o de Active Directory y OpenLDAP, varios proyectos y todos los datos en tu servidor. El directorio y el correo se configuran desde la interfaz.
+- **En ocho idiomas:** español, inglés, portugués, francés, alemán, italiano, chino y japonés. Usa el idioma de tu navegador, y se cambia arriba, en la barra.
 
 ## Instalar
 

@@ -13,10 +13,11 @@
 - **Change a database safely:** edit the diagram and get the `ALTER TABLE` script. Esquemia never runs it on your database: you review it and run it.
 - **Rehearse it first:** the script runs on a throwaway database, and you also get the script that undoes it, already tested.
 - **Views, functions, procedures and triggers:** write them with help and try them on a throwaway database.
+- **Take it with you:** export to PNG, SVG, Mermaid, DBML or JSON, and document the database in Markdown.
 - **Work as a team:** share projects, edit the same diagram at the same time, and approve changes before they go in.
 - **Keep it yours:** all the data stays on your server. It has its own accounts, and can also use Active Directory or OpenLDAP.
 
-The interface is in English and Spanish.
+The interface is in English, Spanish, Portuguese, French, German, Italian, Chinese and Japanese.
 
 ## Supported databases
 
@@ -58,7 +59,7 @@ volumes:
 docker compose up -d
 ```
 
-**3. Open <http://localhost:3000>** and create your account. The first account is the admin, so create it before you share the address.
+**3. Open <http://localhost:3000>** and create your account. The first account is the admin, so create it before you share the address. Esquemia then offers to set up the language, who can sign up, Active Directory or OpenLDAP, and email. You can skip it.
 
 ## Your first diagram
 
@@ -84,7 +85,7 @@ Everything is optional. Create a file named `.env` next to `compose.yaml` with t
 | `IDIOMA`                | `en` for the server's commands and logs to be in English                                                              |
 | `SERVIDORES_PERMITIDOS` | The only servers it can connect to for reading a database, separated by commas                                        |
 
-To sign in with Active Directory or OpenLDAP, see [the guide](https://github.com/CAMejiaP/esquemia/blob/main/docs/installation.md#sign-in-with-active-directory-or-openldap).
+Email and signing in with Active Directory or OpenLDAP can also be set up from the interface, in **Administration**. See [the guide](https://github.com/CAMejiaP/esquemia/blob/main/docs/installation.md#sign-in-with-active-directory-or-openldap).
 
 ## Open it to other people
 
@@ -104,7 +105,7 @@ URL_PUBLICA=https://esquemia.example.com
 CONFIAR_PROXY=yes
 ```
 
-If anyone can reach the address, close sign-up in **Administration**.
+If anyone can reach the address, keep sign-up closed in **Administration**. New installations start that way.
 
 ## Back up and restore
 
