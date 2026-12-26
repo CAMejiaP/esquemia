@@ -5,11 +5,11 @@ import {
   conMarcas,
   type Diferencia,
   estaAbierta,
-  esVacio,
   type Frase,
   type Lado,
   type Propuesta,
   revisar,
+  sinDibujo,
   tr,
 } from '@esquemia/nucleo';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
@@ -24,7 +24,7 @@ import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Inicial } from '../componentes/Inicial.tsx';
 import { Marca } from '../componentes/Marca.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
-import { claseDe, enLienzo, esCorto } from '../editor/clases.ts';
+import { claseDe, contarClases, enLienzo, esCorto } from '../editor/clases.ts';
 import { ContextoEditor, type Marcas } from '../editor/contexto.ts';
 import { editorFijo } from '../editor/editorFijo.ts';
 import '../editor/editor.css';
@@ -428,8 +428,14 @@ function Revision({
       </aside>
 
       <section className="editor-lienzo" aria-label={tr('El diagrama con los cambios marcados')}>
-        {esVacio(contenido) ? (
-          <p className="nota revision-vacia">{tr('Este diagrama está vacío')}</p>
+        {sinDibujo(contenido) ? (
+          <p className="nota revision-vacia">
+            {contenido.objetos?.length
+              ? tr('No tiene nada dibujado, solo {cosas}.', {
+                  cosas: contarClases(contenido.objetos).join(', '),
+                })
+              : tr('Este diagrama está vacío')}
+          </p>
         ) : (
           <ContextoEditor value={editor}>
             <Lienzo />

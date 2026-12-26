@@ -6,19 +6,15 @@ import {
   type ContenidoDiagrama,
   cajasDe,
   cajaTabla,
-  cajaVista,
   clavesForaneas,
-  columnasDe,
   envolver,
   esObligatoria,
   esUnica,
   type Nota,
-  type Objeto,
   type Tabla,
   tablasPuente,
   tipoRelacion,
   tr,
-  vistasDe,
 } from '@esquemia/nucleo';
 import { sangria, textoTipo } from './NodoTabla.tsx';
 import { burbuja, CORTADA, diseno, etiqueta, flecha, salida, trazo } from './trazo.ts';
@@ -121,38 +117,6 @@ function dibujarTabla(t: Tabla, foraneas: Map<string, string>): string {
   return `<g transform="translate(${t.x} ${t.y})">${partes.join('')}</g>`;
 }
 
-function dibujarVista(c: ContenidoDiagrama, o: Objeto): string {
-  const { alto } = cajaVista(c, o);
-  const color = COLOR.gris;
-  const filas = o.armado ? columnasDe(c, o.armado).map((x) => x.nombre) : [tr('Escrita a mano')];
-  const partes = [
-    `<rect width="${ANCHO_TABLA}" height="${alto}" rx="8" fill="#fff" stroke="${color}" stroke-dasharray="6 4"/>`,
-    `<path d="M0 ${ALTO_TITULO}h${ANCHO_TABLA}" stroke="${color}" stroke-dasharray="6 4"/>`,
-    escribir({
-      x: 10,
-      y: 23,
-      letra: '700 13px',
-      texto: recortar(o.nombre || tr('Sin nombre'), ANCHO_TABLA - 70, '700 13px'),
-    }),
-    escribir({
-      x: ANCHO_TABLA - 10,
-      y: 23,
-      texto: tr('Vista'),
-      letra: '11px',
-      color: TENUE,
-      ancla: 'end',
-    }),
-    ...filas.map((texto, i) =>
-      escribir({
-        x: 10,
-        y: ALTO_TITULO + i * ALTO_CAMPO + 17,
-        texto: recortar(texto, ANCHO_TABLA - 20, '13px'),
-      }),
-    ),
-  ];
-  return `<g transform="translate(${o.x} ${o.y})">${partes.join('')}</g>`;
-}
-
 function dibujarNota(n: Nota): string {
   const caben = Math.floor((n.alto - 16) / 20);
   const lineas = enLineas(n.texto, n.ancho - 24, '13px').slice(0, caben);
@@ -214,7 +178,6 @@ export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; 
     ),
     ...relaciones,
     ...c.tablas.map((t) => dibujarTabla(t, foraneas)),
-    ...vistasDe(c).map((o) => dibujarVista(c, o)),
     ...notas.map(dibujarNota),
   ];
   return {

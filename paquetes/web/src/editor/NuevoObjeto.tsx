@@ -2,9 +2,8 @@ import {
   type ClaseObjeto,
   clasesDe,
   crearId,
-  type DatosObjeto,
-  EVENTOS,
   esqueleto,
+  type Frase,
   momentosDe,
   NOMBRAR,
   nombreClase,
@@ -12,12 +11,10 @@ import {
   type Objeto,
   sinAcentos,
   tipoDeParametro,
-  tiposDeParametro,
   tr,
   vistaNueva,
 } from '@esquemia/nucleo';
-import { Plus, X } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ICONO_OBJETO, PARA_QUE } from './clases.ts';
 import { palabras, useEditor } from './contexto.ts';
@@ -27,6 +24,13 @@ interface Props {
   crear: (objeto: Omit<Objeto, 'x' | 'y'>) => void;
 }
 
+const LO_DEMAS: Record<ClaseObjeto, Frase> = {
+  vista: 'De dónde lee y qué muestra se elige en el siguiente paso, al lado del código.',
+  funcion: 'Los parámetros y lo que devuelve se ponen en el siguiente paso, al lado del código.',
+  procedimiento: 'Los parámetros se ponen en el siguiente paso, al lado del código.',
+  trigger: 'La tabla y cuándo se ejecuta se eligen en el siguiente paso, al lado del código.',
+};
+
 /** Lo justo para empezar: después se arma o se escribe lo que hace. */
 export function NuevoObjeto({ cerrar, crear }: Props) {
   const { motor, contenido } = useEditor();
@@ -34,46 +38,30 @@ export function NuevoObjeto({ cerrar, crear }: Props) {
   const clases = clasesDe(motor);
   const [clase, setClase] = useState<ClaseObjeto>('vista');
   const [nombre, setNombre] = useState('');
-  const [tabla, setTabla] = useState(tablas[0]?.id ?? '');
-  const [datos, setDatos] = useState<Pick<DatosObjeto, 'parametros' | 'devuelve'>>({
-    parametros: [],
-    devuelve: tipoDeParametro(motor),
-  });
-  const [momento, setMomento] = useState(momentosDe(motor).at(-1) ?? 'AFTER');
-  const [evento, setEvento] = useState(EVENTOS[0] ?? 'INSERT');
-  const tipos = useId();
-  const palabra = palabras(motor);
-  const conParametros = clase === 'funcion' || clase === 'procedimiento';
   const faltaTabla = !tablas.length && (clase === 'trigger' || motor === 'mongodb');
 
-  const cambiarParametro = (id: string, cambio: { nombre?: string; tipo?: string }) =>
-    setDatos((d) => ({
-      ...d,
-      parametros: d.parametros.map((p) => (p.id === id ? { ...p, ...cambio } : p)),
-    }));
-
   const enviar = () => {
-    const id = crearId();
     const suyo = nombre.trim();
+    const [tabla] = tablas;
     if (clase === 'vista' && tabla) {
-      const { x, y, ...vista } = vistaNueva(contenido, tabla, { x: 0, y: 0 });
+      const { x, y, ...vista } = vistaNueva(contenido, tabla.id, { x: 0, y: 0 });
       crear({ ...vista, ...(suyo && { nombre: suyo }) });
       return;
     }
     if (motor === 'mongodb') return;
     const final = suyo || nombreDeObjeto(contenido, sinAcentos(nombreClase(clase)));
-    if (clase === 'vista') {
-      crear({ id, clase, nombre: final, sql: `CREATE VIEW ${NOMBRAR[motor](final)} AS\nSELECT ` });
-      return;
-    }
-    const sql = esqueleto(motor, clase, {
-      ...datos,
-      nombre: final,
-      tabla: tablas.find((t) => t.id === tabla)?.nombre ?? '',
-      momento,
-      evento,
-    });
-    crear({ id, clase, nombre: final, sql });
+    const sql =
+      clase === 'vista'
+        ? `CREATE VIEW ${NOMBRAR[motor](final)} AS\nSELECT `
+        : esqueleto(motor, clase, {
+            nombre: final,
+            tabla: tabla?.nombre ?? '',
+            parametros: [],
+            devuelve: tipoDeParametro(motor),
+            momento: momentosDe(motor).includes('AFTER') ? 'AFTER' : 'BEFORE',
+            evento: 'INSERT',
+          });
+    crear({ id: crearId(), clase, nombre: final, sql });
   };
 
   return (
@@ -112,146 +100,22 @@ export function NuevoObjeto({ cerrar, crear }: Props) {
             })}
           </fieldset>
         )}
-        <div className="en-fila">
-          <label className="campo">
-            <strong>{tr('Nombre')}</strong>
-            <input
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={200}
-              placeholder={tr('Opcional: se puede cambiar después')}
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-            />
-          </label>
-          {(clase === 'vista' || clase === 'trigger') && tablas.length > 0 && (
-            <label className="campo">
-              <strong>
-                {clase === 'vista'
-                  ? tr('Lee de la {una}', { una: palabra.una })
-                  : tr('Vigila la {una}', { una: palabra.una })}
-              </strong>
-              <select value={tabla} onChange={(e) => setTabla(e.target.value)}>
-                {tablas.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nombre || tr('Sin nombre')}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {clase === 'funcion' && (
-            <label className="campo">
-              <strong>{tr('Devuelve')}</strong>
-              <input
-                type="text"
-                list={tipos}
-                autoComplete="off"
-                spellCheck={false}
-                value={datos.devuelve}
-                onChange={(e) => setDatos({ ...datos, devuelve: e.target.value })}
-              />
-            </label>
-          )}
-        </div>
-        {clase === 'trigger' && !faltaTabla && (
-          <div className="en-fila">
-            <label className="campo">
-              <strong>{tr('Se ejecuta')}</strong>
-              <select
-                value={momento}
-                onChange={(e) => setMomento(e.target.value as typeof momento)}
-              >
-                {momentosDe(motor).map((x) => (
-                  <option key={x} value={x}>
-                    {x === 'BEFORE' ? tr('Antes de guardar') : tr('Después de guardar')} ({x})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="campo">
-              <strong>{tr('Cuando se')}</strong>
-              <select value={evento} onChange={(e) => setEvento(e.target.value as typeof evento)}>
-                {EVENTOS.map((x) => (
-                  <option key={x} value={x}>
-                    {
-                      {
-                        INSERT: tr('agrega una fila'),
-                        UPDATE: tr('cambia una fila'),
-                        DELETE: tr('borra una fila'),
-                      }[x]
-                    }{' '}
-                    ({x})
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
-        {conParametros && (
-          <fieldset className="parametros">
-            <legend>{tr('Parámetros')}</legend>
-            {datos.parametros.map((p) => (
-              <div key={p.id}>
-                <input
-                  type="text"
-                  aria-label={tr('Nombre del parámetro')}
-                  placeholder={tr('nombre')}
-                  autoComplete="off"
-                  spellCheck={false}
-                  // biome-ignore lint/a11y/noAutofocus: se acaba de agregar para escribirlo.
-                  autoFocus
-                  value={p.nombre}
-                  onChange={(e) => cambiarParametro(p.id, { nombre: e.target.value })}
-                />
-                <input
-                  type="text"
-                  aria-label={tr('Tipo del parámetro')}
-                  list={tipos}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={p.tipo}
-                  onChange={(e) => cambiarParametro(p.id, { tipo: e.target.value })}
-                />
-                <button
-                  type="button"
-                  className="boton-icono"
-                  aria-label={tr('Quitar el parámetro')}
-                  onClick={() =>
-                    setDatos({ ...datos, parametros: datos.parametros.filter((x) => x !== p) })
-                  }
-                >
-                  <X />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="boton boton-suave"
-              onClick={() =>
-                setDatos({
-                  ...datos,
-                  parametros: [
-                    ...datos.parametros,
-                    { id: crearId(), nombre: '', tipo: tipoDeParametro(motor) },
-                  ],
-                })
-              }
-            >
-              <Plus />
-              {tr('Agregar parámetro')}
-            </button>
-          </fieldset>
-        )}
-        <datalist id={tipos}>
-          {tiposDeParametro(motor).map((x) => (
-            <option key={x} value={x} />
-          ))}
-        </datalist>
+        <label className="campo">
+          <strong>{tr('Nombre')}</strong>
+          <input
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={200}
+            placeholder={tr('Opcional: se puede cambiar después')}
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+          />
+        </label>
         {faltaTabla && (
-          <p className="nota">{tr('Primero crea una {una}.', { una: palabra.una })}</p>
+          <p className="nota">{tr('Primero crea una {una}.', { una: palabras(motor).una })}</p>
         )}
+        {!faltaTabla && <p className="nota">{tr(LO_DEMAS[clase])}</p>}
         <div className="acciones">
           <button type="submit" className="boton boton-principal" disabled={faltaTabla}>
             {tr('Crear')}

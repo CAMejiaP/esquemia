@@ -1,42 +1,27 @@
-import { autocompletion, closeBrackets, completionKeymap } from '@codemirror/autocomplete';
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { javascript } from '@codemirror/lang-javascript';
-import {
-  MariaSQL,
-  MSSQL,
-  MySQL,
-  PLSQL,
-  PostgreSQL,
-  type SQLDialect,
-  SQLite,
-  sql,
-} from '@codemirror/lang-sql';
 import {
   bracketMatching,
   HighlightStyle,
   indentUnit,
   syntaxHighlighting,
 } from '@codemirror/language';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
 import {
+  Decoration,
+  type DecorationSet,
   drawSelection,
   EditorView,
   highlightActiveLine,
   keymap,
   lineNumbers,
+  tooltips,
 } from '@codemirror/view';
-import { type Motor, type MotorSql, NOMBRAR, type Tabla, tr } from '@esquemia/nucleo';
+import { type ContenidoDiagrama, type Motor, type Objeto, tr } from '@esquemia/nucleo';
 import { tags } from '@lezer/highlight';
-import { useEffect, useRef } from 'react';
-
-const DIALECTO: Record<MotorSql, SQLDialect> = {
-  mysql: MySQL,
-  mariadb: MariaSQL,
-  postgresql: PostgreSQL,
-  sqlite: SQLite,
-  sqlserver: MSSQL,
-  oracle: PLSQL,
-};
+import { type Ref, useEffect, useImperativeHandle, useRef } from 'react';
+import { lenguajeDe } from './dialectos.ts';
+import { sugerencias } from './sugerencias.ts';
 
 const COLORES = syntaxHighlighting(
   HighlightStyle.define([
@@ -47,43 +32,42 @@ const COLORES = syntaxHighlighting(
   ]),
 );
 
-/** Sugiere las tablas y, después de un punto, sus campos. */
-function lenguaje(motor: Motor, tablas: Tabla[]): Extension {
-  if (motor === 'mongodb') return javascript();
-  const nombrar = NOMBRAR[motor];
-  const sugerencia = (nombre: string, type: string, detail?: string) => ({
-    label: nombre,
-    apply: nombrar(nombre),
-    type,
-    ...(detail && { detail }),
-  });
-  return sql({
-    dialect: DIALECTO[motor],
-    upperCaseKeywords: true,
-    schema: tablas
-      .filter((t) => t.nombre)
-      .map((t) => ({
-        self: sugerencia(t.nombre, 'class'),
-        children: t.campos
-          .filter((x) => x.nombre)
-          .map((x) => sugerencia(x.nombre, 'property', x.tipo)),
-      }))
-      .reduce<
-        Record<
-          string,
-          { self: ReturnType<typeof sugerencia>; children: ReturnType<typeof sugerencia>[] }
-        >
-      >(
-        (todo, x) => Object.assign(todo, { [x.self.label.replaceAll('.', '\\.')]: x }),
-        Object.create(null),
-      ),
-  });
+/** Un trozo que está mal. Sin `hasta`, es la línea entera. */
+export interface MarcaCodigo {
+  linea: number;
+  mensaje: string;
+  desde?: number;
+  hasta?: number;
 }
+
+const ponerMarcas = StateEffect.define<MarcaCodigo[]>();
+const MARCAS = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(antes, tr) {
+    const efecto = tr.effects.find((e) => e.is(ponerMarcas));
+    if (!efecto) return antes.map(tr.changes);
+    const { doc } = tr.state;
+    const marcas = (efecto.value as MarcaCodigo[]).flatMap((m) => {
+      if (m.linea < 1 || m.linea > doc.lines) return [];
+      const atributos = { attributes: { title: m.mensaje } };
+      const { desde, hasta } = m;
+      if (desde === undefined || hasta === undefined) {
+        return [
+          Decoration.line({ class: 'codigo-mala', ...atributos }).range(doc.line(m.linea).from),
+        ];
+      }
+      if (desde >= hasta || hasta > doc.length) return [];
+      return [Decoration.mark({ class: 'codigo-subrayado', ...atributos }).range(desde, hasta)];
+    });
+    return Decoration.set(marcas, true);
+  },
+  provide: (campo) => EditorView.decorations.from(campo),
+});
 
 /** Pone el cursor en una línea, que queda resaltada y a la vista. */
 function llevarA(editor: EditorView, linea: number) {
   const { doc } = editor.state;
-  const { from } = doc.line(Math.min(linea, doc.lines));
+  const { from } = doc.line(Math.min(Math.max(linea, 1), doc.lines));
   editor.dispatch({
     selection: { anchor: from },
     effects: EditorView.scrollIntoView(from, { y: 'center' }),
@@ -91,37 +75,70 @@ function llevarA(editor: EditorView, linea: number) {
   editor.focus();
 }
 
+const lectura = (soloVer: boolean) => EditorState.readOnly.of(soloVer);
+const rotulo = (texto: string) =>
+  EditorView.contentAttributes.of({ 'aria-label': texto, spellcheck: 'false' });
+/** CodeMirror separa las líneas con `\n`, vengan como vengan. */
+const enLineas = (x: string) => x.replace(/\r\n?/g, '\n');
+
+export interface ManejoCodigo {
+  /** Escribe donde está el cursor. */
+  insertar: (texto: string) => void;
+  irA: (linea: number) => void;
+  /** Lo que hay justo antes del cursor. */
+  antes: () => string;
+}
+
 interface Props {
   motor: Motor;
-  tablas: Tabla[];
+  contenido: ContenidoDiagrama;
+  objeto: Objeto;
   etiqueta: string;
   valor: string;
-  /** Dónde poner el cursor al abrir. Si no, al final. */
-  linea?: number | undefined;
+  /** A qué línea llevar. Cada pedido es otro objeto, aunque sea a la misma. */
+  destino: { linea?: number } | null;
+  marcas: MarcaCodigo[];
   soloVer: boolean;
   cambiar: (valor: string) => void;
   alSalir: () => void;
+  alMover: (posicion: number) => void;
+  manejo: Ref<ManejoCodigo>;
 }
 
-export default function EditorCodigo({
-  motor,
-  tablas,
-  valor,
-  linea,
-  soloVer,
-  etiqueta,
-  ...props
-}: Props) {
+export default function EditorCodigo(props: Props) {
+  const { motor, valor, destino, marcas, soloVer, etiqueta, manejo } = props;
   const caja = useRef<HTMLDivElement>(null);
   const vista = useRef<EditorView>(null);
-  const avisos = useRef(props);
-  avisos.current = props;
-  const [lengua] = useRef([new Compartment()]).current;
-  const inicial = useRef({ valor, linea, motor, tablas, soloVer, etiqueta });
+  const ahora = useRef(props);
+  ahora.current = props;
+  const partes = useRef({
+    lengua: new Compartment(),
+    lectura: new Compartment(),
+    rotulo: new Compartment(),
+  }).current;
+
+  useImperativeHandle(
+    manejo,
+    () => ({
+      insertar: (texto) => {
+        const editor = vista.current;
+        if (!editor || editor.state.readOnly) return;
+        editor.dispatch(editor.state.replaceSelection(texto), { scrollIntoView: true });
+        editor.focus();
+      },
+      irA: (n) => vista.current && llevarA(vista.current, n),
+      antes: () => {
+        const estado = vista.current?.state;
+        const { from = 0 } = estado?.selection.main ?? {};
+        return estado?.sliceDoc(Math.max(from - 200, 0), from) ?? '';
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
-    if (!caja.current || !lengua) return;
-    const { valor, linea, motor, tablas, soloVer, etiqueta } = inicial.current;
+    if (!caja.current) return;
+    const { valor, destino, motor, soloVer, etiqueta } = ahora.current;
     const editor = new EditorView({
       parent: caja.current,
       doc: valor,
@@ -132,59 +149,85 @@ export default function EditorCodigo({
         highlightActiveLine(),
         bracketMatching(),
         closeBrackets(),
-        autocompletion({ icons: false }),
+        sugerencias(() => ahora.current),
+        // La lista sale por encima de lo que rodea al código.
+        tooltips({ position: 'fixed' }),
         indentUnit.of('  '),
         EditorState.tabSize.of(2),
-        EditorState.readOnly.of(soloVer),
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ 'aria-label': etiqueta, spellcheck: 'false' }),
-        // Al completar, Escape cierra la lista y no el diálogo.
-        keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
         COLORES,
-        lengua.of(lenguaje(motor, tablas)),
+        MARCAS,
+        partes.lengua.of(lenguajeDe(motor)),
+        partes.lectura.of(lectura(soloVer)),
+        partes.rotulo.of(rotulo(etiqueta)),
         EditorView.updateListener.of((u) => {
           const propio = u.transactions.some((t) => t.isUserEvent('externo'));
-          if (u.docChanged && !propio) avisos.current.cambiar(u.state.doc.toString());
-          if (u.focusChanged && !u.view.hasFocus) avisos.current.alSalir();
+          if (u.docChanged && !propio) ahora.current.cambiar(u.state.doc.toString());
+          if (u.docChanged || u.selectionSet) ahora.current.alMover(u.state.selection.main.head);
+          if (u.focusChanged && !u.view.hasFocus) ahora.current.alSalir();
         }),
       ],
     });
     vista.current = editor;
-    if (!soloVer) {
+    if (destino?.linea) llevarA(editor, destino.linea);
+    else if (!soloVer) {
+      // Recién creado, lo que se escriba reemplaza al comentario que dice dónde va.
+      const aqui = `-- ${tr('Escribe aquí lo que hace.')}`;
+      const donde = editor.state.doc.toString().indexOf(aqui);
+      editor.dispatch({
+        selection:
+          donde < 0
+            ? { anchor: editor.state.doc.length }
+            : { anchor: donde, head: donde + aqui.length },
+      });
       editor.focus();
     }
-    if (linea) llevarA(editor, linea);
-    else if (!soloVer) editor.dispatch({ selection: { anchor: editor.state.doc.length } });
-    return () => editor.destroy();
-  }, [lengua]);
+    return () => {
+      vista.current = null;
+      editor.destroy();
+    };
+  }, [partes]);
 
   useEffect(() => {
-    if (lengua) vista.current?.dispatch({ effects: lengua.reconfigure(lenguaje(motor, tablas)) });
-  }, [lengua, motor, tablas]);
+    vista.current?.dispatch({
+      effects: [
+        partes.lengua.reconfigure(lenguajeDe(motor)),
+        partes.lectura.reconfigure(lectura(soloVer)),
+        partes.rotulo.reconfigure(rotulo(etiqueta)),
+      ],
+    });
+  }, [partes, motor, soloVer, etiqueta]);
 
   useEffect(() => {
-    if (linea && vista.current) llevarA(vista.current, linea);
-  }, [linea]);
+    if (destino?.linea && vista.current) llevarA(vista.current, destino.linea);
+  }, [destino]);
 
-  // Lo cambió otra persona, o el nombre de arriba: se reemplaza solo la parte distinta.
+  // Lo cambió otra persona, o los datos de la izquierda: se reemplaza solo la parte distinta.
   useEffect(() => {
     const editor = vista.current;
     const actual = editor?.state.doc.toString();
-    if (!editor || actual === undefined || actual === valor) return;
+    const nuevo = enLineas(valor);
+    if (!editor || actual === undefined || actual === nuevo) return;
     let desde = 0;
-    while (desde < valor.length && valor[desde] === actual[desde]) desde++;
+    while (desde < nuevo.length && nuevo[desde] === actual[desde]) desde++;
     let cola = 0;
-    const tope = Math.min(valor.length, actual.length) - desde;
-    while (cola < tope && valor.at(-1 - cola) === actual.at(-1 - cola)) cola++;
+    const tope = Math.min(nuevo.length, actual.length) - desde;
+    while (cola < tope && nuevo.at(-1 - cola) === actual.at(-1 - cola)) cola++;
     editor.dispatch({
       changes: {
         from: desde,
         to: actual.length - cola,
-        insert: valor.slice(desde, valor.length - cola),
+        insert: nuevo.slice(desde, nuevo.length - cola),
       },
       userEvent: 'externo',
     });
   }, [valor]);
+
+  // Después de lo anterior: las marcas son del texto nuevo.
+  useEffect(() => {
+    vista.current?.dispatch({ effects: ponerMarcas.of(marcas) });
+  }, [marcas]);
 
   return (
     <div ref={caja} className="editor-codigo" title={soloVer ? tr('Solo lectura') : undefined} />

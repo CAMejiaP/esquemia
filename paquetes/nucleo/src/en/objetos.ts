@@ -134,4 +134,40 @@ export const objetos = {
   'la fila de antes': 'the old row',
   'la fila nueva': 'the new row',
   'la fila que se quiso guardar': 'the row that was being saved',
+  'Así todavía no se puede escribir en el código': 'It can’t go in the code like this yet',
+  'Aquí van los parámetros, cuando se pueda leer el código.':
+    'The parameters go here, once the code can be read.',
+  'Quitar el parámetro {nombre}': 'Remove parameter {nombre}',
+  'No recibe ninguno.': 'It takes none.',
+  'Aquí van la tabla y cuándo se ejecuta, cuando se pueda leer el código.':
+    'The table and when it runs go here, once the code can be read.',
+  'En lugar de guardar': 'Instead of saving',
+  'En varios momentos': 'At several points',
+  'Aquí van las tablas que usa, cuando el código tenga un FROM.':
+    'The tables it uses go here, once the code has a FROM.',
+  'Para qué sirve. Va en la documentación': 'What it is for. It goes in the documentation',
+  'Línea {n}': 'Line {n}',
+  'Si escribes en la consulta, la vista sigue a mano desde ahí.':
+    'If you type in the query, the view continues by hand from there.',
+  'Sin problemas a la vista.': 'No problems in sight.',
+  'Sin problemas a la vista. Ctrl+Espacio abre las sugerencias.':
+    'No problems in sight. Ctrl+Space opens the suggestions.',
+  'Ver menos': 'Show less',
+  'Ver los {n}': 'Show all {n}',
+  'No tiene nada dibujado, solo {cosas}.': 'It has nothing drawn, only {cosas}.',
+  'La usa la consulta en la que estás': 'Used by the query you are in',
+  'Todavía no hay {varias}.': 'There are no {varias} yet.',
+  'Datos de {nombre}': 'Details of {nombre}',
+  'Escribirlo donde está el cursor': 'Type it where the cursor is',
+  'Índice único': 'Unique index',
+  'De dónde lee y qué muestra se elige en el siguiente paso, al lado del código.':
+    'What it reads from and shows is chosen in the next step, next to the code.',
+  'Los parámetros y lo que devuelve se ponen en el siguiente paso, al lado del código.':
+    'The parameters and what it returns are set in the next step, next to the code.',
+  'Los parámetros se ponen en el siguiente paso, al lado del código.':
+    'The parameters are set in the next step, next to the code.',
+  'La tabla y cuándo se ejecuta se eligen en el siguiente paso, al lado del código.':
+    'The table and when it runs are chosen in the next step, next to the code.',
+  'Primero corrige los errores del código': 'Fix the errors in the code first',
+  '{motor} dijo:': '{motor} said:',
 } as const;

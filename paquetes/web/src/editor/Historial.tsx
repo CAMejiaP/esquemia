@@ -1,10 +1,11 @@
 import type { ContenidoDiagrama, ResumenVersion } from '@esquemia/nucleo';
-import { esVacio, tr } from '@esquemia/nucleo';
+import { sinDibujo, tr } from '@esquemia/nucleo';
 import { ReactFlowProvider } from '@xyflow/react';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { haceCuanto, momento } from '../fecha.ts';
+import { contarClases } from './clases.ts';
 import { ContextoEditor, palabras, useEditor } from './contexto.ts';
 import { editorFijo } from './editorFijo.ts';
 import { Lienzo } from './Lienzo.tsx';
@@ -154,8 +155,15 @@ export function Historial({ id, guardar, volverA, cerrar }: Props) {
 function Vista({ contenido }: { contenido: ContenidoDiagrama }) {
   const { id, motor } = useEditor();
   const editor = useMemo(() => editorFijo(id, motor, contenido), [id, motor, contenido]);
-  if (esVacio(contenido)) {
-    return <p className="nota">{tr('Esta versión está vacía.')}</p>;
+  if (sinDibujo(contenido)) {
+    const otros = contarClases(contenido.objetos ?? []);
+    return (
+      <p className="nota">
+        {otros.length
+          ? tr('No tiene nada dibujado, solo {cosas}.', { cosas: otros.join(', ') })
+          : tr('Esta versión está vacía.')}
+      </p>
+    );
   }
   return (
     <ContextoEditor value={editor}>

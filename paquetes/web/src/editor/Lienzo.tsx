@@ -3,7 +3,6 @@ import {
   type Caja,
   cajasDe,
   clavesForaneas,
-  columnasDe,
   conectarCampos,
   contiene,
   esObligatoria,
@@ -14,7 +13,6 @@ import {
   tablasPuente,
   tipoRelacion,
   tr,
-  vistasDe,
 } from '@esquemia/nucleo';
 import {
   Background,
@@ -34,16 +32,15 @@ import { NodoArea, type NodoAreaTipo, NodoNota, type NodoNotaTipo } from './Ador
 import { AristaRelacion, type AristaTipo } from './AristaRelacion.tsx';
 import { NADA, palabras, useEditor } from './contexto.ts';
 import { CONECTOR_TABLA, NodoTabla, type NodoTablaTipo } from './NodoTabla.tsx';
-import { NodoVista, type NodoVistaTipo } from './NodoVista.tsx';
 
 type Punto = { x: number; y: number };
 
-type NodoLienzo = NodoTablaTipo | NodoAreaTipo | NodoNotaTipo | NodoVistaTipo;
+type NodoLienzo = NodoTablaTipo | NodoAreaTipo | NodoNotaTipo;
 
 /** Con menos tablas, el mapa solo estorba. */
 const TABLAS_CON_MAPA = 8;
 
-const NODOS = { tabla: NodoTabla, area: NodoArea, nota: NodoNota, vista: NodoVista };
+const NODOS = { tabla: NodoTabla, area: NodoArea, nota: NodoNota };
 const ARISTAS = { relacion: AristaRelacion };
 const etiquetas = () => {
   const ayuda = tr(
@@ -115,13 +112,6 @@ export function Lienzo({ children }: { children?: ReactNode }) {
       ariaLabel: `${palabras(motor).Una} ${tabla.nombre}`,
     }),
   );
-  const columnas = useMemo(
-    () =>
-      new Map(
-        vistasDe(contenido).map((o) => [o.id, o.armado ? columnasDe(contenido, o.armado) : null]),
-      ),
-    [contenido],
-  );
   const nodos: NodoLienzo[] = [
     ...(contenido.areas ?? []).map(
       (area): NodoAreaTipo => ({
@@ -141,18 +131,6 @@ export function Lienzo({ children }: { children?: ReactNode }) {
         type: 'nota',
         data: { nota },
         ariaLabel: tr('Nota'),
-      }),
-    ),
-    ...vistasDe(contenido).map(
-      (vista): NodoVistaTipo => ({
-        ...comun(vista),
-        type: 'vista',
-        data: {
-          nombre: vista.nombre,
-          columnas: columnas.get(vista.id) ?? null,
-          marca: marcas?.get(`objeto:${vista.id}`)?.marca,
-        },
-        ariaLabel: tr('Vista {nombre}', { nombre: vista.nombre }),
       }),
     ),
   ];
@@ -236,12 +214,10 @@ export function Lienzo({ children }: { children?: ReactNode }) {
     if (Object.keys(movidas).length) {
       setArrastre({});
       aplicar((c) => {
-        const cambia = [...c.tablas, ...(c.areas ?? []), ...(c.notas ?? []), ...vistasDe(c)].some(
-          (x) => {
-            const p = movidas[x.id];
-            return p && (p.x !== x.x || p.y !== x.y);
-          },
-        );
+        const cambia = [...c.tablas, ...(c.areas ?? []), ...(c.notas ?? [])].some((x) => {
+          const p = movidas[x.id];
+          return p && (p.x !== x.x || p.y !== x.y);
+        });
         return cambia ? moverNodos(c, movidas) : c;
       });
     }

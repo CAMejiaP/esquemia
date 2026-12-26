@@ -133,4 +133,7 @@ export const codigo = {
   'El número de ese campo lo pone el motor': 'The database sets that field’s number itself',
   'Quita ese campo y su valor del INSERT o del UPDATE.':
     'Remove that field and its value from the INSERT or UPDATE.',
+  'Esta consulta no usa ninguna tabla que se llame {nombre}':
+    'This query uses no table called {nombre}',
+  'Las que usa son: {tablas}.': 'It uses these: {tablas}.',
 } as const;

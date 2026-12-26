@@ -70,6 +70,15 @@ const NO_EXISTE = {
     /Cannot find either column "[^"]+" or the user-defined function or aggregate "([^"]+)"/i,
   ],
 };
+/** `p.total` donde ninguna tabla de la consulta se llama `p`. */
+const SIN_TABLA = [
+  /(?:missing|invalid reference to) FROM-clause entry for table "([^"]+)"/i,
+  /multi-part identifier "([^".]+)\./i,
+  /Unknown table '([^']+)' in/i,
+  /Unknown column '([^'.]+)\.[^']+'/i,
+  /no such column: ([^\s.]+)\./i,
+  /ORA-00904: "([^"]+)"\."/i,
+];
 const SINTAXIS = [
   /syntax error at or near "([^"]*)"/i,
   /near '([\s\S]*?)' at line/i,
@@ -383,6 +392,9 @@ export function explicarFallo(
     // Una fila que no hay en ese evento se parece a un campo que no existe.
     const deFila = CASOS.find((x) => x.patron.test(mensaje) && /NEW/.test(x.como()));
     if (deFila) return { que: deFila.que(), como: deFila.como(), ...linea };
+    const alias = buscar(SIN_TABLA, mensaje);
+    const deAlias = alias === null ? undefined : conPista(alias);
+    if (deAlias) return dePista(deAlias);
     const variable = buscar(NO_EXISTE.variable, mensaje);
     const campo = variable === null ? buscar(NO_EXISTE.campo, mensaje) : null;
     const nombre = variable ?? campo;

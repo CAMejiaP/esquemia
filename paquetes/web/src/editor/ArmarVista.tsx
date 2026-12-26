@@ -19,24 +19,41 @@ import {
 import { Plus, X } from 'lucide-react';
 import { palabras, useEditor } from './contexto.ts';
 import { Texto } from './controles.tsx';
-import { textoResumen } from './NodoVista.tsx';
 
-/** Arma una vista eligiendo tablas y campos: la consulta se escribe sola. */
-export function ArmarVista({ vista, armado }: { vista: Objeto; armado: Armado }) {
-  const { motor, contenido, soloVer, aplicar } = useEditor();
-  const palabra = palabras(motor);
-  const cambiar = (cambio: (a: Armado) => Armado) =>
+export const textoResumen = (r: Resumen) =>
+  ({
+    contar: tr('Contar'),
+    sumar: tr('Sumar'),
+    promedio: tr('Promedio'),
+    minimo: tr('Mínimo'),
+    maximo: tr('Máximo'),
+  })[r];
+
+interface Props {
+  vista: Objeto;
+  armado: Armado;
+}
+
+const useArmado = (vista: Objeto) => {
+  const { aplicar } = useEditor();
+  return (cambio: (a: Armado) => Armado) =>
     aplicar((c) =>
       cambiarObjeto(c, vista.id, (o) => (o.armado ? { ...o, armado: cambio(o.armado) } : o)),
     );
-  const tablas = tablasDeVista(contenido, armado);
+};
+
+const nombre = (t: { nombre: string }) => t.nombre || tr('Sin nombre');
+
+/** De qué tablas lee una vista que se arma con el ratón. */
+export function TablasArmadas({ vista, armado }: Props) {
+  const { motor, contenido, soloVer } = useEditor();
+  const cambiar = useArmado(vista);
+  const palabra = palabras(motor);
   const base = buscarTabla(contenido, armado.tabla);
   const uniones = unionesDe(contenido, armado);
   const posibles = unionesPosibles(contenido, armado);
-  const nombre = (t: { nombre: string }) => t.nombre || tr('Sin nombre');
-
   return (
-    <div className="armar">
+    <>
       <label className="campo">
         <strong>{tr('Lee de la {una}', { una: palabra.una })}</strong>
         <select
@@ -133,7 +150,18 @@ export function ArmarVista({ vista, armado }: { vista: Objeto; armado: Armado })
           </select>
         </label>
       )}
+    </>
+  );
+}
 
+/** Qué campos muestra: la consulta se escribe sola. */
+export function CamposArmados({ vista, armado }: Props) {
+  const { motor, contenido, soloVer } = useEditor();
+  const cambiar = useArmado(vista);
+  const tablas = tablasDeVista(contenido, armado);
+  const base = buscarTabla(contenido, armado.tabla);
+  return (
+    <div className="armar">
       {tablas.map((t) => (
         <fieldset key={t.id} className="armar-campos">
           <legend>

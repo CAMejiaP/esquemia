@@ -1,12 +1,4 @@
-import type {
-  Armado,
-  Campo,
-  ContenidoDiagrama,
-  Objeto,
-  Relacion,
-  Resumen,
-  Tabla,
-} from './diagrama.ts';
+import type { Armado, Campo, ContenidoDiagrama, Relacion, Resumen, Tabla } from './diagrama.ts';
 import { trNombre } from './idioma.ts';
 import { Codigo, escribirValor, type Valor } from './mongo.ts';
 import type { Motor } from './motor.ts';
@@ -290,8 +282,3 @@ export function armadoInicial(c: ContenidoDiagrama, tabla: string): Armado {
     donde: '',
   };
 }
-
-const SIN_VISTA: Objeto[] = [];
-/** Las vistas del diagrama. Lo demás no se dibuja. */
-export const vistasDe = (c: ContenidoDiagrama) =>
-  (c.objetos ?? SIN_VISTA).filter((o) => o.clase === 'vista');

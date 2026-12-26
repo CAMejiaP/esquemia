@@ -94,7 +94,7 @@ test('dice qué nombra que ya no está, y cuándo no se puede saber', () => {
     return analizar(motor, c, c.objetos?.[0] as NonNullable<typeof c.objetos>[number]);
   };
   expect(de('mysql', 'CREATE VIEW v AS\nSELECT c.nombre\nFROM cliente c').rotos).toEqual([
-    { tabla: 'cliente', campo: 'nombre', linea: 2 },
+    { tabla: 'cliente', campo: 'nombre', linea: 2, desde: 26, hasta: 32 },
   ]);
   // De una consulta con nombre no se sabe qué campos tiene.
   expect(de('mysql', 'CREATE VIEW v AS WITH c AS (SELECT 1 AS n) SELECT c.n FROM c').rotos).toEqual(

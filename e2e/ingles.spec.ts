@@ -14,20 +14,20 @@ async function objetosEnIngles(page: Page, motor: string) {
   for (let i = 0; i < Math.max(cuantas, 1); i++) {
     if (i) await nuevo.click();
     if (cuantas) await clases.nth(i).check();
-    const parametro = dialogo.getByRole('button', { name: 'Add parameter' });
-    if (await parametro.isVisible()) await parametro.click();
     await enIngles(page);
     await dialogo.getByRole('button', { name: 'Create' }).click();
-    await expect(dialogo.getByRole('button', { name: 'Try it' })).toBeVisible();
+    const parametro = page.getByRole('button', { name: 'Add parameter' });
+    await expect(page.getByRole('textbox', { name: 'Code' })).toBeVisible();
+    if (await parametro.isVisible()) await parametro.click();
     await enIngles(page);
-    await dialogo.getByRole('button', { name: 'Try it' }).click();
-    const panel = dialogo.getByRole('region', { name: 'Try it' });
+    await page.getByRole('button', { name: 'Try it', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Try it', exact: true });
     if (motor === 'PostgreSQL' || motor === 'SQLite') {
       await panel.getByRole('button', { name: 'Run' }).click();
       await expect(panel).toContainText('It worked', { timeout: 30_000 });
     } else await expect(panel).toContainText('How to turn it on');
     await enIngles(page);
-    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Diagram', exact: true }).click();
   }
 }
 

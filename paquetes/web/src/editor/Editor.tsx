@@ -13,7 +13,6 @@ import {
   cajaDe,
   cajasDe,
   cajaTabla,
-  cajaVista,
   cambiarAdorno,
   cambiarTabla,
   crearArea,
@@ -36,6 +35,7 @@ import {
   revisar,
   seImporta,
   seTocan,
+  sinDibujo,
   sitioEnArea,
   tr,
 } from '@esquemia/nucleo';
@@ -90,7 +90,7 @@ import {
 import { DialogoDocumentar } from './DialogoDocumentar.tsx';
 import { DialogoImagen } from './DialogoImagen.tsx';
 import { DialogoImportar } from './DialogoImportar.tsx';
-import { DialogoObjeto } from './DialogoObjeto.tsx';
+import { EditorObjeto } from './EditorObjeto.tsx';
 import { Estructura } from './Estructura.tsx';
 import { Historial } from './Historial.tsx';
 import { NuevoObjeto } from './NuevoObjeto.tsx';
@@ -130,12 +130,13 @@ const ICONO_ESTADO = {
 const trasPintar = (hacer: () => void) => requestAnimationFrame(() => requestAnimationFrame(hacer));
 
 const NO_APLICAR = () => {};
+const NINGUNO = {};
 
 const ALTO_NUEVA = ALTO_TITULO + ALTO_CAMPO;
 
 const escribiendo = (evento: KeyboardEvent) =>
   (evento.target as Element).closest?.(
-    'input:not([type="checkbox"], [type="radio"]), select, textarea',
+    'input:not([type="checkbox"], [type="radio"]), select, textarea, .cm-editor',
   );
 
 function Contenido({ diagrama, recargar }: Props) {
@@ -260,14 +261,15 @@ function Contenido({ diagrama, recargar }: Props) {
   }, []);
 
   const abrirObjeto = (id: string, linea?: number) => {
-    // Quien viene de una tabla o de un aviso vuelve a donde estaba.
-    if (linea) setAviso('');
-    else seleccionar({ nodos: [id], relacion: null });
+    seleccionar(NADA);
+    // Los datos del objeto están en el panel.
+    if (matchMedia('(width >= 50rem)').matches) setConPanel(true);
     setAbierto({ id, ...(linea && { linea }) });
   };
 
   const editar = (id: string, tabla = !!buscarTabla(contenido, id)) => {
     if (contenido.objetos?.some((o) => o.id === id)) return abrirObjeto(id);
+    setAbierto(null);
     seleccionar({ nodos: [id], relacion: null });
     if (!soloVer) setNueva(id);
     if (tabla) setConPanel(true);
@@ -356,10 +358,8 @@ function Contenido({ diagrama, recargar }: Props) {
   };
 
   const crearObjetoNuevo = (o: Omit<Objeto, 'x' | 'y'>) => {
-    // Lo que no es una vista no se dibuja, y su sitio da igual.
-    const alto = o.clase === 'vista' ? cajaVista(contenido, { ...o, x: 0, y: 0 }).alto : 0;
-    const sitio = alto ? sitioLibre(ANCHO_TABLA, alto, true) : { x: 0, y: 0 };
-    aplicar((c) => crearObjeto(c, { ...o, ...sitio }, o.id));
+    // No se dibuja: su sitio da igual.
+    aplicar((c) => crearObjeto(c, { ...o, x: 0, y: 0 }, o.id));
     setCreando(false);
     abrirObjeto(o.id);
   };
@@ -392,10 +392,9 @@ function Contenido({ diagrama, recargar }: Props) {
 
   const ir = (s: Seleccion) => {
     const [solo] = s.nodos;
-    // Una función no está en el lienzo.
-    if (solo && contenido.objetos?.some((o) => o.id === solo && o.clase !== 'vista')) {
-      return abrirObjeto(solo);
-    }
+    // Una vista o una función no están en el lienzo.
+    if (solo && contenido.objetos?.some((o) => o.id === solo)) return abrirObjeto(solo);
+    setAbierto(null);
     seleccionar(s);
     const relacion = contenido.relaciones.find((r) => r.id === s.relacion);
     const ids = relacion ? [relacion.origen, relacion.destino] : s.nodos;
@@ -454,7 +453,8 @@ function Contenido({ diagrama, recargar }: Props) {
       if (tecla === 'z' && !evento.shiftKey) deshacer();
       else if (tecla === 'y' || tecla === 'z') rehacer();
       else return;
-    } else if (tecla === 'delete' || tecla === 'backspace') borrarSeleccion();
+    } else if (objeto) return;
+    else if (tecla === 'delete' || tecla === 'backspace') borrarSeleccion();
     else if (tecla === 'escape') seleccionar(NADA);
     else return;
     evento.preventDefault();
@@ -468,6 +468,7 @@ function Contenido({ diagrama, recargar }: Props) {
   }, []);
 
   const vacio = esVacio(contenido);
+  const sinNada = sinDibujo(contenido);
 
   const editor: TipoEditor = {
     id: diagrama.id,
@@ -628,7 +629,7 @@ function Contenido({ diagrama, recargar }: Props) {
                 className="boton boton-suave"
                 aria-label={tr('Imagen')}
                 title={tr('Descargar el diagrama como imagen')}
-                disabled={vacio}
+                disabled={sinNada}
                 onClick={() => setConImagen(true)}
               >
                 <ImageDown />
@@ -711,10 +712,24 @@ function Contenido({ diagrama, recargar }: Props) {
           </div>
         )}
 
-        {conPanel && <Estructura buscar={() => setBuscando(true)} />}
+        {objeto && (
+          <EditorObjeto
+            key={objeto.id}
+            objeto={objeto}
+            destino={abierto ?? NINGUNO}
+            problemas={problemas.filter((p) => p.objeto === objeto.id)}
+            conPanel={conPanel}
+            cerrar={() => setAbierto(null)}
+            crear={() => setCreando(true)}
+          />
+        )}
+        {conPanel && !objeto && <Estructura buscar={() => setBuscando(true)} />}
         <div
           className="editor-lienzo"
           ref={lienzo}
+          // Sigue ahí debajo, para volver a donde se estaba.
+          inert={!!objeto}
+          data-tapado={!!objeto || undefined}
           onPointerMove={(e) =>
             gente.mostrar({ cursor: screenToFlowPosition({ x: e.clientX, y: e.clientY }) })
           }
@@ -844,7 +859,7 @@ function Contenido({ diagrama, recargar }: Props) {
                   type="button"
                   className="boton boton-suave"
                   title={tr('Acomoda todo sin encimar nada')}
-                  disabled={vacio}
+                  disabled={sinNada}
                   onClick={ordenarTodo}
                 >
                   <LayoutDashboard />
@@ -927,15 +942,6 @@ function Contenido({ diagrama, recargar }: Props) {
       )}
       {pidiendo && <PedirRevision id={diagrama.id} cerrar={() => setPidiendo(false)} />}
       {creando && <NuevoObjeto cerrar={() => setCreando(false)} crear={crearObjetoNuevo} />}
-      {objeto && (
-        <DialogoObjeto
-          key={objeto.id}
-          objeto={objeto}
-          linea={abierto?.linea}
-          problemas={problemas.filter((p) => p.objeto === objeto.id)}
-          cerrar={() => setAbierto(null)}
-        />
-      )}
       {documentando && (
         <DialogoDocumentar nombre={diagrama.nombre} cerrar={() => setDocumentando(false)} />
       )}

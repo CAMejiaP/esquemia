@@ -40,6 +40,14 @@ export function casosDeFallo(motor: MotorSql): CasoDeFallo[] {
       seArregla: true,
     },
     {
+      nombre: 'una tabla que la consulta no usa',
+      clase: 'vista',
+      sql: vista('SELECT k.saldo\nFROM cliente c'),
+      que: /no usa ninguna tabla que se llame k/,
+      linea: 2,
+      seArregla: true,
+    },
+    {
       nombre: 'un campo mal escrito sin su tabla',
       clase: 'vista',
       sql: vista('SELECT id\nFROM cliente\nWHERE sald > 1'),

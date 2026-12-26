@@ -10,7 +10,7 @@ import {
 import { FileUp, X } from 'lucide-react';
 import { type DragEvent, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
-import { contarClases, enLienzo } from './clases.ts';
+import { contarClases } from './clases.ts';
 import { useEditor } from './contexto.ts';
 import { colocarNuevas } from './ordenar.ts';
 
@@ -88,7 +88,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
 
   const importar = async () => {
     if (!leido || !hayAlgo) return;
-    const nuevo = colocarNuevas(leido.contenido, [...leido.nuevas, ...leido.objetos]);
+    const nuevo = colocarNuevas(leido.contenido, leido.nuevas);
     if (esLaReal) {
       try {
         await guardarFoto(
@@ -100,7 +100,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
       }
     }
     aplicar(() => nuevo);
-    alImportar(enLienzo(nuevo, [...leido.nuevas, ...leido.objetos]));
+    alImportar(leido.nuevas);
     cerrar();
   };
 

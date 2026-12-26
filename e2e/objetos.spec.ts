@@ -19,8 +19,21 @@ async function abrir(page: Page, correo: string, motor: string) {
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
 }
 const dialogo = (page: Page) => page.getByRole('dialog');
-const vista = (page: Page, nombre: string) =>
-  page.getByRole('group', { name: `Vista ${nombre}`, exact: true });
+const editor = (page: Page, nombre: string) =>
+  page.getByRole('region', {
+    name: new RegExp(`^(Vista|Función|Procedimiento|Trigger) ${nombre}$`),
+  });
+const estructura = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
+const datos = (page: Page) => estructura(page).getByRole('region', { name: /^Datos de/ });
+const codigoDe = (page: Page) => page.getByRole('textbox', { name: 'Código' });
+const volver = (page: Page) => page.getByRole('button', { name: 'Diagrama', exact: true }).click();
+const crear = async (page: Page, clase: string, nombre: string) => {
+  await page.getByRole('button', { name: 'Nuevo objeto' }).click();
+  await dialogo(page).getByText(clase, { exact: true }).click();
+  await dialogo(page).getByLabel('Nombre').fill(nombre);
+  await dialogo(page).getByRole('button', { name: 'Crear' }).click();
+  await expect(codigoDe(page)).toBeFocused();
+};
 const script = async (page: Page) => {
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   return page.locator('.salida pre');
@@ -28,62 +41,140 @@ const script = async (page: Page) => {
 
 test('una vista se arma eligiendo tablas y campos, y se termina a mano', async ({ page }) => {
   await abrir(page, 'vistas@x.com', 'MySQL');
-  await page.getByRole('button', { name: 'Nuevo objeto' }).click();
-  await dialogo(page).getByLabel('Nombre').fill('resumen');
-  await dialogo(page).getByLabel('Lee de la tabla').selectOption('cliente');
-  await dialogo(page).getByRole('button', { name: 'Crear' }).click();
-
-  const consulta = dialogo(page).locator('pre');
-  await dialogo(page)
+  await crear(page, 'Vista', 'resumen');
+  const codigo = codigoDe(page);
+  await datos(page).getByLabel('Lee de la tabla').selectOption('cliente');
+  await datos(page)
     .getByLabel('Juntar con otra tabla')
     .selectOption({ label: 'pedido (cliente_id)' });
-  await expect(consulta).toContainText('LEFT JOIN `pedido`');
-  await dialogo(page)
+  await expect(codigo).toContainText('LEFT JOIN `pedido`');
+  const abierta = editor(page, 'resumen');
+  await abierta
     .getByRole('group', { name: 'pedido' })
     .getByRole('checkbox', { name: 'total' })
     .check();
-  await dialogo(page).getByLabel('Qué muestra de total').selectOption('Sumar');
-  await expect(consulta).toContainText('SUM(`pedido`.`total`) AS `total_total`');
-  await expect(consulta).toContainText('GROUP BY');
-  await page.keyboard.press('Escape');
-  await expect(vista(page, 'resumen')).toContainText('total_total');
+  await abierta.getByLabel('Qué muestra de total').selectOption('Sumar');
+  await expect(codigo).toContainText('SUM(`pedido`.`total`) AS `total_total`');
+  await expect(codigo).toContainText('GROUP BY');
 
-  await vista(page, 'resumen').dblclick();
-  await dialogo(page).getByRole('button', { name: 'Escribirla a mano' }).click();
-  const codigo = dialogo(page).getByRole('textbox', { name: 'Código' });
-  await expect(codigo).toContainText('LEFT JOIN');
+  // No sale en el diagrama: está a la izquierda.
+  await volver(page);
+  await expect(page.locator('.react-flow__node')).toHaveCount(8);
+  await expect(page.getByRole('group', { name: /^Vista/ })).toHaveCount(0);
+  await estructura(page).getByRole('button', { name: 'resumen', exact: true }).click();
+
+  // Escribir en la consulta la suelta, y sus tablas se siguen cambiando al lado.
   await codigo.press('Control+End');
   await page.keyboard.type('; DROP TABLE cliente');
-  await expect(dialogo(page)).toContainText('tiene otra sentencia');
+  await expect(abierta).toContainText('tiene otra sentencia');
   for (let i = 0; i < '; DROP TABLE cliente'.length; i++) await page.keyboard.press('Backspace');
-  await expect(dialogo(page)).not.toContainText('tiene otra sentencia');
-  await dialogo(page).getByLabel('Nombre').fill('por_cliente');
+  await expect(abierta).not.toContainText('tiene otra sentencia');
+  await expect(abierta.getByRole('checkbox')).toHaveCount(0);
+  await datos(page).getByRole('button', { name: 'Quitar pedido' }).click();
+  await expect(codigo).not.toContainText('LEFT JOIN');
+  await abierta.getByLabel('Nombre').fill('por_cliente');
   await expect(codigo).toContainText('CREATE VIEW `por_cliente`');
-  await dialogo(page).getByRole('button', { name: 'Cerrar' }).click();
-  await expect(vista(page, 'por_cliente')).toContainText('Escrita a mano');
+  await volver(page);
   await expect(await script(page)).toContainText('CREATE VIEW `por_cliente` AS');
 });
 
-test('un trigger nace escrito, y se guarda lo que se escribe en él', async ({ page }) => {
+test('los parámetros se ponen y se quitan al lado del código', async ({ page }) => {
+  await abrir(page, 'parametros@x.com', 'PostgreSQL');
+  await crear(page, 'Función', 'gastado');
+  const codigo = codigoDe(page);
+  await datos(page).getByRole('button', { name: 'Agregar parámetro' }).click();
+  const nombre = datos(page).getByLabel('Nombre del parámetro');
+  await expect(nombre).toBeFocused();
+  await page.keyboard.type('p_cliente');
+  await datos(page).getByLabel('Tipo del parámetro').fill('integer');
+  await datos(page).getByLabel('Devuelve').fill('numeric(12,2)');
+  await expect(codigo).toContainText('gastado(p_cliente integer)');
+  await expect(codigo).toContainText('RETURNS numeric(12,2)');
+
+  // Lo que todavía no es un tipo no llega al código.
+  await datos(page).getByLabel('Tipo del parámetro').fill('integer) RETURNS (');
+  await expect(datos(page).getByLabel('Tipo del parámetro')).toHaveAttribute('aria-invalid');
+  await expect(codigo).toContainText('gastado(p_cliente integer)');
+  await nombre.focus();
+  await expect(datos(page).getByLabel('Tipo del parámetro')).toHaveValue('integer');
+
+  // Y al revés: lo que se escribe en el código se ve en los datos.
+  await codigo.press('Control+a');
+  await page.keyboard.insertText(
+    'CREATE FUNCTION gastado(p_cliente integer, p_desde date) RETURNS numeric\nLANGUAGE plpgsql AS $$\nBEGIN\n  RETURN (SELECT SUM(total) FROM pedido WHERE cliente_id = p_cliente);\nEND\n$$',
+  );
+  await expect(nombre).toHaveCount(2);
+  await expect(nombre.nth(1)).toHaveValue('p_desde');
+  await datos(page).getByRole('button', { name: 'Quitar el parámetro p_desde' }).click();
+  await expect(codigo).toContainText('gastado(p_cliente integer) RETURNS');
+  // Con otro nombre, también cambia donde se usa.
+  await nombre.fill('p_quien');
+  await nombre.press('Enter');
+  await expect(codigo).toContainText('WHERE cliente_id = p_quien)');
+});
+
+test('las sugerencias salen de las tablas de la consulta y del motor', async ({ page }) => {
+  await abrir(page, 'sugerencias@x.com', 'PostgreSQL');
+  await crear(page, 'Procedimiento', 'cobrar');
+  const codigo = codigoDe(page);
+  const lista = page.getByRole('listbox');
+  // Dentro del cuerpo entre $$, y antes de la primera letra.
+  await page.keyboard.type('UPDATE ');
+  await expect(lista.getByRole('option').first()).toBeVisible();
+  await page.keyboard.type('ped');
+  await expect(lista.getByRole('option').first()).toContainText('pedido');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(' SET ');
+  await expect(lista).toContainText('direccion_envio');
+  // Solo los campos de esa tabla.
+  await expect(lista).not.toContainText('existencias');
+  await page.keyboard.type('esta');
+  await expect(lista.getByRole('option').first()).toContainText('estado');
+  await page.keyboard.press('Enter');
+  await expect(codigo).toContainText('UPDATE pedido SET estado');
+  await page.keyboard.type(' = NULL WHE');
+  await expect(lista.getByRole('option').first()).toContainText('WHERE');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(' ');
+  await expect(lista).toBeVisible();
+  // Escape cierra la lista, y no el editor. Un campo de la izquierda se escribe donde está el cursor.
+  await page.keyboard.press('Escape');
+  await expect(lista).toHaveCount(0);
+  await estructura(page)
+    .getByRole('button', { name: /^cliente_id/ })
+    .click();
+  await expect(codigo).toContainText('WHERE cliente_id');
+  // Con una palabra completa, Enter es un salto de línea.
+  await page.keyboard.type(' = 1;');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('END');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('-- fin');
+  await expect(codigo).toContainText(/END\s*-- fin/);
+});
+
+test('un trigger nace escrito, y su tabla y sus eventos se cambian al lado', async ({ page }) => {
   await abrir(page, 'triggers@x.com', 'PostgreSQL');
-  await page.getByRole('button', { name: 'Nuevo objeto' }).click();
-  await page.getByText('Trigger', { exact: true }).click();
-  await dialogo(page).getByLabel('Vigila la tabla').selectOption('pedido');
-  await dialogo(page).getByRole('button', { name: 'Crear' }).click();
-  const codigo = dialogo(page).getByRole('textbox', { name: 'Código' });
+  await crear(page, 'Trigger', 'al_vender');
+  const codigo = codigoDe(page);
+  await datos(page).getByLabel('Vigila la tabla').selectOption('pedido');
   await expect(codigo).toContainText('AFTER INSERT ON pedido');
+  await datos(page).getByLabel('Se ejecuta').selectOption('BEFORE');
+  await datos(page)
+    .getByRole('checkbox', { name: /DELETE/ })
+    .check();
+  await expect(codigo).toContainText('BEFORE INSERT OR DELETE ON pedido');
+  await expect(codigo).toContainText('RETURN COALESCE(NEW, OLD)');
   await codigo.press('Control+Home');
-  await page.keyboard.type('-- Mío\n');
-  await dialogo(page).getByRole('button', { name: 'Cerrar' }).click();
+  await page.keyboard.insertText('-- Mío\n');
+  await volver(page);
   await expect(page.locator('.editor-estado')).toHaveText('Guardado');
   await page.reload();
-  await page
-    .getByRole('complementary', { name: 'Estructura' })
-    .getByRole('button', { name: 'trigger', exact: true })
-    .click();
+  await estructura(page).getByRole('button', { name: 'al_vender', exact: true }).click();
   await expect(codigo).toContainText('-- Mío');
-  await dialogo(page).getByRole('button', { name: 'Borrar trigger' }).click();
-  await expect(await script(page)).not.toContainText('AFTER INSERT');
+  await page.getByRole('button', { name: 'Borrar trigger' }).click();
+  await expect(codigo).toHaveCount(0);
+  await expect(await script(page)).not.toContainText('INSERT OR DELETE');
 });
 
 test('lo que usa una tabla sigue sus nombres, y avisa si se borra', async ({ page }) => {
@@ -95,18 +186,24 @@ test('lo que usa una tabla sigue sus nombres, y avisa si se borra', async ({ pag
   await expect(dialogo(page).getByRole('status')).toHaveText('1 vista');
   await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
 
-  const panel = page.getByRole('complementary', { name: 'Estructura' });
+  const panel = estructura(page);
   await panel.getByRole('button', { name: /^producto/ }).click();
   await panel.getByRole('button', { name: /^Atributos de precio/ }).click();
   // El quinto de la plantilla.
   await panel.getByLabel('Nombre del campo').nth(4).fill('valor');
   await page.keyboard.press('Tab');
   await panel.getByRole('button', { name: /caros Vista/ }).click();
-  const codigo = dialogo(page).getByRole('textbox', { name: 'Código' });
+  const codigo = codigoDe(page);
   await expect(codigo).toContainText('p.valor > 100');
-  await expect(dialogo(page)).toContainText('Usa producto.');
-  await page.keyboard.press('Escape');
+  // La tabla que usa la consulta se abre sola a la izquierda.
+  await expect(panel.getByRole('button', { name: /^producto/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await volver(page);
 
+  await panel.getByRole('button', { name: /^producto/ }).click();
+  await panel.getByRole('button', { name: /^Atributos de valor/ }).click();
   await panel.getByRole('button', { name: 'Borrar campo' }).click();
   await expect(page.getByRole('alert')).toContainText('producto.valor todavía se usa en caros');
   await page.getByRole('button', { name: /^Problemas/ }).click();
@@ -116,7 +213,7 @@ test('lo que usa una tabla sigue sus nombres, y avisa si se borra', async ({ pag
   await expect(codigo).toBeFocused();
   await page.keyboard.press('Shift+End');
   await page.keyboard.insertText('WHERE p.nombre IS NOT NULL');
-  await expect(dialogo(page)).not.toContainText('no tiene valor');
+  await expect(editor(page, 'caros')).not.toContainText('no tiene valor');
 });
 
 test('en MongoDB solo hay vistas, y se escriben con sus pasos', async ({ page }) => {
@@ -124,16 +221,16 @@ test('en MongoDB solo hay vistas, y se escriben con sus pasos', async ({ page })
   await page.getByRole('button', { name: 'Nueva vista' }).click();
   await dialogo(page).getByLabel('Nombre').fill('resumen');
   await dialogo(page).getByRole('button', { name: 'Crear' }).click();
-  await expect(dialogo(page).locator('pre')).toContainText('$project');
-  await dialogo(page).getByRole('button', { name: 'Escribirla a mano' }).click();
-  const codigo = dialogo(page).getByRole('textbox', { name: 'Código' });
+  const codigo = codigoDe(page);
+  await expect(codigo).toContainText('$project');
   await codigo.press('Control+a');
   await page.keyboard.insertText('[{ $match: process.exit() }]');
-  await expect(dialogo(page)).toContainText('solo van datos, no código');
+  await expect(editor(page, 'resumen')).toContainText('solo van datos, no código');
   await codigo.press('Control+a');
   await page.keyboard.insertText('[{ $match: { activo: true } }]');
-  await dialogo(page).getByRole('button', { name: 'Cerrar' }).click();
-  await expect(await script(page)).toContainText('db.createView("resumen"');
+  await datos(page).getByLabel('Lee de la colección').selectOption('producto');
+  await volver(page);
+  await expect(await script(page)).toContainText('db.createView("resumen", "producto"');
 });
 
 const importar = async (page: Page, sql: string) => {
@@ -141,7 +238,31 @@ const importar = async (page: Page, sql: string) => {
   await dialogo(page).getByLabel('Script SQL').fill(sql);
   await dialogo(page).getByRole('button', { name: 'Importar', exact: true }).click();
 };
-const estructura = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
+const probar = async (page: Page) => {
+  await page.getByRole('button', { name: 'Probar', exact: true }).click();
+  return page.getByRole('region', { name: 'Probar', exact: true });
+};
+
+test('un error dice qué pasó, en qué línea y cómo se arregla', async ({ page }) => {
+  await abrir(page, 'errores@x.com', 'SQLite');
+  await importar(
+    page,
+    'CREATE VIEW caros AS\nSELECT p.nombre\nFROM producto p\nWHERE p.presio > 15;',
+  );
+  await estructura(page).getByRole('button', { name: 'caros', exact: true }).click();
+  const panel = await probar(page);
+  await panel.getByRole('button', { name: 'Ejecutar' }).click();
+  const fallo = panel.getByRole('alert');
+  await expect(fallo).toContainText('producto no tiene el campo presio', { timeout: 30_000 });
+  await expect(fallo).toContainText('línea 4');
+  await expect(fallo).toContainText('SQLite dijo: no such column: p.presio');
+  await expect(page.locator('.codigo-mala')).toHaveCount(1);
+  await fallo.getByRole('button', { name: 'Cambiar por precio' }).click();
+  await expect(codigoDe(page)).toContainText('p.precio > 15');
+  await expect(page.locator('.codigo-mala')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
+});
 
 test('PostgreSQL se prueba en el navegador: resultado, cambios, error y ciclo sin fin', async ({
   page,
@@ -157,8 +278,7 @@ BEGIN
 END $$;`,
   );
   await estructura(page).getByRole('button', { name: 'subir', exact: true }).click();
-  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
-  const panel = dialogo(page).getByRole('region', { name: 'Probar' });
+  const panel = await probar(page);
   const llamada = panel.getByLabel('Qué se ejecuta');
   await expect(llamada).toHaveValue('CALL subir(1);');
   await panel.getByRole('button', { name: 'Ejecutar' }).click();
@@ -172,11 +292,11 @@ END $$;`,
   await llamada.press('Control+Enter');
   await expect(panel.getByRole('alert')).toContainText('division by zero', { timeout: 30_000 });
   await expect(panel.locator('[data-marca="cambiada"]')).toContainText('8');
-  await dialogo(page).getByRole('button', { name: 'Cerrar' }).click();
+  await volver(page);
   await expect(page.locator('.editor-estado')).toHaveText('Guardado');
   await page.reload();
   await estructura(page).getByRole('button', { name: 'subir', exact: true }).click();
-  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
+  await probar(page);
   await expect(llamada).toHaveValue(/1\/0/);
 
   await llamada.fill('DO $$ BEGIN LOOP END LOOP; END $$;');
@@ -194,9 +314,8 @@ test('SQLite se prueba en el navegador', async ({ page }) => {
     page,
     'CREATE VIEW caros AS SELECT nombre, precio FROM producto WHERE precio > 15;',
   );
-  await vista(page, 'caros').dblclick();
-  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
-  const panel = dialogo(page).getByRole('region', { name: 'Probar' });
+  await estructura(page).getByRole('button', { name: 'caros', exact: true }).click();
+  const panel = await probar(page);
   await panel.getByRole('button', { name: 'Ejecutar' }).click();
   await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
   await expect(panel.getByRole('row')).toContainText(['nombre', 'producto 2', 'producto 3']);
@@ -205,12 +324,12 @@ test('SQLite se prueba en el navegador', async ({ page }) => {
 test('sin un motor de pruebas encendido, dice qué falta', async ({ page }) => {
   await abrir(page, 'probar-mysql@x.com', 'MySQL');
   await importar(page, 'CREATE VIEW caros AS SELECT nombre FROM producto;');
-  await vista(page, 'caros').dblclick();
-  await dialogo(page).getByRole('button', { name: 'Probar' }).click();
-  await expect(dialogo(page)).toContainText('hace falta un MySQL aparte');
-  await expect(dialogo(page).getByRole('link', { name: 'Cómo encenderlo' })).toHaveAttribute(
+  await estructura(page).getByRole('button', { name: 'caros', exact: true }).click();
+  const panel = await probar(page);
+  await expect(panel).toContainText('hace falta un MySQL aparte');
+  await expect(panel.getByRole('link', { name: 'Cómo encenderlo' })).toHaveAttribute(
     'href',
     /instalacion\.md#probar-en-otros-motores$/,
   );
-  await expect(dialogo(page).getByRole('button', { name: 'Ejecutar' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Ejecutar' })).toHaveCount(0);
 });

@@ -27,7 +27,7 @@ export interface Sugerencia {
     | 'funcion'
     | 'operador';
   detalle: string;
-  /** De 0 a 9: lo que más probablemente se busca va primero. */
+  /** De 0 a 9, de lo que menos a lo que más probablemente se busca. */
   orden: number;
 }
 

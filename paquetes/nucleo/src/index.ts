@@ -12,7 +12,7 @@ export * from './cascadas.ts';
 export { columnasDeVista, type Escena, escenaEn } from './codigo/consulta.ts';
 export * from './codigo/fallos.ts';
 export * from './codigo/firma.ts';
-export { PALABRAS, USUALES } from './codigo/palabras.ts';
+export { nombreEscrito, PALABRAS, USUALES } from './codigo/palabras.ts';
 export * from './codigo/pistas.ts';
 export * from './codigo/sugerir.ts';
 export * from './codigo/trigger.ts';

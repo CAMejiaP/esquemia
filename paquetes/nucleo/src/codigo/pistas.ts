@@ -10,7 +10,7 @@ import type { MotorSql } from '../tipos.ts';
 import { type Escena, escenasDe, type Sentencia, sentenciasDe } from './consulta.ts';
 import { agregarParametro, leerFirma } from './firma.ts';
 import { nombreEscrito, PALABRAS, parecido, RESERVADAS, VALORES } from './palabras.ts';
-import { lineaEn, palabra, piezasDeCodigo, signo } from './piezas.ts';
+import { esNombre, lineaEn, palabra, piezasDeCodigo, signo } from './piezas.ts';
 
 /** Lo que casi seguro va a fallar al ejecutarse, dicho mientras se escribe. */
 
@@ -156,6 +156,75 @@ function sinDeclarar(
                 },
               }
             : {}),
+      });
+    }
+  }
+  return pistas;
+}
+
+/** `p.total` donde ninguna tabla de la consulta se llama `p`. */
+function sinTabla(
+  motor: MotorSql,
+  c: ContenidoDiagrama,
+  o: Objeto,
+  piezas: readonly Pieza[],
+  sentencias: readonly Sentencia[],
+): Pista[] {
+  const escenaDe = escenasDe(motor, c, o);
+  const pistas: Pista[] = [];
+  const vistos = new Set<string>();
+  const dibujados = [...c.tablas, ...(c.objetos ?? [])].map((x) => clave(x.nombre));
+  for (const s of sentencias) {
+    if (s.primera === 'CREATE' && o.clase !== 'vista') continue;
+    for (let i = s.desde; i + 2 <= s.hasta; i++) {
+      const p = piezas[i] as Pieza;
+      const [antes, campo, tras] = [piezas[i - 1], piezas[i + 2], piezas[i + 3]];
+      if (!esNombre(p) || !signo(piezas[i + 1], '.') || !esNombre(campo)) continue;
+      if (/^[.:%@]$/.test(antes?.valor ?? '') && antes?.clase === 'signo') continue;
+      // `esquema.tabla`, `paquete.funcion()` y `secuencia.NEXTVAL`.
+      if (/^(FROM|JOIN|INTO|UPDATE|TABLE|ONLY|USING|CALL|EXEC|EXECUTE)$/.test(palabra(antes)))
+        continue;
+      if (signo(tras, '(') || signo(tras, '.') || signo(tras, '%')) continue;
+      if (/^(NEXTVAL|CURRVAL)$/.test(palabra(campo)) || dibujados.includes(clave(campo.valor))) {
+        continue;
+      }
+      if (vistos.has(clave(p.valor)) || /^(excluded|inserted|deleted|new|old)$/i.test(p.valor)) {
+        continue;
+      }
+      const e = escenaDe(p.desde);
+      if (!e.s || !e.fuentes.length) continue;
+      const hay = [
+        ...e.fuentes.flatMap((f) => [f.alias, f.nombre]),
+        ...e.filas.map((f) => f.alias),
+        ...[...e.parametros, ...e.variables].map((x) => x.nombre),
+        ...e.nombradas,
+      ].map(clave);
+      if (hay.includes(clave(p.valor))) continue;
+      vistos.add(clave(p.valor));
+      const lugar = { desde: p.desde, hasta: p.hasta };
+      const conCampo = e.fuentes.filter((f) =>
+        f.columnas?.some((x) => clave(x.nombre) === clave(campo.valor)),
+      );
+      const otro =
+        parecido(
+          p.valor,
+          e.fuentes.map((f) => f.alias),
+        ) ?? (conCampo.length === 1 ? conCampo[0]?.alias : undefined);
+      pistas.push({
+        ...lugar,
+        linea: lineaEn(o.sql, p.desde),
+        mensaje: tr('Esta consulta no usa ninguna tabla que se llame {nombre}', {
+          nombre: p.valor,
+        }),
+        ayuda: tr('Las que usa son: {tablas}.', {
+          tablas: e.fuentes.map((f) => f.alias).join(', '),
+        }),
+        ...(otro && {
+          arreglo: {
+            etiqueta: tr('Cambiar por {nombre}', { nombre: otro }),
+            aplicar: enCodigo(o, lugar, nombreEscrito(motor, otro)),
+          },
+        }),
       });
     }
   }
@@ -313,6 +382,7 @@ export function pistasDe(motor: Motor, c: ContenidoDiagrama, o: Objeto): Pista[]
   const sentencias = sentenciasDe(motor, o.sql, piezas);
   const pistas = [
     ...sinDeclarar(motor, c, o, piezas, sentencias),
+    ...sinTabla(motor, c, o, piezas, sentencias),
     ...destinoSinDeclarar(motor, c, o, piezas, sentencias),
     ...sinDestino(motor, o, piezas, sentencias),
     ...sinReturn(motor, o, piezas),
