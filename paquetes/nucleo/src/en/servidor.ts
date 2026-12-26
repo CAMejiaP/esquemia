@@ -36,7 +36,8 @@ export const servidor = {
     'LDAP_URL must use the name in the certificate: {mensaje}',
   'Su certificado no es de confianza: agrega el de tu autoridad en LDAP_CA ({mensaje}).':
     'Its certificate is not trusted: add the one from your authority in LDAP_CA ({mensaje}).',
-  'Falta configurar LDAP_URL.': 'LDAP_URL is not set.',
+  'Falta configurar el directorio, en Administración o con LDAP_URL.':
+    'The directory is not set up, in Administration or with LDAP_URL.',
   'Falta la persona: esquemia directorio ana': 'The person is missing: esquemia directory ana',
   'No se pudo consultar el directorio. {motivo}': 'The directory could not be reached. {motivo}',
   'El directorio responde, pero no hay una sola persona activa con ese nombre. Revisa LDAP_BASE y LDAP_FILTRO.':

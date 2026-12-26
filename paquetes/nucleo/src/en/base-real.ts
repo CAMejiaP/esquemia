@@ -292,8 +292,8 @@ export const baseReal = {
   'Si no, se quedan en sus proyectos y siguen funcionando.':
     'If not, they stay in their projects and keep working.',
   Bases: 'Databases',
-  'Conecta una base que ya existe para dibujarla y sacar los cambios. Quienes puedan editar el proyecto también podrán usarla.':
-    'Connect an existing database to draw it and get the changes. People who can edit the project will also be able to use it.',
+  'Conecta una que ya existe para dibujarla. También podrá usarla quien edite el proyecto.':
+    'Connect an existing one to draw it. Anyone who edits the project can use it too.',
   'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve: para usarlas, pásalas a un proyecto.':
     'Your connections without a project. You created them before version 1.5.0 and nobody else sees them: to use them, move them to a project.',
   'Tus conexiones sin proyecto. Las creaste antes de la versión 1.5.0 y nadie más las ve. Para pasarlas a un proyecto, pídele a quien administra Esquemia que te deje conectar bases.':

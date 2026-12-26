@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { alPie, menu, panelCambios, verCambios } from './ayuda.ts';
+import { alPie, instalar, menu, panelCambios, verCambios } from './ayuda.ts';
 import { consultar, crearTienda, ejecutar } from './ayuda-sqlite.ts';
+
+test.beforeAll(instalar);
 
 const CLAVE = 'una clave larga';
 const SECRETO = 'contraseña-de-la-base-7';
@@ -26,21 +28,11 @@ async function nuevoDiagrama(page: Page, motor: string) {
   await expect(page.getByRole('heading', { name: 'Ventas', exact: true })).toBeVisible();
 }
 
-/** La primera cuenta de la instalación administra. Otras pruebas pudieron crearla antes. */
 async function entrarComoAdministrador(page: Page) {
-  await page.goto('/registro');
-  await page.waitForLoadState('networkidle');
-  if (await page.getByText('será la administradora').isVisible()) {
-    await page.getByLabel('Nombre').fill('Luis');
-    await page.getByLabel('Correo').fill('luis@x.com');
-    await page.getByLabel('Contraseña').fill(CLAVE);
-    await page.getByRole('button', { name: 'Crear cuenta' }).click();
-  } else {
-    await page.goto('/entrar');
-    await page.getByLabel('Correo').fill('luis@x.com');
-    await page.getByLabel('Contraseña').fill(CLAVE);
-    await page.getByRole('button', { name: 'Entrar' }).click();
-  }
+  await page.goto('/entrar');
+  await page.getByLabel('Correo').fill('luis@x.com');
+  await page.getByLabel('Contraseña').fill(CLAVE);
+  await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 }
 

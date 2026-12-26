@@ -11,6 +11,7 @@ import {
   llamadaInicial,
   type Motor,
   necesarios,
+  nombreDeTipo,
   nombreMotor,
   type Objeto,
   type PlanPrueba,
@@ -283,7 +284,7 @@ function DatosDe({ tabla: t, objeto: o, abierta, guardar }: PropsDatos) {
           <thead>
             <tr>
               {t.campos.map((c) => (
-                <th key={c.id} title={c.tipo}>
+                <th key={c.id} title={nombreDeTipo(contenido, c) ?? c.tipo}>
                   {c.nombre}
                 </th>
               ))}

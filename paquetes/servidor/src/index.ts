@@ -10,18 +10,25 @@ import { idiomaDelProceso } from './idioma.ts';
 import { Llavero } from './llavero.ts';
 import { Laboratorio } from './pruebas/laboratorio.ts';
 import { DIA, HORA, MINUTO } from './seguridad.ts';
+import { Servicios } from './servicios.ts';
 
 // La base lleva correos y sesiones: solo la lee quien ejecuta el servidor.
 process.umask(0o077);
 idiomaDelProceso(process.env.IDIOMA);
 const config = leerConfig(process.env);
 const base = abrirBase(config.carpetaDatos);
-const directorio = config.ldap ? crearDirectorio(config.ldap) : null;
+const llavero = new Llavero(config.carpetaDatos);
+const servicios = new Servicios({
+  base,
+  llavero,
+  directorio: config.ldap && crearDirectorio(config.ldap),
+  enviar: config.smtp && crearEnvio(config.smtp),
+  urlPublica: config.urlPublica,
+});
 const app = crearApp({
   base,
-  llavero: new Llavero(config.carpetaDatos),
-  enviar: config.smtp ? crearEnvio(config.smtp) : null,
-  directorio,
+  llavero,
+  servicios,
   urlPublica: config.urlPublica,
   servidoresPermitidos: config.servidoresPermitidos,
   laboratorio: new Laboratorio(config.pruebas, {
@@ -49,18 +56,18 @@ await borrarVencidos(base);
 const limpieza = setInterval(() => {
   borrarVencidos(base).catch((error) => app.log.error(error, tr('No se pudo limpiar la base')));
 }, DIA);
-const repaso =
-  directorio &&
-  setInterval(() => {
-    repasarCuentas(base, directorio).catch((error) =>
-      app.log.error(error, tr('No se pudo consultar el directorio')),
-    );
-  }, HORA);
+const repaso = setInterval(() => {
+  const { directorio } = servicios;
+  if (!directorio) return;
+  repasarCuentas(base, directorio).catch((error) =>
+    app.log.error(error, tr('No se pudo consultar el directorio')),
+  );
+}, HORA);
 
 for (const senal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(senal, async () => {
     clearInterval(limpieza);
-    if (repaso) clearInterval(repaso);
+    clearInterval(repaso);
     await app.close();
     await base.destroy();
   });

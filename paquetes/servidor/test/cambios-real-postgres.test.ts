@@ -1,4 +1,4 @@
-import { borrarCampo } from '@esquemia/nucleo';
+import { borrarCampo, cambiarTipo } from '@esquemia/nucleo';
 import { cadena, cambiando, cambiosDe } from '../../nucleo/test/casos-cambios.ts';
 import { VALIDOS } from '../../nucleo/test/casos-postgres.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
@@ -28,13 +28,12 @@ const quitarCampo =
     const t = c.tablas.find((x) => x.nombre === tabla);
     return borrarCampo(c, t?.id ?? '', t?.campos.find((x) => x.nombre === nombre)?.id ?? '');
   };
-const todos = (valores: string[]) =>
-  cambiando({
-    'uno.e': { valores },
-    'uno.f': { valores },
-    'uno.g': { valores },
-    'dos.e': { valores },
-  });
+/** Lo usan varios campos, así que se lee como un tipo aparte. */
+const todos =
+  (valores: string[]): ReturnType<typeof cambiando> =>
+  (c) =>
+    cambiarTipo(c, c.tipos?.[0]?.id ?? '', { valores });
+const SUELTO = { lista: false, actualizar: false };
 
 probarCambiosDesde('postgresql', direcciones, {
   'enum con valores nuevos': [ENUMS, todos(['z', 'a', 'x', 'b', 'c', 'd'])],
@@ -42,11 +41,13 @@ probarCambiosDesde('postgresql', direcciones, {
   'enum en otro orden': [ENUMS, todos(['c', 'b', 'a'])],
   'enum compartido que cambia en un campo': [
     ENUMS,
-    cambiando({ 'uno.f': { valores: ['a', 'x'] } }),
+    cambiando({ 'uno.f': { valores: ['a', 'x'], postgres: SUELTO } }),
   ],
   'enum que pasa a texto': [
     ENUMS,
-    cambiando({ 'dos.e': { tipo: 'varchar', parametros: '9', valores: [] } }),
+    cambiando({
+      'dos.e': { tipo: 'varchar', parametros: '9', valores: [], postgres: SUELTO },
+    }),
   ],
   'enum que nadie más usa': [
     "CREATE TYPE t AS ENUM ('a'); CREATE TABLE x (id int PRIMARY KEY, e t)",

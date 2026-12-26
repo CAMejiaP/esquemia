@@ -14,7 +14,7 @@
   }
   const conocido = navigator.languages.map((x) => x.slice(0, 2).toLowerCase()).find((x) => x === 'es' || x === 'en');
   idioma ??= conocido ?? 'en';
-  if (idioma === 'en' && !/bot|crawl|spider/i.test(navigator.userAgent)) {
+  if (idioma !== 'es' && !/bot|crawl|spider/i.test(navigator.userAgent)) {
     location.replace(`en/${location.search}${location.hash}`);
   }
 }
@@ -85,7 +85,7 @@
           <source media="(prefers-color-scheme: dark)" srcset="pagina/postgresql-oscuro.webp">
           <img src="pagina/postgresql-claro.webp" width="2720" height="1700" loading="lazy" alt="Editor de Esquemia con las mismas seis tablas en PostgreSQL, con sus propios tipos">
         </picture>
-        <figcaption>Con lo propio de PostgreSQL: <code>jsonb</code>, listas, enums e índices GIN, GiST y parciales.</figcaption>
+        <figcaption>Con lo propio de PostgreSQL: <code>jsonb</code>, listas, tipos propios, herencia e índices GIN, GiST y parciales.</figcaption>
       </figure>
       <figure class="mongodb">
         <picture>
@@ -148,8 +148,9 @@
     <div><dt>Corrige antes de ejecutar</dt><dd>La lista de avisos te lleva a lo que haría fallar el script, y aconseja cómo mejorar el diseño.</dd></div>
     <div><dt>Scripts probados</dt><dd>Cada cambio de Esquemia se prueba en bases reales: MySQL 5.7 a 9.7, MariaDB 10.6 a 12.3, PostgreSQL 14 a 19, SQL Server 2017 a 2025, Oracle 18c a 26ai, SQLite y MongoDB 7.0 a 9.0.</dd></div>
     <div><dt>Vuelve atrás</dt><dd>El historial guarda versiones del diagrama, y puedes ponerles nombre.</dd></div>
-    <div><dt>Documéntala de una vez</dt><dd>Un archivo Markdown que explica la base: el diagrama, qué guarda cada tabla y cada campo, y cómo se relacionan. También puedes bajar solo el diagrama, en PNG o SVG.</dd></div>
+    <div><dt>Documéntala de una vez</dt><dd>Un archivo Markdown que explica la base: el diagrama, qué guarda cada tabla y cada campo, y cómo se relacionan. También puedes exportar solo el diagrama a PNG, SVG, Mermaid o DBML, o guardarlo entero en JSON para abrirlo en otro Esquemia.</dd></div>
     <div><dt>Tus datos, en tu servidor</dt><dd>Con cuentas propias o de Active Directory y OpenLDAP. Todo se guarda en tu instalación.</dd></div>
+    <div><dt>En ocho idiomas</dt><dd>Español, inglés, portugués, francés, alemán, italiano, chino y japonés. Cada persona elige el suyo.</dd></div>
   </dl>
 </section>
 

@@ -14,6 +14,7 @@ import {
 import { type FotoBase, nombresReales } from './foto.ts';
 import { mismoObjeto } from './huella.ts';
 import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
+import { type CambioTipos, cambioDeMadres, compararTipos } from './tipos-propios.ts';
 
 /** Qué cambia entre lo que tiene una base y lo que dice el diagrama. */
 
@@ -35,6 +36,8 @@ export interface CambioTabla {
   comentario: boolean;
   /** En MongoDB, si admite otros campos y qué pasa con lo que no cumple. */
   opciones: boolean;
+  /** PostgreSQL: las tablas de las que deja de heredar, y de las que empieza a hacerlo. */
+  madres: { quitar: string[]; poner: string[] };
   agregados: Campo[];
   quitados: Campo[];
   campos: CambioCampo[];
@@ -67,6 +70,7 @@ export interface Comparacion {
   /** Todas las que están en los dos lados, cambien o no. */
   comunes: CambioTabla[];
   objetos: CambioObjetos;
+  tipos: CambioTipos;
 }
 
 /** Si dos nombres son el mismo para el motor. */
@@ -295,6 +299,7 @@ export function comparar(
       opciones:
         motor === 'mongodb' &&
         JSON.stringify(opcionesColeccion(vieja)) !== JSON.stringify(opcionesColeccion(nueva)),
+      madres: cambioDeMadres(vieja, nueva),
       agregados: nueva.campos.filter((c) => !antesDe.has(c.id)),
       quitados: vieja.campos.filter((c) => !campos.has(c.id)),
       campos: vieja.campos.flatMap((c) => {
@@ -322,6 +327,7 @@ export function comparar(
     cambiadas: comunes.filter((c) => !esIgual(c)),
     comunes,
     objetos: compararObjetos(motor, foto, despues),
+    tipos: compararTipos(antes, despues),
   };
 }
 
@@ -350,12 +356,16 @@ const esIgual = (c: CambioTabla) =>
   !c.nombre &&
   !c.comentario &&
   !c.opciones &&
+  !c.madres.quitar.length &&
+  !c.madres.poner.length &&
   ![c.agregados, c.quitados, c.campos, c.quitar, c.poner, c.renombrar].some((x) => x.length);
 
-export const sinCambios = ({ nuevas, borradas, cambiadas, objetos }: Comparacion) =>
+export const sinCambios = ({ nuevas, borradas, cambiadas, objetos, tipos }: Comparacion) =>
   !nuevas.length &&
   !borradas.length &&
   !cambiadas.length &&
+  !tipos.nuevos.some((t) => t.clase !== 'otro') &&
+  !tipos.cambian.length &&
   !objetos.nuevos.length &&
   !objetos.sobran.length &&
   !objetos.cambian.length;

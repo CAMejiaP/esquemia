@@ -31,7 +31,9 @@ docker compose up -d
 
 Docker downloads the published image. If it cannot find it, it builds it from the code, which takes a few minutes.
 
-Open <http://localhost:3000>. The first account created is the admin, so create it before you share the address. After that you can close sign-up in **Administration**.
+Open <http://localhost:3000>. The first account created is the admin, so create it before you share the address. Right after that, Esquemia lets you choose the language, who can create accounts, your organization's directory and the email. Everything is optional and can be changed later in **Administration**.
+
+On a new installation sign-up starts closed: nobody else can create an account until you open it.
 
 At first Esquemia can only be opened from the server itself. To open it from another machine, the best option is to [put it behind HTTPS](#open-it-to-other-machines-over-https). On a trusted network it is enough to write `PUERTO_WEB=3000` in a `.env` file, run `docker compose up -d` and open `http://SERVER-IP:3000`.
 
@@ -51,10 +53,12 @@ docker compose up -d
 | `CONFIAR_PROXY`         | `yes` when there is a reverse proxy that sends `X-Forwarded-For`. Without a proxy, leave it empty                        |
 | `SMTP_URL`              | Mail server, for example `smtps://user:password@smtp.example.com`. It also requires `URL_PUBLICA` and `CORREO_REMITENTE` |
 | `CORREO_REMITENTE`      | Address the emails are sent from                                                                                         |
-| `IDIOMA`                | `en` for the server's commands and logs to be in English. Without it, Spanish. Each person's screen uses their browser's |
+| `IDIOMA`                | Language of the server's commands and logs: `en`, `es`, `pt`, `fr`, `de`, `it`, `zh` or `ja`. Without it, Spanish        |
 | `SERVIDORES_PERMITIDOS` | The only servers Esquemia can [connect to for reading a database](#connect-to-existing-databases). Empty means no limit  |
 
-With `SMTP_URL`, Esquemia confirms email addresses and sends the links to recover passwords. Without it, the admin creates those links in **Administration**, and signing up reveals whether an email already has an account.
+Email can also be set up in **Administration**, with a test message and without a restart. If it is in `.env`, `.env` wins.
+
+With a mail server, Esquemia confirms email addresses and sends the links to recover passwords. Without it, the admin creates those links in **Administration**, and signing up reveals whether an email already has an account.
 
 ## Sign in with Active Directory or OpenLDAP
 
@@ -64,7 +68,15 @@ Every change to Esquemia is tested with Samba as Active Directory and with OpenL
 
 1. Create the admin account in Esquemia, if it does not exist yet. That one always has its own password.
 2. In the directory, create a normal account, without special permissions, for Esquemia to look people up.
-3. Add this to `.env`. The single quotes avoid problems with symbols in the password:
+3. In Esquemia, open **Administration**, **Your organization’s users**. Type the server and the account, test with someone's user and save. It is used from that moment, without a restart.
+
+The password is stored encrypted and is not shown again. If you change the server, the account or the certificate, you have to type it again.
+
+### Set it up in `.env`
+
+Use this to keep the settings out of the interface: what is in `.env` wins, and it can no longer be changed in **Administration**.
+
+1. Add this to `.env`. The single quotes avoid problems with symbols in the password:
 
    ```
    LDAP_URL='ldaps://dc.example.com'
@@ -74,14 +86,14 @@ Every change to Esquemia is tested with Samba as Active Directory and with OpenL
    LDAP_GRUPO_ADMIN='CN=Esquemia Admins,OU=Groups,DC=example,DC=com'
    ```
 
-4. Apply the changes and test with someone's user:
+2. Apply the changes and test with someone's user:
 
    ```bash
    docker compose up -d
    docker compose exec esquemia esquemia directory ana
    ```
 
-   It shows their name, their email and whether they are an admin or can connect databases, or the reason it did not work.
+   It shows their name, their email and whether they are an admin or can connect databases, or the reason it did not work. The command also works with what you set up in **Administration**.
 
 | Variable                | What it is for                                                                                                         |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -98,7 +110,7 @@ Every change to Esquemia is tested with Samba as Active Directory and with OpenL
 
 With `ldap://`, Esquemia encrypts the connection with StartTLS.
 
-If the test says the certificate is not trusted, it was signed by an internal authority. On the Windows certificate server, `certutil -ca.cert ca.cer` and `certutil -encode ca.cer ca.pem` leave in `ca.pem` what goes in `LDAP_CA`:
+If the test says the certificate is not trusted, it was signed by an internal authority. On the Windows certificate server, `certutil -ca.cert ca.cer` and `certutil -encode ca.cer ca.pem` leave in `ca.pem` what goes in the certificate field, or in `LDAP_CA`:
 
 ```
 LDAP_CA='-----BEGIN CERTIFICATE-----
@@ -106,14 +118,14 @@ MIID...
 -----END CERTIFICATE-----'
 ```
 
-How it works:
+### How it works
 
 - **Accounts:** they are created the first time someone signs in, even if sign-up is closed. People sign in with their user or their email. The email comes from the directory; in Active Directory, if there is none, the user principal name is used (`ana@example.com`).
 - **People who already had an account** with the same email sign in with their Esquemia password and link it to their user in **Your account**.
 - **Administration and connections:** each group grants its level at sign-in and removes it when the person leaves the group. People who received it inside Esquemia keep it.
 - **Departures:** every hour, the sessions of people who are no longer active in the directory are closed, also when their Active Directory account expired. If someone linked an account that had its own password, that password still works.
 
-If you stop using the directory, delete `LDAP_URL`. People who only signed in with it need a password link, which is created in **Administration**.
+If you stop using the directory, choose **Don’t use** in **Administration** or delete `LDAP_URL`. People who only signed in with it need a password link, which is created in **Administration**.
 
 ## Connect to existing databases
 
@@ -254,7 +266,7 @@ proxy_set_header Connection "upgrade";
 
 If the proxy does not allow it you can still work, but cursors are not shown and other people's changes take a few seconds.
 
-If anyone can reach the address, create your account and close sign-up in **Administration**.
+If anyone can reach the address, create your account first and leave sign-up closed in **Administration**.
 
 ## Update
 
@@ -286,7 +298,7 @@ docker compose up -d
 
 The backup contains the emails, the password hashes and all the projects. Keep it off the server and somewhere private, together with your `.env`.
 
-It does not include the key that encrypts the passwords of the [connections](#connect-to-existing-databases): after you restore it on another server, the connections are still there and their passwords have to be typed again. The whole folder does include that key.
+It does not include the key that encrypts the passwords of the [connections](#connect-to-existing-databases), the directory and the email: after you restore it on another server, everything is still there and those passwords have to be typed again. The whole folder does include that key.
 
 To make one every night at 3 and keep the last 30 days, create the `backups` folder and add this with `crontab -e`, changing the path to yours:
 

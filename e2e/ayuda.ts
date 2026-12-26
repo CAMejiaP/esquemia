@@ -1,4 +1,21 @@
-import type { Page } from '@playwright/test';
+import { type APIRequestContext, expect, type Page } from '@playwright/test';
+
+/**
+ * Deja lista la instalación, para probar cada archivo por separado: crea la cuenta que administra,
+ * si nadie la creó antes, y abre el registro.
+ */
+export async function instalar({ request }: { request: APIRequestContext }) {
+  const cuenta = { nombre: 'Luis', correo: 'luis@x.com', contrasena: 'una clave larga' };
+  if ((await (await request.get('/api/sesion')).json()).hayCuentas) return;
+  const respuestas = [
+    await request.post('/api/cuenta', { data: cuenta }),
+    await request.put('/api/administracion/ajustes', {
+      data: { registroAbierto: true, verificarCorreo: true },
+    }),
+    await request.delete('/api/administracion/preparar'),
+  ];
+  for (const r of respuestas) expect(r.ok()).toBe(true);
+}
 
 /** Elige algo del menú ⋯ del editor. */
 export async function menu(page: Page, opcion: string) {

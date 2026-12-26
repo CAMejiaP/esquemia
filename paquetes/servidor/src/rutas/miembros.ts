@@ -6,10 +6,7 @@ import { type Contexto, idDe } from '../app.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
 import { HORA, Limitador } from '../seguridad.ts';
 
-export function rutasMiembros(
-  app: FastifyInstance,
-  { base, sesiones, enviar, urlPublica }: Contexto,
-) {
+export function rutasMiembros(app: FastifyInstance, { base, sesiones, servicios }: Contexto) {
   const limitador = new Limitador();
 
   const miembroDe = (peticion: FastifyRequest) => {
@@ -49,6 +46,7 @@ export function rutasMiembros(
       .where('correo', '=', correo)
       .executeTakeFirst();
     // Quien no ha confirmado el correo puede no ser su dueño.
+    const { enviar, direccion } = servicios;
     const seVerifica = enviar !== null && (await leerAjustes(base)).verificarCorreo;
     if (!cuenta || (seVerifica && !cuenta.correo_verificado)) {
       throw new ErrorApi(
@@ -83,7 +81,7 @@ export function rutasMiembros(
               ? tr('y puedes editar sus diagramas')
               : tr('para que veas sus diagramas'),
         }),
-        tr('Ábrelo aquí: {urlPublica}/proyectos/{id}', { urlPublica, id: proyecto.id }),
+        tr('Ábrelo aquí: {urlPublica}/proyectos/{id}', { urlPublica: direccion, id: proyecto.id }),
         tr('Si no te interesa, puedes salir del proyecto desde esa misma página.'),
       ].join('\n\n'),
     }).catch((error) => app.log.error(error, tr('No se pudo enviar un correo')));

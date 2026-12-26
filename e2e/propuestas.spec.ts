@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { menu, panelCambios, verCambios } from './ayuda.ts';
+import { instalar, menu, panelCambios, verCambios } from './ayuda.ts';
+
+test.beforeAll(instalar);
 
 const CLAVE = 'una clave larga';
 
@@ -275,7 +277,7 @@ test('dos cambios sobre lo mismo: quien propone elige', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar propuesta' }).click();
   // Nunca se envió: no queda ni entre las terminadas.
   await expect(page).toHaveURL(new RegExp(`/proyectos/${proyecto}\\?ver=propuestas`));
-  await expect(page.getByText('Una propuesta empieza sola')).toBeVisible();
+  await expect(page.getByText('Este proyecto no tiene propuestas')).toBeVisible();
   expect(fallos).toEqual([]);
 });
 

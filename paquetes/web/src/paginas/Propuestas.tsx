@@ -5,12 +5,14 @@ import {
   sinAcentos,
   tr,
 } from '@esquemia/nucleo';
+import { GitPullRequestArrow } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Busqueda } from '../componentes/Busqueda.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
+import { Vacio } from '../componentes/Vacio.tsx';
 import { haceCuanto, momento } from '../fecha.ts';
 import { Estado, tituloPropuesta } from '../propuestas/estado.tsx';
 import { useDatos } from '../useDatos.ts';
@@ -76,11 +78,11 @@ export function Propuestas({ proyecto, pestanas }: Props) {
         )}
       </div>
       {datos?.length === 0 && (
-        <p className="nota">
+        <Vacio icono={GitPullRequestArrow} titulo={tr('Este proyecto no tiene propuestas')}>
           {tr(
-            'Una propuesta empieza sola cuando cambias algo en un diagrama que pide aprobación. Solo tú la ves hasta que la envías.',
+            'Empiezan solas al cambiar un diagrama que pide aprobación. Solo tú ves la tuya hasta que la envías.',
           )}
-        </p>
+        </Vacio>
       )}
       {!!datos?.length &&
         (visibles.length ? (

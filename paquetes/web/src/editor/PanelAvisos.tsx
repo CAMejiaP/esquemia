@@ -46,7 +46,7 @@ export function PanelAvisos({ problemas, consejos, lectura, cerrar }: Props) {
       ) : (
         <ul className="avisos">
           {problemas.map((p) => (
-            <Aviso key={`${p.tabla ?? p.relacion ?? p.objeto}:${p.mensaje}`} problema={p}>
+            <Aviso key={`${p.tabla ?? p.relacion ?? p.objeto ?? p.tipo}:${p.mensaje}`} problema={p}>
               {p.nivel === 'error' ? (
                 <CircleAlert role="img" aria-label={tr('Error')} />
               ) : (
@@ -81,9 +81,11 @@ function Aviso({
       nodos: p.tabla ? [p.tabla] : [],
       relacion: p.relacion ?? null,
       campo: p.campo ?? null,
+      tipo: p.tipo ?? null,
     });
   };
-  const estaEnAlgo = p.relacion || p.objeto || (p.tabla && buscarTabla(contenido, p.tabla));
+  const estaEnAlgo =
+    p.relacion || p.objeto || p.tipo || (p.tabla && buscarTabla(contenido, p.tabla));
   return (
     <li data-nivel={p.nivel}>
       {children}

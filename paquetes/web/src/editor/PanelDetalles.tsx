@@ -1,6 +1,7 @@
 import {
   borrarObjeto,
   cambiarObjeto,
+  enMedio,
   nombreClase,
   type Objeto,
   renombrarObjeto,
@@ -14,7 +15,7 @@ import { PanelDerecho } from './PanelDerecho.tsx';
 /** Lo que un objeto declara, sin tener que buscarlo en su código. */
 export function PanelDetalles({ objeto: o, cerrar }: { objeto: Objeto; cerrar: () => void }) {
   const { motor, soloVer, aplicar } = useEditor();
-  const una = nombreClase(o.clase).toLowerCase();
+  const una = enMedio(nombreClase(o.clase));
   return (
     <PanelDerecho
       titulo={tr('Detalles')}

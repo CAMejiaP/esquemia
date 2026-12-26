@@ -50,18 +50,18 @@ jobs:
         ports: ["3423:3306"]
         options: *listo_mariadb
       postgres14:
-        image: postgres:14
+        image: pgvector/pgvector:pg14
         env: &postgres
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5414:5432"]
         options: &listo_postgres --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 30
       postgres16:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env: *postgres
         ports: ["5416:5432"]
         options: *listo_postgres
       postgres19:
-        image: postgres:19
+        image: pgvector/pgvector:pg19
         env: *postgres
         ports: ["5419:5432"]
         options: *listo_postgres
@@ -199,8 +199,10 @@ jobs:
       - name: Se restaura una copia como dice la guía
         run: |
           entrar() { curl -sS -o /dev/null -w '%{http_code}' localhost:3000/api/sesion -H 'content-type: application/json' -d "{\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
-          crear() { curl -fsS localhost:3000/api/cuenta -H 'content-type: application/json' -d "{\"nombre\":\"Ana\",\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
+          crear() { curl -fsS -c "$1.txt" localhost:3000/api/cuenta -H 'content-type: application/json' -d "{\"nombre\":\"Ana\",\"correo\":\"$1\",\"contrasena\":\"una clave larga\"}"; }
           crear antes@x.com
+          # Una instalación nueva empieza con el registro cerrado.
+          curl -fsS -X PUT -b antes@x.com.txt localhost:3000/api/administracion/ajustes -H 'content-type: application/json' -d '{"registroAbierto":true,"verificarCorreo":true}'
           docker compose exec -T esquemia esquemia copiar < /dev/null > esquemia-copia.db
           crear despues@x.com
           docker compose down -v

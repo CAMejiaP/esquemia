@@ -3,19 +3,19 @@ import {
   type ContenidoDiagrama,
   cambioDiagrama,
   cambioVersion,
+  contenidoInicial,
   crearMiniatura,
   type Diagrama,
   datosDiagrama,
   datosProyecto,
-  diagramaVacio,
   diferencia,
   type EstadoSesion,
   envioCambio,
   estaVacio,
+  esVacio,
   type FotoBase,
   fotoBase,
   type Motor,
-  PLANTILLAS,
   type Proyecto,
   type PuestaAlDia,
   type ResumenProyecto,
@@ -43,6 +43,7 @@ const SESION: EstadoSesion = {
   hayCuentas: true,
   hayServidorCorreo: false,
   hayDirectorio: false,
+  porPreparar: false,
   motoresDePrueba: [],
 };
 
@@ -94,14 +95,23 @@ async function tocar(op: Operaciones, proyecto: number, fecha: string) {
 
 async function crearDiagrama(
   op: Operaciones,
-  datos: Pick<FilaDiagrama, 'proyecto' | 'nombre' | 'motor'> & { plantilla: string },
+  datos: Pick<FilaDiagrama, 'proyecto' | 'nombre' | 'motor'> & {
+    plantilla: string;
+    contenido?: ContenidoDiagrama | undefined;
+  },
 ) {
-  const { plantilla: cual, ...resto } = datos;
-  const plantilla = PLANTILLAS.find((p) => p.id === cual && p.motor === datos.motor);
-  const contenido = plantilla ? plantilla.crear() : diagramaVacio(datos.motor);
+  const { proyecto, nombre, motor } = datos;
+  const contenido = contenidoInicial(datos);
   const fecha = ahora();
-  const diagrama = await op.crear('diagrama', { ...resto, fecha, revision: 0, contenido });
-  if (plantilla) {
+  const diagrama = await op.crear('diagrama', {
+    proyecto,
+    nombre,
+    motor,
+    fecha,
+    revision: 0,
+    contenido,
+  });
+  if (!esVacio(contenido)) {
     await op.crear('version', { diagrama, nombre: null, inicio: fecha, fecha, contenido });
   }
   return diagrama;

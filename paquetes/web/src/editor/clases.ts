@@ -4,6 +4,7 @@ import {
   type ContenidoDiagrama,
   cajasDe,
   type Diferencia,
+  enMedio,
   type Frase,
   type Motor,
   nombreClase,
@@ -39,7 +40,7 @@ export const PARA_QUE: Record<ClaseObjeto, Frase> = {
 export const contarClases = (objetos: Objeto[]): string[] =>
   CLASES_OBJETO.flatMap((clase) => {
     const n = objetos.filter((o) => o.clase === clase).length;
-    return n ? `${n} ${(n === 1 ? nombreClase(clase) : tr(VARIOS[clase])).toLowerCase()}` : [];
+    return n ? `${n} ${enMedio(n === 1 ? nombreClase(clase) : tr(VARIOS[clase]))}` : [];
   });
 
 /** De estos ids, los que se ven en el lienzo. */
@@ -55,6 +56,7 @@ const CLASES: Record<Diferencia['clase'], Frase> = {
   condicion: 'condición',
   relacion: 'relación',
   objeto: 'vista',
+  tipo: 'tipo',
 };
 
 export const claseDe = (motor: Motor, d: Diferencia) =>
@@ -63,7 +65,7 @@ export const claseDe = (motor: Motor, d: Diferencia) =>
     : d.clase === 'relacion'
       ? palabras(motor).union
       : d.objeto
-        ? nombreClase(d.objeto).toLowerCase()
+        ? enMedio(nombreClase(d.objeto))
         : tr(CLASES[d.clase]);
 
 /** El texto de una vista o de una función no cabe en una línea. */

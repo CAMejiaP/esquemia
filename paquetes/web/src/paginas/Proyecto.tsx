@@ -1,5 +1,5 @@
 import { type Proyecto, type ResumenDiagrama, sinAcentos, tr } from '@esquemia/nucleo';
-import { Pencil, Plus, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
+import { Pencil, Plus, ShieldCheck, Table2, Trash2, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EN_DEMO, pedir } from '../api.ts';
@@ -13,6 +13,7 @@ import { Menu, MenuDe } from '../componentes/Menu.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
+import { Vacio } from '../componentes/Vacio.tsx';
 import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
 import { useDatos } from '../useDatos.ts';
@@ -179,11 +180,13 @@ function Contenido({ id }: { id: number }) {
             )}
           </div>
           {proyecto.diagramas.length === 0 && (
-            <div className="vacio">
-              <Miniatura datos={null} />
-              <h2>{tr('Este proyecto no tiene diagramas')}</h2>
-              {puedeEditar && <p>{tr('Empieza en blanco o con un ejemplo que puedas cambiar.')}</p>}
-            </div>
+            <Vacio icono={Table2} titulo={tr('Este proyecto no tiene diagramas')}>
+              {puedeEditar
+                ? tr(
+                    'Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.',
+                  )
+                : tr('Cuando alguien agregue uno, lo verás aquí.')}
+            </Vacio>
           )}
           {proyecto.diagramas.length > 0 &&
             (visibles.length ? (

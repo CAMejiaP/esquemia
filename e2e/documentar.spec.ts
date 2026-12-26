@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { menu } from './ayuda.ts';
+import { instalar, menu } from './ayuda.ts';
+
+test.beforeAll(instalar);
 
 // Desde una sola dirección no se crean tantas cuentas.
 test.use({

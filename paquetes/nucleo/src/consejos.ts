@@ -15,6 +15,7 @@ import { opcionesIndice } from './operaciones-mongo.ts';
 import type { Problema } from './problema.ts';
 import { rutaCampo } from './tipos-mongo.ts';
 import { indicePostgres } from './tipos-postgres.ts';
+import { esHeredado, madresDe } from './tipos-propios.ts';
 
 /**
  * Lo que se podría diseñar mejor. A diferencia de los problemas, nada de esto haría fallar el
@@ -151,7 +152,10 @@ export function aconsejar(
     lista.push({ ...datos, nivel: 'aviso', regla, clave: `${regla}:${id}` });
   const leidas = new Map(foto?.contenido.tablas.map((t) => [t.id, t]));
   const leidasRelaciones = new Map(foto?.contenido.relaciones.map((r) => [r.id, r]));
-  const unidas = new Set(c.relaciones.flatMap((r) => [r.origen, r.destino]));
+  const unidas = new Set([
+    ...c.relaciones.flatMap((r) => [r.origen, r.destino]),
+    ...c.tablas.flatMap((t) => (madresDe(t).length ? [t.id, ...madresDe(t)] : [])),
+  ]);
 
   for (const t of c.tablas) {
     const campos = new Map(t.campos.map((x) => [x.id, x]));
@@ -251,6 +255,8 @@ export function aconsejar(
     }
 
     for (const x of t.campos) {
+      // Se cambian en la tabla o en el tipo de donde vienen.
+      if (esHeredado(x) || x.postgres?.propio) continue;
       const lugar = `${t.nombre}.${rutaCampo(t.campos, x)}`;
       const cambiar = (tipo: string, parametros: string): Problema['arreglo'] => ({
         etiqueta: tr('Cambiar a {tipo}', { tipo }),

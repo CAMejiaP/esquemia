@@ -6,6 +6,7 @@ import { MarcoDemo } from './demo/MarcoDemo.tsx';
 import { Confirmar, Entrar, Recuperar, Registro, Restablecer } from './paginas/Acceso.tsx';
 import { Administracion } from './paginas/Administracion.tsx';
 import { Perfil } from './paginas/Perfil.tsx';
+import { Preparar } from './paginas/Preparar.tsx';
 import { PaginaProyecto } from './paginas/Proyecto.tsx';
 import { Proyectos } from './paginas/Proyectos.tsx';
 import { ProveedorSesion, useSesion } from './sesion.tsx';
@@ -17,8 +18,9 @@ const PaginaDiagrama = lazy(() => import('./paginas/Diagrama.tsx'));
 const PaginaPropuesta = lazy(() => import('./paginas/Propuesta.tsx'));
 
 function ConSesion() {
-  const { usuario, hayCuentas } = useSesion();
+  const { usuario, hayCuentas, porPreparar } = useSesion();
   if (!usuario) return <Navigate to={hayCuentas ? '/entrar' : '/registro'} replace />;
+  if (porPreparar) return <Preparar />;
   return <Outlet />;
 }
 

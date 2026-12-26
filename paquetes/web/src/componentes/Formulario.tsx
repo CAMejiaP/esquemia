@@ -6,7 +6,9 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   useContext,
+  useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 import { ErrorPeticion } from '../api.ts';
@@ -17,6 +19,8 @@ interface PropsFormulario {
   enviar: (datos: Record<string, string>) => Promise<unknown>;
   boton: string;
   peligro?: boolean;
+  /** Todavía falta algo para poder enviar. */
+  bloqueado?: boolean;
   /** Agrega un botón Cancelar. */
   cancelar?: () => void;
   /** Vacía los campos después de enviar bien. */
@@ -61,7 +65,7 @@ export function Formulario(props: PropsFormulario) {
           type="submit"
           className={`boton ${props.peligro ? 'boton-peligro' : 'boton-principal'}`}
           aria-busy={ocupado}
-          disabled={ocupado}
+          disabled={ocupado || props.bloqueado}
         >
           {props.boton}
         </button>
@@ -85,6 +89,11 @@ export function Campo({ etiqueta, ayuda, name, ...input }: PropsCampo) {
   const id = useId();
   const error = useContext(ErrorDe);
   const [visible, setVisible] = useState(false);
+  const control = useRef<HTMLInputElement>(null);
+  // Un diálogo, al abrirse, le da el foco a lo primero que tenga.
+  useEffect(() => {
+    if (input.autoFocus) control.current?.focus();
+  }, [input.autoFocus]);
   const mensaje = error?.campo === name ? error.mensaje : null;
   const nota = mensaje ?? ayuda;
   return (
@@ -92,6 +101,7 @@ export function Campo({ etiqueta, ayuda, name, ...input }: PropsCampo) {
       <label htmlFor={id}>{etiqueta}</label>
       <div className="campo-control">
         <input
+          ref={control}
           id={id}
           name={name}
           aria-invalid={mensaje ? true : undefined}

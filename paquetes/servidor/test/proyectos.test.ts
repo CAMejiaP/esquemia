@@ -1,4 +1,11 @@
-import { crearId, crearTabla, diagramaVacio, diferencia, type Parche } from '@esquemia/nucleo';
+import {
+  crearId,
+  crearTabla,
+  diagramaVacio,
+  diferencia,
+  type Parche,
+  PLANTILLAS,
+} from '@esquemia/nucleo';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { crearEntorno, type Entorno } from './ayuda.ts';
 
@@ -165,4 +172,40 @@ test('un diagrama puede empezar desde una plantilla', async () => {
   const { contenido } = (await ana('GET', `/api/diagramas/${id}`)).datos;
   expect(contenido.tablas.map((t: { nombre: string }) => t.nombre)).toContain('producto');
   expect((await crear('no-existe')).estado).toBe(400);
+});
+
+test('un diagrama puede empezar desde un archivo, si es de su motor', async () => {
+  const ana = await e.registrar('Ana', 'ana@x.com');
+  const proyecto = (await ana('POST', '/api/proyectos', { nombre: 'Tienda' })).datos;
+  const crear = (motor: string, contenido: object) =>
+    ana('POST', `/api/proyectos/${proyecto.id}/diagramas`, { nombre: 'Copia', motor, contenido });
+  const contenido = PLANTILLAS.find((p) => p.id === 'tienda')?.crear() ?? diagramaVacio();
+  const url = `/api/diagramas/${(await crear('mysql', contenido)).datos.id}`;
+  expect((await ana('GET', url)).datos.contenido).toEqual(contenido);
+  expect((await ana('GET', `${url}/versiones`)).datos).toHaveLength(1);
+
+  expect((await crear('postgresql', contenido)).estado).toBe(400);
+  expect((await crear('mongodb', contenido)).estado).toBe(400);
+  expect((await crear('mysql', { ...contenido, tablas: [] })).estado).toBe(400);
+  // Un diagrama grande pasa de lo que cabe en las demás peticiones.
+  const grande = { ...contenido, notas: Array.from({ length: 400 }, (_, i) => nota(`n${i}`)) };
+  expect((await crear('mysql', grande)).estado).toBe(201);
+  // A quien no entró ni se le lee, aunque lo que mande esté mal escrito.
+  const deFuera = await e.app.inject({
+    method: 'POST',
+    url: `/api/proyectos/${proyecto.id}/diagramas`,
+    headers: { 'content-type': 'application/json' },
+    payload: '{',
+  });
+  expect(deFuera.statusCode).toBe(401);
+});
+
+const nota = (id: string) => ({
+  id,
+  texto: 'x'.repeat(5000),
+  x: 0,
+  y: 0,
+  ancho: 100,
+  alto: 100,
+  color: 'gris',
 });

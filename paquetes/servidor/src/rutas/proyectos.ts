@@ -4,12 +4,14 @@ import {
   type ContenidoDiagrama,
   cambioDiagrama,
   cambioVersion,
+  contenidoDiagrama,
+  contenidoInicial,
   crearMiniatura,
   type Diagrama,
   datosDiagrama,
   datosProyecto,
-  diagramaVacio,
-  PLANTILLAS,
+  esVacio,
+  MAXIMO_ARCHIVO_MB,
   type Proyecto,
   pideAprobacion,
   type ResumenProyecto,
@@ -31,6 +33,9 @@ import { type Contexto, idDe } from '../app.ts';
 import { leer, noEncontrado } from '../errores.ts';
 import { contarPropuestas, enPropuesta, miAbierta, SIN_PROPUESTAS } from '../propuestas.ts';
 import { anotarVersion } from '../versiones.ts';
+
+/** Al importar un archivo llega con todo lo que lleva. */
+const MAXIMO_DIAGRAMA = MAXIMO_ARCHIVO_MB * 1024 * 1024;
 
 export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }: Contexto) {
   const tocarProyecto = (id: number, fecha: string) => marcarModificado(base, id, fecha);
@@ -174,29 +179,34 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
     return respuesta.code(204).send();
   });
 
-  app.post('/api/proyectos/:id/diagramas', async (peticion, respuesta) => {
-    const usuario = await sesiones.exigir(peticion);
-    const proyecto = await exigirProyecto(base, idDe(peticion), usuario.id, 'editor');
-    const datos = leer(datosDiagrama, peticion.body);
-    const plantilla = PLANTILLAS.find((p) => p.id === datos.plantilla && p.motor === datos.motor);
-    const contenido = plantilla ? plantilla.crear() : diagramaVacio(datos.motor);
-    const ahora = new Date().toISOString();
-    const { id } = await base
-      .insertInto('diagrama')
-      .values({
-        proyecto_id: proyecto.id,
-        nombre: datos.nombre,
-        motor: datos.motor,
-        contenido: JSON.stringify(contenido),
-        version_formato: VERSION_FORMATO,
-        fecha_modificacion: ahora,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    if (plantilla) await anotarVersion(base, id, contenido, ahora);
-    await tocarProyecto(proyecto.id, ahora);
-    return respuesta.code(201).send({ id });
-  });
+  app.post(
+    '/api/proyectos/:id/diagramas',
+    { bodyLimit: MAXIMO_DIAGRAMA },
+    async (peticion, respuesta) => {
+      const usuario = await sesiones.exigir(peticion);
+      const proyecto = await exigirProyecto(base, idDe(peticion), usuario.id, 'editor');
+      const datos = leer(datosDiagrama, peticion.body);
+      const inicial = contenidoInicial(datos);
+      // Al ponerlo en orden puede crecer, con lo que se hereda.
+      const contenido = datos.contenido ? leer(contenidoDiagrama, inicial) : inicial;
+      const ahora = new Date().toISOString();
+      const { id } = await base
+        .insertInto('diagrama')
+        .values({
+          proyecto_id: proyecto.id,
+          nombre: datos.nombre,
+          motor: datos.motor,
+          contenido: JSON.stringify(contenido),
+          version_formato: VERSION_FORMATO,
+          fecha_modificacion: ahora,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      if (!esVacio(contenido)) await anotarVersion(base, id, contenido, ahora);
+      await tocarProyecto(proyecto.id, ahora);
+      return respuesta.code(201).send({ id });
+    },
+  );
 
   app.get('/api/diagramas/:id', async (peticion): Promise<Diagrama> => {
     const usuario = await sesiones.exigir(peticion);

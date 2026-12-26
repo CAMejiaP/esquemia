@@ -5,15 +5,17 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { idiomaActual, tr } from '@esquemia/nucleo';
 import { InvalidCredentialsError, NoSuchObjectError } from 'ldapts';
-import { abrirBase } from './base.ts';
+import { abrirBase, type Base } from './base.ts';
 import { leerConfig } from './config.ts';
 import { ANTERIOR, copiar, ErrorComando, restaurar } from './copias.ts';
 import { crearDirectorio } from './directorio.ts';
 import { idiomaDelProceso } from './idioma.ts';
+import { Llavero } from './llavero.ts';
 import { DIA } from './seguridad.ts';
+import { motivoDirectorio, Servicios } from './servicios.ts';
 import { emitirToken } from './tokens.ts';
 
-/** Cada comando se puede escribir en español o en inglés, y contesta en el mismo idioma. */
+/** Cada comando se puede escribir en español o en inglés. En inglés no contesta en español. */
 const EN_INGLES = new Map([
   ['backup', 'copiar'],
   ['restore', 'restaurar'],
@@ -23,7 +25,8 @@ const EN_INGLES = new Map([
 
 const [escrito = '', argumento] = process.argv.slice(2);
 const comando = EN_INGLES.get(escrito) ?? escrito;
-idiomaDelProceso(EN_INGLES.has(escrito) ? 'en' : process.env.IDIOMA);
+idiomaDelProceso(process.env.IDIOMA);
+if (EN_INGLES.has(escrito) && idiomaActual() === 'es') idiomaDelProceso('en');
 
 const ayuda = () => `${tr('Uso: esquemia <comando>')}
 
@@ -34,6 +37,13 @@ const ayuda = () => `${tr('Uso: esquemia <comando>')}
 ${idiomaActual() === 'es' ? '\nIn English: esquemia backup, restore, link, directory\n' : ''}`;
 
 const { carpetaDatos, urlPublica, ldap } = leerConfig(process.env);
+
+/** Lo que se configuró en Administración. */
+async function guardados(base: Base) {
+  const servicios = new Servicios({ base, llavero: new Llavero(carpetaDatos), urlPublica });
+  await servicios.cargar();
+  return servicios;
+}
 
 async function comandoCopiar() {
   if (process.stdout.isTTY) {
@@ -75,14 +85,15 @@ async function comandoEnlace(correo: string | undefined) {
       .executeTakeFirst();
     if (!cuenta) throw new ErrorComando(tr('No hay ninguna cuenta con ese correo.'));
     const token = await emitirToken(base, cuenta.id, 'recuperar', DIA);
+    const { direccion } = await guardados(base);
     console.log(
-      urlPublica
+      direccion
         ? tr('Abre este enlace. Sirve una vez y vence en 24 horas:')
         : tr(
             'Agrega esto a la dirección de tu Esquemia y ábrela. Sirve una vez y vence en 24 horas:',
           ),
     );
-    console.log(`${urlPublica ?? ''}/restablecer#token=${token}`);
+    console.log(`${direccion ?? ''}/restablecer#token=${token}`);
   } finally {
     await base.destroy();
   }
@@ -106,15 +117,24 @@ function motivo(error: Error & { code?: unknown }): string {
 }
 
 async function comandoDirectorio(nombre: string | undefined) {
-  if (!ldap) throw new ErrorComando(tr('Falta configurar LDAP_URL.'));
   if (!nombre) throw new ErrorComando(tr('Falta la persona: esquemia directorio ana'));
-  const persona = await crearDirectorio(ldap)
-    .buscar(nombre.trim())
-    .catch((error: Error) => {
-      throw new ErrorComando(
-        tr('No se pudo consultar el directorio. {motivo}', { motivo: motivo(error) }),
-      );
-    });
+  let directorio = ldap && crearDirectorio(ldap);
+  if (!directorio) {
+    const base = abrirBase(carpetaDatos);
+    directorio = (await guardados(base)).directorio;
+    await base.destroy();
+  }
+  if (!directorio) {
+    throw new ErrorComando(tr('Falta configurar el directorio, en Administración o con LDAP_URL.'));
+  }
+  const persona = await directorio.buscar(nombre.trim()).catch((error: Error) => {
+    throw new ErrorComando(
+      tr('No se pudo consultar el directorio. {motivo}', {
+        // En `.env` cada dato tiene su nombre.
+        motivo: ldap ? motivo(error) : motivoDirectorio(error).mensaje,
+      }),
+    );
+  });
   if (!persona) {
     throw new ErrorComando(
       tr(

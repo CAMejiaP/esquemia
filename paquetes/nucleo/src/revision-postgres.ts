@@ -27,7 +27,9 @@ import {
 } from './postgres.ts';
 import { type Problema, repetidos } from './problema.ts';
 import { revisarRelacion } from './revision-mysql.ts';
+import { revisarSetDefault, revisarTipos } from './revision-tipos.ts';
 import { admiteIndice, campoPostgres, indicePostgres, tipoPostgres } from './tipos-postgres.ts';
+import { esHeredado } from './tipos-propios.ts';
 
 const LARGO_MAXIMO: Record<string, [number, number]> = {
   varchar: [1, 10485760],
@@ -37,6 +39,10 @@ const LARGO_MAXIMO: Record<string, [number, number]> = {
   timestamptz: [0, 6],
   timestamp: [0, 6],
   time: [0, 6],
+  timetz: [0, 6],
+  vector: [1, 16000],
+  halfvec: [1, 16000],
+  sparsevec: [1, 1_000_000_000],
 };
 
 /** Nombres que PostgreSQL usa en todas las tablas. */
@@ -56,7 +62,7 @@ const PALABRAS = new Set(
 );
 
 /** Un CHECK solo mira su propia fila. */
-const FUERA_DE_LA_FILA =
+export const FUERA_DE_LA_FILA =
   /\b(?:(select)\b|(count|sum|avg|min|max|array_agg|string_agg|bool_and|bool_or)\s*\()/i;
 
 /** La condición de un índice tiene que dar siempre el mismo resultado. */
@@ -64,7 +70,7 @@ const VARIABLE =
   /\b(?:(now|clock_timestamp|statement_timestamp|transaction_timestamp|timeofday|random|gen_random_uuid|uuidv4|uuidv7|to_char|to_timestamp)\s*\(|(current_date|current_time|current_timestamp|localtime|localtimestamp|current_user|session_user|current_role|user)\b)/i;
 
 /** Nombres que una condición usa como campos. Sin comillas, PostgreSQL los pasa a minúsculas. */
-function camposUsados(expresion: string): string[] {
+export function camposUsados(expresion: string): string[] {
   const citados: string[] = [];
   const limpia = sinTextos(expresion, (nombre) => `"${citados.push(nombre) - 1}"`)
     .replace(/\bcollate\s+(?:"\d+"|\w+)/gi, ' ')
@@ -82,7 +88,7 @@ function camposUsados(expresion: string): string[] {
   return nombres;
 }
 
-function problemaNombre(nombre: string): string | null {
+export function problemaNombre(nombre: string): string | null {
   if (!nombre) return tr('no tiene nombre');
   if (nombre.includes('\0')) return tr('tiene símbolos que PostgreSQL no admite');
   if (bytesDe(nombre) > BYTES_NOMBRE) {
@@ -93,19 +99,24 @@ function problemaNombre(nombre: string): string | null {
   return null;
 }
 
-function revisarParametros(c: Campo): string | null {
+/** Lo que tienen mal los valores de una lista cerrada. */
+export function revisarValores(valores: string[]): string | null {
+  if (!valores.length) return tr('necesita al menos un valor permitido');
+  const largo = valores.find((v) => bytesDe(v) > BYTES_NOMBRE);
+  return largo
+    ? tr('admite valores de hasta {maximo} letras, y {largo} es más largo', {
+        maximo: BYTES_NOMBRE,
+        largo,
+      })
+    : null;
+}
+
+export function revisarParametros(
+  c: Pick<Campo, 'tipo' | 'parametros' | 'valores'>,
+): string | null {
   const tipo = tipoPostgres(c.tipo);
   if (!tipo) return tr('no es un tipo de PostgreSQL');
-  if (tipo.parametros === 'valores') {
-    if (!c.valores.length) return tr('necesita al menos un valor permitido');
-    const largo = c.valores.find((v) => bytesDe(v) > BYTES_NOMBRE);
-    return largo
-      ? tr('admite valores de hasta {maximo} letras, y {largo} es más largo', {
-          maximo: BYTES_NOMBRE,
-          largo,
-        })
-      : null;
-  }
+  if (tipo.parametros === 'valores') return revisarValores(c.valores);
   if (c.valores.length) return tr('no admite una lista de valores');
   if (!c.parametros) return null;
   if (c.tipo === 'numeric') {
@@ -176,6 +187,7 @@ export function revisarPostgres(contenido: ContenidoDiagrama): Problema[] {
   }
 
   for (const t of tablas) revisarTabla(contenido, t, agregar);
+  revisarTipos(contenido, agregar);
 
   const ocupados = new Set([...vistas, ...automaticos]);
   for (const t of tablas) {
@@ -200,6 +212,7 @@ export function revisarPostgres(contenido: ContenidoDiagrama): Problema[] {
   }
 
   for (const r of relaciones) revisarRelacion(contenido, r, agregar);
+  revisarSetDefault(contenido, agregar);
 
   return problemas.sort((a, b) => Number(a.nivel === 'aviso') - Number(b.nivel === 'aviso'));
 }
@@ -287,6 +300,8 @@ function revisarTabla(
 
   const foraneas = clavesForaneas(contenido);
   for (const c of t.campos) {
+    // Se arregla en la tabla de la que viene.
+    if (esHeredado(c)) continue;
     const lugar = `${tabla}.${c.nombre || tr('sin nombre')}`;
     const enNombre = DEL_SISTEMA.has(c.nombre)
       ? tr('se llama como uno que PostgreSQL agrega a todas las tablas')
@@ -297,7 +312,8 @@ function revisarTabla(
     );
     if (aviso) agregar({ ...aviso, tabla: t.id, campo: c.id });
 
-    const enTipo = revisarParametros(c);
+    // Lo que tiene mal un tipo propio se dice una vez, en el tipo.
+    const enTipo = c.postgres?.propio === undefined ? revisarParametros(c) : null;
     if (enTipo) {
       const inicial = tipoPostgres(c.tipo)?.inicial;
       error(`${lugar}: ${c.tipo} ${enTipo}.`, {
@@ -312,7 +328,7 @@ function revisarTabla(
       });
       continue;
     }
-    const iguales = repetidos(c.valores, (x) => x);
+    const iguales = c.postgres?.propio === undefined ? repetidos(c.valores, (x) => x) : [];
     if (iguales.length && !foraneas.has(c.id)) {
       error(tr('{lugar}: el valor {valor} está repetido.', { lugar, valor: iguales[0] }), {
         campo: c.id,

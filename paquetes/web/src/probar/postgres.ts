@@ -1,4 +1,8 @@
-import { PGlite, types } from '@electric-sql/pglite';
+import { type Extensions, PGlite, types } from '@electric-sql/pglite';
+import { citext } from '@electric-sql/pglite/contrib/citext';
+import { hstore } from '@electric-sql/pglite/contrib/hstore';
+import { ltree } from '@electric-sql/pglite/contrib/ltree';
+import { vector } from '@electric-sql/pglite-pgvector';
 import { FalloSql, leerEsquemaPostgres, recortar } from '@esquemia/nucleo';
 import type { BaseAqui } from './trabajar.ts';
 
@@ -30,9 +34,20 @@ function fallo(e: unknown): FalloSql {
   });
 }
 
+/** Cada una se baja solo si el diagrama tiene uno de sus tipos. */
+const EXTENSIONES: Extensions = { citext, hstore, ltree, vector };
+
 /** Una base de PostgreSQL nueva, que vive en la memoria de esta página. */
-export async function abrirPostgres(valoresTalCual = true): Promise<BaseAqui> {
-  const base = await PGlite.create(valoresTalCual ? { parsers: TAL_CUAL } : {});
+export async function abrirPostgres(
+  valoresTalCual = true,
+  extensiones: string[] = [],
+): Promise<BaseAqui> {
+  const base = await PGlite.create({
+    ...(valoresTalCual && { parsers: TAL_CUAL }),
+    extensions: Object.fromEntries(
+      Object.entries(EXTENSIONES).filter(([x]) => extensiones.includes(x)),
+    ),
+  });
   let avisos: string[] = [];
   return {
     async ejecutar(sql) {

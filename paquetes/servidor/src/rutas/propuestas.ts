@@ -50,7 +50,7 @@ const MAXIMO_COMENTARIOS = 1000;
 
 export function rutasPropuestas(
   app: FastifyInstance,
-  { base, sesiones, documentos, enviar, urlPublica }: Contexto,
+  { base, sesiones, documentos, servicios }: Contexto,
 ) {
   const { salas } = documentos;
   const limitador = new Limitador();
@@ -242,13 +242,14 @@ export function rutasPropuestas(
   };
 
   const escribir = (p: Fila, para: string[], asunto: string, parrafos: string[]) => {
+    const { enviar, direccion } = servicios;
     for (const correo of para) {
       enviar?.({
         para: correo,
         asunto,
         texto: [
           ...parrafos.filter(Boolean),
-          tr('Ábrela aquí: {urlPublica}/propuestas/{id}', { urlPublica, id: p.id }),
+          tr('Ábrela aquí: {urlPublica}/propuestas/{id}', { urlPublica: direccion, id: p.id }),
         ].join('\n\n'),
       }).catch((error) => app.log.error(error, tr('No se pudo enviar un correo')));
     }

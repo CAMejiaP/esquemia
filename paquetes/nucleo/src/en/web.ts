@@ -48,7 +48,6 @@ export const web = {
   'Aquí ahora': 'Here now',
   'No se pudo crear la imagen. Prueba con el otro formato.':
     'The image could not be created. Try the other format.',
-  'Descargar imagen': 'Download image',
   'Para documentos, chats y presentaciones': 'For documents, chats and presentations',
   'Se amplía o imprime sin perder calidad': 'Scales and prints without losing quality',
   'Ese archivo pasa de {maximo} MB. Exporta solo la estructura, sin los datos, y prueba de nuevo.':
@@ -385,8 +384,7 @@ export const web = {
     'If you turn it off, only existing accounts can sign in.',
   'Pedir que confirmen su correo': 'Ask people to confirm their email',
   'Reciben un enlace antes de poder entrar.': 'They get a link before they can sign in.',
-  'Para activarlo, configura SMTP_URL en el servidor.':
-    'To turn it on, set SMTP_URL on the server.',
+  'Para activarlo, configura antes el correo.': 'To turn it on, set up email first.',
   Cuentas: 'Accounts',
   Cuenta: 'Account',
   Desde: 'Since',
@@ -475,8 +473,9 @@ export const web = {
   'Salir del proyecto': 'Leave the project',
   Diagramas: 'Diagrams',
   'Este proyecto no tiene diagramas': 'This project has no diagrams',
-  'Empieza en blanco o con un ejemplo que puedas cambiar.':
-    'Start blank or with an example you can change.',
+  'Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.':
+    'Start blank, with an example, from an existing database or from a file.',
+  'Cuando alguien agregue uno, lo verás aquí.': 'When someone adds one, you will see it here.',
   Renombrar: 'Rename',
   'Borrar {nombre}': 'Delete {nombre}',
   Borrar: 'Delete',
@@ -522,7 +521,7 @@ export const web = {
   'No hay diagramas con esa búsqueda.': 'No diagrams match that search.',
   'Buscar base o motor': 'Search databases or engines',
   'No hay bases con esa búsqueda.': 'No databases match that search.',
-  'Este proyecto no tiene bases conectadas.': 'This project has no connected databases.',
+  'Este proyecto no tiene bases': 'This project has no databases',
   'Ir a otro proyecto': 'Go to another project',
   'Buscar proyecto': 'Search projects',
   'No hay otro proyecto con ese nombre.': 'There is no other project with that name.',
@@ -620,7 +619,6 @@ export const web = {
   'Ocultar la lista': 'Hide the list',
   'Mostrar la lista': 'Show the list',
   'Generar documentación': 'Generate documentation',
-  'Descargar como imagen': 'Download as an image',
   'Con los cambios': 'With changes',
   'O haz doble clic en el lienzo': 'Or double-click the canvas',
   'Nueva área: agrupa a la vista las {varias} que elijas':

@@ -24,7 +24,7 @@ afterAll(() => postgres?.cerrar());
 /** Abrir PostgreSQL tarda un segundo: aquí se vacía y se vuelve a usar. */
 async function abrir(motor: Motor) {
   if (motor === 'sqlite') return abrirSqlite();
-  postgres ??= await abrirPostgres();
+  postgres ??= await abrirPostgres(true, ['citext', 'hstore', 'ltree', 'vector']);
   await postgres.ejecutar('ROLLBACK');
   await postgres.ejecutar('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
   await postgres.ejecutar('DISCARD ALL');

@@ -6,8 +6,7 @@ import estaticos from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import type { Base } from './base.ts';
-import type { Enviar } from './correo.ts';
-import type { Directorio } from './directorio.ts';
+import { Credenciales } from './credenciales.ts';
 import { Documentos } from './documentos.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 import { enIdiomaDe, idiomaPorPeticion } from './idioma.ts';
@@ -23,6 +22,7 @@ import { rutasMiembros } from './rutas/miembros.ts';
 import { rutasPropuestas } from './rutas/propuestas.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
 import { rutasPruebas } from './rutas/pruebas.ts';
+import { Servicios } from './servicios.ts';
 import { Sesiones } from './sesiones.ts';
 
 const WEB = join(import.meta.dirname, '..', '..', 'web', 'dist');
@@ -51,11 +51,9 @@ const CABECERAS = {
 export interface Contexto {
   base: Base;
   sesiones: Sesiones;
-  /** `null` cuando la instalación no tiene servidor de correo. */
-  enviar: Enviar | null;
-  /** `null` cuando la instalación no usa Active Directory ni OpenLDAP. */
-  directorio: Directorio | null;
-  urlPublica: string | null;
+  credenciales: Credenciales;
+  /** El directorio y el correo. Pueden cambiar en cualquier momento: no se guardan aparte. */
+  servicios: Servicios;
   llavero: Llavero;
   lecturas: Lecturas;
   revisor: Revisor;
@@ -67,8 +65,7 @@ export interface Contexto {
 export interface OpcionesApp {
   base: Base;
   llavero: Llavero;
-  enviar?: Enviar | null;
-  directorio?: Directorio | null;
+  servicios?: Servicios;
   urlPublica?: string | null;
   /** Vacía, no limita. */
   servidoresPermitidos?: string[];
@@ -107,9 +104,8 @@ function comprobarOrigen(origen: string, host: string | undefined, urlPublica: s
 export function crearApp({
   base,
   llavero,
-  enviar = null,
-  directorio = null,
   urlPublica = null,
+  servicios = new Servicios({ base, llavero, urlPublica }),
   servidoresPermitidos = [],
   laboratorio = new Laboratorio({}),
   fastify = {},
@@ -119,15 +115,26 @@ export function crearApp({
   const contexto: Contexto = {
     base,
     llavero,
-    enviar,
-    directorio,
-    urlPublica,
+    servicios,
+    credenciales: new Credenciales(base, servicios, app.log),
     lecturas,
     revisor: new Revisor(base, lecturas),
     documentos: new Documentos(base),
     laboratorio,
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false),
   };
+
+  app.addHook('onReady', async () => {
+    for (const cual of await servicios.cargar()) {
+      app.log.warn(
+        cual === 'directorio'
+          ? tr(
+              'No se puede abrir la contraseña del directorio. Escríbela otra vez en Administración.',
+            )
+          : tr('No se puede abrir la contraseña del correo. Escríbela otra vez en Administración.'),
+      );
+    }
+  });
 
   idiomaPorPeticion(app);
   app.register(cookies);
@@ -146,6 +153,12 @@ export function crearApp({
     // Un WebSocket empieza con un GET, y el navegador deja abrirlo desde cualquier página.
     const soloLee = /^(GET|HEAD)$/.test(peticion.method) && !peticion.ws;
     if (!soloLee && origin) comprobarOrigen(origin, host, urlPublica);
+  });
+
+  // Lo que admite un cuerpo grande es para quien ya entró: a los demás no se les lee.
+  const normal = app.initialConfig.bodyLimit ?? 0;
+  app.addHook('preParsing', async (peticion) => {
+    if (peticion.routeOptions.bodyLimit > normal) await contexto.sesiones.exigir(peticion);
   });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, peticion, respuesta) =>

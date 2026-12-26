@@ -1,6 +1,6 @@
 {
   "name": "esquemia",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "description": "Diseña bases de datos MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB en un diagrama y exporta sus scripts",
   "license": "AGPL-3.0-only",
@@ -17,6 +17,7 @@
     "build": "npm run build -w @esquemia/web",
     "build:demo": "npm run build:demo -w @esquemia/web",
     "start": "npm start -w @esquemia/servidor",
+    "idiomas": "node paquetes/nucleo/idiomas/faltan.ts",
     "tipos": "tsc -p paquetes/nucleo && tsc -p paquetes/nucleo/test && tsc -p paquetes/servidor && tsc -p paquetes/web && tsc -p paquetes/web/test && tsc -p e2e",
     "estilo": "biome check .",
     "test": "vitest run",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@dbml/core": "^13.1.1",
     "@playwright/test": "^1.66.1",
     "@types/mssql": "^12.3.2",
     "@types/oracledb": "^26.1.0",

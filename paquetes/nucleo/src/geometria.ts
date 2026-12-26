@@ -1,4 +1,16 @@
-import type { ContenidoDiagrama, Tabla } from './diagrama.ts';
+import type { Color, ContenidoDiagrama, Tabla } from './diagrama.ts';
+
+/** Los de lo que se descarga. Siempre es el tema claro: suele acabar en un documento o impreso. */
+export const COLOR_IMPRESO: Record<Color, string> = {
+  verde: '#0b7a65',
+  azul: '#2468a8',
+  violeta: '#6a47b3',
+  rosa: '#b03378',
+  rojo: '#b52f27',
+  naranja: '#b0550f',
+  amarillo: '#8a6900',
+  gris: '#5c6b67',
+};
 
 /** Medidas de una tabla dibujada. El editor, el orden automático y la imagen usan las mismas. */
 export const ANCHO_TABLA = 240;
@@ -30,7 +42,7 @@ export const cajaDe = (c: ContenidoDiagrama, id: string): Caja | undefined =>
 
 /** Un diagrama en el que todavía no hay nada. */
 export const esVacio = (c: ContenidoDiagrama) =>
-  ![c.tablas, c.areas, c.notas, c.objetos].some((x) => x?.length);
+  ![c.tablas, c.areas, c.notas, c.objetos, c.tipos].some((x) => x?.length);
 
 /** No hay nada que dibujar, aunque pueda tener vistas o funciones. */
 export const sinDibujo = (c: ContenidoDiagrama) =>
