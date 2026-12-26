@@ -1,7 +1,8 @@
-import type { Campo } from '../diagrama.ts';
+import type { Campo, ContenidoDiagrama, TipoPropio } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { defectoPostgres } from '../postgres.ts';
 import { campoPostgres, tipoPostgres } from '../tipos-postgres.ts';
+import { comoCampo, nuevaParte, nuevoTipo } from '../tipos-propios.ts';
 import { comentar } from './comun.ts';
 import type { Lector } from './lector.ts';
 import { LEXICOS } from './lexicos.ts';
@@ -118,23 +119,39 @@ function campoQueActualiza(cuerpo: string): string | null {
   return citado?.replaceAll('""', '"') ?? simple?.toLowerCase() ?? null;
 }
 
-export function dialectoPostgres(): Dialecto {
-  /** Enums y dominios que crea el script. */
-  const propios = new Map<string, Partial<Campo>>();
+/** `base` es el diagrama al que se importa: sus tipos se usan, y no se crean otra vez. */
+export function dialectoPostgres(base: ContenidoDiagrama): Dialecto {
+  const propios = new Map((base.tipos ?? []).map((t) => [t.nombre, t]));
+  const nuevos = new Set<TipoPropio>();
+  /** Dominios que Esquemia no puede guardar: sus campos quedan con lo que hay debajo. */
+  const sueltos = new Map<string, Partial<Campo>>();
   const actualizadores = new Map<string, string>();
+
+  const agregarTipo = (datos: Partial<TipoPropio> & Pick<TipoPropio, 'clase' | 'nombre'>) => {
+    const t = nuevoTipo(datos);
+    propios.set(t.nombre, t);
+    nuevos.add(t);
+    return t;
+  };
 
   const leerTipo = (l: Lector, avisar: (mensaje: string) => void): Partial<Campo> => {
     let escrito = l.nombreTabla();
-    const lista = () => {
+    const conLista = (extra?: { propio: string }) => {
       let es = l.tomar('ARRAY');
       while (l.signo('[')) {
         es = true;
         while (!l.signo(']')) l.avanzar();
       }
-      return es ? { postgres: { lista: true, actualizar: false } } : {};
+      return es || extra ? { postgres: { lista: es, actualizar: false, ...extra } } : {};
     };
+    const usar = (t: TipoPropio) => ({ ...comoCampo(t), ...conLista({ propio: t.id }) });
+    const suelto = sueltos.get(escrito);
+    if (suelto) return { ...suelto, ...conLista() };
     const propio = propios.get(escrito);
-    if (propio) return { ...propio, ...lista() };
+    if (propio) {
+      if (propio.clase === 'otro' && l.esSigno('(')) l.grupo();
+      return usar(propio);
+    }
     const serial = SERIALES.get(escrito);
     if (serial) return { tipo: serial, autoincremento: true, nulo: false };
 
@@ -148,31 +165,68 @@ export function dialectoPostgres(): Dialecto {
     const conZona = l.tomar('WITH', 'TIME', 'ZONE');
     l.tomar('WITHOUT', 'TIME', 'ZONE');
     if (tipo === 'timestamp' && conZona) tipo = 'timestamptz';
+    if (tipo === 'time' && conZona) tipo = 'timetz';
     if (escrito === 'float' && parametros && Number(parametros) <= 24) tipo = 'real';
-    if (tipo === 'timetz' || (tipo === 'time' && conZona)) {
-      avisar(tr('Esquemia no tiene horas con zona, y queda como time'));
-      tipo = 'time';
-    }
     const conocido = tipoPostgres(tipo);
-    if (!conocido || tipo === 'enum') {
-      avisar(tr('el tipo {escrito} no está en Esquemia, y queda como text', { escrito }));
-      return { tipo: 'text', ...lista() };
+    if (!conocido || conocido.oculto || tipo === 'enum') {
+      avisar(
+        tr('el tipo {escrito} no lo crea el script. Queda como uno que ya está en tu base', {
+          escrito,
+        }),
+      );
+      const cabe = parametros.length <= 20 && /^[\p{L}\p{N}_,.-]*$/u.test(parametros);
+      return usar(
+        agregarTipo({ clase: 'otro', nombre: escrito, parametros: cabe ? parametros : '' }),
+      );
     }
     return {
       tipo,
       parametros: conocido.parametros === 'ninguno' ? '' : parametros,
-      ...lista(),
+      ...conLista(),
     };
   };
 
-  const crearTipo = (l: Lector): boolean => {
+  /** Si el diagrama ya lo tiene, se queda como está. */
+  const yaEsta = (nombre: string, mesa: Mesa, posicion: number) => {
+    const antes = propios.get(nombre);
+    if (!antes) return false;
+    mesa.avisar(
+      nuevos.has(antes)
+        ? tr('{nombre} aparece más de una vez en el script. Queda la primera.', { nombre })
+        : tr('{nombre} ya está en el diagrama, y no se cambia.', { nombre }),
+      posicion,
+    );
+    return true;
+  };
+
+  const crearTipo = (l: Lector, mesa: Mesa): boolean => {
+    const { posicion } = l;
     const nombre = l.nombreTabla();
-    if (!l.tomar('AS', 'ENUM')) return false;
-    const valores = l
-      .grupo()
-      .partes()
-      .map((p) => p.avanzar().valor);
-    propios.set(nombre, { tipo: 'enum', valores });
+    if (l.tomar('AS', 'ENUM')) {
+      const valores = l
+        .grupo()
+        .partes()
+        .map((p) => p.avanzar().valor);
+      if (!yaEsta(nombre, mesa, posicion)) agregarTipo({ clase: 'lista', nombre, valores });
+      return true;
+    }
+    if (!(l.palabra() === 'AS' && l.esSigno('(', 1))) return false;
+    l.tomar('AS');
+    const partes = l.grupo().partes();
+    if (yaEsta(nombre, mesa, posicion)) return true;
+    const campos = partes.map((p) => {
+      const suyo = p.nombre();
+      const lugar = `${nombre}.${suyo}`;
+      const c = leerTipo(p, (mensaje) => mesa.avisar(`${lugar}: ${mensaje}.`, posicion));
+      return nuevaParte({
+        nombre: suyo,
+        tipo: c.tipo ?? 'text',
+        parametros: c.parametros ?? '',
+        lista: !!c.postgres?.lista,
+        ...(c.postgres?.propio !== undefined && { propio: c.postgres.propio }),
+      });
+    });
+    agregarTipo({ clase: 'grupo', nombre, campos });
     return true;
   };
 
@@ -180,17 +234,70 @@ export function dialectoPostgres(): Dialecto {
     const { posicion } = l;
     const nombre = l.nombreTabla();
     l.tomar('AS');
-    const tipo = leerTipo(l, (mensaje) => mesa.avisar(`${nombre}: ${mensaje}.`, posicion));
-    propios.set(nombre, tipo);
-    const resto = l.fin ? '' : tr(', sin sus condiciones');
-    mesa.avisar(
-      tr('Los campos del dominio {nombre} quedan como {tipo}{resto}.', {
-        nombre,
-        tipo: tipo.tipo,
-        resto,
-      }),
-      posicion,
-    );
+    if (yaEsta(nombre, mesa, posicion)) return;
+    const avisar = (mensaje: string) => mesa.avisar(`${nombre}: ${mensaje}.`, posicion);
+    const { postgres, tipo = 'text', parametros = '', valores = [] } = leerTipo(l, avisar);
+    if (postgres) {
+      // Un dominio sobre una lista, sobre otro dominio o sobre un tipo propio.
+      sueltos.set(nombre, { tipo, parametros, valores, postgres });
+      mesa.avisar(
+        tr('Los campos del dominio {nombre} quedan como {tipo}{resto}.', {
+          nombre,
+          tipo,
+          resto: l.fin ? '' : tr(', sin sus condiciones'),
+        }),
+        posicion,
+      );
+      return;
+    }
+    const t = agregarTipo({ clase: 'regla', nombre, tipo, parametros });
+    const reglas: string[] = [];
+    let restriccion = '';
+    let pierde = false;
+    while (!l.fin) {
+      if (l.tomar('CONSTRAINT')) restriccion = l.nombre();
+      else if (l.tomar('CHECK')) {
+        reglas.push(l.grupo().expresion());
+        mesa.nombrar(`dom:${t.id}`, restriccion || `${nombre}_check`);
+        restriccion = '';
+      } else if (l.tomar('COLLATE')) l.nombreTabla();
+      else if (l.tomar('NULL')) continue;
+      else {
+        pierde = true;
+        l.tomar('NOT', 'NULL') || l.hasta(['CONSTRAINT', 'CHECK', 'NOT', 'NULL']);
+      }
+    }
+    t.regla = reglas.length > 1 ? reglas.map((x) => `(${x})`).join(' AND ') : (reglas[0] ?? '');
+    if (t.regla.length > 2000) {
+      t.regla = '';
+      pierde = true;
+    }
+    if (pierde) {
+      avisar(tr('su valor por defecto y su NOT NULL no se importan: van en cada campo'));
+    }
+  };
+
+  /** ALTER TYPE y ALTER DOMAIN, hasta donde el diagrama los guarda. */
+  const cambiarElTipo = (l: Lector) => {
+    const viejo = l.nombreTabla();
+    const t = propios.get(viejo);
+    if (!t || !nuevos.has(t)) return;
+    if (l.tomar('RENAME', 'TO')) {
+      propios.delete(viejo);
+      t.nombre = l.nombre();
+      propios.set(t.nombre, t);
+    } else if (t.clase === 'lista' && l.tomar('RENAME', 'VALUE')) {
+      const cual = t.valores.indexOf(l.avanzar().valor);
+      if (cual >= 0 && l.tomar('TO')) t.valores.splice(cual, 1, l.avanzar().valor);
+    } else if (t.clase === 'lista' && l.tomar('ADD', 'VALUE')) {
+      l.tomar('IF', 'NOT', 'EXISTS');
+      const { valor } = l.avanzar();
+      if (t.valores.includes(valor)) return;
+      const junto = l.una('BEFORE', 'AFTER');
+      const sitio = junto ? t.valores.indexOf(l.avanzar().valor) : -1;
+      // La misma lista está en los campos que ya usan el tipo.
+      t.valores.splice(sitio < 0 ? t.valores.length : sitio + Number(junto === 'AFTER'), 0, valor);
+    }
   };
 
   const crearFuncion = (l: Lector): boolean => {
@@ -217,12 +324,13 @@ export function dialectoPostgres(): Dialecto {
     const nombre = actualizadores.get(l.nombreTabla());
     const campo = t?.campos.find((c) => c.nombre === nombre);
     if (!campo || !tipoPostgres(campo.tipo)?.fecha) return false;
-    campo.postgres = { lista: false, actualizar: true };
+    campo.postgres = { ...campoPostgres(campo), lista: false, actualizar: true };
     mesa.nombrar(`tr:${campo.id}`, disparador);
     return true;
   };
 
   return {
+    tipos: () => [...nuevos],
     lexico: LEXICOS.postgresql,
     restricciones: ['CONSTRAINT', 'PRIMARY', 'UNIQUE', 'FOREIGN', 'CHECK', 'EXCLUDE', 'LIKE'],
     sinAccion: 'NO ACTION',
@@ -263,37 +371,34 @@ export function dialectoPostgres(): Dialecto {
       return texto.replace(
         /::\s*(?:(?:"[^"]+"|[\w$]+)\s*\.\s*)?(?:"([^"]+)"|([\p{L}_][\p{L}\p{N}_$]*))(?:\[\])?/gu,
         (todo, citado?: string, simple?: string) =>
-          propios.get(citado ?? simple?.toLowerCase() ?? '')?.tipo === 'enum' ? '' : todo,
+          propios.get(citado ?? simple?.toLowerCase() ?? '')?.clase === 'lista' ? '' : todo,
       );
     },
 
     sentencia(l, mesa) {
       if (l.tomar('COMMENT', 'ON')) {
+        if (l.una('TYPE', 'DOMAIN')) {
+          const t = propios.get(l.nombreTabla());
+          if (t && nuevos.has(t) && l.tomar('IS')) {
+            const pieza = l.avanzar();
+            t.comentario = pieza.clase === 'texto' ? pieza.valor.slice(0, 2000) : '';
+          }
+          return true;
+        }
         comentar(l, mesa, (nombre) => nombre);
         return true;
       }
-      if (l.palabra() === 'ALTER' && l.palabra(1) === 'TYPE') {
-        l.tomar('ALTER', 'TYPE');
-        const enTipo = propios.get(l.nombreTabla());
-        if (enTipo?.valores && l.tomar('ADD', 'VALUE')) {
-          l.tomar('IF', 'NOT', 'EXISTS');
-          const { valor } = l.avanzar();
-          const junto = l.una('BEFORE', 'AFTER');
-          const sitio = junto ? enTipo.valores.indexOf(l.avanzar().valor) : -1;
-          // La misma lista está en los campos que ya usan el tipo.
-          enTipo.valores.splice(
-            sitio < 0 ? enTipo.valores.length : sitio + Number(junto === 'AFTER'),
-            0,
-            valor,
-          );
-        }
+      if (l.palabra() === 'ALTER' && /^(TYPE|DOMAIN)$/.test(l.palabra(1))) {
+        l.tomar('ALTER');
+        l.avanzar();
+        cambiarElTipo(l);
         return true;
       }
       // Si no es algo que el diagrama guarde, se cuenta con lo demás que no se importa.
       const c = l.copia();
       if (!c.tomar('CREATE')) return false;
       c.tomar('OR', 'REPLACE');
-      if (c.tomar('TYPE')) return crearTipo(c);
+      if (c.tomar('TYPE')) return crearTipo(c, mesa);
       if (c.tomar('FUNCTION')) return crearFuncion(c);
       if (c.tomar('TRIGGER')) return crearDisparador(c, mesa);
       if (!c.tomar('DOMAIN')) return false;

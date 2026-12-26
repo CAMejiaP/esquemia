@@ -16,6 +16,15 @@ import { renombrarEnTabla } from './renombrar.ts';
 import { type MotorSql, tipoSqlDe } from './tipos.ts';
 import { normalizarCampoMongo, ordenarArbol } from './tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
+import {
+  conSuTipo,
+  copiaDe,
+  copiasDe,
+  descendientes,
+  esHeredado,
+  heredar,
+  normalizarTipos,
+} from './tipos-propios.ts';
 import { renombrarEnObjetos } from './uso.ts';
 
 /**
@@ -116,7 +125,7 @@ function normalizarCampo(campo: Campo, motor: MotorSql | undefined, unicaClave =
   if (campo.mongo) return normalizarCampoMongo(campo);
   const tipo = tipoSqlDe(motor, campo.tipo);
   if (!tipo) return campo;
-  const { lista, actualizar } = campoPostgres(campo);
+  const { lista, actualizar, propio, heredado } = campoPostgres(campo);
   const autoincremento = campo.autoincremento && !!tipo.entero && !lista;
   return {
     ...campo,
@@ -130,7 +139,12 @@ function normalizarCampo(campo: Campo, motor: MotorSql | undefined, unicaClave =
     unico: campo.unico && !unicaClave,
     porDefecto: autoincremento ? null : campo.porDefecto,
     ...(campo.postgres && {
-      postgres: { lista, actualizar: actualizar && !lista && 'fecha' in tipo && !!tipo.fecha },
+      postgres: {
+        lista,
+        actualizar: actualizar && !lista && 'fecha' in tipo && !!tipo.fecha,
+        ...(propio !== undefined && { propio }),
+        ...(heredado !== undefined && { heredado }),
+      },
     }),
   };
 }
@@ -140,28 +154,35 @@ export const mismoTipo = (a: Campo, b: Campo) =>
   a.parametros === b.parametros &&
   a.sinSigno === b.sinSigno &&
   a.valores.join('\0') === b.valores.join('\0') &&
-  campoPostgres(a).lista === campoPostgres(b).lista;
+  campoPostgres(a).lista === campoPostgres(b).lista &&
+  campoPostgres(a).propio === campoPostgres(b).propio;
 
 /** Lo que una clave foránea toma del campo al que apunta. */
 export function tipoHeredado(clave: Campo, propio?: Campo): Partial<Campo> {
   const { tipo, parametros, sinSigno, valores } = clave;
-  const { lista } = campoPostgres(clave);
+  const { lista, propio: suTipo } = campoPostgres(clave);
   const { actualizar } = propio ? campoPostgres(propio) : { actualizar: false };
   return {
     tipo,
     parametros,
     sinSigno,
     valores,
-    ...((clave.postgres || propio?.postgres) && { postgres: { lista, actualizar } }),
+    ...((clave.postgres || propio?.postgres) && {
+      postgres: { lista, actualizar, ...(suTipo !== undefined && { propio: suTipo }) },
+    }),
   };
 }
 
 /** Deja el diagrama coherente: una clave foránea siempre tiene el tipo del campo al que apunta. */
 export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
   const vistos = new Set<string>();
+  const enPostgres = entrada.motor === 'postgresql';
+  const tipos = entrada.tipos && normalizarTipos(entrada.tipos);
+  const porTipo = new Map(tipos?.map((t) => [t.id, t]));
   const contenido = {
     ...entrada,
-    tablas: entrada.tablas.map((t) => {
+    ...(tipos && { tipos }),
+    tablas: heredar(entrada.tablas, enPostgres).map((t) => {
       // Dos personas pueden mover a la vez los mismos campos a colecciones distintas.
       const suyos = t.campos.filter((c) => !vistos.has(c.id) && vistos.add(c.id));
       if (suyos.some((c) => c.mongo)) return { ...t, campos: ordenarArbol(suyos) };
@@ -173,7 +194,8 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
   for (const t of contenido.tablas) {
     const variasClaves = t.campos.filter((c) => c.pk).length > 1;
     for (const c of t.campos) {
-      campos.set(c.id, normalizarCampo(c, entrada.motor, c.pk && !variasClaves));
+      const suyo = enPostgres ? conSuTipo(c, porTipo) : c;
+      campos.set(c.id, normalizarCampo(suyo, entrada.motor, c.pk && !variasClaves));
       tablaDe.set(c.id, t.id);
     }
   }
@@ -186,13 +208,27 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
   });
 
   // El tipo puede pasar por varias relaciones seguidas. El tope evita dar vueltas en un ciclo.
+  // Lo heredado es siempre como en la tabla madre, aunque también sea una clave foránea.
+  const heredados = contenido.tablas.flatMap((t) => t.campos.filter(esHeredado));
+  const claves = new Map(contenido.tablas.map((t) => [t.id, t.campos.filter((c) => c.pk).length]));
   let cambio = true;
-  for (let i = 0; cambio && i <= relaciones.length; i++) {
+  for (let i = 0; cambio && i <= relaciones.length + contenido.tablas.length; i++) {
     cambio = false;
+    for (const { id } of heredados) {
+      const hijo = campos.get(id);
+      const madre = campos.get(hijo?.postgres?.heredado ?? '');
+      if (!hijo || !madre) continue;
+      const unicaClave = hijo.pk && claves.get(tablaDe.get(id) ?? '') === 1;
+      const igual = normalizarCampo(copiaDe(madre, hijo), entrada.motor, unicaClave);
+      if (iguales(igual, hijo)) continue;
+      campos.set(id, igual);
+      cambio = true;
+    }
     for (const par of relaciones.flatMap((r) => r.pares)) {
       const origen = campos.get(par.origen);
       const destino = campos.get(par.destino);
       if (!origen || !destino || origen === destino || mismoTipo(origen, destino)) continue;
+      if (esHeredado(origen)) continue;
       campos.set(
         origen.id,
         normalizarCampo({ ...origen, ...tipoHeredado(destino, origen) }, entrada.motor),
@@ -219,7 +255,9 @@ export function normalizar(entrada: ContenidoDiagrama): ContenidoDiagrama {
       const propios = tablas[i] ?? t.campos;
       const ids = new Set(propios.map((c) => c.id));
       const indices = t.indices.map((x) => normalizarIndice(x, ids));
-      return conservar(entrada.tablas[i] ?? t, propios, indices);
+      const antes = entrada.tablas[i];
+      const mismaHerencia = antes && iguales(antes.postgres, t.postgres);
+      return conservar(mismaHerencia ? antes : t, propios, indices);
     }),
     relaciones: relaciones.map((r) => {
       const obligatoria = r.pares.some((p) => !campos.get(p.origen)?.nulo);
@@ -386,21 +424,32 @@ export function borrarNodos(c: ContenidoDiagrama, ids: string[]): ContenidoDiagr
 
 // --- Campos ---
 
-export const agregarCampo = (c: ContenidoDiagrama, tablaId: string, datos: Partial<Campo> = {}) =>
-  cambiarTablas(c, tablaId, (t) => ({
+export const agregarCampo = (c: ContenidoDiagrama, tablaId: string, datos: Partial<Campo> = {}) => {
+  // Las tablas que heredan de esta lo reciben: allá tampoco se puede repetir.
+  const suyas = descendientes(c.tablas, tablaId);
+  const usados = c.tablas.flatMap((t) => (suyas.has(t.id) ? t.campos.map((x) => x.nombre) : []));
+  return cambiarTablas(c, tablaId, (t) => ({
     ...t,
     campos: [
       ...t.campos,
       nuevoCampo({
         ...iniciales(c).campo,
         ...datos,
-        nombre: nombreLibre(
-          datos.nombre ?? trNombre('campo'),
-          t.campos.map((x) => x.nombre),
-        ),
+        nombre: nombreLibre(datos.nombre ?? trNombre('campo'), usados),
       }),
     ],
   }));
+};
+
+/** En las tablas que heredan un campo, lo que lo usaba con su nombre anterior también cambia. */
+const enHeredadas = (c: ContenidoDiagrama, campoId: string, viejo: string) =>
+  copiasDe(c, campoId).reduce((x, { tabla, campo }) => {
+    const cambiado = cambiarTablas(x, tabla, (t) => {
+      const nuevo = t.campos.find((y) => y.id === campo)?.nombre ?? '';
+      return renombrarEnTabla('postgresql', t, campo, viejo, nuevo);
+    });
+    return renombrarEnObjetos(cambiado, { tabla, campo, viejo });
+  }, c);
 
 /** Después de escribir el nombre de un campo: lo que lo usaba con el anterior usa ahora el nuevo. */
 export function terminarNombre(
@@ -413,7 +462,11 @@ export function terminarNombre(
     const nuevo = t.campos.find((x) => x.id === campoId)?.nombre ?? '';
     return renombrarEnTabla(c.motor ?? 'mysql', t, campoId, viejo, nuevo);
   });
-  return renombrarEnObjetos(cambiado, { tabla: tablaId, campo: campoId, viejo });
+  return enHeredadas(
+    renombrarEnObjetos(cambiado, { tabla: tablaId, campo: campoId, viejo }),
+    campoId,
+    viejo,
+  );
 }
 
 /** Lo mismo con el nombre de una tabla. */
@@ -460,7 +513,11 @@ export function cambiarCampo(
   }));
   return escribiendo || datos.nombre === undefined || !viejo
     ? cambiado
-    : renombrarEnObjetos(cambiado, { tabla: tablaId, campo: campoId, viejo });
+    : enHeredadas(
+        renombrarEnObjetos(cambiado, { tabla: tablaId, campo: campoId, viejo }),
+        campoId,
+        viejo,
+      );
 }
 
 export const borrarCampo = (c: ContenidoDiagrama, tablaId: string, campoId: string) =>

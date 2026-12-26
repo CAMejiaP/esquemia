@@ -8,6 +8,8 @@ export interface Problema {
   campo?: string;
   relacion?: string;
   objeto?: string;
+  /** Un tipo propio de PostgreSQL. */
+  tipo?: string;
   /** La línea del texto del objeto. */
   linea?: number;
   arreglo?: { etiqueta: string; aplicar: (c: ContenidoDiagrama) => ContenidoDiagrama };

@@ -211,6 +211,7 @@ const AL_BORRAR: Record<Relacion['alBorrar'], Frase> = {
   'NO ACTION': 'No deja, si está en uso',
   CASCADE: 'Se borran también',
   'SET NULL': 'Quedan sin ese dato',
+  'SET DEFAULT': 'Quedan con su valor por defecto',
 };
 
 function relacionesDe(motor: Motor, c: ContenidoDiagrama): Documentacion['relaciones'] {

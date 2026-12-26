@@ -4,12 +4,20 @@ import {
   opcionesBase,
   type Relacion,
   type Tabla,
+  type TipoPropio,
 } from './diagrama.ts';
 import { tr } from './idioma.ts';
 import { type Defecto, fechaValida, HORA } from './mysql.ts';
 import { objetosSql } from './objetos.ts';
 import { nombreLibre } from './operaciones.ts';
 import { campoPostgres, indicePostgres } from './tipos-postgres.ts';
+import {
+  esHeredado,
+  extensionesDe,
+  madresDe,
+  tablasEnOrden,
+  tiposEnOrden,
+} from './tipos-propios.ts';
 
 /** Bytes que admite un nombre. PostgreSQL recorta los más largos sin avisar de un error. */
 export const BYTES_NOMBRE = 63;
@@ -103,7 +111,7 @@ const INTERVALO = new RegExp(
 );
 
 /** Tipo de un campo sin contar si es una lista ni el nombre de su enum. */
-export const conParametros = ({ tipo, parametros }: Campo) =>
+export const conParametros = ({ tipo, parametros }: Pick<Campo, 'tipo' | 'parametros'>) =>
   `${tipo}${parametros && `(${parametros.replace(',', ', ')})`}`;
 
 /** Si el número, ya redondeado a los decimales del campo, cabe en su precisión. */
@@ -151,7 +159,16 @@ function literal(campo: Campo, texto: string): Defecto {
         ? { sql: escrito.toUpperCase() }
         : { error: tr('debe ser TRUE o FALSE') };
     case 'text':
+    case 'citext':
       return comoTexto;
+    case 'money':
+      return /^-?\d{1,15}(\.\d{1,2})?$/.test(escrito)
+        ? { sql: escrito }
+        : { error: tr('debe ser un número') };
+    case 'timetz':
+      return HORA.test(escrito.replace(ZONA, ''))
+        ? { sql: textoPostgres(escrito) }
+        : { error: tr('debe ser una hora como 08:30:00-06:00') };
     case 'varchar':
     case 'char': {
       const largo = parametros || (tipo === 'char' ? '1' : '');
@@ -258,7 +275,8 @@ export function nombreGeneradoPostgres(base: string, usados: string[]): string {
 }
 
 /**
- * Nombre del tipo que se crea para cada campo `enum`. Una clave foránea usa el del campo al que
+ * Cómo se llama en la base el tipo de cada campo que usa uno creado por alguien. A un campo `enum`
+ * sin tipo propio se le crea el suyo, y `tipos` son esos. Una clave foránea usa el del campo al que
  * apunta: aunque tuvieran los mismos valores, dos tipos distintos no se pueden comparar.
  */
 export function nombresEnum(c: ContenidoDiagrama): {
@@ -266,6 +284,9 @@ export function nombresEnum(c: ContenidoDiagrama): {
   tipos: { nombre: string; valores: string[] }[];
 } {
   const apunta = new Map(c.relaciones.flatMap((r) => r.pares.map((p) => [p.origen, p.destino])));
+  for (const x of c.tablas.flatMap((t) => t.campos)) {
+    if (x.postgres?.heredado !== undefined) apunta.set(x.id, x.postgres.heredado);
+  }
   const raiz = (id: string) => {
     const vistos = new Set<string>();
     let actual = id;
@@ -277,11 +298,16 @@ export function nombresEnum(c: ContenidoDiagrama): {
     return vistos.has(id) ? ([...vistos].sort()[0] ?? id) : actual;
   };
   // Cada tabla crea también un tipo con su nombre.
-  const usados = c.tablas.map((t) => t.nombre);
+  const usados = [...c.tablas, ...(c.tipos ?? [])].map((t) => t.nombre);
+  const propios = new Map(c.tipos?.map((t) => [t.id, t.nombre]));
   const porCampo = new Map<string, string>();
   const tipos: { nombre: string; valores: string[] }[] = [];
   const campos = c.tablas.flatMap((t) =>
-    t.campos.filter((x) => x.tipo === 'enum').map((x) => ({ t, x })),
+    t.campos.flatMap((x) => {
+      const propio = propios.get(x.postgres?.propio ?? '');
+      if (propio !== undefined) porCampo.set(x.id, propio);
+      return x.tipo === 'enum' && propio === undefined ? [{ t, x }] : [];
+    }),
   );
   for (const { t, x } of campos) {
     if (raiz(x.id) !== x.id) continue;
@@ -297,9 +323,16 @@ export function nombresEnum(c: ContenidoDiagrama): {
   return { porCampo, tipos };
 }
 
-/** El tipo de un campo. `enums` dice cómo se llama en SQL el tipo de cada campo `enum`. */
-export const tipoPostgresSql = (c: Campo, enums: Map<string, string>) =>
-  `${enums.get(c.id) ?? conParametros(c)}${campoPostgres(c).lista ? '[]' : ''}`;
+/** El tipo de un campo. `enums` dice cómo se llama en SQL el tipo de cada campo con uno creado. */
+export const tipoPostgresSql = (c: Campo, enums: Map<string, string>) => {
+  const creado = enums.get(c.id);
+  const tipo = creado === undefined ? conParametros(c) : `${creado}${deOtro(c)}`;
+  return `${tipo}${campoPostgres(c).lista ? '[]' : ''}`;
+};
+
+/** Los parámetros de un tipo que Esquemia no conoce, como `geometry(Point,4326)`. */
+const deOtro = ({ tipo, parametros }: Pick<Campo, 'tipo' | 'parametros'>) =>
+  tipo === 'otro' && parametros ? `(${parametros})` : '';
 
 /** El valor por defecto como va en el script, o vacío. */
 export function clausulaDefecto(c: Campo): string {
@@ -323,19 +356,71 @@ export const definicionPostgres = (c: Campo, enums: Map<string, string>, unicaCl
 export const enumPostgres = (tipo: string, valores: string[]) =>
   `CREATE TYPE ${tipo} AS ENUM (${valores.map(textoPostgres).join(', ')});`;
 
-export function tablaPostgres(t: Tabla, enums: Map<string, string>): string {
+/** Un campo de un grupo, como va en CREATE TYPE o en ALTER TYPE. */
+export const partePostgres = (
+  p: TipoPropio['campos'][number],
+  nombreDe: (id: string) => string | undefined,
+) => {
+  const propio = p.propio === undefined ? undefined : nombreDe(p.propio);
+  const tipo = propio === undefined ? conParametros(p) : `${nombrePostgres(propio)}${deOtro(p)}`;
+  return `${nombrePostgres(p.nombre)} ${tipo}${p.lista ? '[]' : ''}`;
+};
+
+/** La sentencia que crea un tipo propio. Vacía si es uno que ya está en la base. */
+export function tipoPropioPostgres(
+  t: TipoPropio,
+  nombreDe: (id: string) => string | undefined,
+): string {
+  const nombre = nombrePostgres(t.nombre);
+  if (t.clase === 'otro') return '';
+  if (t.clase === 'lista') return enumPostgres(nombre, t.valores);
+  if (t.clase === 'regla') {
+    const regla = t.regla.trim() && `\n  CHECK (${t.regla.trim()})`;
+    return `CREATE DOMAIN ${nombre} AS ${conParametros(t)}${regla};`;
+  }
+  const partes = t.campos.map((p) => partePostgres(p, nombreDe));
+  return `CREATE TYPE ${nombre} AS (${partes.length ? `\n  ${partes.join(',\n  ')}\n` : ''});`;
+}
+
+export const comentarioTipo = (t: TipoPropio, texto = textoPostgres(t.comentario)) =>
+  `COMMENT ON ${t.clase === 'regla' ? 'DOMAIN' : 'TYPE'} ${nombrePostgres(t.nombre)} IS ${texto};`;
+
+/** `madres` son los nombres de las tablas de las que hereda. */
+export function tablaPostgres(t: Tabla, enums: Map<string, string>, madres: string[] = []): string {
   const pk = t.campos.filter((c) => c.pk);
-  const lineas = t.campos.map(
-    (c) => `${definicionPostgres(c, enums, c.pk && pk.length === 1)}${c.unico ? ' UNIQUE' : ''}`,
+  // Lo heredado ya lo dice la madre, menos las claves: en una línea aparte.
+  const sola = pk.length === 1 && !pk.some(esHeredado);
+  const lineas = t.campos.flatMap((c) =>
+    esHeredado(c)
+      ? []
+      : [`${definicionPostgres(c, enums, c.pk && sola)}${c.unico ? ' UNIQUE' : ''}`],
   );
-  if (pk.length > 1) lineas.push(`PRIMARY KEY ${lista(pk.map((c) => c.nombre))}`);
+  if (pk.length && !sola) lineas.push(`PRIMARY KEY ${lista(pk.map((c) => c.nombre))}`);
+  for (const c of t.campos) {
+    if (c.unico && esHeredado(c)) lineas.push(`UNIQUE ${lista([c.nombre])}`);
+  }
   for (const r of t.restricciones) {
     const nombre = r.nombre && `CONSTRAINT ${nombrePostgres(r.nombre)} `;
     lineas.push(`${nombre}CHECK (${r.expresion.trim()})`);
   }
   const cuerpo = lineas.length ? `\n  ${lineas.join(',\n  ')}\n` : '';
-  return `CREATE TABLE ${nombrePostgres(t.nombre)} (${cuerpo});`;
+  const hereda = madres.length ? ` INHERITS ${lista(madres)}` : '';
+  return `CREATE TABLE ${nombrePostgres(t.nombre)} (${cuerpo})${hereda};${numerarHeredados(t)}`;
 }
+
+/** Que un campo se numere solo tampoco se hereda, y no se puede decir dentro de CREATE TABLE. */
+export const numerarHeredados = (t: Tabla) =>
+  t.campos
+    .filter((c) => c.autoincremento && esHeredado(c))
+    .map(
+      (c) =>
+        `\nALTER TABLE ${nombrePostgres(t.nombre)} ALTER COLUMN ${nombrePostgres(c.nombre)} ADD GENERATED BY DEFAULT AS IDENTITY;`,
+    )
+    .join('');
+
+/** Las tablas de las que hereda, por su nombre. */
+export const nombresMadres = (t: Tabla, tablas: Tabla[]) =>
+  madresDe(t).flatMap((id) => tablas.find((x) => x.id === id)?.nombre ?? []);
 
 export function indicesPostgres(t: Tabla, relaciones: Relacion[]): string[] {
   const nombreDe = (id: string) => t.campos.find((c) => c.id === id)?.nombre ?? '';
@@ -407,11 +492,15 @@ export function disparadoresPostgres(
   return [...partes, ...disparadores];
 }
 
+export const extensionPostgres = (nombre: string) => `CREATE EXTENSION IF NOT EXISTS ${nombre};`;
+
 /** Script completo. Solo es ejecutable si `revisarPostgres` no encuentra errores. */
 export function generarPostgres(contenido: ContenidoDiagrama): string {
-  const { tablas, relaciones } = contenido;
+  const { tablas, relaciones, tipos = [] } = contenido;
   const partes: string[] = [];
   const base = opcionesBase(contenido);
+  // Antes de cambiar de esquema: una extensión se instala una vez para toda la base.
+  partes.push(extensionesDe(contenido).map(extensionPostgres).join('\n'));
   if (base.crear) {
     const nombre = nombrePostgres(base.nombre);
     partes.push(
@@ -420,11 +509,16 @@ export function generarPostgres(contenido: ContenidoDiagrama): string {
   }
   const enums = nombresEnum(contenido);
   const enSql = new Map([...enums.porCampo].map(([id, nombre]) => [id, nombrePostgres(nombre)]));
+  const deTipo = new Map(tipos.map((t) => [t.id, t.nombre]));
   partes.push(
+    tiposEnOrden(tipos)
+      .map((t) => tipoPropioPostgres(t, (id) => deTipo.get(id)))
+      .filter(Boolean)
+      .join('\n'),
     enums.tipos
       .map(({ nombre, valores }) => enumPostgres(nombrePostgres(nombre), valores))
       .join('\n'),
-    ...tablas.map((t) => tablaPostgres(t, enSql)),
+    ...tablasEnOrden(tablas).map((t) => tablaPostgres(t, enSql, nombresMadres(t, tablas))),
     tablas.flatMap((t) => indicesPostgres(t, relaciones)).join('\n'),
   );
 
@@ -453,7 +547,10 @@ export function generarPostgres(contenido: ContenidoDiagrama): string {
       (contenido.objetos ?? []).map((o) => o.nombre),
     ),
     ...objetosSql('postgresql', contenido),
-    tablas.flatMap(comentariosPostgres).join('\n'),
+    [
+      ...tipos.filter((t) => t.comentario && t.clase !== 'otro').map((t) => comentarioTipo(t)),
+      ...tablas.flatMap(comentariosPostgres),
+    ].join('\n'),
   );
 
   const llenas = partes.filter(Boolean);
