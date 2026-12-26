@@ -4,7 +4,7 @@
 
 Herramienta web autoalojada y de código abierto para diseñar bases de datos en un diagrama y exportar el script que las crea, para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite o MongoDB.
 
-[Página de Esquemia](https://camejiap.github.io/esquemia/) · [Probar en línea](https://camejiap.github.io/esquemia/demo/) · [Instalar](#instalar) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donar](https://ko-fi.com/esquemia)
+[Página de Esquemia](https://camejiap.github.io/esquemia/) · [Usarla en línea](https://camejiap.github.io/esquemia/app/) · [Instalar](#instalar) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donar](https://ko-fi.com/esquemia)
 
 ![Editor de Esquemia con el diagrama de una tienda](docs/editor.png)
 
@@ -24,6 +24,10 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Con aprobación:** los cambios se proponen en una copia, otra persona los ve marcados en el diagrama, los comenta y los aprueba. En los diagramas de una base real va siempre así, y puedes exigirlo en los que importan.
 - **Tuya:** cuentas propias o de Active Directory y OpenLDAP, varios proyectos y todos los datos en tu servidor. El directorio y el correo se configuran desde la interfaz.
 - **En ocho idiomas:** español, inglés, portugués, francés, alemán, italiano, chino y japonés. Usa el idioma de tu navegador, y se cambia arriba, en la barra.
+
+## Usarla en línea
+
+En <https://camejiap.github.io/esquemia/app/>, gratis y sin cuenta. Tus diagramas se quedan en tu navegador, y **Guardar copia** los descarga todos en un archivo para tenerlos a salvo o abrirlos en otra computadora. Para compartir, conectarte a bases reales o tener cuentas, instálala.
 
 ## Instalar
 

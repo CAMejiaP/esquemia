@@ -13,7 +13,8 @@ import {
   Plus,
   TriangleAlert,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EN_DEMO } from '../api.ts';
 import { avisoLargo } from '../componentes/avisoBase.ts';
 import { ENTERO } from './Lienzo.tsx';
@@ -42,6 +43,10 @@ const TEXTO_ESTADO: Record<EstadoGuardado['tipo'], Frase> = {
   guardando: 'Guardando…',
   error: 'Sin guardar',
 };
+/** Solo existe en línea, donde las copias las hace cada quien. */
+const DialogoCopia = lazy(() =>
+  import('../demo/DialogoCopia.tsx').then((m) => ({ default: m.DialogoCopia })),
+);
 const ICONO_ESTADO = { guardado: CloudCheck, guardando: CloudUpload, error: CloudOff };
 
 /** Al pie, y siempre en el mismo sitio: cómo va la base, los avisos, lo guardado y el zoom. */
@@ -51,6 +56,7 @@ export function LineaEstado(props: Props) {
   const avisos = problemas.length - errores + consejos.length;
   const { aviso, revision } = enRevision;
   const Icono = ICONO_ESTADO[estado.tipo];
+  const [copia, setCopia] = useState(false);
   const base = (
     <>
       <Database />
@@ -111,6 +117,11 @@ export function LineaEstado(props: Props) {
             <Eye />
             <span>{soloVer === 'lector' ? tr('Solo lectura') : tr('Viendo el original')}</span>
           </span>
+        ) : EN_DEMO && estado.tipo !== 'error' ? (
+          <button type="button" title={tr('Guardar copia')} onClick={() => setCopia(true)}>
+            <Icono />
+            <span aria-live="polite">{tr(TEXTO_ESTADO[estado.tipo])}</span>
+          </button>
         ) : (
           <span role="status" data-nivel={estado.tipo === 'error' ? 'error' : undefined}>
             <Icono />
@@ -123,6 +134,14 @@ export function LineaEstado(props: Props) {
         )}
         {props.conZoom && <Zoom />}
       </div>
+      {/* Fuera del pie, que les da otro aspecto a los botones. */}
+      {copia &&
+        createPortal(
+          <Suspense>
+            <DialogoCopia cerrar={() => setCopia(false)} />
+          </Suspense>,
+          document.body,
+        )}
     </footer>
   );
 }

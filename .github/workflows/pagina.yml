@@ -1,5 +1,5 @@
 name: Publicar página
-# La página de `docs` y, dentro, la demo en `demo/`. En Settings > Pages, la fuente es GitHub Actions.
+# La página de `docs` y, dentro, la versión en línea en `app/`. En Settings > Pages, la fuente es GitHub Actions.
 # En las demás ramas hace lo mismo menos publicar.
 on:
   push:

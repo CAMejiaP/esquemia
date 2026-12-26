@@ -4,7 +4,7 @@
 
 A self-hosted, open source web tool to design databases in a diagram and export the script that creates them, for MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite or MongoDB.
 
-[Website](https://camejiap.github.io/esquemia/en/) · [Try it online](https://camejiap.github.io/esquemia/demo/) · [Install](#install) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donate](https://ko-fi.com/esquemia)
+[Website](https://camejiap.github.io/esquemia/en/) · [Use it online](https://camejiap.github.io/esquemia/app/) · [Install](#install) · [Docker Hub](https://hub.docker.com/r/esquemia/esquemia) · [Donate](https://ko-fi.com/esquemia)
 
 ![Esquemia editor with the diagram of a store](docs/editor-en.png)
 
@@ -24,6 +24,10 @@ A self-hosted, open source web tool to design databases in a diagram and export 
 - **With approval:** changes are proposed on a copy; someone else sees them marked on the diagram, comments and approves. Diagrams of a real database always work this way, and you can require it on the ones that matter.
 - **Yours:** its own accounts or those in Active Directory and OpenLDAP, several projects, and all the data on your server. The directory and the mail server are set up from the interface.
 - **In eight languages:** English, Spanish, Portuguese, French, German, Italian, Chinese and Japanese. It uses your browser's language, and you can change it at the top of the page.
+
+## Use it online
+
+At <https://camejiap.github.io/esquemia/app/>, free and with no account. Your diagrams stay in your browser, and **Save a copy** downloads them all to one file, to keep them safe or open them on another computer. To share, connect to real databases or have accounts, install it.
 
 ## Install
 

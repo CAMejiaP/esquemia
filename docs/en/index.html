@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <title>Esquemia</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Design MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB databases in a diagram and download the script that creates them. Open source and self-hosted.">
+<meta name="description" content="Design MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB databases in a diagram and download the script that creates them. Free and open source, online or on your server.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en">
 <meta property="og:title" content="Esquemia: SQL and MongoDB databases in a diagram">
-<meta property="og:description" content="Draw your database and download the script that creates it. Open source and self-hosted.">
+<meta property="og:description" content="Draw your database and download the script that creates it. Free and open source, online or on your server.">
 <meta property="og:url" content="https://camejiap.github.io/esquemia/en/">
 <meta property="og:image" content="https://camejiap.github.io/esquemia/pagina/en/compartir.png">
 <meta property="og:image:alt" content="Diagram of a store in the Esquemia editor">
@@ -33,11 +33,10 @@
     <div class="lema">
       <h1>Draw your database, in the engine you already use</h1>
       <div>
-        <p>For MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB. Create tables or collections, drag to connect them and download the script that creates them. Try it right here, no account needed, or install it on your own server. It is open source.</p>
+        <p>For MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB. Create tables or collections, drag to connect them and download the script that creates them. Free, with no account and nothing to install. It is open source.</p>
         <div class="botones">
-          <a class="boton lleno" href="../demo/">Try it online</a>
-          <a class="boton" href="#instalar">Install</a>
-          <a class="boton" href="https://github.com/CAMejiaP/esquemia">View the code</a>
+          <a class="boton lleno" href="../app/">Start designing</a>
+          <a class="boton" href="#instalar">Install on your server</a>
         </div>
       </div>
     </div>
@@ -133,12 +132,41 @@
     <div><dt>Tested scripts</dt><dd>Every change to Esquemia is tested on real databases: MySQL 5.7 to 9.7, MariaDB 10.6 to 12.3, PostgreSQL 14 to 19, SQL Server 2017 to 2025, Oracle 18c to 26ai, SQLite, and MongoDB 7.0 to 9.0.</dd></div>
     <div><dt>Go back</dt><dd>The history keeps versions of the diagram, and you can name them.</dd></div>
     <div><dt>Document it in one go</dt><dd>A Markdown file that explains the database: the diagram, what each table and field holds, and how they relate. You can also export just the diagram to PNG, SVG, Mermaid or DBML, or save all of it as JSON to open in another Esquemia.</dd></div>
-    <div><dt>Your data, on your server</dt><dd>With its own accounts or those in Active Directory and OpenLDAP. Everything stays in your installation.</dd></div>
+    <div><dt>Your data, on your server</dt><dd>If you install it, with its own accounts or those in Active Directory and OpenLDAP. Everything stays in your installation.</dd></div>
     <div><dt>In eight languages</dt><dd>English, Spanish, Portuguese, French, German, Italian, Chinese and Japanese. Each person picks theirs.</dd></div>
   </dl>
 </section>
 
-<section class="franja" id="instalar">
+<section class="franja" id="donde">
+  <h2>Use it online or on your server</h2>
+  <p class="entrada"><span>It is the same editor in both places, and a diagram moves from one to the other in a file.</span></p>
+  <div class="lados donde">
+    <article>
+      <h3>Online</h3>
+      <p>To design on your own, right now.</p>
+      <ul>
+        <li>All seven engines, importing your SQL script and exporting</li>
+        <li>Your diagrams stay in your browser: they are not sent to any server</li>
+        <li>Save everything to a file and open it on another computer</li>
+        <li>Test views and functions in PostgreSQL and SQLite</li>
+      </ul>
+      <a class="boton lleno" href="../app/">Start designing</a>
+    </article>
+    <article>
+      <h3>On your server</h3>
+      <p>For a team, or to work with databases that already exist.</p>
+      <ul>
+        <li>Everything in the online version, with diagrams stored on your server</li>
+        <li>Its own accounts or those in Active Directory and OpenLDAP</li>
+        <li>Share, edit together and approve changes</li>
+        <li>Read your real databases and get notified when they change</li>
+      </ul>
+      <a class="boton" href="#instalar">Install with Docker</a>
+    </article>
+  </div>
+</section>
+
+<section class="franja funciones" id="instalar">
   <div class="instalar">
     <div>
       <h2>Install it with Docker</h2>

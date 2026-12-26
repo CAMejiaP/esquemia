@@ -265,6 +265,34 @@ mark {
   background: none;
 }
 
+/* En línea o en tu servidor */
+.donde article {
+  align-items: start;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: var(--hoja);
+}
+.donde ul {
+  display: grid;
+  flex: 1;
+  gap: 10px;
+  align-content: start;
+  margin-bottom: 26px;
+  padding-left: 1.1em;
+}
+.donde li::marker {
+  color: var(--acento);
+}
+.donde .boton {
+  color: var(--acento);
+}
+.donde .boton.lleno {
+  border-color: transparent;
+  color: #fff;
+  background: #0b6655;
+}
+
 /* Funciones */
 .funciones {
   background: var(--hoja);

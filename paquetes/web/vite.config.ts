@@ -24,6 +24,6 @@ export default defineConfig(({ mode }) => ({
   optimizeDeps: { exclude: ['@electric-sql/pglite', '@sqlite.org/sqlite-wasm'] },
   worker: { format: 'es' },
   server: { proxy: { '/api': { target: 'http://localhost:3000', ws: true } } },
-  // La demo va en una carpeta de la página de Esquemia, sea cual sea su dirección.
-  ...(mode === 'demo' && { base: './', build: { outDir: '../../sitio/demo', emptyOutDir: true } }),
+  // La versión en línea va en una carpeta de la página de Esquemia, sea cual sea su dirección.
+  ...(mode === 'demo' && { base: './', build: { outDir: '../../sitio/app', emptyOutDir: true } }),
 }));

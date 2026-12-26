@@ -24,7 +24,15 @@ import {
   tr,
 } from '@esquemia/nucleo';
 import { ErrorPeticion, type Metodo } from '../api.ts';
-import { enTransaccion, type FilaDiagrama, type FilaProyecto, type Operaciones } from './base.ts';
+import {
+  borrarDiagrama,
+  enTransaccion,
+  type FilaDiagrama,
+  type FilaProyecto,
+  type Operaciones,
+  usarEjemplo,
+} from './base.ts';
+import { CAMBIO, empezarMarca } from './copia.ts';
 
 /** Versiones sin nombre que se conservan de cada diagrama. */
 const VERSIONES = 50;
@@ -137,13 +145,10 @@ async function crearEjemplo(op: Operaciones) {
   for (const [motor, plantilla, nombre] of tiendas) {
     await crearDiagrama(op, { proyecto, nombre, motor, plantilla });
   }
+  empezarMarca();
 }
 
-async function borrarDiagrama(op: Operaciones, id: number) {
-  for (const v of await op.de('version', id)) await op.borrar('version', v.id);
-  await op.borrar('foto', id);
-  await op.borrar('diagrama', id);
-}
+usarEjemplo(crearEjemplo);
 
 /** Igual que en el servidor, la última versión siempre es la actual. */
 async function anotarVersion(
@@ -318,7 +323,11 @@ export async function responder(metodo: Metodo, ruta: string, datos?: unknown): 
     return '/:id';
   });
   const accion = existe(RUTAS[`${metodo} ${patron}`]);
-  return enTransaccion(metodo === 'GET' ? 'readonly' : 'readwrite', crearEjemplo, (op) =>
-    accion(op, ids, datos),
+  const resultado = await enTransaccion(
+    metodo === 'GET' ? 'readonly' : 'readwrite',
+    crearEjemplo,
+    (op) => accion(op, ids, datos),
   );
+  if (metodo !== 'GET') dispatchEvent(new Event(CAMBIO));
+  return resultado;
 }
