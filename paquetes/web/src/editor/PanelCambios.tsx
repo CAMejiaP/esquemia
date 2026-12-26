@@ -125,6 +125,12 @@ export function PanelCambios(props: Props) {
       if (contenido.relaciones.some((r) => r.id === suyo)) ir({ nodos: [], relacion: suyo });
       return;
     }
+    if (d.clase === 'tipo') {
+      if (contenido.tipos?.some((t) => t.id === suyo)) {
+        ir({ nodos: [], relacion: null, tipo: suyo });
+      }
+      return;
+    }
     const nodo = d.tabla || suyo;
     if ([...contenido.tablas, ...(contenido.objetos ?? [])].some((x) => x.id === nodo)) {
       ir({ nodos: [nodo], relacion: null, ...(d.clase === 'campo' && { campo: suyo }) });

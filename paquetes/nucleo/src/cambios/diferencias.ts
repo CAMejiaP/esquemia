@@ -5,22 +5,28 @@ import {
   type Indice,
   type Objeto,
   opcionesBase,
+  type ParteTipo,
   type Relacion,
   type Tabla,
+  type TipoPropio,
 } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { pasosEscritos, sqlDe } from '../objetos.ts';
 import { normalizar } from '../operaciones.ts';
+import { conParametros } from '../postgres.ts';
 import { rutaCampo } from '../tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
+import { madresDe, nombreDeTipo } from '../tipos-propios.ts';
 import { defectoDe, guardaComentarios, tipoDe } from './campos.ts';
 import { comparar } from './comparar.ts';
 import type { FotoBase } from './foto.ts';
+import { llegaDeMadre } from './tipos-propios.ts';
 
 /** Lo que no es igual en la base y en el diagrama, para que la persona elija qué traer. */
 
-export type ClaseElemento = 'tabla' | 'campo' | 'indice' | 'condicion' | 'relacion' | 'objeto';
+export type ClaseElemento =
+  'tabla' | 'campo' | 'indice' | 'condicion' | 'relacion' | 'objeto' | 'tipo';
 /** `base` y `diagrama`: solo está ahí. `distinta`: está en los dos y no es igual. */
 export type EstadoDiferencia = 'base' | 'diagrama' | 'distinta';
 
@@ -31,7 +37,7 @@ export interface Diferencia {
   /** En las vistas, funciones, procedimientos y triggers, cuál de ellos es. */
   objeto?: ClaseObjeto;
   estado: EstadoDiferencia;
-  /** Vacía en las vistas, funciones, procedimientos y triggers. */
+  /** Vacía en los tipos propios, vistas, funciones, procedimientos y triggers. */
   tabla: string;
   /** Cómo se llama su tabla. En las tablas, vacío. */
   de: string;
@@ -51,6 +57,8 @@ interface Hallazgo {
   id: string;
   estado: EstadoDiferencia;
   tabla: string;
+  /** Llega de la tabla madre, o con lo que hereda la suya: ya se dice ahí. Es el campo de la madre. */
+  deMadre?: string;
 }
 
 const idDe = (h: Pick<Hallazgo, 'clase' | 'id'>) => `${h.clase}:${h.id}`;
@@ -60,7 +68,8 @@ const buscar = <T extends { id: string }>(lista: T[] | undefined, id: string) =>
 
 /** Junta por elemento lo que la comparación da por partes. */
 function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] {
-  const { nuevas, borradas, cambiadas, objetos } = comparar(motor, foto, d);
+  const { nuevas, borradas, cambiadas, objetos, tipos } = comparar(motor, foto, d);
+  const llega = llegaDeMadre(foto.contenido, d);
   const lista = new Map<string, Hallazgo>();
   const poner = (h: Hallazgo) => {
     if (!lista.has(idDe(h))) lista.set(idDe(h), h);
@@ -70,15 +79,28 @@ function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] 
   for (const cambio of cambiadas) {
     const tabla = cambio.antes.id;
     const [antes, despues] = [cambio.antes, cambio.despues];
-    if (cambio.nombre || cambio.comentario || cambio.opciones) {
+    const { madres } = cambio;
+    const otrasMadres = madres.quitar.length > 0 || madres.poner.length > 0;
+    /** Lo que se hereda va con la tabla madre, o con el cambio de tabla madre. */
+    const deMadre = (viejo?: Campo, nuevo?: Campo) => {
+      const cual = (nuevo ?? viejo)?.postgres?.heredado;
+      const solo = !viejo || !nuevo;
+      return cual !== undefined && (llega(tabla, viejo, nuevo) || (solo && otrasMadres))
+        ? { deMadre: cual }
+        : {};
+    };
+    if (cambio.nombre || cambio.comentario || cambio.opciones || otrasMadres) {
       poner({ clase: 'tabla', id: tabla, estado: 'distinta', tabla });
     }
-    for (const c of cambio.quitados) poner({ clase: 'campo', id: c.id, estado: 'base', tabla });
+    for (const c of cambio.quitados) {
+      poner({ clase: 'campo', id: c.id, estado: 'base', tabla, ...deMadre(c) });
+    }
     for (const c of cambio.agregados) {
-      poner({ clase: 'campo', id: c.id, estado: 'diagrama', tabla });
+      poner({ clase: 'campo', id: c.id, estado: 'diagrama', tabla, ...deMadre(undefined, c) });
     }
     for (const c of cambio.campos) {
-      poner({ clase: 'campo', id: c.despues.id, estado: 'distinta', tabla });
+      const suya = deMadre(c.antes, c.despues);
+      poner({ clase: 'campo', id: c.despues.id, estado: 'distinta', tabla, ...suya });
     }
     const lugares = {
       tabla: () => true,
@@ -96,6 +118,13 @@ function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] 
       poner({ ...elemento, estado, tabla });
     }
   }
+  const tipo = { clase: 'tipo', tabla: '' } as const;
+  // Uno que solo está en la base no falta aquí: llega con el campo que lo usa.
+  if (foto.deDiagrama) for (const t of tipos.sobran) poner({ ...tipo, id: t.id, estado: 'base' });
+  for (const t of tipos.nuevos) {
+    if (t.clase !== 'otro') poner({ ...tipo, id: t.id, estado: 'diagrama' });
+  }
+  for (const { despues: t } of tipos.cambian) poner({ ...tipo, id: t.id, estado: 'distinta' });
   const objeto = { clase: 'objeto', tabla: '' } as const;
   for (const o of objetos.sobran) poner({ ...objeto, id: o.id, estado: 'base' });
   for (const o of objetos.nuevos) poner({ ...objeto, id: o.id, estado: 'diagrama' });
@@ -119,7 +148,8 @@ export function diferencias(
     [...diagrama.tablas, ...foto.contenido.tablas].map((t, i) => [t.id, i] as const).reverse(),
   );
   return hallar(motor, foto, diagrama)
-    .map((h) => {
+    .filter((h) => h.deMadre === undefined)
+    .map(({ deMadre: _, ...h }) => {
       const id = idDe(h);
       return {
         ...h,
@@ -139,10 +169,12 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
   const nombres = (t: Tabla | undefined, ids: string[]) =>
     ids.map((id) => buscar(t?.campos, id)?.nombre ?? '?').join(', ');
 
-  const deCampo = (t: Tabla, c: Campo): [string, string][] => {
+  const deCampo = (en: ContenidoDiagrama, t: Tabla, c: Campo): [string, string][] => {
     const { lista } = campoPostgres(c);
-    const tipo =
-      motor === 'mongodb'
+    const propio = nombreDeTipo(en, c);
+    const tipo = propio
+      ? propio
+      : motor === 'mongodb'
         ? c.tipo + (c.mongo?.lista ? '[]' : '')
         : motor === 'postgresql' && c.tipo === 'enum'
           ? `enum(${c.valores.join(', ')})${lista ? '[]' : ''}`
@@ -214,8 +246,39 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
     ];
   };
 
-  const deTabla = (t: Tabla): [string, string][] => [
+  const deTipo = (c: ContenidoDiagrama, t: TipoPropio): [string, string][] => [
     [tr('nombre'), t.nombre],
+    ...(t.clase === 'lista' ? ([[tr('valores'), t.valores.join(', ')]] as [string, string][]) : []),
+    ...(t.clase === 'grupo'
+      ? ([
+          [
+            tr('campos'),
+            t.campos.map((p) => `${p.nombre} ${nombreDeTipo(c, p) ?? escribir(p)}`).join(', '),
+          ],
+        ] as [string, string][])
+      : []),
+    ...(t.clase === 'regla'
+      ? ([
+          [tr('parte de'), conParametros(t)],
+          [tr('regla'), t.regla],
+        ] as [string, string][])
+      : []),
+    [tr('comentario'), t.comentario],
+  ];
+  const escribir = (p: ParteTipo) => `${conParametros(p)}${p.lista ? '[]' : ''}`;
+
+  const deTabla = (c: ContenidoDiagrama, t: Tabla): [string, string][] => [
+    [tr('nombre'), t.nombre],
+    ...(motor === 'postgresql'
+      ? ([
+          [
+            tr('hereda de'),
+            madresDe(t)
+              .map((id) => buscar(c.tablas, id)?.nombre ?? '?')
+              .join(', '),
+          ],
+        ] as [string, string][])
+      : []),
     ...(motor === 'mongodb'
       ? ([
           [tr('otros campos'), siNo(!t.mongo?.cerrada)],
@@ -250,6 +313,10 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
   ): { nombre: string; partes: [string, string][] } => {
     const t = buscar(c.tablas, h.tabla);
     const nada = { nombre: '', partes: [] };
+    if (h.clase === 'tipo') {
+      const x = buscar(c.tipos, h.id);
+      return x ? { nombre: x.nombre, partes: deTipo(c, x) } : nada;
+    }
     if (h.clase === 'objeto') {
       const o = buscar(c.objetos, h.id);
       return o ? { nombre: o.nombre, partes: deObjeto(c, o) } : nada;
@@ -260,10 +327,10 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
       return { nombre: partes[0]?.[1] ?? '', partes };
     }
     if (!t) return nada;
-    if (h.clase === 'tabla') return { nombre: t.nombre, partes: deTabla(t) };
+    if (h.clase === 'tabla') return { nombre: t.nombre, partes: deTabla(c, t) };
     if (h.clase === 'campo') {
       const x = buscar(t.campos, h.id);
-      return x ? { nombre: rutaCampo(t.campos, x), partes: deCampo(t, x) } : nada;
+      return x ? { nombre: rutaCampo(t.campos, x), partes: deCampo(c, t, x) } : nada;
     }
     if (h.clase === 'indice') {
       const x = buscar(t.indices, h.id);
@@ -308,7 +375,7 @@ function descriptor(motor: Motor, base: ContenidoDiagrama, diagrama: ContenidoDi
                 .map((c) => c.nombre)
                 .slice(0, 12)
                 .join(', ')
-            : h.clase === 'campo' || h.clase === 'condicion'
+            : h.clase === 'campo' || h.clase === 'condicion' || h.clase === 'tipo'
               ? (solo.partes[1]?.[1] ?? '')
               : h.clase === 'indice'
                 ? nombres(
@@ -383,12 +450,27 @@ export function traer(
     if (o.coleccion && llega('objeto', o.id)) exigir(o.coleccion, []);
   }
 
+  // Lo que una tabla hereda llega con su madre, o con ella si es lo que cambió.
+  for (let antes = -1; antes !== elegidos.size; ) {
+    antes = elegidos.size;
+    for (const h of hallazgos) {
+      if (h.deMadre === undefined) continue;
+      if (elegidos.has(`campo:${h.deMadre}`) || elegidos.has(`tabla:${h.tabla}`)) {
+        elegidos.add(idDe(h));
+      }
+    }
+  }
+
   const nuevas = base.tablas.filter((t) => pedido('tabla', t.id, 'base'));
   const deBase = new Map(base.tablas.map((t) => [t.id, t]));
   const tablas = diagrama.tablas.flatMap((t): Tabla[] => {
     if (pedido('tabla', t.id, 'diagrama')) return [];
     const suya = deBase.get(t.id);
-    return suya ? [traerTabla(t, suya)] : [t];
+    if (!suya) return [t];
+    const nueva = traerTabla(t, suya);
+    if (motor !== 'postgresql' || !pedido('tabla', t.id, 'distinta')) return [nueva];
+    const { postgres: _, ...resto } = nueva;
+    return [suya.postgres ? { ...resto, postgres: suya.postgres } : resto];
   });
 
   function traerTabla(t: Tabla, suya: Tabla): Tabla {
@@ -437,6 +519,25 @@ export function traer(
     };
   }
 
+  /** Los del diagrama, los elegidos y los que usa algo que llega. */
+  function traerTipos(conCampos: Tabla[]): TipoPropio[] {
+    const lista = (diagrama.tipos ?? [])
+      .filter((t) => !pedido('tipo', t.id, 'diagrama'))
+      .map((t) => (pedido('tipo', t.id, 'distinta') && buscar(base.tipos, t.id)) || t);
+    const estan = new Set([...lista, ...(diagrama.tipos ?? [])].map((t) => t.id));
+    const agregar = (id: string | undefined) => {
+      const t = id !== undefined && !estan.has(id) && buscar(base.tipos, id);
+      if (!t) return;
+      estan.add(t.id);
+      for (const p of t.campos) agregar(p.propio);
+      lista.push(t);
+    };
+    for (const t of lista) for (const p of t.campos) agregar(p.propio);
+    for (const t of conCampos) for (const c of t.campos) agregar(c.postgres?.propio);
+    for (const t of base.tipos ?? []) if (pedido('tipo', t.id, 'base')) agregar(t.id);
+    return lista;
+  }
+
   const deTablaNueva = new Set(nuevas.map((t) => t.id));
   const hay = new Set([...tablas, ...nuevas].map((t) => t.id));
   const propias = new Set(diagrama.relaciones.map((r) => r.id));
@@ -469,11 +570,15 @@ export function traer(
       }),
     ...(base.objetos ?? []).filter((o) => pedido('objeto', o.id, 'base')),
   ];
+  const todas = [...tablas, ...nuevas];
+  const tipos = traerTipos(todas);
+  const { tipos: _, ...sinTipos } = diagrama;
   const contenido = normalizar({
-    ...diagrama,
+    ...sinTipos,
     ...suya,
+    ...(tipos.length && { tipos }),
     ...((diagrama.objetos || objetos.length) && { objetos }),
-    tablas: [...tablas, ...nuevas],
+    tablas: todas,
     relaciones,
   });
   // Un índice que se quedó sin alguno de sus campos ya no sería el mismo.
@@ -506,4 +611,7 @@ export function traer(
  * Todo lo que hay en la base, sin nada de lo que solo está en el diagrama: para empezar uno nuevo.
  */
 export const traerTodo = (motor: Motor, foto: FotoBase, diagrama: ContenidoDiagrama) =>
+  traerDe(motor, { ...foto, deDiagrama: true }, diagrama);
+
+const traerDe = (motor: Motor, foto: FotoBase, diagrama: ContenidoDiagrama) =>
   traer(motor, foto, diagrama, hallar(motor, foto, diagrama).map(idDe));

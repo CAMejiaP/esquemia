@@ -5,6 +5,7 @@ import { demo } from './demo.ts';
 import { documentar } from './documentar.ts';
 import { ensayo } from './ensayo.ts';
 import { errores } from './errores.ts';
+import { exportar } from './exportar.ts';
 import { nucleo } from './nucleo.ts';
 import { objetos } from './objetos.ts';
 import { preparar } from './preparar.ts';
@@ -12,6 +13,7 @@ import { propuestas } from './propuestas.ts';
 import { pruebas } from './pruebas.ts';
 import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
+import { tiposPropios } from './tipos-propios.ts';
 import { web } from './web.ts';
 
 /** Cada frase en español, tal como está en el código, con su traducción. Si falta una, no compila. */
@@ -20,6 +22,7 @@ export const en = {
   ...codigo,
   ...ensayo,
   ...errores,
+  ...exportar,
   ...consejos,
   ...demo,
   ...documentar,
@@ -30,6 +33,7 @@ export const en = {
   ...pruebas,
   ...revision,
   ...servidor,
+  ...tiposPropios,
   ...web,
 };
 

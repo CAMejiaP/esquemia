@@ -110,7 +110,7 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
     await expect(page.getByRole('dialog').getByText('Current')).toBeVisible();
     await enIngles(page);
     await page.getByRole('button', { name: 'Close' }).last().click();
-    await mas('Download as an image');
+    await mas('Export');
     await enIngles(page);
     await page.keyboard.press('Escape');
     await mas('Generate documentation');
@@ -153,7 +153,7 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
   await enIngles(page);
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Databases' }).click();
-  await expect(page.getByText('This project has no connected databases')).toBeVisible();
+  await expect(page.getByText('This project has no databases')).toBeVisible();
   await enIngles(page);
   await page.getByRole('button', { name: 'Share' }).click();
   await enIngles(page);

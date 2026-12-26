@@ -1,10 +1,12 @@
 import { DEFECTOS } from '../cambios/campos.ts';
-import type { Campo, ContenidoDiagrama, Prueba, Tabla } from '../diagrama.ts';
+import type { Campo, ContenidoDiagrama, Prueba, Tabla, TipoPropio } from '../diagrama.ts';
 import { tr, trNombre } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
+import { nombrePostgres, textoPostgres } from '../postgres.ts';
 import { NOMBRAR } from '../renombrar.ts';
 import { type MotorSql, tipoSqlDe } from '../tipos.ts';
 import { campoPostgres } from '../tipos-postgres.ts';
+import { tipoPropioDe } from '../tipos-propios.ts';
 
 /** Filas inventadas para probar. Nunca salen de la base real: solo del diagrama. */
 
@@ -46,6 +48,17 @@ const EXPRESIONES: Partial<Record<Motor, Record<string, (n: number) => string>>>
     tstzrange: (n) => `('[2026-01-0${n},2026-02-0${n})'::tstzrange)`,
     tsrange: (n) => `('[2026-01-0${n},2026-02-0${n})'::tsrange)`,
     tsvector: (n) => `('ejemplo ${n}'::tsvector)`,
+    box: (n) => `('(${n},${n}),(0,0)'::box)`,
+    circle: (n) => `('<(0,0),${n}>'::circle)`,
+    line: (n) => `('{1,-1,${n}}'::line)`,
+    lseg: (n) => `('[(0,0),(${n},${n})]'::lseg)`,
+    path: (n) => `('[(0,0),(${n},${n})]'::path)`,
+    polygon: (n) => `('((0,0),(0,${n}),(${n},${n}))'::polygon)`,
+    tsquery: (n) => `('ejemplo & ${n}'::tsquery)`,
+    xml: (n) => `('<n>${n}</n>'::xml)`,
+    citext: (n) => `Texto ${n}`,
+    hstore: (n) => `('n=>${n}'::hstore)`,
+    ltree: (n) => `('raiz.n${n}'::ltree)`,
     point: (n) => `('(${n},${n})'::point)`,
   },
   oracle: {
@@ -86,6 +99,8 @@ export function valorDeTipo(
   nombre = '',
   tabla = '',
 ): string | null {
+  const vector = motor === 'postgresql' && DE_VECTOR[tipo];
+  if (vector) return vector(n, parametros);
   const propia = EXPRESIONES[motor]?.[tipo];
   if (propia) return propia(n);
   const t = tipo.toLowerCase();
@@ -134,6 +149,51 @@ export function valorDeEjemplo(motor: Motor, t: Tabla, c: Campo, n: number): str
   const opciones = c.valores.length ? c.valores : deLaCondicion(t, c);
   if (opciones.length) return opciones[(n - 1) % opciones.length] ?? null;
   return valorDeTipo(motor, c.tipo, c.parametros, n, c.nombre, t.nombre);
+}
+
+const largoDe = (parametros: string) => Math.min(Number(parametros) || 3, 16_000);
+
+/** Los de pgvector dicen cuántos números llevan. */
+const DE_VECTOR: Record<string, (n: number, parametros: string) => string> = {
+  vector: (n, x) => `('[${Array(largoDe(x)).fill(n)}]'::vector)`,
+  halfvec: (n, x) => `('[${Array(largoDe(x)).fill(n)}]'::halfvec)`,
+  sparsevec: (n, x) => `('{1:${n}}/${largoDe(x)}'::sparsevec)`,
+};
+
+/** Un valor que cumpla las reglas más comunes de un tipo con regla. */
+function deLaRegla(t: TipoPropio, n: number, tabla: string): string | null {
+  const [, lista] =
+    /^\W*VALUE\W{0,3}\s*IN\s*\(((?:\s*'(?:[^']|'')*'\s*,?)+)\)/iu.exec(t.regla) ?? [];
+  if (lista) {
+    const suyos = [...lista.matchAll(/'((?:[^']|'')*)'/g)].map((x) => x[1] ?? '');
+    return suyos[(n - 1) % suyos.length]?.replaceAll("''", "'") ?? null;
+  }
+  const [, desde] = /VALUE\s*(?:>=?|BETWEEN)\s*(\d{1,9})\b/i.exec(t.regla) ?? [];
+  if (desde) return String(Number(desde) + n);
+  const nombre = /@/.test(t.regla) ? 'correo' : t.nombre;
+  return valorDeTipo('postgresql', t.tipo, t.parametros, n, nombre, tabla);
+}
+
+/** Un valor de un tipo propio de PostgreSQL. */
+export function valorPropio(
+  c: ContenidoDiagrama,
+  t: TipoPropio,
+  n: number,
+  tabla: string,
+): string | null {
+  if (t.clase === 'lista') return t.valores[(n - 1) % t.valores.length] ?? null;
+  if (t.clase === 'regla') return deLaRegla(t, n, tabla);
+  if (t.clase === 'otro') return null;
+  const partes = t.campos.map((p) => {
+    if (p.lista) return "'{}'";
+    const suyo = tipoPropioDe(c, p);
+    const valor = suyo
+      ? valorPropio(c, suyo, n, t.nombre)
+      : valorDeTipo('postgresql', p.tipo, p.parametros, n, p.nombre, t.nombre);
+    if (valor === null) return 'NULL';
+    return /^\(.*\)$/s.test(valor) ? valor : textoPostgres(valor);
+  });
+  return `(ROW(${partes.join(', ')})::${nombrePostgres(t.nombre)})`;
 }
 
 const SOLO_EXPRESION = 'este tipo solo admite una expresión entre paréntesis';
@@ -292,6 +352,8 @@ export class Ejemplos {
       if (filas) return null;
       if (!vistos.has(suyo.id)) return this.#valor(otra, suyo, cual, vistos);
     }
+    const propio = this.#motor === 'postgresql' && tipoPropioDe(this.#c, x);
+    if (propio && !campoPostgres(x).lista) return valorPropio(this.#c, propio, n, t.nombre);
     return valorDeEjemplo(this.#motor, t, x, n);
   }
 }

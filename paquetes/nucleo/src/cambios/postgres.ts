@@ -1,5 +1,6 @@
-import type { Campo, Tabla } from '../diagrama.ts';
+import type { Campo, ContenidoDiagrama, Tabla } from '../diagrama.ts';
 import { opcionesBase } from '../diagrama.ts';
+import { tr } from '../idioma.ts';
 import {
   BYTES_NOMBRE,
   bytesDe,
@@ -13,21 +14,41 @@ import {
   nombreGeneradoPostgres,
   nombrePostgres,
   nombresEnum,
+  nombresMadres,
+  numerarHeredados,
   tablaPostgres,
   textoPostgres,
   tipoPostgresSql,
 } from '../postgres.ts';
 import { tiposDe } from '../tipos.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
-import type { Comparacion } from './comparar.ts';
+import { madresDe, tablasEnOrden } from '../tipos-propios.ts';
+import type { CambioCampo, Comparacion } from './comparar.ts';
 import type { Pieza } from './piezas.ts';
 import { Plan, type Poner, type Quitar, type ScriptCambios } from './plan.ts';
+import {
+  camposDeMadre,
+  condicionesDeMadre,
+  conversionDeGrupo,
+  llegaDeMadre,
+  planearTipos,
+} from './tipos-propios.ts';
+
+/** Una lista de valores del propio campo, y no un tipo aparte. */
+const esLista = (c: Campo) => c.tipo === 'enum' && c.postgres?.propio === undefined;
 
 const enumDe = (tipo: string) => tipo.replace(/\[\]$/, '');
 
 /** PostgreSQL hace el script entero o no hace nada: por eso va en una transacción. */
-export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
-  const { foto } = cmp;
+export function cambiosPostgres(comparacion: Comparacion): ScriptCambios {
+  const { foto } = comparacion;
+  // Hay que saber qué tipos se rehacen antes de planear: sus campos cambian aunque digan lo mismo.
+  const rehechos = planearTipos(comparacion.tipos, foto, comparacion.despues, {
+    nombreNuevo: (...partes) => partes.join('_'),
+    renombres: () => [],
+    advertir: () => {},
+  }).rehechos;
+  const cmp = rehechos.size ? conRehechos(comparacion, rehechos) : comparacion;
   const { reales } = foto;
   const plan = new Plan(cmp, {
     nombrar: nombrePostgres,
@@ -51,10 +72,18 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
   function tablaDe(p: Pieza) {
     return cmp.foto.contenido.tablas.find((t) => t.id === p.tabla);
   }
+  const pendientes = new Map(plan.tablas.map((p) => [p.cambio.antes.id, p.cambio.quitados]));
+  const { deMadre, borrarEnHijas } = sinLoHeredado(plan);
   plan.revisar();
   plan.revisarBorrados();
 
+  const tipos = planearTipos(cmp.tipos, foto, cmp.despues, {
+    nombreNuevo: (...partes) => plan.nombreNuevo(...partes),
+    renombres: (pares) => plan.renombres(pares),
+    advertir: (mensaje) => plan.advertir(mensaje),
+  });
   const { enums, anadir, reemplazar, crear, sobran } = planearEnums(plan);
+  anadir.unshift(...tipos.anadir);
   const enTabla = (t: Tabla) => `ALTER TABLE ${nombrePostgres(t.nombre)}`;
   const quitarPieza = (t: Tabla, { pieza, nombre, restriccion }: Quitar) => {
     const suyo = nombrePostgres(nombre);
@@ -92,7 +121,7 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
             ? (reales.colaciones[c.antes.id] ?? '')
             : '';
         poner(
-          `TYPE ${destino}${colacion && ` ${colacion}`}${conversion(c.antes, c.despues, destino)}`,
+          `TYPE ${destino}${colacion && ` ${colacion}`}${conversion(c.antes, c.despues, destino, cmp)}`,
         );
         if (sigueSerial) {
           const secuencia = `pg_get_serial_sequence(${textoPostgres(nombrePostgres(despues.nombre))}, ${textoPostgres(c.despues.nombre)})`;
@@ -163,8 +192,23 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
   ];
 
   const lineas = (x: string[]) => x.filter(Boolean).join('\n');
+  // Una tabla nueva que hereda de otra que ya estaba espera a que esa tenga todos sus campos.
+  const nuevas = new Set(cmp.nuevas.map((t) => t.id));
+  const enOrden = tablasEnOrden(cmp.despues.tablas);
+  const esperan = new Set<string>();
+  for (const t of enOrden) {
+    if (nuevas.has(t.id) && madresDe(t).some((id) => !nuevas.has(id) || esperan.has(id))) {
+      esperan.add(t.id);
+    }
+  }
+  const crearTablas = (espera: boolean) =>
+    enOrden
+      .filter((t) => nuevas.has(t.id) && esperan.has(t.id) === espera)
+      .map((t) => tablaPostgres(t, enums, nombresMadres(t, cmp.despues.tablas)));
+  const { dejar, tomar, borrarPrestados } = cambiosDeMadres(cmp, enOrden, plan, pendientes);
   const partes = [
     lineas(plan.objetos.quitar),
+    lineas(dejar),
     lineas([
       ...plan.foraneasQuitar.map((x) => quitarPieza(antesDe(x.pieza.tabla), x)),
       ...plan.tablas.flatMap(({ cambio, quitar }) =>
@@ -192,11 +236,12 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
         )
         .map((x) => `ALTER INDEX ${nombrePostgres(x.de)} RENAME TO ${nombrePostgres(x.a)};`),
     ]),
+    lineas(tipos.poner),
     lineas([
       ...reemplazar.map((r) => `ALTER TYPE ${r.tipo} RENAME TO ${nombrePostgres(r.aparte)};`),
       ...crear.map((x) => enumPostgres(x.tipo, x.valores)),
     ]),
-    ...cmp.nuevas.map((t) => tablaPostgres(t, enums)),
+    ...crearTablas(false),
     ...plan.tablas.flatMap(({ cambio: { despues, agregados } }) =>
       agregados.length
         ? [
@@ -205,6 +250,8 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
         : [],
     ),
     ...plan.tablas.map(alterar),
+    ...crearTablas(true),
+    lineas(deMadre),
     lineas([
       ...plan.tablas.flatMap(({ cambio, poner }) =>
         poner
@@ -214,6 +261,7 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
       ),
       ...cmp.nuevas.flatMap((t) => indicesPostgres(t, plan.despues.relaciones)),
     ]),
+    lineas(tomar),
     ...plan.foraneasPoner.map((x) => {
       const f = plan.foranea(x);
       if (!f) return '';
@@ -221,22 +269,30 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
       return `${enTabla(f.origen)}\n  ADD ${con}${f.sql}\n  ON DELETE ${f.relacion.alBorrar} ON UPDATE ${f.relacion.alActualizar};`;
     }),
     ...disparadoresPostgres(marcas, reales.ocupados),
-    lineas([...cmp.nuevas.flatMap(comentariosPostgres), ...comentarios]),
+    lineas([...tipos.comentarios, ...cmp.nuevas.flatMap(comentariosPostgres), ...comentarios]),
     ...plan.objetos.poner,
     // Una función o una vista puede usar un tipo sin que se sepa: entonces lo decide la persona.
     reales.ocupados.length ? '' : lineas(sobran.map((x) => `DROP TYPE ${x};`)),
+    lineas(tipos.quitar),
   ].filter(Boolean);
 
-  const quitados = plan.tablas.flatMap(({ cambio: c }) =>
-    c.quitados.length
-      ? [
-          `${enTabla(c.despues)} ${c.quitados.map((x) => `DROP COLUMN ${nombrePostgres(plan.nombreDe(x))}`).join(', ')};`,
-        ]
-      : [],
-  );
+  const madresPrimero = new Map(tablasEnOrden(plan.antes.tablas).map((t, i) => [t.id, i]));
+  const lugar = (id: string) => madresPrimero.get(id) ?? 0;
+  const quitados = plan.tablas
+    .toSorted((a, b) => lugar(a.cambio.antes.id) - lugar(b.cambio.antes.id))
+    .flatMap(({ cambio: c }) =>
+      c.quitados.length
+        ? [
+            `${enTabla(c.despues)} ${c.quitados.map((x) => `DROP COLUMN ${nombrePostgres(plan.nombreDe(x))}`).join(', ')};`,
+          ]
+        : [],
+    );
   const borrar = [
     ...plan.objetos.borrar,
     ...quitados,
+    ...borrarEnHijas,
+    ...borrarPrestados,
+    ...tipos.quitarPartes,
     ...(cmp.borradas.length
       ? [`DROP TABLE ${cmp.borradas.map((t) => nombrePostgres(plan.nombreDe(t))).join(', ')};`]
       : []),
@@ -245,6 +301,7 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
   if (borrar.length || partes.length) {
     borrar.push(
       ...[...(reales.ocupados.length ? sobran : []), ...deBorrados].map((x) => `DROP TYPE ${x};`),
+      ...tipos.borrar,
     );
   }
   const base = opcionesBase(foto.contenido);
@@ -266,6 +323,157 @@ export function cambiosPostgres(cmp: Comparacion): ScriptCambios {
   };
 }
 
+/** Los campos con un tipo que se vuelve a crear también cambian de tipo. */
+function conRehechos(cmp: Comparacion, rehechos: Set<string>): Comparacion {
+  const comunes = cmp.comunes.map((t) => {
+    const viejos = new Map(t.antes.campos.map((c) => [c.id, c]));
+    const yaCambian = new Map(t.campos.map((c) => [c.despues.id, c]));
+    const suyos = t.despues.campos.flatMap((despues): CambioCampo[] => {
+      const antes = viejos.get(despues.id);
+      if (!antes || !rehechos.has(despues.postgres?.propio ?? '')) return [];
+      const nada = { nombre: false, nulo: false, defecto: false, autoincremento: false };
+      return [
+        {
+          antes,
+          despues,
+          ...nada,
+          comentario: false,
+          ...yaCambian.get(despues.id),
+          tipo: true,
+        },
+      ];
+    });
+    const ids = new Set(suyos.map((c) => c.despues.id));
+    return suyos.length
+      ? { ...t, campos: [...t.campos.filter((c) => !ids.has(c.despues.id)), ...suyos] }
+      : t;
+  });
+  return { ...cmp, comunes };
+}
+
+/**
+ * Lo que cambia en una tabla madre le llega solo a sus hijas: repetirlo daría un error. Numerarse solo
+ * y los comentarios no se heredan, y sí hay que decirlos.
+ */
+function sinLoHeredado(plan: Plan): { deMadre: string[]; borrarEnHijas: string[] } {
+  const llega = llegaDeMadre(plan.antes, plan.despues);
+  const deMadre: string[] = [];
+  const borrarEnHijas: string[] = [];
+  const viejos = new Map(plan.antes.tablas.flatMap((t) => t.campos.map((c) => [c.id, c] as const)));
+  const nombreFinal = (c: Campo): string => {
+    // Los que se siguen no se repiten: una lectura estropeada podría dar vueltas.
+    const cadena = new Set([c]);
+    for (const x of cadena) {
+      const madre = viejos.get(x.postgres?.heredado ?? '');
+      if (madre) cadena.add(madre);
+      else return plan.nombreDe(x);
+    }
+    return plan.nombreDe(c);
+  };
+  for (const p of plan.tablas) {
+    const { cambio } = p;
+    const { id } = cambio.antes;
+    const propios = cambio.campos.flatMap((c) => {
+      if (!llega(id, c.antes, c.despues)) return [c];
+      return c.autoincremento || c.comentario
+        ? [{ ...c, nombre: false, tipo: false, nulo: false, defecto: false }]
+        : [];
+    });
+    const recibidos = cambio.agregados.filter((c) => llega(id, undefined, c));
+    const idos = cambio.quitados.filter((c) => llega(id, c, undefined));
+    if (recibidos.length) {
+      deMadre.push(numerarHeredados({ ...cambio.despues, campos: recibidos }).trim());
+    }
+    // Si la hija también lo tenía como suyo, quitarlo de la madre no se lo quita a ella.
+    for (const c of idos) {
+      borrarEnHijas.push(
+        `ALTER TABLE ${nombrePostgres(cambio.despues.nombre)} DROP COLUMN IF EXISTS ${nombrePostgres(nombreFinal(c))};`,
+      );
+    }
+    p.cambio = {
+      ...cambio,
+      campos: propios,
+      agregados: cambio.agregados.filter((c) => !recibidos.includes(c)),
+      quitados: cambio.quitados.filter((c) => !idos.includes(c)),
+    };
+    const quedan = new Set(propios.map((c) => c.despues.id));
+    p.cambian = p.cambian
+      .filter((c) => quedan.has(c.despues.id))
+      .map((c) => propios.find((x) => x.despues.id === c.despues.id) ?? c);
+  }
+  return { deMadre, borrarEnHijas };
+}
+
+/** Las sentencias para dejar de heredar de una tabla, y para empezar. */
+function cambiosDeMadres(
+  cmp: Comparacion,
+  enOrden: Tabla[],
+  plan: Plan,
+  /** Los campos que cada tabla tendrá en la base hasta que la persona los borre. */
+  pendientes: Map<string, Campo[]>,
+) {
+  const dejar: string[] = [];
+  const borrarPrestados: string[] = [];
+  const tomar: string[] = [];
+  const nombreEn = (c: ContenidoDiagrama, id: string) =>
+    c.tablas.find((t) => t.id === id)?.nombre ?? '';
+  const conCondiciones = (c: ContenidoDiagrama, id: string): boolean => {
+    const suyas = new Set([id]);
+    // La lista crece mientras se recorre: así entran también las madres de sus madres.
+    for (const x of suyas) {
+      const t = c.tablas.find((y) => y.id === x);
+      if (t?.restricciones.length) return true;
+      for (const m of t ? madresDe(t) : []) suyas.add(m);
+    }
+    return false;
+  };
+  const antes = cmp.foto.contenido;
+  for (const { antes: t, madres } of cmp.comunes) {
+    for (const id of madres.quitar) {
+      const madre = nombreEn(antes, id);
+      if (!madre) continue;
+      dejar.push(`ALTER TABLE ${nombrePostgres(t.nombre)} NO INHERIT ${nombrePostgres(madre)};`);
+      if (conCondiciones(antes, id)) {
+        dejar.push(citarBloque(condicionesDeMadre(t.nombre, madre, false)));
+      }
+    }
+  }
+  const comunes = new Map(cmp.comunes.map((c) => [c.despues.id, c]));
+  for (const t of enOrden) {
+    const suyos = [...(pendientes.get(t.id) ?? [])];
+    const tiene = new Set([...t.campos.map((c) => c.nombre), ...suyos.map(plan.nombreDe)]);
+    for (const id of comunes.get(t.id)?.madres.poner ?? []) {
+      const madre = nombreEn(cmp.despues, id);
+      const faltan = (pendientes.get(id) ?? []).filter((c) => !tiene.has(plan.nombreDe(c)));
+      if (faltan.length) {
+        // PostgreSQL pide que la hija tenga todos los campos de la madre, también los que se irán.
+        tomar.push(citarBloque(camposDeMadre(t.nombre, madre)));
+        for (const c of faltan) {
+          const nombre = plan.nombreDe(c);
+          tiene.add(nombre);
+          suyos.push(c);
+          borrarPrestados.push(
+            `ALTER TABLE ${nombrePostgres(t.nombre)} DROP COLUMN IF EXISTS ${nombrePostgres(nombre)};`,
+          );
+          if (c.nulo) continue;
+          plan.advertir(
+            tr(
+              '{campo} es obligatorio y no tiene valor por defecto: el script falla si {tabla} ya tiene filas. Ponle un valor por defecto, o déjalo opcional y llénalo antes.',
+              { campo: `${t.nombre}.${nombre}`, tabla: t.nombre },
+            ),
+          );
+        }
+        pendientes.set(t.id, suyos);
+      }
+      if (conCondiciones(cmp.despues, id)) {
+        tomar.push(citarBloque(condicionesDeMadre(t.nombre, madre, true)));
+      }
+      tomar.push(`ALTER TABLE ${nombrePostgres(t.nombre)} INHERIT ${nombrePostgres(madre)};`);
+    }
+  }
+  return { dejar, tomar, borrarPrestados };
+}
+
 const citarBloque = (cuerpo: string) =>
   `DO ${cuerpo.includes('$') ? textoPostgres(cuerpo) : `$$${cuerpo}$$`};`;
 
@@ -279,7 +487,7 @@ function tiposDeBorrados(
   const siguen = new Set(cmp.comunes.flatMap((t) => t.despues.campos.map((c) => c.id)));
   const suyos = antes.tablas
     .flatMap((t) => t.campos)
-    .filter((c) => c.tipo === 'enum' && !siguen.has(c.id) && tipos[c.id])
+    .filter((c) => esLista(c) && !siguen.has(c.id) && tipos[c.id])
     .map((c) => enumDe(tipos[c.id] ?? ''));
   return [...new Set(suyos)].flatMap((x) => {
     const otro = reemplazar.find((r) => r.tipo === x);
@@ -311,7 +519,7 @@ function planearEnums(plan: Plan): Enums {
   const viejos = new Map(
     antes.tablas
       .flatMap((t) => t.campos)
-      .filter((c) => c.tipo === 'enum' && tipos[c.id])
+      .filter((c) => esLista(c) && tipos[c.id])
       .map((c) => [c.id, { tipo: enumDe(tipos[c.id] ?? ''), valores: c.valores }] as const),
   );
   // Un campo que es clave foránea usa el tipo del campo al que apunta.
@@ -327,6 +535,10 @@ function planearEnums(plan: Plan): Enums {
     usados.push(nombre);
     return nombre;
   };
+  for (const c of despues.tablas.flatMap((t) => t.campos)) {
+    const propio = c.postgres?.propio === undefined ? undefined : porCampo.get(c.id);
+    if (propio !== undefined) r.enums.set(c.id, nombrePostgres(propio));
+  }
   const firma = (x: string[]) => JSON.stringify(x);
   const poner = (campos: string[], tipo: string) => {
     for (const id of campos) r.enums.set(id, tipo);
@@ -402,16 +614,27 @@ const SOLOS = [
  * Cómo pasar lo guardado al tipo nuevo. Donde PostgreSQL sabe hacerlo se le deja: así falla si algo
  * no cabe, en vez de recortarlo.
  */
-function conversion(antes: Campo, despues: Campo, destino: string): string {
+function conversion(
+  antes: Campo,
+  despues: Campo,
+  destino: string,
+  { foto, despues: diagrama }: Comparacion,
+): string {
   const [a, b] = [antes.tipo, despues.tipo];
   const listas = [campoPostgres(antes).lista, campoPostgres(despues).lista];
   const nombre = nombrePostgres(despues.nombre);
+  if (a === 'compuesto' && b === a && !listas[0] && !listas[1]) {
+    const id = despues.postgres?.propio;
+    if (id && antes.postgres?.propio === id) {
+      return conversionDeGrupo(nombre, id, foto.contenido, diagrama, destino);
+    }
+  }
   if (listas[0] !== listas[1]) {
     if (listas[0]) return TEXTO.has(b) ? '' : ` USING ${nombre}::text::${destino}`;
     return ` USING CASE WHEN ${nombre} IS NOT NULL THEN ARRAY[${nombre}::text]::${destino} END`;
   }
   if (TEXTO.has(b)) return '';
-  if (a === b && a !== 'enum') return '';
+  if (a === b && a !== 'enum' && a !== 'compuesto') return '';
   if (NUMERO.has(a) && NUMERO.has(b)) return '';
   if (SOLOS.some((x) => x.test(`${a}>${b}`))) return '';
   const medio = listas[0] ? 'text[]' : 'text';

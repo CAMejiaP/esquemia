@@ -29,6 +29,7 @@ export const editorFijo = (
   editar: nada,
   abrirObjeto: nada,
   conPanel: false,
+  crearTipo: nada,
   crearArea: nada,
   crearTablaEnArea: nada,
   relacionar: nada,

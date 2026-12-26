@@ -84,7 +84,7 @@ function tienda(): ContenidoDiagrama {
 }
 
 const todosLosTipos = (lista: boolean) =>
-  TIPOS_POSTGRES.reduce(
+  TIPOS_POSTGRES.filter((t) => !t.oculto).reduce(
     (c, t) =>
       agregarCampo(c, 't0', {
         nombre: `c_${t.nombre}`,

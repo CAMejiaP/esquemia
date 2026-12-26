@@ -38,6 +38,8 @@ export const NOMBRES = new Map(
     correo: 'email',
     telefono: 'phone',
     estado: 'status',
+    direccion: 'address',
+    tipo: 'type',
     direccion_envio: 'shipping_address',
     direcciones: 'addresses',
     metodo: 'method',

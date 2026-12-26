@@ -325,6 +325,14 @@ test('los errores bloquean la descarga y se corrigen desde la lista', async ({ p
   const script = page.getByRole('region', { name: 'Script MySQL' });
   await expect(script.getByRole('button', { name: 'Descargar .sql' })).toBeDisabled();
   await script.getByRole('button', { name: 'Ver qué corregir' }).click();
+  // Desde Exportar tampoco sale un script que va a fallar; lo demás sí.
+  await menu(page, 'Exportar');
+  const exportar = page.getByRole('dialog');
+  await expect(exportar).toContainText('Un error haría fallar este script.');
+  await expect(exportar.getByRole('button', { name: 'Descargar .sql' })).toBeDisabled();
+  await exportar.getByRole('radio', { name: 'DBML' }).check();
+  await expect(exportar.getByRole('button', { name: 'Descargar .dbml' })).toBeEnabled();
+  await page.keyboard.press('Escape');
   const problemas = page.getByRole('complementary', { name: 'Avisos' });
   await expect(problemas).toContainText('cliente.campo: VARCHAR necesita una longitud.');
   // Ir abre el campo, aunque ya no esté seleccionado.
@@ -345,7 +353,7 @@ test('los errores bloquean la descarga y se corrigen desde la lista', async ({ p
   await expect(script).toContainText('necesita MySQL 8.0 o posterior');
 });
 
-test('una plantilla se ordena, se busca en ella y se descarga como imagen', async ({ page }) => {
+test('una plantilla se ordena, se busca en ella y se exporta', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await abrirDiagrama(page, 'plantilla@x.com', 'Tienda en línea');
   await expect(page.locator('.nodo')).toHaveCount(6);
@@ -382,16 +390,56 @@ test('una plantilla se ordena, se busca en ella y se descarga como imagen', asyn
     panel(page).getByRole('button', { name: 'Atributos de existencias' }),
   ).toHaveAttribute('aria-expanded', 'true');
 
-  for (const formato of ['PNG', 'SVG']) {
-    await menu(page, 'Descargar como imagen');
+  const exportar = async (formato: string, extension: string) => {
+    await menu(page, 'Exportar');
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByRole('radio', { name: formato }).check();
     const descarga = page.waitForEvent('download');
-    await page.getByRole('dialog').getByRole('button', { name: formato }).click();
+    await dialogo.getByRole('button', { name: `Descargar .${extension}` }).click();
     const archivo = await descarga;
-    expect(archivo.suggestedFilename()).toBe(`Ventas.${formato.toLowerCase()}`);
-    const datos = readFileSync(await archivo.path());
-    if (formato === 'PNG') expect(datos.subarray(1, 4).toString()).toBe('PNG');
-    else expect(datos.toString()).toContain('Falta decidir los envíos');
-  }
+    expect(archivo.suggestedFilename()).toBe(`Ventas.${extension}`);
+    await expect(dialogo).toHaveCount(0);
+    return archivo.path();
+  };
+  expect(
+    readFileSync(await exportar('PNG', 'png'))
+      .subarray(1, 4)
+      .toString(),
+  ).toBe('PNG');
+  const leer = async (formato: string, extension: string) =>
+    readFileSync(await exportar(formato, extension)).toString();
+  expect(await leer('SVG', 'svg')).toContain('Falta decidir los envíos');
+  expect(await leer('SQL', 'sql')).toContain('CREATE TABLE `producto`');
+  expect(await leer('Mermaid', 'mmd')).toMatch(/^erDiagram\n/);
+  expect(await leer('DBML', 'dbml')).toContain('Table producto [');
+  await guardado(page);
+  const json = await exportar('JSON', 'json');
+
+  // El archivo se abre como otro diagrama, igual al primero.
+  const original = page.url();
+  const suyo = await estado(page);
+  await page.getByRole('link', { name: 'Tienda', exact: true }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByRole('radio', { name: 'Desde un archivo' }).check();
+  const crear = page.getByRole('button', { name: 'Crear diagrama' });
+  const elegir = page.locator('input[type=file]');
+  await elegir.setInputFiles({
+    name: 'otro.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  });
+  await expect(page.getByRole('alert')).toContainText('no es un diagrama de Esquemia');
+  await expect(crear).toBeDisabled();
+  await elegir.setInputFiles(json);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('MySQL · 6 tablas');
+  await expect(page.getByLabel('Nombre')).toHaveValue('Ventas');
+  await crear.click();
+  await expect(page.locator('.nodo')).toHaveCount(6);
+  expect(page.url()).not.toBe(original);
+  expect((await estado(page)).contenido).toEqual(suyo.contenido);
+  await page.goto(original);
+  await expect(page.locator('.nodo')).toHaveCount(6);
 
   await guardado(page);
   const contenido = await estado(page);
@@ -515,6 +563,15 @@ test('MongoDB: colecciones, campos dentro de objetos, referencias y script', asy
   expect(readFileSync(await archivo.path(), 'utf8')).toBe(
     await salida.locator('pre code').textContent(),
   );
+
+  // En Exportar sale el mismo.
+  await menu(page, 'Exportar');
+  const exportar = page.getByRole('dialog');
+  await expect(exportar.getByRole('radio', { name: 'JavaScript' })).toBeChecked();
+  expect(await exportar.locator('pre code').textContent()).toBe(
+    await salida.locator('pre code').textContent(),
+  );
+  await page.keyboard.press('Escape');
 
   await page.reload();
   await expect(page.locator('.relacion')).toHaveCount(1);
@@ -716,12 +773,12 @@ test('importa un script de PostgreSQL con su enum y su referencia', async ({ pag
     CREATE TYPE public.nivel AS ENUM ('bajo', 'alto');
     CREATE TABLE public.rol (id bigserial PRIMARY KEY, nivel public.nivel DEFAULT 'bajo'::public.nivel);
     CREATE TABLE public.usuario (id uuid PRIMARY KEY, rol_id bigint REFERENCES public.rol);`);
-  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación');
+  await expect(dialogo.getByRole('status')).toHaveText('2 tablas nuevas, 1 relación, 1 tipo');
   await expect(dialogo.getByRole('listitem')).toHaveCount(0);
   await dialogo.getByRole('button', { name: 'Importar', exact: true }).click();
   await page.getByRole('button', { name: 'Script', exact: true }).click();
   const salida = page.getByRole('region', { name: 'Script PostgreSQL' });
-  await expect(salida).toContainText("CREATE TYPE rol_nivel AS ENUM ('bajo', 'alto');");
+  await expect(salida).toContainText("CREATE TYPE nivel AS ENUM ('bajo', 'alto');");
 });
 
 /** Lo propio de cada motor que se ve en su tienda: un tipo que ofrece y algo de su script. */

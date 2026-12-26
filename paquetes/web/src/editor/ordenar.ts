@@ -1,5 +1,12 @@
 import { Graph, layout } from '@dagrejs/dagre';
-import { type Caja, type ContenidoDiagrama, cajasDe, contiene, envolver } from '@esquemia/nucleo';
+import {
+  type Caja,
+  type ContenidoDiagrama,
+  cajasDe,
+  contiene,
+  envolver,
+  madresDe,
+} from '@esquemia/nucleo';
 
 const SEPARACION = 60;
 /** Espacio dentro de un área, con más arriba para su nombre. */
@@ -90,7 +97,13 @@ export function ordenar(c: ContenidoDiagrama): ContenidoDiagrama {
     [...cajas].map(([id, caja]) => [id, areas.find((a) => contiene(a, caja))?.id ?? id]),
   );
   // De la tabla a la que se apunta hacia la que lleva la clave foránea.
-  const lineas = c.relaciones.map((r): [string, string] => [r.destino, r.origen]);
+  const lineas = [
+    ...c.relaciones.map((r): [string, string] => [r.destino, r.origen]),
+    // Y de la tabla madre a las que heredan de ella.
+    ...c.tablas.flatMap((t) =>
+      madresDe(t).flatMap((m): [string, string][] => (cajas.has(m) ? [[m, t.id]] : [])),
+    ),
+  ];
   const suelto = ({ ancho, alto }: Caja, id: string): Bloque => ({
     cajas: new Map([[id, { x: 0, y: 0, ancho, alto }]]),
     ancho,

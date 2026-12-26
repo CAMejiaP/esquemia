@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { esDelMotor } from './archivo-esquemia.ts';
 import { correo } from './cuenta.ts';
-import type { ContenidoDiagrama } from './diagrama.ts';
+import { type ContenidoDiagrama, contenidoDiagrama } from './diagrama.ts';
 import { type Frase, mensaje } from './idioma.ts';
 import type { Miniatura } from './miniatura.ts';
 import { MOTORES, type Motor } from './motor.ts';
@@ -24,12 +25,16 @@ export const datosProyecto = z.object({
     .default(''),
 });
 
-export const datosDiagrama = z.object({
-  nombre: nombre('Escribe un nombre para el diagrama.'),
-  motor: z.enum(MOTORES.map((m) => m.id) as [Motor, ...Motor[]], mensaje('Elige un motor.')),
-  /** Vacía para empezar en blanco. Si es de otro motor, no se usa. */
-  plantilla: z.enum(['', ...PLANTILLAS.map((p) => p.id)]).default(''),
-});
+export const datosDiagrama = z
+  .object({
+    nombre: nombre('Escribe un nombre para el diagrama.'),
+    motor: z.enum(MOTORES.map((m) => m.id) as [Motor, ...Motor[]], mensaje('Elige un motor.')),
+    /** Vacía para empezar en blanco. Si es de otro motor, no se usa. */
+    plantilla: z.enum(['', ...PLANTILLAS.map((p) => p.id)]).default(''),
+    /** Lo que trae un archivo de Esquemia. */
+    contenido: contenidoDiagrama.optional(),
+  })
+  .refine((d) => !d.contenido || esDelMotor(d.motor, d.contenido), mensaje('Datos no válidos.'));
 
 /** El motor no está aquí a propósito: no se puede cambiar. */
 export const cambioDiagrama = z.object({ nombre: nombre('Escribe un nombre para el diagrama.') });

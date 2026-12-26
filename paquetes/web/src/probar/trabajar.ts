@@ -2,6 +2,7 @@ import {
   cargarIdioma,
   correr,
   ensayar,
+  extensionesDe,
   type Idioma,
   type Lectura,
   type PedidoEnsayo,
@@ -22,7 +23,9 @@ export type Respuesta =
   | { tipo: 'error'; mensaje: string };
 
 /** Lo que hace cada Worker: abre una base, prueba una vez y avisa. */
-export function trabajar(abrir: (valoresTalCual: boolean) => Promise<BaseAqui>) {
+export function trabajar(
+  abrir: (valoresTalCual: boolean, extensiones: string[]) => Promise<BaseAqui>,
+) {
   const responder = (x: Respuesta) => postMessage(x);
   // Si el .wasm no carga, PGlite no lo dice en su promesa.
   addEventListener('unhandledrejection', ({ reason }) => {
@@ -36,7 +39,11 @@ export function trabajar(abrir: (valoresTalCual: boolean) => Promise<BaseAqui>) 
     // Si no llega, los textos salen en inglés.
     await cargarIdioma(data.idioma).catch(() => {});
     try {
-      const sesion = await abrir('plan' in data);
+      const extensiones =
+        'plan' in data
+          ? (data.plan.extensiones ?? [])
+          : [data.ensayo.foto.contenido, data.ensayo.despues].flatMap(extensionesDe);
+      const sesion = await abrir('plan' in data, extensiones);
       responder({ tipo: 'listo' });
       const resultado =
         'plan' in data

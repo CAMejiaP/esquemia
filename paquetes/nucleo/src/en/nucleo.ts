@@ -82,10 +82,6 @@ export const nucleo = {
   '{tipo} queda sin UNSIGNED, que Esquemia solo ofrece en enteros':
     '{tipo} loses UNSIGNED, which Esquemia only offers for integers',
   'no se importa que guarde su historial': 'keeping its history is not imported',
-  'Esquemia no tiene horas con zona, y queda como time':
-    'Esquemia has no times with time zone, so it becomes time',
-  'el tipo {escrito} no está en Esquemia, y queda como text':
-    'the type {escrito} is not in Esquemia, so it becomes text',
   ', sin sus condiciones': ', without its conditions',
   'Los campos del dominio {nombre} quedan como {tipo}{resto}.':
     'The fields of the domain {nombre} become {tipo}{resto}.',

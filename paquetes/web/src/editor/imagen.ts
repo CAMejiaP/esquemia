@@ -2,7 +2,7 @@ import {
   ALTO_CAMPO,
   ALTO_TITULO,
   ANCHO_TABLA,
-  type Color,
+  COLOR_IMPRESO,
   type ContenidoDiagrama,
   cajasDe,
   cajaTabla,
@@ -16,29 +16,19 @@ import {
   tipoRelacion,
   tr,
 } from '@esquemia/nucleo';
-import { sangria, textoTipo } from './NodoTabla.tsx';
+import { nombresTipos, sangria, textoTipo } from './NodoTabla.tsx';
 import {
   CORTADA,
   type Cuantos,
   etiqueta,
   flecha,
+  herencias,
   pata,
   salida,
   textoDeTipo,
   trazo,
 } from './trazo.ts';
 
-/** La imagen usa siempre el tema claro: suele acabar en un documento o impresa. */
-const COLOR: Record<Color, string> = {
-  verde: '#0b7a65',
-  azul: '#2468a8',
-  violeta: '#6a47b3',
-  rosa: '#b03378',
-  rojo: '#b52f27',
-  naranja: '#b0550f',
-  amarillo: '#8a6900',
-  gris: '#5c6b67',
-};
 const TINTA = '#17211e';
 const TENUE = '#566461';
 const CLAVE = '#8a5a00';
@@ -96,9 +86,13 @@ function escribir({ x, y, texto, letra = '13px', color = TINTA, ancla = 'start' 
   return `<text x="${x}" y="${y}" font-size="${cuerpo}" font-weight="${peso}" fill="${color}" text-anchor="${ancla}">${escapar(texto)}</text>`;
 }
 
-function dibujarTabla(t: Tabla, foraneas: Map<string, string>): string {
+function dibujarTabla(
+  t: Tabla,
+  foraneas: Map<string, string>,
+  nombres: ReadonlyMap<string, string>,
+): string {
   const { alto } = cajaTabla(t);
-  const color = COLOR[t.color];
+  const color = COLOR_IMPRESO[t.color];
   const partes = [
     `<rect width="${ANCHO_TABLA}" height="${alto}" rx="5" fill="#fff" stroke="${BORDE}"/>`,
     `<path d="M0 ${ALTO_TITULO}V5a5 5 0 0 1 5-5h${ANCHO_TABLA - 10}a5 5 0 0 1 5 5v${ALTO_TITULO - 5}z" fill="${color}" fill-opacity=".16"/>`,
@@ -116,7 +110,7 @@ function dibujarTabla(t: Tabla, foraneas: Map<string, string>): string {
       .filter(Boolean)
       .join(' ');
     const inicio = (claves.length > 3 ? 48 : claves.length > 2 ? 38 : 34) + sangria(t, c);
-    const tipo = `${recortar(textoTipo(c), 120, '11px')}${c.nulo ? ' ?' : ''}`;
+    const tipo = `${recortar(textoTipo(c, nombres), 120, '11px')}${c.nulo ? ' ?' : ''}`;
     const letra = '13px';
     const libre = ANCHO_TABLA - inicio - 18 - medir(tipo, '11px');
     partes.push(
@@ -132,13 +126,14 @@ function dibujarNota(n: Nota): string {
   const caben = Math.floor((n.alto - 16) / 20);
   const lineas = enLineas(n.texto, n.ancho - 24, '13px').slice(0, caben);
   const textos = lineas.map((texto, i) => escribir({ x: 12, y: 22 + i * 20, texto }));
-  return `<g transform="translate(${n.x} ${n.y})"><rect width="${n.ancho}" height="${n.alto}" rx="4" fill="#fff"/><rect width="${n.ancho}" height="${n.alto}" rx="4" fill="${COLOR[n.color]}" fill-opacity=".16" stroke="${COLOR[n.color]}"/>${textos.join('')}</g>`;
+  return `<g transform="translate(${n.x} ${n.y})"><rect width="${n.ancho}" height="${n.alto}" rx="4" fill="#fff"/><rect width="${n.ancho}" height="${n.alto}" rx="4" fill="${COLOR_IMPRESO[n.color]}" fill-opacity=".16" stroke="${COLOR_IMPRESO[n.color]}"/>${textos.join('')}</g>`;
 }
 
 export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; alto: number } {
   const { areas = [], notas = [] } = c;
   const tablas = new Map(c.tablas.map((t) => [t.id, t]));
   const foraneas = clavesForaneas(c);
+  const nombres = nombresTipos(c);
   const vista = envolver([...cajasDe(c), ...areas], MARGEN);
 
   const esMongo = c.tablas.some((t) => t.campos.some((x) => x.mongo));
@@ -179,10 +174,14 @@ export function dibujarSvg(c: ContenidoDiagrama): { svg: string; ancho: number; 
     `<rect x="${vista.x}" y="${vista.y}" width="${vista.ancho}" height="${vista.alto}" fill="#fff"/>`,
     ...areas.map(
       (a) =>
-        `<rect x="${a.x}" y="${a.y}" width="${a.ancho}" height="${a.alto}" rx="6" fill="${COLOR[a.color]}" fill-opacity=".04" stroke="${BORDE}"/>${escribir({ x: a.x + 12, y: a.y + 22, texto: recortar(a.nombre, a.ancho - 24, '600 14px'), letra: '600 14px', color: TENUE })}`,
+        `<rect x="${a.x}" y="${a.y}" width="${a.ancho}" height="${a.alto}" rx="6" fill="${COLOR_IMPRESO[a.color]}" fill-opacity=".04" stroke="${BORDE}"/>${escribir({ x: a.x + 12, y: a.y + 22, texto: recortar(a.nombre, a.ancho - 24, '600 14px'), letra: '600 14px', color: TENUE })}`,
+    ),
+    ...herencias(c).map(
+      ({ linea, punta }) =>
+        `<path d="${linea}" fill="none" stroke="${LINEA}" stroke-width="1.4" stroke-dasharray="${CORTADA}"/><path d="${punta}" fill="#fff" stroke="${LINEA}" stroke-width="1.4"/>`,
     ),
     ...relaciones,
-    ...c.tablas.map((t) => dibujarTabla(t, foraneas)),
+    ...c.tablas.map((t) => dibujarTabla(t, foraneas, nombres)),
     ...notas.map(dibujarNota),
   ];
   return {

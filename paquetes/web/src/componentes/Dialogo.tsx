@@ -5,7 +5,8 @@ import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 interface Props {
   titulo: string;
   cerrar: () => void;
-  ancho?: boolean | 'maximo';
+  /** `fijo` mide siempre lo mismo, aunque cambie lo que lleva dentro. */
+  ancho?: boolean | 'maximo' | 'fijo';
   children: ReactNode;
 }
 
@@ -23,7 +24,9 @@ export function Dialogo({ titulo, cerrar, ancho, children }: Props) {
     <dialog
       ref={ref}
       aria-labelledby={id}
-      className={ancho === 'maximo' ? 'dialogo-maximo' : ancho ? 'dialogo-ancho' : undefined}
+      className={
+        typeof ancho === 'string' ? `dialogo-${ancho}` : ancho ? 'dialogo-ancho' : undefined
+      }
       onCancel={(evento) => {
         evento.preventDefault();
         cerrar();

@@ -17,16 +17,19 @@ export const COLORES = [
 ] as const;
 export type Color = (typeof COLORES)[number];
 
-export const ACCIONES_FK = ['RESTRICT', 'CASCADE', 'SET NULL', 'NO ACTION'] as const;
+export const ACCIONES_FK = ['RESTRICT', 'CASCADE', 'SET NULL', 'NO ACTION', 'SET DEFAULT'] as const;
 export type AccionFk = (typeof ACCIONES_FK)[number];
 
+const SIN_DEFECTO = ACCIONES_FK.filter((a) => a !== 'SET DEFAULT');
 const SIN_RESTRICT: readonly AccionFk[] = ['NO ACTION', 'CASCADE', 'SET NULL'];
 
 /** Lo que cada motor deja hacer al borrar o cambiar la clave a la que se apunta. */
 export function accionesDe(motor: Motor = 'mysql'): Record<Lado, readonly AccionFk[]> {
   if (motor === 'sqlserver') return { alBorrar: SIN_RESTRICT, alActualizar: SIN_RESTRICT };
   if (motor === 'oracle') return { alBorrar: SIN_RESTRICT, alActualizar: ['NO ACTION'] };
-  return { alBorrar: ACCIONES_FK, alActualizar: ACCIONES_FK };
+  // MySQL y MariaDB no admiten SET DEFAULT.
+  const todas = motor === 'postgresql' ? ACCIONES_FK : SIN_DEFECTO;
+  return { alBorrar: todas, alActualizar: todas };
 }
 type Lado = 'alBorrar' | 'alActualizar';
 
@@ -78,6 +81,10 @@ const campo = z.object({
       lista: z.boolean(),
       /** Guarda cuándo cambió la fila por última vez, con un disparador. */
       actualizar: z.boolean(),
+      /** PostgreSQL: el tipo propio que usa. `tipo` dice entonces con qué se guarda. */
+      propio: id.optional(),
+      /** PostgreSQL: el campo de la tabla madre del que viene. */
+      heredado: id.optional(),
     })
     .optional(),
 });
@@ -124,6 +131,36 @@ const indice = z.object({
 
 const restriccion = z.object({ id, nombre, expresion: z.string().max(2000) });
 
+export const CLASES_TIPO = ['lista', 'grupo', 'regla', 'otro'] as const;
+export type ClaseTipo = (typeof CLASES_TIPO)[number];
+
+/** Un campo de los que lleva dentro un grupo. */
+const parte = z.object({
+  id,
+  nombre,
+  tipo: z.string().min(1).max(40),
+  parametros: z.string().max(20),
+  lista: z.boolean(),
+  /** El tipo propio que usa, si no es uno de PostgreSQL. */
+  propio: id.optional(),
+});
+
+/** Un tipo de PostgreSQL que usan varios campos. Cada clase lee solo lo suyo. */
+const tipoPropio = z.object({
+  id,
+  /** Lista de valores (ENUM), grupo de campos, tipo con regla (DOMAIN) u otro que ya está en la base. */
+  clase: z.enum(CLASES_TIPO),
+  nombre,
+  comentario,
+  valores: z.array(z.string().max(255)).max(20000),
+  campos: z.array(parte).max(1000),
+  /** De una regla: el tipo del que parte. */
+  tipo: z.string().min(1).max(40),
+  parametros: z.string().max(20),
+  /** Lo que debe cumplir `VALUE`. Vacía si no comprueba nada. */
+  regla: z.string().max(2000),
+});
+
 const tabla = z.object({
   id,
   nombre,
@@ -142,6 +179,8 @@ const tabla = z.object({
       accion: z.enum(['error', 'warn']),
     })
     .optional(),
+  /** Las tablas de las que hereda, en orden. */
+  postgres: z.object({ hereda: z.array(id).max(50) }).optional(),
 });
 
 /** Rectángulo de color que agrupa a la vista las tablas que tiene encima. */
@@ -280,15 +319,18 @@ export const formaDiagrama = z.object({
   areas: z.array(area).max(500).optional(),
   notas: z.array(nota).max(1000).optional(),
   objetos: z.array(objeto).max(1000).optional(),
+  /** PostgreSQL: los tipos propios. No se dibujan en el lienzo. */
+  tipos: z.array(tipoPropio).max(1000).optional(),
   /** Los consejos de diseño que ya no se quieren ver. */
   callados: z.array(z.string().max(100)).max(20_000).optional(),
 });
 
 export const contenidoDiagrama = formaDiagrama.refine(
-  ({ tablas, relaciones, areas = [], notas = [], objetos = [] }) => {
+  ({ tablas, relaciones, areas = [], notas = [], objetos = [], tipos = [] }) => {
     const ids = [
       ...tablas.flatMap((t) => [t.id, ...t.campos.map((c) => c.id)]),
-      ...[...areas, ...notas, ...objetos].map((x) => x.id),
+      ...[...areas, ...notas, ...objetos, ...tipos].map((x) => x.id),
+      ...tipos.flatMap((t) => t.campos.map((c) => c.id)),
     ];
     if (new Set(ids).size !== ids.length) return false;
     // Un campo anidado va después del objeto que lo contiene: así tampoco puede haber ciclos.
@@ -325,6 +367,8 @@ export type Restriccion = z.infer<typeof restriccion>;
 export type Area = z.infer<typeof area>;
 export type Nota = z.infer<typeof nota>;
 export type Relacion = z.infer<typeof relacion>;
+export type TipoPropio = z.infer<typeof tipoPropio>;
+export type ParteTipo = z.infer<typeof parte>;
 export type Objeto = z.infer<typeof objeto>;
 export type Armado = z.infer<typeof armado>;
 export type Prueba = z.infer<typeof prueba>;

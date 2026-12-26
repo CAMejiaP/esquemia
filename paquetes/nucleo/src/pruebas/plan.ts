@@ -1,3 +1,4 @@
+import { resumir } from '../cambios/plan.ts';
 import type { ContenidoDiagrama, Objeto, Prueba, Tabla } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { ErrorLectura, sentencias } from '../importar/lexico.ts';
@@ -14,7 +15,9 @@ import {
 } from '../objetos.ts';
 import { NOMBRAR } from '../renombrar.ts';
 import type { MotorSql } from '../tipos.ts';
+import { extensionesDe } from '../tipos-propios.ts';
 import { analizar } from '../uso.ts';
+import { doblesDe } from './dobles.ts';
 import { Ejemplos, insertar, porForaneas } from './ejemplos.ts';
 import { llamadaInicial } from './llamada.ts';
 
@@ -31,6 +34,8 @@ export interface PlanPrueba {
   objeto: string;
   /** Las tablas que hacen falta. */
   tablas: { nombre: string; sql: string; clave: string[] }[];
+  /** Las de PostgreSQL que hay que tener para crear sus tipos. */
+  extensiones?: string[];
   estructura: string[];
   filas: { tabla: string; numero: number; sql: string }[];
   /** En el orden en que hay que crearlos. El que se prueba también está. */
@@ -219,22 +224,36 @@ export function soloCon(c: ContenidoDiagrama, tablas: Tabla[]): ContenidoDiagram
 
 export function planear(
   motor: MotorSql,
-  c: ContenidoDiagrama,
+  diagrama: ContenidoDiagrama,
   o: Objeto,
   prueba: Prueba | undefined = o.prueba,
 ): PlanPrueba {
+  const dobles = doblesDe(diagrama);
+  const c = dobles.poner(diagrama);
   const { tablas, objetos } = necesarios(motor, c, o, prueba?.llamada);
   const nombrar = NOMBRAR[motor];
+  const solo = soloCon(c, tablas);
+  const extensiones = motor === 'postgresql' ? extensionesDe(solo) : [];
+  const { filas, avisos } = filasDe(motor, c, tablas, prueba);
+  if (dobles.nombres.length) {
+    avisos.push(
+      tr('La base de prueba no tiene {tipos}: en su lugar se usó un texto.', {
+        tipos: resumir(dobles.nombres),
+      }),
+    );
+  }
   return {
     motor,
+    ...(extensiones.length && { extensiones }),
     objeto: o.id,
     tablas: tablas.map((t) => {
       const clave = t.campos.filter((x) => x.pk).map((x) => x.nombre);
       const orden = clave.length ? ` ORDER BY ${clave.map(nombrar).join(', ')}` : '';
       return { nombre: t.nombre, sql: `SELECT * FROM ${nombrar(t.nombre)}${orden}`, clave };
     }),
-    estructura: partir(motor, generarScript(motor, soloCon(c, tablas))).map((x) => x.sql),
-    ...filasDe(motor, c, tablas, prueba),
+    estructura: partir(motor, generarScript(motor, solo)).map((x) => x.sql),
+    filas,
+    avisos,
     objetos: objetosDe(motor, c, objetos),
     llamada: partirLlamada(motor, prueba?.llamada || llamadaInicial(motor, c, o)),
   };

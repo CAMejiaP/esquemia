@@ -56,7 +56,8 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
     leido?.nuevas.length ||
     leido?.cambiadas ||
     leido?.relaciones ||
-    leido?.objetos.length
+    leido?.objetos.length ||
+    leido?.tipos.length
   );
   const conContenido = !esVacio(contenido);
 
@@ -108,6 +109,7 @@ export function DialogoImportar({ cerrar, guardarFoto, alImportar }: Props) {
     leido.nuevas.length && contar(leido.nuevas.length, tr('tabla nueva'), tr('tablas nuevas')),
     leido.cambiadas && contar(leido.cambiadas, tr('tabla cambiada'), tr('tablas cambiadas')),
     leido.relaciones && contar(leido.relaciones, tr('relación'), tr('relaciones')),
+    leido.tipos.length && contar(leido.tipos.length, tr('tipo'), tr('tipos')),
     ...contarClases((leido.contenido.objetos ?? []).filter((o) => leido.objetos.includes(o.id))),
   ];
 

@@ -10,6 +10,7 @@ import {
   borrarRelacion,
   buscarTabla,
   type ClaseObjeto,
+  type ClaseTipo,
   type ContenidoDiagrama,
   cajaDe,
   cajasDe,
@@ -22,6 +23,7 @@ import {
   crearNota,
   crearObjeto,
   crearTabla,
+  crearTipo,
   type Diagrama,
   diferencia,
   envolver,
@@ -47,11 +49,11 @@ import {
   FolderOpen,
   GitCompareArrows,
   History,
-  ImageDown,
   LayoutDashboard,
   PanelLeft,
   Plus,
   Redo2,
+  Share,
   ShieldCheck,
   SquareDashed,
   StickyNote,
@@ -81,7 +83,7 @@ import {
   type Editor as TipoEditor,
 } from './contexto.ts';
 import { DialogoDocumentar } from './DialogoDocumentar.tsx';
-import { DialogoImagen } from './DialogoImagen.tsx';
+import { DialogoExportar } from './DialogoExportar.tsx';
 import { DialogoImportar } from './DialogoImportar.tsx';
 import { EditorObjeto } from './EditorObjeto.tsx';
 import { type EnCodigo, Estructura } from './Estructura.tsx';
@@ -223,7 +225,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
   const [conScript, setConScript] = useState(false);
   const diferido = useDeferredValue(contenido);
   const problemas = useMemo(() => revisar(motor, diferido), [motor, diferido]);
-  const [conImagen, setConImagen] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [documentando, setDocumentando] = useState(false);
   /** Abierto, y en qué versión empieza. */
   const [historial, setHistorial] = useState<{ version?: number | undefined } | null>(null);
@@ -285,6 +287,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
         ? elegido.relacion
         : null,
       campo: elegido.campo ?? null,
+      tipo: contenido.tipos?.some((t) => t.id === elegido.tipo) ? (elegido.tipo ?? null) : null,
     }),
     [elegido, contenido],
   );
@@ -399,6 +402,14 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     editar(id);
   };
 
+  const crearTipoNuevo = (clase: ClaseTipo) => {
+    const id = crearId();
+    aplicar((c) => crearTipo(c, clase, id));
+    setAbierto(null);
+    seleccionar({ ...NADA, tipo: id });
+    setNueva(id);
+  };
+
   const crearNotaNueva = () => {
     const id = crearId();
     const { x, y } = sitioLibre(220, 120, true);
@@ -446,6 +457,8 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     if (solo && objetoDe(solo)) return abrirObjeto(solo);
     setAbierto(null);
     seleccionar(s);
+    // Un tipo tampoco: se edita en la lista.
+    if (s.tipo) return setConPanel(true);
     const relacion = contenido.relaciones.find((r) => r.id === s.relacion);
     const ids = relacion ? [relacion.origen, relacion.destino] : s.nodos;
     trasPintar(() => fitView({ nodes: ids.map((id) => ({ id })), maxZoom: 1 }));
@@ -544,6 +557,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     ir,
     editar,
     abrirObjeto,
+    crearTipo: crearTipoNuevo,
     conPanel,
     crearArea: crearAreaNueva,
     crearTablaEnArea,
@@ -681,9 +695,9 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
                 <FileText />
                 {tr('Generar documentación')}
               </button>
-              <button type="button" disabled={sinNada} onClick={() => setConImagen(true)}>
-                <ImageDown />
-                {tr('Descargar como imagen')}
+              <button type="button" disabled={vacio} onClick={() => setExportando(true)}>
+                <Share />
+                {tr('Exportar')}
               </button>
             </Menu>
           </div>
@@ -1034,7 +1048,9 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
       {documentando && (
         <DialogoDocumentar nombre={diagrama.nombre} cerrar={() => setDocumentando(false)} />
       )}
-      {conImagen && <DialogoImagen nombre={diagrama.nombre} cerrar={() => setConImagen(false)} />}
+      {exportando && (
+        <DialogoExportar nombre={diagrama.nombre} cerrar={() => setExportando(false)} />
+      )}
     </ContextoEditor>
   );
 }

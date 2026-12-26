@@ -14,6 +14,8 @@ export interface TipoPostgres {
     | 'JSON'
     | 'Rangos'
     | 'Red'
+    | 'Formas'
+    | 'Extensiones'
     | 'Otros';
   parametros: Parametros;
   /** Valor que se propone al elegir el tipo. */
@@ -23,6 +25,10 @@ export interface TipoPostgres {
   fecha?: boolean;
   /** No se puede comparar ni ordenar, así que no admite claves ni índices B-tree. */
   sinOrden?: boolean;
+  /** La que hay que instalar antes de usarlo. */
+  extension?: string;
+  /** Solo lo lleva un campo con un tipo propio: no se elige por su nombre. */
+  oculto?: boolean;
   /** Índices especiales que admite, además de B-tree. */
   indices?: readonly MetodoIndice[];
 }
@@ -36,7 +42,7 @@ const varios = (
 export const TIPOS_POSTGRES: readonly TipoPostgres[] = [
   ...varios('Números', ['integer', 'bigint', 'smallint'], { entero: true }),
   { nombre: 'numeric', grupo: 'Números', parametros: 'precision', inicial: '10,2' },
-  ...varios('Números', ['real', 'double precision']),
+  ...varios('Números', ['real', 'double precision', 'money']),
   ...varios('Texto', ['text']),
   { nombre: 'varchar', grupo: 'Texto', parametros: 'longitud', inicial: '255' },
   { nombre: 'char', grupo: 'Texto', parametros: 'longitud', inicial: '1' },
@@ -44,6 +50,7 @@ export const TIPOS_POSTGRES: readonly TipoPostgres[] = [
   ...varios('Fecha y hora', ['timestamptz', 'timestamp'], { parametros: 'longitud', fecha: true }),
   ...varios('Fecha y hora', ['date'], { fecha: true }),
   ...varios('Fecha y hora', ['time'], { parametros: 'longitud', fecha: true }),
+  ...varios('Fecha y hora', ['timetz'], { parametros: 'longitud' }),
   ...varios('Fecha y hora', ['interval']),
   ...varios('Booleano y UUID', ['boolean', 'uuid']),
   ...varios('JSON', ['jsonb'], { indices: ['gin'] }),
@@ -51,12 +58,30 @@ export const TIPOS_POSTGRES: readonly TipoPostgres[] = [
   ...varios('Rangos', ['int4range', 'int8range', 'numrange', 'daterange', 'tstzrange', 'tsrange'], {
     indices: ['gist'],
   }),
-  ...varios('Red', ['inet', 'cidr', 'macaddr']),
+  ...varios('Red', ['inet', 'cidr', 'macaddr', 'macaddr8']),
   ...varios('Otros', ['bytea']),
   { nombre: 'bit', grupo: 'Otros', parametros: 'longitud', inicial: '1' },
   { nombre: 'varbit', grupo: 'Otros', parametros: 'longitud' },
   ...varios('Otros', ['tsvector'], { indices: ['gin', 'gist'] }),
-  ...varios('Otros', ['point'], { sinOrden: true, indices: ['gist'] }),
+  ...varios('Otros', ['tsquery'], { indices: ['gist'] }),
+  ...varios('Otros', ['xml'], { sinOrden: true }),
+  ...varios('Formas', ['point', 'box', 'polygon', 'circle'], { sinOrden: true, indices: ['gist'] }),
+  ...varios('Formas', ['line', 'lseg', 'path'], { sinOrden: true }),
+  ...varios('Extensiones', ['citext'], { extension: 'citext' }),
+  ...varios('Extensiones', ['hstore'], { extension: 'hstore', indices: ['gin', 'gist'] }),
+  ...varios('Extensiones', ['ltree'], { extension: 'ltree', indices: ['gist'] }),
+  ...varios('Extensiones', ['vector', 'halfvec', 'sparsevec'], {
+    extension: 'vector',
+    parametros: 'longitud',
+    inicial: '3',
+  }),
+  // Con estos se guarda un campo cuyo tipo es un grupo, o uno que Esquemia no conoce.
+  ...varios('Otros', ['compuesto'], { oculto: true }),
+  ...varios('Otros', ['otro'], {
+    oculto: true,
+    parametros: 'longitud',
+    indices: ['gin', 'gist'],
+  }),
 ];
 
 const porNombre = new Map(TIPOS_POSTGRES.map((t) => [t.nombre, t]));

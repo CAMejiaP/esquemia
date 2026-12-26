@@ -6,7 +6,7 @@ import type {
   ResumenConexion,
 } from '@esquemia/nucleo';
 import { sinAcentos, tr } from '@esquemia/nucleo';
-import { FolderInput, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
+import { Database, FolderInput, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
 import { Children, useState } from 'react';
 import { pedir } from '../api.ts';
 import { Busqueda } from '../componentes/Busqueda.tsx';
@@ -16,6 +16,7 @@ import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { MenuDe } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
+import { Vacio } from '../componentes/Vacio.tsx';
 import { FormularioConexion } from '../conexiones/FormularioConexion.tsx';
 import { donde, leerBase } from '../conexiones/lectura.ts';
 import { useUsuario } from '../sesion.tsx';
@@ -77,22 +78,22 @@ export function Bases({ proyecto, pestanas, recargarProyecto, crearDiagrama }: P
         {puedeCrear && (
           <button
             type="button"
-            className="boton al-final"
+            className="boton al-final solo-icono-en-telefono"
             onClick={() => setAbierto({ tipo: 'nueva' })}
           >
             <Plus />
-            {tr('Nueva conexión')}
+            <span>{tr('Nueva conexión')}</span>
           </button>
         )}
       </div>
       {!datos.conexiones.length && (
-        <p className="nota">
+        <Vacio icono={Database} titulo={tr('Este proyecto no tiene bases')}>
           {puedeCrear
             ? tr(
-                'Conecta una base que ya existe para dibujarla y sacar los cambios. Quienes puedan editar el proyecto también podrán usarla.',
+                'Conecta una que ya existe para dibujarla. También podrá usarla quien edite el proyecto.',
               )
-            : tr('Este proyecto no tiene bases conectadas.')}
-        </p>
+            : tr('Las agrega quien puede conectar bases.')}
+        </Vacio>
       )}
       {datos.conexiones.length > 0 && !visibles.length && (
         <p className="sin-resultados" role="status">

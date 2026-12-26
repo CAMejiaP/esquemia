@@ -7,17 +7,20 @@ import { fotoDe } from '../cambios/leer.ts';
 import { SIN_VALIDADOR } from '../cambios/leer-mongo.ts';
 import { type Advertencia, resumir } from '../cambios/plan.ts';
 import type { Lectura } from '../conexion.ts';
-import { type ContenidoDiagrama, contenidoDiagrama, type Tabla } from '../diagrama.ts';
+import { type Campo, type ContenidoDiagrama, contenidoDiagrama, type Tabla } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { ErrorLectura } from '../importar/lexico.ts';
 import { indicesMongo, validadorMongo } from '../mongo.ts';
 import { MOTORES, type Motor } from '../motor.ts';
 import { generarScript } from '../motores.ts';
 import { ordenarObjetos, vistaLeida } from '../objetos.ts';
+import { nombrePostgres } from '../postgres.ts';
 import { NOMBRAR } from '../renombrar.ts';
 import type { MotorSql } from '../tipos.ts';
+import { heredar, madresDe } from '../tipos-propios.ts';
 import { aJson, type OrdenMongo, ordenesMongo } from '../tuberia.ts';
 import { FalloSql } from './correr.ts';
+import { doblesDe } from './dobles.ts';
 import { Documentos } from './documentos.ts';
 import { porForaneas } from './ejemplos.ts';
 import { filasDe, objetosDe, partir, partirScript, soloCon } from './plan.ts';
@@ -210,14 +213,33 @@ function conLoQueQueda(
     ...despues.tablas.map((t): Tabla => {
       const propios = new Set(t.campos.map((x) => x.id));
       const sobran = (viejas.get(t.id)?.campos ?? []).filter((x) => !propios.has(x.id));
-      return { ...t, campos: [...t.campos, ...sobran.map(nombrada)] };
+      const deMadres = new Set(
+        madresDe(t).flatMap((id) => viejas.get(id)?.campos.map((x) => x.id) ?? []),
+      );
+      // Lo que venía de una tabla de la que ya no hereda se queda aquí como propio.
+      const sueltos = sobran.map(nombrada).map((x): Campo => {
+        if (!x.postgres || deMadres.has(x.postgres.heredado ?? '')) return x;
+        const { heredado: _, ...postgres } = x.postgres;
+        return { ...x, postgres };
+      });
+      return { ...t, campos: [...t.campos, ...sueltos] };
     }),
     ...antes.tablas.filter((t) => !siguen.has(t.id)).map(nombrada),
   ];
   const sobran = (antes.objetos ?? []).filter((o) => !objetos.has(o.id));
+  const viejos = new Map((antes.tipos ?? []).map((t) => [t.id, t]));
+  const tipos = (despues.tipos ?? []).map((t) => {
+    const suyas = new Set(t.campos.map((p) => p.id));
+    const partes = (viejos.get(t.id)?.campos ?? []).filter((p) => !suyas.has(p.id));
+    viejos.delete(t.id);
+    return partes.length ? { ...t, campos: [...t.campos, ...partes] } : t;
+  });
+  tipos.push(...viejos.values());
   return {
     ...despues,
-    tablas,
+    ...(tipos.length && { tipos }),
+    // Lo que una madre todavía tiene, también lo tienen las que heredan de ella.
+    tablas: heredar(tablas, true),
     relaciones: [...despues.relaciones, ...antes.relaciones.filter((r) => !relaciones.has(r.id))],
     ...((despues.objetos || sobran.length) && { objetos: [...(despues.objetos ?? []), ...sobran] }),
   };
@@ -288,8 +310,10 @@ export async function ensayar(
   mesa: MesaEnsayo,
 ): Promise<ResultadoEnsayo> {
   const inicio = performance.now();
-  const antes = sinCrear(leida.contenido);
-  const despues = sinCrear(final);
+  const dobles = doblesDe(leida.contenido, final);
+  const deVerdad = leida.contenido;
+  const antes = sinCrear(dobles.poner(deVerdad));
+  const despues = sinCrear(dobles.poner(final));
   // En SQL Server el esquema va delante de cada nombre, y la copia está en el de siempre.
   const foto = { ...leida, contenido: antes };
   const alEjecutar = (f: FotoBase) => (motor === 'sqlserver' ? { ...f, esquema: '' } : f);
@@ -335,9 +359,9 @@ export async function ensayar(
           (e.posicion === undefined ? 1 : texto.slice(0, e.posicion).split('\n').length));
       return {
         paso,
-        mensaje: e.message.slice(0, 5000),
+        mensaje: dobles.quitar(e.message).slice(0, 5000),
         ...(linea > 0 && { linea: linea + Math.max(dentro, 1) - 1 }),
-        ...(texto && { sentencia: texto.slice(0, 5000) }),
+        ...(texto && { sentencia: dobles.quitar(texto).slice(0, 5000) }),
       };
     }
     return undefined;
@@ -347,6 +371,13 @@ export async function ensayar(
 
   const copia = motor === 'mongodb' ? copiaMongo(foto) : copiaSql(motor, foto);
   resultado.avisos.push(...copia.avisos);
+  if (dobles.nombres.length) {
+    resultado.avisos.push(
+      tr('La base de prueba no tiene {tipos}: en su lugar se usó un texto.', {
+        tipos: resumir(dobles.nombres),
+      }),
+    );
+  }
   for (const orden of copia.estructura) {
     const e = await intentar(orden);
     if (e) return terminar({ paso: 'copiar', mensaje: e.message.slice(0, 5000) });
@@ -422,19 +453,23 @@ export async function ensayar(
     const comentado = motor === 'mongodb' && d.clase === 'indice' && nombrado(d.nombre);
     const queda =
       comentado ||
+      (d.clase === 'tipo' &&
+        ida.borrar.some((s) => s.includes(` ${nombrePostgres(d.nombre)} DROP `))) ||
       (d.estado === 'base' &&
         ((d.clase !== 'objeto' && !enDiagrama.has(d.tabla)) ||
           deAntes.has(d.id) ||
           // Un campo que se copió a otro nuevo.
           (d.clase === 'campo' && /_antes(_?\d+)?$/i.test(d.nombre))));
     if (!queda) resultado.distintas.push(decir(d));
-    else if (comentado || /^(tabla|campo|objeto)$/.test(d.clase)) resultado.quedan.push(decir(d));
+    else if (comentado || /^(tabla|campo|objeto|tipo)$/.test(d.clase))
+      resultado.quedan.push(decir(d));
   }
 
   const conocida = comoEnLaBase(nueva, foto);
   const vuelta = generarCambios(motor, alEjecutar(conocida), antes);
-  const escrito = generarCambios(motor, conocida, leida.contenido);
-  resultado.deshacer = escrito.script;
+  const conBase = deVerdad.base ? { ...antes, base: deVerdad.base } : antes;
+  const escrito = generarCambios(motor, conocida, conBase);
+  resultado.deshacer = dobles.quitar(escrito.script);
   resultado.alDeshacer = escrito.advertencias;
   const alDeshacer = await correrTodo(
     [

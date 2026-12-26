@@ -20,6 +20,21 @@ import {
 } from '../src/index.ts';
 import { plantillasDe } from './plantillas-prueba.ts';
 
+test('lo heredado se aconseja en su tabla, y una tabla que hereda no está suelta', () => {
+  const { c } = deBase(
+    'postgresql',
+    `CREATE TABLE persona (id integer PRIMARY KEY, precio real, alta timestamp);
+CREATE TABLE cliente (saldo real, PRIMARY KEY (id)) INHERITS (persona);
+CREATE TABLE a (id integer PRIMARY KEY);
+CREATE TABLE b (id integer PRIMARY KEY, a_id integer REFERENCES a (id));`,
+  );
+  expect(mensajes(aconsejar('postgresql', c))).toEqual([
+    'dinero-aproximado: persona.precio es real.',
+    'dinero-aproximado: cliente.saldo es real.',
+    'fecha-sin-zona: persona.alta es timestamp.',
+  ]);
+});
+
 /** Un diagrama recién leído de una base creada con este script. */
 function deBase(motor: Motor, script: string) {
   const vacio = diagramaVacio(motor);

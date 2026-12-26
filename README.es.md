@@ -18,6 +18,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Avisa antes de fallar:** la lista de avisos te lleva a lo que haría fallar el script, y aconseja cómo mejorar el diseño: índices que sobran o faltan, dinero en números aproximados, tablas sueltas.
 - **Avisa si la base cambió:** si lo activas, compara cada día la base real con el diagrama, y te dice si alguien la modificó o si falta ejecutar tu script.
 - **Se documenta sola:** descarga en Markdown un documento que explica la base, con el diagrama, qué guarda cada tabla y cada campo, sus relaciones y el código de las vistas y rutinas. Te dice qué falta por describir y lo escribes ahí mismo.
+- **Se lleva a otras herramientas:** exporta el diagrama a PNG, SVG, Mermaid, DBML (el de dbdiagram.io) o a un archivo JSON con todo, que se abre en cualquier otro Esquemia.
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean. Pueden trabajar a la vez en el mismo diagrama, con los cambios y los cursores de cada quien a la vista.
 - **Con aprobación:** los cambios se proponen en una copia, otra persona los ve marcados en el diagrama, los comenta y los aprueba. En los diagramas de una base real va siempre así, y puedes exigirlo en los que importan.

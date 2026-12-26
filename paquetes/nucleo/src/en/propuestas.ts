@@ -210,6 +210,7 @@ export const propuestas = {
   '{nombre} pidió: {texto}': '{nombre} asked: {texto}',
   '«{titulo}» ya está en el diagrama.': '“{titulo}” is now in the diagram.',
   '¿Descartar tus cambios?': 'Discard your changes?',
-  'Una propuesta empieza sola cuando cambias algo en un diagrama que pide aprobación. Solo tú la ves hasta que la envías.':
-    'A proposal starts on its own when you change something in a diagram that requires approval. Only you can see it until you send it.',
+  'Este proyecto no tiene propuestas': 'This project has no proposals',
+  'Empiezan solas al cambiar un diagrama que pide aprobación. Solo tú ves la tuya hasta que la envías.':
+    'They start on their own when you change a diagram that requires approval. Only you see yours until you send it.',
 };
