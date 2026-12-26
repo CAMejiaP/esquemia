@@ -3,9 +3,13 @@ import { tipoDeParametro } from '../esqueletos.ts';
 import { tr } from '../idioma.ts';
 import type { Pieza } from '../importar/lexico.ts';
 import type { Motor } from '../motor.ts';
+import { tipoSql } from '../mysql.ts';
 import { cambiarObjeto } from '../objetos.ts';
+import { tipoOracle } from '../oracle.ts';
+import { nombrePostgres, nombresEnum, tipoPostgresSql } from '../postgres.ts';
 import type { Problema } from '../problema.ts';
 import { enCodigo } from '../revision-objetos.ts';
+import { tipoSqlserver } from '../sqlserver.ts';
 import type { MotorSql } from '../tipos.ts';
 import { type Escena, escenasDe, type Sentencia, sentenciasDe } from './consulta.ts';
 import { agregarParametro, leerFirma } from './firma.ts';
@@ -137,7 +141,8 @@ function sinDeclarar(
             ...[...e.parametros, ...e.variables].map((x) => x.nombre),
           ];
       const otro = parecido(nombre, posibles);
-      const tipo = nombres?.get(clave(comparado(piezas, i))) || tipoDeParametro(motor);
+      const junto = clave(comparado(piezas, i));
+      const tipo = tipoComo(motor, c, e, junto) || nombres?.get(junto) || tipoDeParametro(motor);
       const conFirma = leerFirma(motor, o.sql, o.clase);
       const lugar = { desde: p.desde, hasta: p.hasta };
       const enOtra = c.tablas.find((t) => t.campos.some((x) => clave(x.nombre) === clave(nombre)));
@@ -248,6 +253,22 @@ function sinTabla(
     }
   }
   return pistas;
+}
+
+/** El tipo con el que un parámetro recibe lo que guarda un campo de la consulta. */
+function tipoComo(motor: MotorSql, c: ContenidoDiagrama, e: Escena, nombre: string): string {
+  const campo = e.fuentes
+    .flatMap((f) => c.tablas.find((t) => t.id === f.tabla)?.campos ?? [])
+    .find((x) => clave(x.nombre) === nombre);
+  if (!campo) return '';
+  if (motor === 'postgresql') {
+    const tipos = [...nombresEnum(c).porCampo].map(([id, x]) => [id, nombrePostgres(x)] as const);
+    return tipoPostgresSql(campo, new Map(tipos));
+  }
+  // PL/SQL no admite el tamaño en un parámetro: `VARCHAR2`, y no `VARCHAR2(50)`.
+  if (motor === 'oracle') return tipoOracle(campo).replace(/\s*\([^)]*\)/g, '');
+  if (motor === 'sqlserver') return tipoSqlserver(campo);
+  return motor === 'sqlite' ? '' : tipoSql(campo);
 }
 
 /** Con qué se compara la pieza `i`: el nombre al otro lado del signo. */

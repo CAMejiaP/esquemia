@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  type Campo,
   type ClaseObjeto,
   crearObjeto,
   explicarFallo,
@@ -87,5 +88,40 @@ describe.each(SQL)('%s, mientras se escribe', (motor) => {
       }
       expect((performance.now() - empieza) / veces).toBeLessThan(40);
     }
+  });
+
+  test('el parámetro que se ofrece agregar tiene un tipo que el motor admite', () => {
+    const con = (motor: MotorSql, campo: Partial<Campo>, sql: string) => {
+      const c = tienda(motor);
+      const [t] = c.tablas;
+      if (!t) throw new Error();
+      const nuevo = { ...(t.campos[1] as Campo), id: 'e', nombre: 'dato', ...campo };
+      const o: Objeto = { id: 'x', clase: 'procedimiento', nombre: 'x', sql, x: 0, y: 0 };
+      const todo = { ...c, tablas: [{ ...t, campos: [...t.campos, nuevo] }], objetos: [o] };
+      const arreglo = pistasDe(motor, todo, o)[0]?.arreglo;
+      return arreglo?.aplicar(todo).objetos?.[0]?.sql.split('\n')[0];
+    };
+    const cuerpo = 'BEGIN\n  UPDATE cliente SET saldo = 1 WHERE dato = cual;\nEND';
+    expect(
+      con(
+        'oracle',
+        { tipo: 'VARCHAR2', parametros: '50' },
+        `CREATE OR REPLACE PROCEDURE x\nIS\n${cuerpo};`,
+      ),
+    ).toBe('CREATE OR REPLACE PROCEDURE x(cual VARCHAR2)');
+    expect(
+      con(
+        'postgresql',
+        { tipo: 'enum', parametros: '', valores: ['a', 'b'] },
+        `CREATE PROCEDURE x()\nLANGUAGE plpgsql AS $$\n${cuerpo}\n$$`,
+      ),
+    ).toBe('CREATE PROCEDURE x(cual cliente_dato)');
+    expect(
+      con(
+        'mysql',
+        { tipo: 'ENUM', parametros: '', valores: ['a', 'b'] },
+        `CREATE PROCEDURE x()\n${cuerpo}`,
+      ),
+    ).toBe("CREATE PROCEDURE x(cual ENUM('a', 'b'))");
   });
 });

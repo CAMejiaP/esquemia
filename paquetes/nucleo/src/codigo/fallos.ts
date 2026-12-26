@@ -88,6 +88,8 @@ const SINTAXIS = [
   /PLS-00103: Encountered the symbol "([^"]*)"/i,
   /(syntax error at end of input)/i,
   /(incomplete input)/i,
+  /ORA-0304[89]: [^']*'([^']+)' is not/i,
+  // Estos no dicen junto a qué, solo la línea.
   /ORA-0*(?:900|905|907|917|923|933|936|3048|3049)\b()/i,
 ];
 
@@ -225,11 +227,15 @@ function porEscrito(
   c: ContenidoDiagrama,
   o: Objeto,
   cerca: string,
-  linea: number | undefined,
+  dicha: number | undefined,
 ): FalloExplicado {
   const { sql } = o;
   const piezas = piezasDeCodigo(motor, sql);
   const lineaDe = (pos: number) => sql.slice(0, pos).split('\n').length;
+  // MySQL copia desde donde se perdió: el lugar es exacto, aunque el 5.7 cuente mal las líneas.
+  const copiado = cerca.length > 8 ? sql.indexOf(cerca) : -1;
+  const exacto = copiado >= 0 && sql.indexOf(cerca, copiado + 1) < 0;
+  const linea = exacto ? lineaDe(copiado) : dicha;
   const primera = /^[\p{L}\p{N}_@#$]+|^\S/u.exec(cerca.trim())?.[0] ?? '';
   const sinFin = !primera || /^(syntax|incomplete|end|<EOF>)$/i.test(primera);
 
@@ -259,23 +265,33 @@ function porEscrito(
   // Algunos motores cuentan una línea de más o de menos.
   const lejos = (i: number) =>
     linea === undefined ? 0 : Math.abs(lineaDe(piezas[i]?.desde ?? 0) - linea);
+  /** Donde puede estar, de lo más cercano a lo más lejano. */
+  const cercanas = piezas
+    .map((_, i) => i)
+    .filter((i) => lejos(i) <= 1)
+    .sort((a, b) => lejos(a) - lejos(b));
+  const sinDecir = !primera && linea !== undefined;
   const donde =
-    piezas
-      .flatMap((p, i) =>
-        clave(sql.slice(p.desde, p.hasta)) === clave(primera) && lejos(i) <= 1 ? [i] : [],
-      )
-      .sort((a, b) => lejos(a) - lejos(b))[0] ?? -1;
+    cercanas.find((i) => {
+      const p = piezas[i];
+      if (exacto) return p?.desde === copiado;
+      return p && clave(sql.slice(p.desde, p.hasta)) === clave(primera);
+    }) ?? -1;
 
   // Una sentencia que empezó sin que terminara la de antes.
   if (motor !== 'sqlserver') {
-    const n = sentencias.findIndex((s) => s.desde === donde);
-    const antes = sentencias[n - 1];
-    if (n > 0 && antes && !antes.cerrada && antes.primera !== 'CREATE' && antes.primera !== '') {
+    const sinCerrar = (i: number) => {
+      const antes = sentencias[sentencias.findIndex((s) => s.desde === i) - 1];
+      return antes && !antes.cerrada && !/^(CREATE)?$/.test(antes.primera) ? antes : undefined;
+    };
+    const i = sinDecir ? cercanas.find(sinCerrar) : donde;
+    const antes = i === undefined ? undefined : sinCerrar(i);
+    if (i !== undefined && antes) {
       const { hasta } = piezas[antes.hasta] ?? { hasta: 0 };
       return {
         que: tr('Falta un punto y coma al final'),
         como: tr('El motor señala {palabra}, pero lo que falta es el ; de antes.', {
-          palabra: primera,
+          palabra: primera || palabra(piezas[i]),
         }),
         linea: lineaDe(hasta - 1),
         arreglo: { etiqueta: tr('Ponerlo'), aplicar: enCodigo(o, { desde: hasta, hasta }, ';') },
@@ -328,15 +344,17 @@ function porEscrito(
     };
   }
   // Una coma de más antes del FROM, o al final de una lista.
-  const previa = piezas[donde - 1];
-  if (
-    donde > 0 &&
-    signo(previa, ',') &&
-    /^(FROM|WHERE|\)|INTO)$/.test(palabra(piezas[donde]) || (piezas[donde]?.valor ?? ''))
-  ) {
+  const trasComa = (i: number) =>
+    signo(piezas[i - 1], ',') &&
+    /^(FROM|WHERE|\)|INTO)$/.test(palabra(piezas[i]) || (piezas[i]?.valor ?? ''));
+  const sobra = sinDecir ? cercanas.find(trasComa) : trasComa(donde) ? donde : undefined;
+  if (sobra !== undefined) {
+    const previa = piezas[sobra - 1];
     return {
       que: tr('Sobra una coma'),
-      como: tr('Quita la coma que está antes de {palabra}.', { palabra: primera }),
+      como: tr('Quita la coma que está antes de {palabra}.', {
+        palabra: primera || (piezas[sobra]?.valor ?? ''),
+      }),
       linea: lineaDe(previa?.desde ?? 0),
       ...(previa && { arreglo: { etiqueta: tr('Quitarla'), aplicar: enCodigo(o, previa, '') } }),
     };
@@ -428,7 +446,7 @@ export function explicarFallo(
           c.tablas.find((t) => t.nombre === roto.tabla)?.campos.map((x) => x.nombre) ?? [];
         const otro = parecido(corto, campos);
         return {
-          que: tr('{tabla} no tiene el campo {campo}', { tabla: roto.tabla, campo: corto }),
+          que: tr('{tabla} no tiene el campo {campo}', { tabla: roto.tabla, campo: roto.campo }),
           como: otro
             ? tr('¿Era {otro}?', { otro })
             : tr('Tiene estos: {campos}.', { campos: campos.join(', ') }),

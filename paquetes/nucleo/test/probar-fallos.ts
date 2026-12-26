@@ -48,10 +48,19 @@ export async function probarLargos(
   motor: MotorSql,
   probar: (c: ContenidoDiagrama, o: Objeto) => Promise<Resultado>,
 ) {
+  const con = 'CREATE VIEW caso AS WITH x AS (SELECT 1 AS n) SELECT n FROM x';
+  const conWith = crearObjeto(
+    tienda(motor),
+    { clase: 'vista', nombre: 'caso', sql: con, x: 0, y: 0 },
+    'x',
+  );
+  // MySQL 5.7 no tiene WITH ni ventanas, y este código los usa.
+  const viejo =
+    motor === 'mysql' && !!(await probar(conWith, conWith.objetos?.at(-1) as Objeto)).fallo;
   for (const [clase, sql] of LARGOS[motor]) {
     const c = crearObjeto(tienda(motor), { clase, nombre: 'caso', sql, x: 0, y: 0 }, 'x');
     const o = c.objetos?.at(-1) as Objeto;
-    expect.soft((await probar(c, o)).fallo, sql).toBeUndefined();
+    if (!viejo) expect.soft((await probar(c, o)).fallo, sql).toBeUndefined();
     expect.soft(pistasDe(motor, c, o), sql).toEqual([]);
   }
 }

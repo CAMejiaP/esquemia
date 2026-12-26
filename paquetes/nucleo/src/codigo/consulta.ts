@@ -528,6 +528,8 @@ export function variablesDe(
     ) {
       if (primera === 'CURSOR') {
         variables.push({ nombre: piezas[desde + 1]?.valor ?? '', tipo: 'CURSOR' });
+        // `CURSOR c(quien NUMBER) IS`: su consulta usa lo que recibe.
+        if (signo(piezas[desde + 2], '(')) variables.push(...nombresDeLista(x, desde + 2));
         return;
       }
       if (hasta <= desde || VERBO.test(primera)) return;

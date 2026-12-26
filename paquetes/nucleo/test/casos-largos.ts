@@ -54,8 +54,8 @@ WITH RECURSIVE numeros AS (
 SELECT c.id, CASE WHEN c.saldo > 10 THEN 'alto' ELSE 'bajo' END AS nivel, s.suma, n.n,
   (SELECT COUNT(*) FROM pedido p WHERE p.cliente_id = c.id AND saldo = 1) AS cuantos
 FROM cliente c LEFT JOIN sumas s ON s.cliente = c.id CROSS JOIN numeros n
-WHERE EXISTS (SELECT 1 FROM pedido WHERE cliente_id = c.id) OR nivel_de(c.saldo) = 1
-ORDER BY nivel, suma DESC LIMIT 10`.replace(' OR nivel_de(c.saldo) = 1', ''),
+WHERE EXISTS (SELECT 1 FROM pedido WHERE cliente_id = c.id)
+ORDER BY nivel, suma DESC LIMIT 10`,
     ],
   ],
   mariadb: [],
@@ -195,7 +195,7 @@ IS
     RETURN p_n * 2;
   END doble;
 BEGIN
-  p_cuantos := 0;
+  p_cuantos := doble(0);
   FOR r IN c_clientes(p_tope) LOOP
     v_saldo := v_saldo + NVL(r.saldo, 0);
     p_cuantos := p_cuantos + 1;
@@ -206,7 +206,7 @@ BEGIN
   END LOOP;
   SELECT c.id BULK COLLECT INTO v_ids FROM cliente c;
   FORALL i IN 1..v_ids.COUNT
-    UPDATE cliente SET saldo = doble(1) WHERE id = v_ids(i);
+    UPDATE cliente SET saldo = saldo + 1 WHERE id = v_ids(i);
   SELECT * INTO v_fila FROM cliente WHERE ROWNUM = 1;
   MERGE INTO cliente d USING (SELECT cliente_id, COUNT(*) AS n FROM pedido GROUP BY cliente_id) o
     ON (d.id = o.cliente_id) WHEN MATCHED THEN UPDATE SET d.saldo = o.n;
