@@ -118,7 +118,7 @@ Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él 
 
 Esquemia puede leer una base, dibujar su diagrama y, cuando lo cambies, escribir el script que lleva la base a como quedó. Solo mira la estructura: no lee los datos ni cambia la base. El script lo revisas y lo ejecutas tú.
 
-Las conexiones son del proyecto. Se agregan en su pestaña **Bases**, al crear un diagrama o con el botón **Base real** de uno que ya tengas.
+Las conexiones son del proyecto. Se agregan en su pestaña **Bases**, al crear un diagrama o en **Base real**, abajo, en uno que ya tengas.
 
 Quien administra decide en **Administración** qué puede hacer cada cuenta:
 
@@ -147,7 +147,7 @@ Si vienes de la 1.4.0, tus conexiones salen en cada proyecto como **sin proyecto
 
 ### Avisos cuando algo cambia
 
-Cada diagrama recuerda de qué conexión salió. En **Base real** ves cuándo se revisó, y **Revisar ahora** la vuelve a leer y la compara.
+Cada diagrama recuerda de qué conexión salió. En **Base real** ves cuándo se revisó, y **Comparar ahora** la vuelve a leer y la compara.
 
 Con **Revisar cada día**, Esquemia hace lo mismo una vez al día y avisa en el diagrama y en su tarjeta del proyecto. Separa dos casos:
 
@@ -164,7 +164,7 @@ Antes de ejecutar un script de cambios, haz una copia de la base y pruébalo en 
 
 Los diagramas que se leyeron de una base real, y los que tienen el escudo encendido, no cambian directamente. Editas como siempre, y tu primer cambio crea una copia que solo ves tú: el editor te avisa y sigues en la misma pantalla. Si lo deshaces todo, la copia se va sola.
 
-Al terminar, con **Enviar a aprobación** dices qué cambia y quién lo revisa. También puedes **Descartar** la copia, o ver el **Original** sin salir de ella. En los demás diagramas, **Proponer** abre la copia cuando la quieras.
+Al terminar, abre **Cambios**: con **Enviar a aprobación** dices qué cambia y quién lo revisa. También puedes **Descartar** la copia, o ver el **Original** sin salir de ella. En los demás diagramas, **Proponer un cambio** abre la copia cuando la quieras.
 
 Quien revisa ve los cambios marcados en el diagrama y el script que habría que ejecutar, los comenta y elige:
 

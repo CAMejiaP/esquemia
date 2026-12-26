@@ -118,7 +118,7 @@ If you stop using the directory, delete `LDAP_URL`. People who only signed in wi
 
 Esquemia can read a database, draw its diagram and, once you change it, write the script that takes the database to the new design. It only looks at the structure: it does not read the data or change the database. You review the script and run it yourself.
 
-Connections belong to the project. Add them in its **Databases** tab, when you create a diagram, or with the **Real database** button of one you already have.
+Connections belong to the project. Add them in its **Databases** tab, when you create a diagram, or in **Real database**, at the bottom of one you already have.
 
 The admin decides in **Administration** what each account can do:
 
@@ -147,7 +147,7 @@ If you come from 1.4.0, your connections appear in each project as **without a p
 
 ### Notices when something changes
 
-Each diagram remembers which connection it came from. In **Real database** you see when it was last checked, and **Check now** reads it again and compares it.
+Each diagram remembers which connection it came from. In **Real database** you see when it was last checked, and **Compare now** reads it again and compares it.
 
 With **Check every day**, Esquemia does the same once a day and tells you in the diagram and on its card in the project. It separates two cases:
 
@@ -164,7 +164,7 @@ Before you run a change script, make a copy of the database and try it there. An
 
 Diagrams that were read from a real database, and those with the shield on, do not change directly. You edit as usual, and your first change creates a copy that only you see: the editor tells you, and you go on in the same screen. If you undo everything, the copy goes away by itself.
 
-When you finish, **Send for approval** asks what changes and who reviews it. You can also **Discard** the copy, or see the **Original** without leaving it. In other diagrams, **Propose** opens the copy when you want one.
+When you finish, open **Changes**: **Send for approval** asks what changes and who reviews it. You can also **Discard** the copy, or see the **Original** without leaving it. In other diagrams, **Propose a change** opens the copy when you want one.
 
 The reviewer sees the changes marked on the diagram and the script that would have to be run, comments on them and chooses:
 
