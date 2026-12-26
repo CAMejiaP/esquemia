@@ -10,6 +10,7 @@ import {
   borrarRelacion,
   buscarTabla,
   type ClaseObjeto,
+  type ClaseTipo,
   type ContenidoDiagrama,
   cajaDe,
   cajasDe,
@@ -22,6 +23,7 @@ import {
   crearNota,
   crearObjeto,
   crearTabla,
+  crearTipo,
   type Diagrama,
   diferencia,
   envolver,
@@ -285,6 +287,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
         ? elegido.relacion
         : null,
       campo: elegido.campo ?? null,
+      tipo: contenido.tipos?.some((t) => t.id === elegido.tipo) ? (elegido.tipo ?? null) : null,
     }),
     [elegido, contenido],
   );
@@ -399,6 +402,14 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     editar(id);
   };
 
+  const crearTipoNuevo = (clase: ClaseTipo) => {
+    const id = crearId();
+    aplicar((c) => crearTipo(c, clase, id));
+    setAbierto(null);
+    seleccionar({ ...NADA, tipo: id });
+    setNueva(id);
+  };
+
   const crearNotaNueva = () => {
     const id = crearId();
     const { x, y } = sitioLibre(220, 120, true);
@@ -446,6 +457,8 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     if (solo && objetoDe(solo)) return abrirObjeto(solo);
     setAbierto(null);
     seleccionar(s);
+    // Un tipo tampoco: se edita en la lista.
+    if (s.tipo) return setConPanel(true);
     const relacion = contenido.relaciones.find((r) => r.id === s.relacion);
     const ids = relacion ? [relacion.origen, relacion.destino] : s.nodos;
     trasPintar(() => fitView({ nodes: ids.map((id) => ({ id })), maxZoom: 1 }));
@@ -544,6 +557,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     ir,
     editar,
     abrirObjeto,
+    crearTipo: crearTipoNuevo,
     conPanel,
     crearArea: crearAreaNueva,
     crearTablaEnArea,

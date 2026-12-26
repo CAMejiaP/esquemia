@@ -55,6 +55,7 @@ const CLASES: Record<Diferencia['clase'], Frase> = {
   condicion: 'condición',
   relacion: 'relación',
   objeto: 'vista',
+  tipo: 'tipo',
 };
 
 export const claseDe = (motor: Motor, d: Diferencia) =>

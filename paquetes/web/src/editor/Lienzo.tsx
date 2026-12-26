@@ -2,6 +2,7 @@ import {
   buscarTabla,
   type Caja,
   cajasDe,
+  cajaTabla,
   clavesForaneas,
   conectarCampos,
   contiene,
@@ -25,6 +26,7 @@ import {
   type NodeChangeset,
   ReactFlow,
   useReactFlow,
+  ViewportPortal,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -32,7 +34,8 @@ import { Acciones } from './Acciones.tsx';
 import { NodoArea, type NodoAreaTipo, NodoNota, type NodoNotaTipo } from './Adornos.tsx';
 import { AristaRelacion, type AristaTipo } from './AristaRelacion.tsx';
 import { NADA, palabras, useEditor } from './contexto.ts';
-import { CONECTOR_TABLA, NodoTabla, type NodoTablaTipo } from './NodoTabla.tsx';
+import { CONECTOR_TABLA, NodoTabla, type NodoTablaTipo, nombresTipos } from './NodoTabla.tsx';
+import { CORTADA, herencias } from './trazo.ts';
 
 type Punto = { x: number; y: number };
 
@@ -121,6 +124,12 @@ export function Lienzo({ children, conZoom }: { children?: ReactNode; conZoom?: 
   const [ajustarAlAbrir] = useState(!esVacio(contenido));
 
   const foraneas = useMemo(() => clavesForaneas(contenido), [contenido]);
+  const { tipos } = contenido;
+  const nombres = useMemo(
+    () => nombresTipos({ tablas: [], relaciones: [], ...(tipos && { tipos }) }),
+    [tipos],
+  );
+  const tipoAbierto = seleccion.tipo ?? null;
 
   const comun = (x: { id: string; x: number; y: number }) => ({
     id: x.id,
@@ -137,7 +146,7 @@ export function Lienzo({ children, conZoom }: { children?: ReactNode; conZoom?: 
     (tabla): NodoTablaTipo => ({
       ...comun(tabla),
       type: 'tabla',
-      data: { tabla, foraneas, marcas },
+      data: { tabla, foraneas, marcas, nombres, tipoAbierto },
       ariaLabel: `${palabras(motor).Una} ${tabla.nombre}`,
     }),
   );
@@ -163,6 +172,9 @@ export function Lienzo({ children, conZoom }: { children?: ReactNode; conZoom?: 
       }),
     ),
   ];
+
+  const sitios = new Map(nodosTabla.map((n) => [n.id, n.position]));
+  const deHerencia = herencias(contenido, (t) => ({ ...cajaTabla(t), ...sitios.get(t.id) }));
 
   const puentes = useMemo(() => tablasPuente(contenido), [contenido]);
   const izquierda = new Map(nodosTabla.map((n) => [n.id, n.position.x]));
@@ -367,6 +379,21 @@ export function Lienzo({ children, conZoom }: { children?: ReactNode; conZoom?: 
       fitViewOptions={ENTERO}
       ariaLabelConfig={ayudas}
     >
+      {deHerencia.length > 0 && (
+        <ViewportPortal>
+          <svg className="herencias" role="img" aria-label={tr('Herencia entre tablas')}>
+            {deHerencia.map(({ id, ids, linea, punta }) => (
+              <g
+                key={id}
+                data-resaltada={ids.some((x) => seleccion.nodos.includes(x)) || undefined}
+              >
+                <path d={linea} strokeDasharray={CORTADA} />
+                <path className="punta" d={punta} />
+              </g>
+            ))}
+          </svg>
+        </ViewportPortal>
+      )}
       <Background gap={20} size={1} color="var(--punto)" />
       {/* Donde no hay línea de estado, el zoom va aquí. */}
       {conZoom && <Controls showInteractive={false} fitViewOptions={ENTERO} />}

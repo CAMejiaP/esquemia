@@ -1,4 +1,4 @@
-import type { Area, ContenidoDiagrama, Marca, Motor } from '@esquemia/nucleo';
+import type { Area, ClaseTipo, ContenidoDiagrama, Marca, Motor } from '@esquemia/nucleo';
 import { tr } from '@esquemia/nucleo';
 import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
 import type { Cambio } from './documento.ts';
@@ -10,6 +10,8 @@ export interface Seleccion {
   relacion: string | null;
   /** Campo de la tabla seleccionada cuyos atributos están desplegados. */
   campo?: string | null;
+  /** Un tipo propio de PostgreSQL. No está en el lienzo: se edita en la lista. */
+  tipo?: string | null;
 }
 
 export const NADA: Seleccion = { nodos: [], relacion: null };
@@ -46,6 +48,8 @@ export interface Editor {
   abrirObjeto: (id: string, linea?: number) => void;
   /** Si el panel de la izquierda está a la vista. */
   conPanel: boolean;
+  /** Un tipo propio de PostgreSQL. */
+  crearTipo: (clase: ClaseTipo) => void;
   /** Rodea lo elegido, o queda en un sitio libre. */
   crearArea: () => void;
   crearTablaEnArea: (area: Area) => void;
