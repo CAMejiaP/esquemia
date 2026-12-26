@@ -1,6 +1,6 @@
 import type { ContenidoDiagrama, TipoPropio } from '../diagrama.ts';
 import { nombreLibre, normalizar } from '../operaciones.ts';
-import { nombrePostgres } from '../postgres.ts';
+import { nombrePostgres, parametrosDeOtro } from '../postgres.ts';
 import { nombreConParametros, nombresDeTipos } from '../tipos-propios.ts';
 
 /**
@@ -39,7 +39,7 @@ export function doblesDe(...diagramas: ContenidoDiagrama[]): Dobles {
   const reales = new Map(
     otros.map((t) => [
       nombres.get(nombreConParametros(t)) ?? '',
-      `${nombrePostgres(t.nombre)}${t.parametros && `(${t.parametros})`}`,
+      `${nombrePostgres(t.nombre)}${parametrosDeOtro({ ...t, tipo: 'otro' })}`,
     ]),
   );
   return {

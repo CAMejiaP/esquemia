@@ -16,6 +16,7 @@ import {
   documentar,
   fotoDe,
   generarScript,
+  importarSql,
   mismaEstructura,
   PLANTILLAS,
   porDescribir,
@@ -213,4 +214,48 @@ test.each(PLANTILLAS.map((p) => [p.id, p] as const))('la plantilla %s se documen
   expect(d.relaciones.filas).toHaveLength(c.relaciones.length);
   expect(JSON.stringify(d)).not.toMatch(/undefined|\[object|"\?"/);
   expect(diagramaMermaid(c)).toMatch(/^erDiagram\n/);
+});
+
+test('explica los tipos propios una vez, y de dónde viene lo heredado', () => {
+  const script = `CREATE TYPE estado AS ENUM ('nuevo', 'listo|<b>');
+CREATE DOMAIN correo AS text CHECK (VALUE ~ '@');
+CREATE TYPE direccion AS (calle varchar(80), estados estado[]);
+CREATE TABLE persona (id integer PRIMARY KEY, correo correo, casa direccion, historia estado[]);
+CREATE TABLE cliente (lugar geometry(Point,4326), PRIMARY KEY (id)) INHERITS (persona);`;
+  const { contenido: c } = importarSql('postgresql', script, diagramaVacio('postgresql'));
+  const d = documentar('postgresql', c, TODO);
+  expect(d.resumen).toBe('PostgreSQL · 2 tablas · 0 relaciones · 4 tipos propios');
+  expect(d.tipos.map((t) => [t.nombre, ...t.reglas])).toEqual([
+    ['estado', 'Valores: nuevo, listo|<b>'],
+    ['correo', 'Se guarda como text', "Se comprueba que VALUE ~ '@'"],
+    ['direccion', 'calle: varchar(80)', 'estados: estado[]'],
+    ['geometry(Point,4326)', 'Ya está en la base: Esquemia no lo crea'],
+  ]);
+  const [persona, cliente] = d.grupos.flatMap((g) => g.tablas);
+  expect(persona?.campos.map((x) => x.tipo)).toEqual([
+    'integer',
+    'correo',
+    'direccion',
+    'estado[]',
+  ]);
+  expect(persona?.campos[3]?.detalles).toEqual([]);
+  expect(cliente?.reglas[0]).toMatch(/^Hereda de persona/);
+  expect(cliente?.campos[1]?.detalles).toEqual(['Heredado de persona']);
+  expect(porDescribir('postgresql', c).map((x) => x.nombre)).toEqual([
+    'persona',
+    'persona.correo',
+    'persona.casa',
+    'persona.historia',
+    'cliente',
+    'cliente.lugar',
+  ]);
+  const md = documentacionMarkdown(d, {
+    motor: 'postgresql',
+    contenido: c,
+    conDiagrama: true,
+    firma: 'Ana',
+    conMarca: false,
+  });
+  expect(md).toContain('## Tipos propios\n\n### estado\n\n- Valores: nuevo, listo\\|\\<b\\>');
+  expect(md).toContain('direccion casa');
 });

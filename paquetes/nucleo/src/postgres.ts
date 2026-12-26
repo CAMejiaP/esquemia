@@ -326,12 +326,12 @@ export function nombresEnum(c: ContenidoDiagrama): {
 /** El tipo de un campo. `enums` dice cómo se llama en SQL el tipo de cada campo con uno creado. */
 export const tipoPostgresSql = (c: Campo, enums: Map<string, string>) => {
   const creado = enums.get(c.id);
-  const tipo = creado === undefined ? conParametros(c) : `${creado}${deOtro(c)}`;
+  const tipo = creado === undefined ? conParametros(c) : `${creado}${parametrosDeOtro(c)}`;
   return `${tipo}${campoPostgres(c).lista ? '[]' : ''}`;
 };
 
 /** Los parámetros de un tipo que Esquemia no conoce, como `geometry(Point,4326)`. */
-const deOtro = ({ tipo, parametros }: Pick<Campo, 'tipo' | 'parametros'>) =>
+export const parametrosDeOtro = ({ tipo, parametros }: Pick<Campo, 'tipo' | 'parametros'>) =>
   tipo === 'otro' && /^[\p{L}\p{N}_ ,.-]+$/u.test(parametros) ? `(${parametros})` : '';
 
 /** El valor por defecto como va en el script, o vacío. */
@@ -362,7 +362,8 @@ export const partePostgres = (
   nombreDe: (id: string) => string | undefined,
 ) => {
   const propio = p.propio === undefined ? undefined : nombreDe(p.propio);
-  const tipo = propio === undefined ? conParametros(p) : `${nombrePostgres(propio)}${deOtro(p)}`;
+  const tipo =
+    propio === undefined ? conParametros(p) : `${nombrePostgres(propio)}${parametrosDeOtro(p)}`;
   return `${nombrePostgres(p.nombre)} ${tipo}${p.lista ? '[]' : ''}`;
 };
 

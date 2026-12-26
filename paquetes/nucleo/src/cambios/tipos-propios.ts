@@ -106,10 +106,15 @@ export function comoEnElDiagrama(
   for (const id of enCampos) tipos.delete(id);
   const porId = new Map(propios.map((c) => [c.id, c]));
   const nombreReal = (c: Campo): string => {
-    const escrito = reales.tipos[c.id];
-    if (escrito) return sinEsquema(escrito);
-    const madre = porId.get(c.postgres?.heredado ?? '');
-    return madre ? nombreReal(madre) : '';
+    // Los que se siguen no se repiten: una lectura estropeada podría dar vueltas.
+    const cadena = new Set([c]);
+    for (const x of cadena) {
+      const escrito = reales.tipos[x.id];
+      if (escrito) return sinEsquema(escrito);
+      const madre = porId.get(x.postgres?.heredado ?? '');
+      if (madre) cadena.add(madre);
+    }
+    return '';
   };
   const cambiar = (c: Campo): Campo => {
     const { propio, ...resto } = campoPostgres(c);

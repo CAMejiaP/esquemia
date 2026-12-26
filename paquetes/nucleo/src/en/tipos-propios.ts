@@ -82,4 +82,13 @@ export const tiposPropios = {
   'Herencia entre tablas': 'Inheritance between tables',
   'Poner su valor por defecto': 'Set its default value',
   'Usar SET NULL': 'Use SET NULL',
+  'tipo propio': 'custom type',
+  'tipos propios': 'custom types',
+  'Tipos propios': 'Custom types',
+  'Heredado de {tabla}': 'Inherited from {tabla}',
+  'Hereda de {tablas}: sus filas también aparecen al consultar ahí':
+    'Inherits from {tablas}: its rows also show up when you query there',
+  'Se guarda como {tipo}': 'Stored as {tipo}',
+  'Ya está en la base: Esquemia no lo crea':
+    'It is already in the database: Esquemia does not create it',
 };

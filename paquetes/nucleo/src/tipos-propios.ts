@@ -70,18 +70,18 @@ export function contienenA(tipos: TipoPropio[], id: string): Set<string> {
 
 /** Deja los tipos coherentes: ninguno usa uno que ya no está, ni se contiene a sí mismo. */
 export function normalizarTipos(tipos: TipoPropio[]): TipoPropio[] {
-  if (!tipos.some((t) => t.campos.some((p) => p.propio))) return tipos;
-  const hechos: TipoPropio[] = [];
+  if (!tipos.some((t) => t.campos.some((p) => p.propio !== undefined))) return tipos;
   const porId = new Map(tipos.map((t) => [t.id, t]));
-  for (const t of tipos) {
-    const cambia = t.campos.some((p) => p.propio !== undefined);
-    const malos = cambia
-      ? contienenA([...hechos, ...tipos.slice(hechos.length + 1)], t.id)
-      : new Set<string>();
+  const hechos = new Map<string, TipoPropio>();
+  const abiertos = new Set<string>();
+  const hacer = (t: TipoPropio) => {
+    abiertos.add(t.id);
     const campos = t.campos.map((p): ParteTipo => {
       if (p.propio === undefined) return p;
       const usado = porId.get(p.propio);
-      if (usado && !malos.has(p.propio)) {
+      // Uno que todavía está abierto lleva dentro a este: sería un círculo.
+      if (usado && !abiertos.has(p.propio)) {
+        if (!hechos.has(p.propio)) hacer(usado);
         const { tipo, parametros } = comoCampo(usado);
         return p.tipo === tipo && p.parametros === parametros ? p : { ...p, tipo, parametros };
       }
@@ -90,9 +90,12 @@ export function normalizarTipos(tipos: TipoPropio[]): TipoPropio[] {
         ? { ...suelta, tipo: 'text', parametros: '' }
         : suelta;
     });
-    hechos.push(campos.every((p, i) => p === t.campos[i]) ? t : { ...t, campos });
-  }
-  return hechos.every((t, i) => t === tipos[i]) ? tipos : hechos;
+    abiertos.delete(t.id);
+    hechos.set(t.id, campos.every((p, i) => p === t.campos[i]) ? t : { ...t, campos });
+  };
+  for (const t of tipos) if (!hechos.has(t.id)) hacer(t);
+  const listos = tipos.map((t) => hechos.get(t.id) ?? t);
+  return listos.every((t, i) => t === tipos[i]) ? tipos : listos;
 }
 
 /** El campo, guardado como diga ahora su tipo propio. Si ya no está, se queda con lo que tenía. */

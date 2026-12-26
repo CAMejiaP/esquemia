@@ -357,8 +357,14 @@ function sinLoHeredado(plan: Plan): { deMadre: string[]; borrarEnHijas: string[]
   const borrarEnHijas: string[] = [];
   const viejos = new Map(plan.antes.tablas.flatMap((t) => t.campos.map((c) => [c.id, c] as const)));
   const nombreFinal = (c: Campo): string => {
-    const madre = viejos.get(c.postgres?.heredado ?? '');
-    return madre ? nombreFinal(madre) : plan.nombreDe(c);
+    // Los que se siguen no se repiten: una lectura estropeada podría dar vueltas.
+    const cadena = new Set([c]);
+    for (const x of cadena) {
+      const madre = viejos.get(x.postgres?.heredado ?? '');
+      if (madre) cadena.add(madre);
+      else return plan.nombreDe(x);
+    }
+    return plan.nombreDe(c);
   };
   for (const p of plan.tablas) {
     const { cambio } = p;
@@ -401,8 +407,14 @@ function cambiosDeMadres(cmp: Comparacion, enOrden: Tabla[]) {
   const nombreEn = (c: ContenidoDiagrama, id: string) =>
     c.tablas.find((t) => t.id === id)?.nombre ?? '';
   const conCondiciones = (c: ContenidoDiagrama, id: string): boolean => {
-    const t = c.tablas.find((x) => x.id === id);
-    return !!t && (t.restricciones.length > 0 || madresDe(t).some((m) => conCondiciones(c, m)));
+    const suyas = new Set([id]);
+    // La lista crece mientras se recorre: así entran también las madres de sus madres.
+    for (const x of suyas) {
+      const t = c.tablas.find((y) => y.id === x);
+      if (t?.restricciones.length) return true;
+      for (const m of t ? madresDe(t) : []) suyas.add(m);
+    }
+    return false;
   };
   const antes = cmp.foto.contenido;
   for (const { antes: t, madres } of cmp.comunes) {
