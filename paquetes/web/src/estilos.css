@@ -872,12 +872,6 @@ li.renglon:hover {
   justify-items: center;
 }
 
-.con-logo {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
 .tarjeta-diagrama {
   grid-template: 84px 1fr / auto minmax(0, 1fr);
   gap: 0 0.64rem;

@@ -1,5 +1,5 @@
 import { type FotoBase, type Motor, nombreMotor, type Revision, tr } from '@esquemia/nucleo';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { pedir } from '../api.ts';
 import { avisoLargo } from '../componentes/avisoBase.ts';
 import { Campo } from '../componentes/Formulario.tsx';
@@ -29,6 +29,12 @@ export function PanelBase({ diagrama, motor, revision, en, cerrar, comparar, cam
   const [fallo, setFallo] = useState('');
   const formulario = useId();
   const { conexion, diaria, fecha, enBase, pendientes, pendientesDesde } = revision;
+
+  // Entre tanto pudo cambiar el diagrama, aquí o en otra pantalla.
+  const { cargar } = en;
+  useEffect(() => {
+    cargar().catch(() => {});
+  }, [cargar]);
 
   const hacer = async (accion: () => Promise<void>) => {
     setOcupado(true);

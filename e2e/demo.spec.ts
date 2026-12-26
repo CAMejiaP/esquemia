@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { PUERTO_DEMO } from '../playwright.config.ts';
+import { menu, opcionesDe } from './ayuda.ts';
 import { crearTienda } from './ayuda-sqlite.ts';
 import { enIngles } from './ingles.ts';
 
@@ -44,7 +45,7 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
   await page.getByLabel('Nombre').fill('Cursos');
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
 
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   await page
     .getByRole('textbox', { name: 'Script SQL' })
     .fill(
@@ -61,7 +62,7 @@ test('la demo funciona sin servidor y guarda en el navegador', async ({ page }) 
   await page.getByRole('button', { name: /Descargar/ }).click();
   expect((await descarga).suggestedFilename()).toMatch(/\.sql$/);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Documentar' }).click();
+  await menu(page, 'Generar documentación');
   const documento = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: 'Descargar Markdown' }).click();
   expect((await documento).suggestedFilename()).toBe('Cursos.md');
@@ -82,7 +83,7 @@ test('la demo tiene historial y se pone al día entre pestañas', async ({ page,
   await expect(tabla(otra, 'producto')).toBeVisible();
 
   // Quitar casi todo deja a salvo lo que había.
-  await page.getByRole('button', { name: 'Importar', exact: true }).click();
+  await menu(page, 'Importar un script SQL');
   const importar = page.getByRole('dialog');
   await importar.getByRole('textbox', { name: 'Script SQL' }).fill('CREATE TABLE sola (id INT);');
   await importar.getByRole('radio', { name: 'Reemplazar todo el diagrama' }).check();
@@ -94,7 +95,7 @@ test('la demo tiene historial y se pone al día entre pestañas', async ({ page,
   await expect(tabla(otra, 'producto')).toHaveCount(0);
 
   await page.bringToFront();
-  await page.getByRole('button', { name: 'Historial' }).click();
+  await menu(page, 'Historial de versiones');
   await expect(page.getByRole('list', { name: 'Versiones' }).getByRole('listitem')).toHaveCount(2);
   await page.getByRole('list', { name: 'Versiones' }).getByRole('button').last().click();
   await page.getByRole('button', { name: 'Volver a esta versión' }).click();
@@ -102,7 +103,7 @@ test('la demo tiene historial y se pone al día entre pestañas', async ({ page,
   await guardado(page);
 
   await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
-  await page.getByRole('button', { name: 'Borrar proyecto' }).click();
+  await opcionesDe(page, 'Opciones del proyecto', 'Borrar proyecto');
   await page.getByRole('dialog').getByRole('button', { name: 'Borrar proyecto' }).click();
   await expect(page.getByText('Todavía no tienes proyectos')).toBeVisible();
   // El ejemplo no vuelve a aparecer.
@@ -247,7 +248,7 @@ END;`,
     await page.goto(DEMO);
     await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
     await page.getByRole('link', { name: `Tienda en ${motor}` }).click();
-    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    await menu(page, 'Importar un script SQL');
     await page.getByRole('textbox', { name: 'Script SQL' }).fill(sql);
     await page.getByRole('dialog').getByRole('button', { name: 'Importar', exact: true }).click();
     await page.getByRole('button', { name: 'al_crear', exact: true }).click();

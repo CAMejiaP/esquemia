@@ -19,6 +19,8 @@ export function useRevision(
   guardar: () => Promise<boolean>,
   /** La copia de una propuesta no sale de ninguna base. */
   deBase: boolean,
+  /** Cambia cuando cambia el original: entonces lo que se sabía ya no vale. */
+  version: string,
 ): EnRevision {
   const ruta = `/diagramas/${diagrama}/revision`;
   const [estado, setEstado] = useState(NADA);
@@ -34,7 +36,7 @@ export function useRevision(
   useEffect(() => {
     // Es un aviso: si no se puede pedir, el editor sirve igual.
     cargar().catch(() => {});
-  }, [cargar]);
+  }, [cargar, version]);
 
   const revisar = useCallback(
     async (contrasena: string | null) => {

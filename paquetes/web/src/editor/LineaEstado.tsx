@@ -144,7 +144,7 @@ export function Zoom() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   return (
     <fieldset className="zoom">
-      <legend className="oculto">{tr('Vista')}</legend>
+      <legend className="oculto">{tr('Zoom')}</legend>
       <button
         type="button"
         aria-label={tr('Alejar')}

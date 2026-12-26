@@ -9,10 +9,8 @@ export const documentar = {
   'Cada documento de {b} guarda varios de {a}': 'Each {b} document stores several from {a}',
   'Cambia solo cada vez que se modifica la fila': 'Updates by itself whenever the row changes',
   'Cumple el patrón {patron}': 'Matches the pattern {patron}',
-  'Descargar un documento que explica la base': 'Download a document that explains the database',
   'Descargar Markdown': 'Download Markdown',
   'Descripción de {nombre}': 'Description of {nombre}',
-  Documentar: 'Document',
   'Documentar la base': 'Document the database',
   'El código de las vistas': 'The code of the views',
   'El código de los objetos': 'The code of the objects',
@@ -41,8 +39,6 @@ export const documentar = {
   'Para GitHub, GitLab o una wiki': 'For GitHub, GitLab or a wiki',
   'Para qué es esta base': 'What this database is for',
   'Para qué sirve': 'What it is for',
-  'Para qué sirve. Va en la documentación de la base':
-    'What it is for. It goes in the database documentation',
   'Parte de la clave primaria': 'Part of the primary key',
   'Por defecto: {valor}': 'Default: {valor}',
   'Por ejemplo: guarda los pedidos y los pagos de la tienda':

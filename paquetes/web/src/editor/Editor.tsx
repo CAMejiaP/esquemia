@@ -44,6 +44,7 @@ import {
   CodeXml,
   FileInput,
   FileText,
+  FolderOpen,
   GitCompareArrows,
   History,
   ImageDown,
@@ -58,7 +59,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { EN_DEMO, pedir } from '../api.ts';
 import { avisoLargo } from '../componentes/avisoBase.ts';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
@@ -194,7 +195,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     try {
       if (!(await guardar())) return;
       const { id } = await pedir<{ id: number }>('POST', `/diagramas/${diagrama.id}/propuestas`);
-      navegar(`/diagramas/${id}`);
+      navegar(`/diagramas/${id}`, { state: { propone: true } });
     } catch (e) {
       setAviso((e as Error).message);
     }
@@ -234,7 +235,13 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     olvidarLectura(diagrama.id);
   }, [diagrama.id]);
   const lectura = useFoto(deQuien.id);
-  const enRevision = useRevision(deQuien.id, motor, guardar, !propuesta || !!original);
+  const enRevision = useRevision(
+    deQuien.id,
+    motor,
+    guardar,
+    !propuesta || !!original,
+    `${(original ?? diagrama).revision} ${!!propuesta}`,
+  );
   const [visto, setVisto] = useState(false);
   const deLaBase = !visto && enRevision.aviso;
   const consejos = useMemo(
@@ -242,7 +249,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
     [motor, diferido, lectura.foto],
   );
   const { porRevisar, mirar } = usePorRevisar(diagrama.proyecto.id, deQuien.id);
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(useLocation().state?.propone ? 'cambios' : null);
   const abrirPanel = (cual: Panel) => {
     if (cual === 'cambios') mirar();
     setPanel(cual);
@@ -634,6 +641,11 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
               {tr('Script')}
             </button>
             <Menu etiqueta={tr('Más opciones')}>
+              {/* Arriba no cabe el nombre del proyecto. */}
+              <Link to={`/proyectos/${diagrama.proyecto.id}`} className="solo-telefono">
+                <FolderOpen />
+                {tr('Volver al proyecto')}
+              </Link>
               <button type="button" onClick={() => setHistorial({})}>
                 <History />
                 {tr('Historial de versiones')}
