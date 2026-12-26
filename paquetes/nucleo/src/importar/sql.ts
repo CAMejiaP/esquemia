@@ -469,7 +469,14 @@ class Importador implements Mesa {
       }
       return;
     }
-    const copia = copiaDe(c, { id: crearId(), pk: false, unico: false });
+    const copia = copiaDe(c, {
+      id: crearId(),
+      pk: false,
+      unico: false,
+      // Con `serial` se numera por su valor por defecto, y ese sí se hereda.
+      autoincremento: c.autoincremento && this.reales.seriales.includes(c.id),
+    });
+    if (copia.autoincremento) this.reales.seriales.push(copia.id);
     t.campos.push(copia);
     this.enHijas(t, (h) => this.copiarEn(h, copia));
   }

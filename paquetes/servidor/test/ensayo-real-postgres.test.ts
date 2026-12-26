@@ -44,7 +44,15 @@ probarEnsayosDesde(
   {
     'nombres ajenos': [AJENA, cambiando({ 'cliente.n': { nombre: 'nombre', nulo: true } })],
     'otro tipo': [AJENA, cambiando({ 'cliente.p': { tipo: 'integer', parametros: '' } })],
-    'enum compartido': [AJENA, cambiando({ 'cliente.f': { valores: ['a', 'c', 'x', 'b'] } })],
+    'enum compartido': [
+      AJENA,
+      cambiando({
+        'cliente.f': {
+          valores: ['a', 'c', 'x', 'b'],
+          postgres: { lista: false, actualizar: false },
+        },
+      }),
+    ],
     'serial más grande': [
       AJENA,
       cambiando({ 'cliente.id': { tipo: 'bigint' }, 'pedido.c': { tipo: 'bigint' } }),

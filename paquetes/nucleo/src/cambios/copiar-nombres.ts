@@ -213,6 +213,13 @@ function dePostgres(copia: FotoBase, base: FotoBase): string[] {
   const nombrar = NOMBRAR.postgresql;
   const sentencias: string[] = [];
   const suelto = (x: string) => x.replace(/\[\]$/, '');
+  for (const t of copia.contenido.tipos ?? []) {
+    const [de, a] = [copia, base].map((f) => f.reales.nombres[`dom:${t.id}`]);
+    if (t.clase !== 'regla' || !de || !a || de === a) continue;
+    sentencias.push(
+      `ALTER DOMAIN ${nombrar(t.nombre)} RENAME CONSTRAINT ${nombrar(de)} TO ${nombrar(a)}`,
+    );
+  }
   const hechos = new Map<string, string>();
   const creados = new Set(Object.values(copia.reales.tipos).map(suelto));
   const dejados = new Set<string>();
@@ -221,7 +228,7 @@ function dePostgres(copia: FotoBase, base: FotoBase): string[] {
     for (const x of t.campos) {
       const campo = nombrar(x.nombre);
       const [de, a] = [copia, base].map((f) => f.reales.tipos[x.id] ?? '') as [string, string];
-      if (x.tipo === 'enum' && de && a && de !== a) {
+      if (x.tipo === 'enum' && x.postgres?.propio === undefined && de && a && de !== a) {
         const [viejo, nuevo] = [suelto(de), suelto(a)];
         const lista = a.endsWith('[]') ? '[]' : '';
         if (!hechos.has(viejo) && !creados.has(nuevo)) {

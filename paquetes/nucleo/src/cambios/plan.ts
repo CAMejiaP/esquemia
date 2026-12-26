@@ -2,6 +2,7 @@ import type { Campo, ContenidoDiagrama, Relacion, Tabla } from '../diagrama.ts';
 import { foraneaSql, listaDe, type Nombrar, nombreGenerado } from '../generar-comun.ts';
 import { tr } from '../idioma.ts';
 import type { MotorSql } from '../tipos.ts';
+import { campoPostgres } from '../tipos-postgres.ts';
 import type { CambioCampo, CambioTabla, Comparacion } from './comparar.ts';
 import { type FotoBase, nombresReales, sinDibujar } from './foto.ts';
 import { type CambiosObjetos, cambiosObjetos } from './objetos.ts';
@@ -521,7 +522,11 @@ export class Plan {
           campo,
           valores: sobran.join(', '),
         }),
-        contar(`${nombre} IN (${lista})`),
+        contar(
+          campoPostgres(antes).lista && this.cmp.motor === 'postgresql'
+            ? `${nombre}::text[] && ARRAY[${lista}]`
+            : `${nombre} IN (${lista})`,
+        ),
       );
       return;
     }
@@ -629,7 +634,7 @@ export function escribirScript(
         ? `${comentar(tr('Paso {n} de {total}', { n: i + 1, total: length }), marca)}\n${x}`
         : x,
     );
-  if (!llenas.length && !borrar.length) return '';
+  if (!llenas.length && !borrar.length && !antes.some((x) => /^ALTER /.test(x))) return '';
   const cabecera = [
     tr('Cambios para {base}', { base: foto.base || foto.origen }),
     ...CABECERAS.map((x) => tr(x)),

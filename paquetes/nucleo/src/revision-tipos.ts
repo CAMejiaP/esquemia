@@ -41,8 +41,7 @@ export function revisarTipos(contenido: ContenidoDiagrama, agregar: (p: Problema
     else if (
       vistos.has(t.nombre) ||
       deTablas.has(t.nombre) ||
-      ALIAS.has(t.nombre) ||
-      tipoPostgres(t.nombre)
+      (t.clase !== 'otro' && (ALIAS.has(t.nombre) || tipoPostgres(t.nombre)))
     ) {
       const nombre = nombreLibre(`${t.nombre}_2`, nombresDeTipos(contenido), (x) => x);
       error(
@@ -57,7 +56,8 @@ export function revisarTipos(contenido: ContenidoDiagrama, agregar: (p: Problema
         },
       );
     }
-    vistos.add(t.nombre);
+    // `geometry(Point)` y `geometry(Polygon)` son dos, y ninguno lo crea Esquemia.
+    if (t.clase !== 'otro') vistos.add(t.nombre);
     for (const mensaje of revisarClase(t)) error(`${lugar} ${mensaje}.`);
     const repetido = t.clase === 'lista' && repetidos(t.valores, (x) => x)[0];
     if (repetido) {

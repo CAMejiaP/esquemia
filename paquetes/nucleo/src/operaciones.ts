@@ -500,6 +500,11 @@ export function cambiarCampo(
           : campo;
       }
       const nuevo = { ...campo, ...datos };
+      if (datos.tipo && !datos.postgres && campo.postgres?.propio !== undefined) {
+        const { propio: _, ...resto } = campo.postgres;
+        nuevo.postgres = resto;
+        nuevo.valores = datos.valores ?? campo.valores;
+      }
       if (datos.tipo && datos.tipo !== campo.tipo) {
         nuevo.parametros = datos.parametros ?? tipoSqlDe(c.motor, datos.tipo)?.inicial ?? '';
       }

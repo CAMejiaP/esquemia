@@ -121,7 +121,10 @@ function campoQueActualiza(cuerpo: string): string | null {
 
 /** `base` es el diagrama al que se importa: sus tipos se usan, y no se crean otra vez. */
 export function dialectoPostgres(base: ContenidoDiagrama): Dialecto {
-  const propios = new Map((base.tipos ?? []).map((t) => [t.nombre, t]));
+  // De los que no crea Esquemia puede haber varios con otros parámetros: `geometry(Point)`.
+  const claveDe = (t: TipoPropio) =>
+    t.clase === 'otro' ? `${t.nombre}(${t.parametros})` : t.nombre;
+  const propios = new Map((base.tipos ?? []).map((t) => [claveDe(t), t]));
   const nuevos = new Set<TipoPropio>();
   /** Dominios que Esquemia no puede guardar: sus campos quedan con lo que hay debajo. */
   const sueltos = new Map<string, Partial<Campo>>();
@@ -129,7 +132,7 @@ export function dialectoPostgres(base: ContenidoDiagrama): Dialecto {
 
   const agregarTipo = (datos: Partial<TipoPropio> & Pick<TipoPropio, 'clase' | 'nombre'>) => {
     const t = nuevoTipo(datos);
-    propios.set(t.nombre, t);
+    propios.set(claveDe(t), t);
     nuevos.add(t);
     return t;
   };
@@ -148,10 +151,7 @@ export function dialectoPostgres(base: ContenidoDiagrama): Dialecto {
     const suelto = sueltos.get(escrito);
     if (suelto) return { ...suelto, ...conLista() };
     const propio = propios.get(escrito);
-    if (propio) {
-      if (propio.clase === 'otro' && l.esSigno('(')) l.grupo();
-      return usar(propio);
-    }
+    if (propio) return usar(propio);
     const serial = SERIALES.get(escrito);
     if (serial) return { tipo: serial, autoincremento: true, nulo: false };
 
@@ -169,15 +169,17 @@ export function dialectoPostgres(base: ContenidoDiagrama): Dialecto {
     if (escrito === 'float' && parametros && Number(parametros) <= 24) tipo = 'real';
     const conocido = tipoPostgres(tipo);
     if (!conocido || conocido.oculto || tipo === 'enum') {
+      const cabe = parametros.length <= 20 && /^[\p{L}\p{N}_,.-]*$/u.test(parametros);
+      const clave = `${escrito}(${cabe ? parametros : ''})`;
+      const yaVisto = propios.get(clave);
+      if (yaVisto) return usar(yaVisto);
       avisar(
         tr('el tipo {escrito} no lo crea el script. Queda como uno que ya está en tu base', {
           escrito,
         }),
       );
-      const cabe = parametros.length <= 20 && /^[\p{L}\p{N}_,.-]*$/u.test(parametros);
-      return usar(
-        agregarTipo({ clase: 'otro', nombre: escrito, parametros: cabe ? parametros : '' }),
-      );
+      const otro = { clase: 'otro', nombre: escrito, parametros: cabe ? parametros : '' } as const;
+      return usar(agregarTipo(otro));
     }
     return {
       tipo,

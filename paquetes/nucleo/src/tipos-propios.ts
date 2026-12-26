@@ -20,6 +20,17 @@ export function comoCampo(t: TipoPropio): Pick<Campo, 'tipo' | 'parametros' | 'v
   return { tipo: 'otro', parametros: t.parametros, valores: [] };
 }
 
+/** Cómo se llama en la base el tipo propio de un campo, o nulo si no usa uno. */
+export function nombreDeTipo(c: ContenidoDiagrama, campo: Campo | ParteTipo): string | null {
+  const t = tipoPropioDe(c, campo);
+  if (!t) return null;
+  const lista = 'lista' in campo ? campo.lista : campoPostgres(campo).lista;
+  return `${nombreConParametros(t)}${lista ? '[]' : ''}`;
+}
+
+export const nombreConParametros = (t: TipoPropio) =>
+  `${t.nombre}${t.clase === 'otro' && t.parametros ? `(${t.parametros})` : ''}`;
+
 export const tipoPropioDe = (c: ContenidoDiagrama, campo: Campo | ParteTipo) => {
   const id = 'postgres' in campo ? campo.postgres?.propio : (campo as ParteTipo).propio;
   return id === undefined ? undefined : c.tipos?.find((t) => t.id === id);
@@ -146,12 +157,16 @@ export function descendientes(tablas: Tabla[], id: string): Set<string> {
   return suyas;
 }
 
-/** El campo como lo tiene la madre. Las claves no se heredan: cada tabla dice las suyas. */
-export const copiaDe = (madre: Campo, propio: Pick<Campo, 'id' | 'pk' | 'unico'>): Campo => ({
+/** El campo como lo tiene la madre. Las claves y numerarse solo no se heredan: cada tabla lo dice. */
+export const copiaDe = (
+  madre: Campo,
+  propio: Pick<Campo, 'id' | 'pk' | 'unico' | 'autoincremento'>,
+): Campo => ({
   ...madre,
   id: propio.id,
   pk: propio.pk,
   unico: propio.unico,
+  autoincremento: propio.autoincremento,
   postgres: { ...campoPostgres(madre), heredado: madre.id },
 });
 
@@ -176,7 +191,7 @@ export function heredar(tablas: Tabla[], enPostgres: boolean): Tabla[] {
       const id = suyo?.id ?? idHeredado(t.id, m.id, ids);
       ids.add(id);
       usados.add(id);
-      heredados.push(copiaDe(m, suyo ?? { id, pk: m.pk, unico: m.unico }));
+      heredados.push(copiaDe(m, suyo ?? { ...m, id }));
     }
     // Si se borró la madre, sus campos se quedan aquí como propios.
     const huerfana = madres.length < pide.length || !pide.length;

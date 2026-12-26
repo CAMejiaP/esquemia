@@ -35,5 +35,12 @@ export const tiposPropios = {
     'the script does not create the type {escrito}. It stays as one that is already in your database',
   'su valor por defecto y su NOT NULL no se importan: van en cada campo':
     'its default value and its NOT NULL are not imported: they go in each field',
+  'El tipo {nombre} tiene una regla nueva: falla si algún valor guardado no la cumple.':
+    'The type {nombre} has a new rule: it fails if any stored value does not meet it.',
+  'La base de prueba no tiene {tipos}: en su lugar se usó un texto.':
+    'The test database does not have {tipos}: text was used instead.',
+  'hereda de': 'inherits from',
+  regla: 'rule',
+  'parte de': 'starts from',
   'Usar SET NULL': 'Use SET NULL',
 };
