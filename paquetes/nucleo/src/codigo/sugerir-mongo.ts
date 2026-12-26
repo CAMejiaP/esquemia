@@ -29,6 +29,13 @@ const EXPRESIONES = lista(`
   $toObjectId $convert $type $literal $let $objectToArray $arrayToObject $getField $mergeObjects $sum
   $avg $min $max
 `);
+/** Todo lo que empieza con `$` y conoce MongoDB. */
+export const DE_MONGO: ReadonlySet<string> = new Set([
+  ...PASOS,
+  ...DE_FILTRO,
+  ...ACUMULADORES,
+  ...EXPRESIONES,
+]);
 const DE_PASO: Record<string, readonly string[]> = {
   $lookup: lista('from localField foreignField as let pipeline'),
   $unwind: lista('path includeArrayIndex preserveNullAndEmptyArrays'),

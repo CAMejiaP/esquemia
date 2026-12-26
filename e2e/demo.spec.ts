@@ -251,8 +251,8 @@ END;`,
     await page.getByRole('textbox', { name: 'Script SQL' }).fill(sql);
     await page.getByRole('dialog').getByRole('button', { name: 'Importar', exact: true }).click();
     await page.getByRole('button', { name: 'al_crear', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Probar' }).click();
-    const panel = page.getByRole('region', { name: 'Probar' });
+    await page.getByRole('button', { name: 'Probar', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Probar', exact: true });
     await panel.getByRole('button', { name: 'Ejecutar' }).click();
     await expect(panel).toContainText('Funcionó', { timeout: 30_000 });
     await expect(panel.locator('[data-marca="nueva"]')).toContainText('99');

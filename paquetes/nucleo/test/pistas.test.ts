@@ -3,11 +3,16 @@ import {
   type ClaseObjeto,
   crearObjeto,
   explicarFallo,
+  leerFirma,
+  leerTablasDeVista,
+  leerTrigger,
   MOTORES,
   type MotorSql,
   type Objeto,
   pistasDe,
+  sugerir,
 } from '../src/index.ts';
+import { LARGOS } from './casos-largos.ts';
 import { conEsqueletos, escritosAMano, tienda } from './casos-objetos.ts';
 
 const SQL = MOTORES.map((m) => m.id).filter((m) => m !== 'mongodb');
@@ -62,4 +67,25 @@ test('de lo que no conoce no inventa nada', () => {
   const fallo = { fase: 'objeto' as const, mensaje: 'Out of sort memory' };
   expect(explicarFallo('mysql', c, o, fallo)).toBeNull();
   expect(explicarFallo('mongodb', c, o, fallo)).toBeNull();
+});
+
+describe.each(SQL)('%s, mientras se escribe', (motor) => {
+  test('nada falla con el código a medias, y contesta a tiempo', () => {
+    for (const [clase, sql] of LARGOS[motor]) {
+      let c = crearObjeto(tienda(motor), { clase, nombre: 'caso', sql, x: 0, y: 0 }, 'x');
+      const empieza = performance.now();
+      let veces = 0;
+      for (let i = 0; i < sql.length; i += 7) {
+        const o = { ...(c.objetos?.at(-1) as Objeto), sql: sql.slice(0, i) };
+        c = { ...c, objetos: [o] };
+        sugerir(motor, c, o, i);
+        pistasDe(motor, c, o);
+        leerFirma(motor, o.sql, clase);
+        leerTrigger(motor, o.sql);
+        leerTablasDeVista(motor, c, o.sql);
+        veces++;
+      }
+      expect((performance.now() - empieza) / veces).toBeLessThan(40);
+    }
+  });
 });

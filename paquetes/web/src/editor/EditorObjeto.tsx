@@ -89,6 +89,10 @@ export function EditorObjeto({ objeto: o, destino, problemas, conPanel, cerrar, 
   const estado = useMemo(() => ({ contenido, objeto: o }), [contenido, o]);
   const quieto = useReposo(estado);
   const pistas = useMemo(() => pistasDe(motor, quieto.contenido, quieto.objeto), [motor, quieto]);
+  const dinamico = useMemo(
+    () => (armado ? null : analizar(motor, quieto.contenido, quieto.objeto).dinamico),
+    [motor, armado, quieto],
+  );
   const alDia = quieto.objeto.sql === o.sql;
   const errores = problemas.some((p) => p.nivel === 'error');
   const avisos: Aviso[] = [
@@ -265,6 +269,11 @@ export function EditorObjeto({ objeto: o, destino, problemas, conPanel, cerrar, 
             <p className="nota">
               {armado ? (
                 tr('Si escribes en la consulta, la vista sigue a mano desde ahí.')
+              ) : dinamico !== null ? (
+                tr(
+                  'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.',
+                  { linea: dinamico },
+                )
               ) : (
                 <>
                   <CircleCheck />

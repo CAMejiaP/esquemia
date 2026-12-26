@@ -10,8 +10,9 @@ import { analizar } from '../uso.ts';
 import { sentenciasDe } from './consulta.ts';
 import { leerFirma } from './firma.ts';
 import { nombreEscrito, PALABRAS, parecido, RESERVADAS, USUALES } from './palabras.ts';
-import { palabra, piezasDeCodigo, signo } from './piezas.ts';
+import { lineaEn, palabra, piezasDeCodigo, signo } from './piezas.ts';
 import { type Pista, pistasDe } from './pistas.ts';
+import { DE_MONGO } from './sugerir-mongo.ts';
 
 /** Un error del motor, dicho para quien lo tiene que arreglar. */
 
@@ -364,6 +365,24 @@ function porEscrito(
   };
 }
 
+const CASOS_MONGO: typeof CASOS = [
+  {
+    patron: /must be an accumulator object|unknown group operator/i,
+    que: () => tr('En $group, cada campo nuevo necesita una operación'),
+    como: () => tr('Escríbelo como total: { $sum: "$precio" }. Solo _id va sin operación.'),
+  },
+  {
+    patron: /group specification must include an _id/i,
+    que: () => tr('A $group le falta el _id'),
+    como: () => tr('Di por qué campo se agrupa, o pon _id: null para juntar todo.'),
+  },
+  {
+    patron: /can't \$divide by zero/i,
+    que: () => tr('Se dividió entre cero'),
+    como: () => tr('Revisa antes el divisor con $cond.'),
+  },
+];
+
 /** Lo que pasó, en qué línea y cómo se arregla. Nulo si no se reconoce: queda lo que dijo el motor. */
 export function explicarFallo(
   motor: Motor,
@@ -499,16 +518,33 @@ export function explicarFallo(
     }
     return null;
   }
+  return deMongo(o, mensaje, linea);
+}
+
+function deMongo(o: Objeto, mensaje: string, suya: { linea?: number }): FalloExplicado | null {
   const raro =
     /(?:Unrecognized (?:pipeline stage name|expression)|unknown (?:top level )?operator|unknown group operator|Unknown expression):? '?(\$\w+)/i.exec(
       mensaje,
     )?.[1];
   if (raro) {
+    const desde = o.armado ? -1 : o.sql.search(new RegExp(`${raro.replace('$', '\\$')}(?![\\w$])`));
+    const otro = parecido(raro, DE_MONGO);
+    const lugar = { desde, hasta: desde + raro.length };
     return {
       que: tr('{palabra} no es un paso ni un operador de MongoDB', { palabra: raro }),
-      como: tr('Revisa cómo está escrito. Al escribir $ aparecen los que hay.'),
-      ...linea,
+      como: otro
+        ? tr('¿Era {otro}?', { otro })
+        : tr('Revisa cómo está escrito. Al escribir $ aparecen los que hay.'),
+      ...(desde < 0 ? suya : { linea: lineaEn(o.sql, desde) }),
+      ...(otro &&
+        desde >= 0 && {
+          arreglo: {
+            etiqueta: tr('Cambiar por {nombre}', { nombre: otro }),
+            aplicar: enCodigo(o, lugar, otro),
+          },
+        }),
     };
   }
-  return null;
+  const caso = CASOS_MONGO.find((x) => x.patron.test(mensaje));
+  return caso ? { que: caso.que(), como: caso.como(), ...suya } : null;
 }

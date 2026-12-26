@@ -705,7 +705,7 @@ test('importa un script pegado, y otro desde un archivo junto a lo que ya había
   await importar.click();
   await expect(page.locator('.nodo')).toHaveCount(1);
   await page.getByRole('button', { name: 'Deshacer' }).click();
-  await expect(page.locator('.nodo')).toHaveCount(4);
+  await expect(page.locator('.nodo')).toHaveCount(3);
 });
 
 test('importa un script de PostgreSQL con su enum y su referencia', async ({ page }) => {

@@ -48,7 +48,6 @@ export const objetos = {
   Funciones: 'Functions',
   Procedimientos: 'Procedures',
   Triggers: 'Triggers',
-  'Vista {nombre}': 'View {nombre}',
   'Una consulta guardada, que se lee como una tabla': 'A saved query that reads like a table',
   'Una consulta guardada con su nombre': 'A query saved under a name',
   'Recibe datos y devuelve un resultado': 'Takes data and returns a result',
@@ -93,11 +92,6 @@ export const objetos = {
     'Add it again, to count it and sum it at the same time',
   'Solo las filas donde…': 'Only the rows where…',
   'Opcional, en SQL: {ejemplo}': 'Optional, in SQL: {ejemplo}',
-  'Sin campos': 'No fields',
-  'Escrita a mano': 'Written by hand',
-  'Escribirla a mano': 'Write it by hand',
-  'Deja de armarla con el ratón: sigue desde esta consulta':
-    'Stop building it with the mouse: carry on from this query',
   'Cargando…': 'Loading…',
   Código: 'Code',
   'Ver los dos textos': 'See both texts',
@@ -107,9 +101,6 @@ export const objetos = {
   '{tabla} no tiene {campo}': '{tabla} does not have {campo}',
   '{tabla} no está en el diagrama': '{tabla} is not in the diagram',
   'Usada en': 'Used in',
-  'Usa {nombres}.': 'Uses {nombres}.',
-  'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.':
-    'On line {linea} it builds a query at run time: there is no way to know which tables it uses there.',
   '{cual} todavía se usa en {objetos}. Corrígelo ahí o deshaz el cambio.':
     '{cual} is still used in {objetos}. Fix it there or undo the change.',
   'Tienen algo que corregir, y no van en el script: {nombres}.':

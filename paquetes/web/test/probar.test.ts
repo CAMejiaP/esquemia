@@ -12,7 +12,7 @@ import { conEsqueletos, escritosAMano, tienda } from '../../nucleo/test/casos-ob
 import { VALIDOS as DE_POSTGRES } from '../../nucleo/test/casos-postgres.ts';
 import { VALIDOS as DE_SQLITE } from '../../nucleo/test/casos-sqlite.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
-import { probarFallos } from '../../nucleo/test/probar-fallos.ts';
+import { probarFallos, probarLargos } from '../../nucleo/test/probar-fallos.ts';
 import { abrirPostgres } from '../src/probar/postgres.ts';
 import { abrirSqlite } from '../src/probar/sqlite.ts';
 
@@ -54,6 +54,10 @@ for (const motor of ['postgresql', 'sqlite'] as const) {
           expect(r.avisos, o.nombre).toEqual([]);
         }
       }
+    });
+
+    test('no avisa de nada en el código que funciona', async () => {
+      await probarLargos(motor, (c, o) => probar(motor, c, o));
     });
 
     test('explica cada error, y el arreglo que ofrece lo arregla', {

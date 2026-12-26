@@ -11,7 +11,7 @@ import {
 import { describe, expect, test, vi } from 'vitest';
 import { conEsqueletos, escritosAMano, tienda } from '../../nucleo/test/casos-objetos.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
-import { probarFallos } from '../../nucleo/test/probar-fallos.ts';
+import { probarFallos, probarLargos } from '../../nucleo/test/probar-fallos.ts';
 import type { DestinoPrueba, MotorDePrueba } from '../src/pruebas/comun.ts';
 import { Laboratorio } from '../src/pruebas/laboratorio.ts';
 
@@ -105,6 +105,12 @@ export function probarLaboratorio(motor: MotorSqlDePrueba, casos: Casos) {
             expect(r.avisos, cual).toEqual([]);
           }
         }
+        await vacio();
+      });
+
+      test('no avisa de nada en el código que funciona', async () => {
+        const { probar, vacio } = abrirLaboratorio(motor, direccion);
+        await probarLargos(motor, probar);
         await vacio();
       });
 

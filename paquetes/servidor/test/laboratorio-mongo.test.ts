@@ -1,6 +1,7 @@
 import {
   type ContenidoDiagrama,
   crearObjeto,
+  explicarFallo,
   type Objeto,
   planDe,
   planDePrueba,
@@ -42,6 +43,43 @@ for (const direccion of direccionesDe('mongodb')) {
           expect(r, `${nombre} ${o.nombre}`).not.toHaveProperty('fallo');
           expect(r.avisos, `${nombre} ${o.nombre}`).toEqual([]);
           if (nombre !== 'vistas') expect(r.tablas[0]?.total, nombre).toBe(c.tablas.length * 3);
+        }
+      }
+      await vacio();
+    });
+
+    test('explica cada error, y el arreglo que ofrece lo arregla', async () => {
+      const { probar, vacio } = abrirLaboratorio('mongodb', direccion);
+      const casos: [string, RegExp, number?, string?][] = [
+        ['[\n  { $mach: { saldo: 1 } }\n]', /\$mach no es un paso/, 2, 'Cambiar por $match'],
+        [
+          '[{ $match: {\n  saldo: { $gtt: 1 }\n} }]',
+          /\$gtt no es un paso ni un operador/,
+          2,
+          'Cambiar por $gt',
+        ],
+        [
+          '[{ $group: { _id: null, t: { $summ: "$saldo" } } }]',
+          /\$summ no es/,
+          1,
+          'Cambiar por $sum',
+        ],
+        ['[{ $project: { t: { $toUper: "a" } } }]', /\$toUper no es/, 1, 'Cambiar por $toUpper'],
+        ['[{ $group: { saldo: { $sum: 1 } } }]', /le falta el _id/],
+        ['[{ $group: { _id: null, saldo: 1 } }]', /necesita una operación/],
+        ['[{ $set: { n: { $divide: [1, 0] } } }]', /Se dividió entre cero/],
+      ];
+      for (const [sql, que, linea, etiqueta] of casos) {
+        const c = conVista(tienda('mongodb'), sql);
+        const { fallo } = await probar(c, objetoDe(c, 'v'));
+        expect.soft(fallo, sql).toBeDefined();
+        const dicho = fallo && explicarFallo('mongodb', c, objetoDe(c, 'v'), fallo);
+        expect.soft(dicho?.que ?? '', `${sql} ${fallo?.mensaje}`).toMatch(que);
+        if (linea) expect.soft(dicho?.linea).toBe(linea);
+        expect.soft(dicho?.arreglo?.etiqueta).toBe(etiqueta);
+        const listo = dicho?.arreglo?.aplicar(c);
+        if (listo) {
+          expect.soft((await probar(listo, objetoDe(listo, 'v'))).fallo, sql).toBeUndefined();
         }
       }
       await vacio();

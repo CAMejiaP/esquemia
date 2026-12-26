@@ -52,6 +52,14 @@ function nombresDe(e: Escena): Map<string, string> | null {
   for (const x of e.nombradas) nombres.set(clave(x), '');
   // Los nombres que recibe algo en la misma consulta: `SUM(x) AS total … HAVING total > 1`.
   if (e.s) {
+    // Un cursor recibe los suyos: `CURSOR (quien bigint) FOR SELECT …`.
+    let deCursor = false;
+    for (let i = e.s.desde; i < e.s.hasta; i++) {
+      const w = palabra(e.piezas[i]);
+      if (w === 'CURSOR') deCursor = true;
+      else if (/^(FOR|IS|SELECT)$/.test(w)) deCursor = false;
+      else if (deCursor && w) nombres.set(clave(e.piezas[i]?.valor ?? ''), '');
+    }
     for (let i = e.s.desde; i < e.s.hasta; i++) {
       if (palabra(e.piezas[i]) === 'AS') nombres.set(clave(e.piezas[i + 1]?.valor ?? ''), '');
     }
@@ -72,6 +80,8 @@ function sinDeclarar(
   const vistos = new Set<string>();
   for (const s of sentencias) {
     if (s.primera === 'CREATE' && o.clase !== 'vista') continue;
+    // Lo que va a la derecha es del motor: `GET DIAGNOSTICS n = ROW_COUNT`.
+    if (s.primera === 'GET') continue;
     const deOtro = /^EXEC(UTE)?$/.test(s.primera);
     for (let i = s.desde; i <= s.hasta; i++) {
       const p = piezas[i] as Pieza;
@@ -90,8 +100,17 @@ function sinDeclarar(
       if (!deVariable) {
         const izquierda = COMPARA.test(sigue?.valor ?? '') && sigue?.clase === 'signo';
         const derecha = COMPARA.test(antes?.valor ?? '') && antes?.clase === 'signo';
-        const suelto = signo(sigue, '!') || (signo(sigue, ':') && signo(piezas[i + 2], '='));
+        const asigna =
+          signo(sigue, ':') &&
+          signo(piezas[i + 2], '=') &&
+          // `total numeric := 0` declara `total`, y `numeric` es su tipo.
+          (i === s.desde || /^(SET|THEN|ELSE|BEGIN|LOOP)$/.test(palabra(antes)));
+        const suelto = signo(sigue, '!') || asigna;
         if (!izquierda && !derecha && !suelto) continue;
+        // Una etiqueta: `<<afuera>>`.
+        if (signo(antes, '<') && signo(piezas[i - 2], '<')) continue;
+        // `RAISE … USING ERRCODE = '…'`.
+        if (izquierda && s.primera === 'RAISE') continue;
         // `SET autocommit = 0` y `SELECT nombre = valor` de SQL Server.
         if (izquierda && s.primera === 'SET') continue;
         if (

@@ -136,4 +136,14 @@ export const codigo = {
   'Esta consulta no usa ninguna tabla que se llame {nombre}':
     'This query uses no table called {nombre}',
   'Las que usa son: {tablas}.': 'It uses these: {tablas}.',
+  'En $group, cada campo nuevo necesita una operación':
+    'In $group, each new field needs an operation',
+  'Escríbelo como total: { $sum: "$precio" }. Solo _id va sin operación.':
+    'Write it like total: { $sum: "$price" }. Only _id goes without one.',
+  'A $group le falta el _id': '$group is missing its _id',
+  'Di por qué campo se agrupa, o pon _id: null para juntar todo.':
+    'Say which field to group by, or use _id: null to put everything together.',
+  'Revisa antes el divisor con $cond.': 'Check the divisor first with $cond.',
+  'En la línea {linea} arma una consulta al ejecutarse: no se puede saber qué tablas usa ahí.':
+    'On line {linea} it builds a query when it runs: there is no way to know which tables it uses there.',
 } as const;

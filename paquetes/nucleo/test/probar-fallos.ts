@@ -5,9 +5,11 @@ import {
   explicarFallo,
   type MotorSql,
   type Objeto,
+  pistasDe,
   type Resultado,
 } from '../src/index.ts';
 import { casosDeFallo } from './casos-fallos.ts';
+import { LARGOS } from './casos-largos.ts';
 import { tienda } from './casos-objetos.ts';
 
 /** Prueba cada error en el motor, mira cómo se explica, y que su arreglo lo arregle. */
@@ -39,4 +41,17 @@ export async function probarFallos(
       .toBeUndefined();
   }
   return dichos.join('\n  ');
+}
+
+/** Código que funciona: el motor lo acepta, y no se avisa de nada. */
+export async function probarLargos(
+  motor: MotorSql,
+  probar: (c: ContenidoDiagrama, o: Objeto) => Promise<Resultado>,
+) {
+  for (const [clase, sql] of LARGOS[motor]) {
+    const c = crearObjeto(tienda(motor), { clase, nombre: 'caso', sql, x: 0, y: 0 }, 'x');
+    const o = c.objetos?.at(-1) as Objeto;
+    expect.soft((await probar(c, o)).fallo, sql).toBeUndefined();
+    expect.soft(pistasDe(motor, c, o), sql).toEqual([]);
+  }
 }
