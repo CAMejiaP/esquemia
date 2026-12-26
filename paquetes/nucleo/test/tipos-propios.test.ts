@@ -23,10 +23,12 @@ import {
   mezclar,
   normalizar,
   nuevaParte,
+  nuevoCampo,
   nuevoTipo,
   quitarMadre,
   relacionarTablas,
   revisarPostgres,
+  type Tabla,
   usosDeTipo,
 } from '../src/index.ts';
 import { campo, conTablas, tabla } from './casos-postgres.ts';
@@ -296,4 +298,29 @@ test('mil grupos, uno dentro de otro y en círculo, se ordenan sin demora', () =
   // Uno solo deja de llevar a otro dentro: con eso ya no hay círculo.
   expect(c.tipos?.filter((t) => t.campos[0]?.propio === undefined)).toHaveLength(1);
   expect(errores(c)).toEqual([]);
+});
+
+test('una cadena de herencia que se multiplica se rechaza sin copiar los campos', () => {
+  const cadena = (cuantas: number, campos: number): ContenidoDiagrama => ({
+    ...diagramaVacio('postgresql'),
+    tablas: Array.from({ length: cuantas }, (_, i) => ({
+      ...(conTablas('t').tablas[0] as Tabla),
+      id: `t${i}`,
+      nombre: `t${i}`,
+      campos: Array.from({ length: campos }, (_, j) =>
+        nuevoCampo({ id: `c${i}_${j}`, nombre: `c${i}_${j}` }),
+      ),
+      // La primera es la última en heredar.
+      ...(i < cuantas - 1 && { postgres: { hereda: [`t${i + 1}`] } }),
+    })),
+  });
+  const cabe = normalizar(cadena(30, 20));
+  expect(cabe.tablas[0]?.campos).toHaveLength(600);
+  expect(contenidoDiagrama.safeParse(cabe).success).toBe(true);
+
+  const enorme = cadena(1000, 40);
+  const antes = performance.now();
+  expect(normalizar(enorme).tablas[0]?.campos).toHaveLength(40);
+  expect(contenidoDiagrama.safeParse(enorme).error?.issues[0]?.message).toContain('heredan');
+  expect(performance.now() - antes).toBeLessThan(5000);
 });

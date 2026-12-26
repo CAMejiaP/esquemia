@@ -325,8 +325,36 @@ export const formaDiagrama = z.object({
   callados: z.array(z.string().max(100)).max(20_000).optional(),
 });
 
-export const contenidoDiagrama = formaDiagrama.refine(
-  ({ tablas, relaciones, areas = [], notas = [], objetos = [], tipos = [] }) => {
+/** Cuántos campos puede sumar la herencia. Cada tabla repite los de todas sus madres, y crece rápido. */
+const MAXIMO_HEREDADOS = 30_000;
+
+/** Si caben los campos que cada tabla recibe de sus madres. Se sabe sin copiarlos. */
+export function cabeLoHeredado(tablas: z.infer<typeof tabla>[]): boolean {
+  if (!tablas.some((t) => t.postgres?.hereda.length)) return true;
+  const porId = new Map(tablas.map((t) => [t.id, t]));
+  const cuantos = new Map<string, number>();
+  let total = 0;
+  const contar = (t: z.infer<typeof tabla>): number => {
+    const hechos = cuantos.get(t.id);
+    if (hechos !== undefined) return hechos;
+    // Mientras se cuenta vale cero: así un círculo termina.
+    cuantos.set(t.id, 0);
+    let recibe = 0;
+    for (const id of new Set(t.postgres?.hereda)) {
+      const madre = porId.get(id);
+      if (madre) recibe += contar(madre);
+    }
+    total += recibe;
+    const suyos = t.campos.filter((c) => c.postgres?.heredado === undefined).length;
+    cuantos.set(t.id, recibe + suyos);
+    return recibe + suyos;
+  };
+  for (const t of tablas) contar(t);
+  return total <= MAXIMO_HEREDADOS;
+}
+
+export const contenidoDiagrama = formaDiagrama
+  .refine(({ tablas, relaciones, areas = [], notas = [], objetos = [], tipos = [] }) => {
     const ids = [
       ...tablas.flatMap((t) => [t.id, ...t.campos.map((c) => c.id)]),
       ...[...areas, ...notas, ...objetos, ...tipos].map((x) => x.id),
@@ -353,9 +381,11 @@ export const contenidoDiagrama = formaDiagrama.refine(
       ) &&
       tablas.every((t) => t.indices.every((i) => i.campos.every((c) => campos.get(t.id)?.has(c))))
     );
-  },
-  mensaje('El diagrama tiene referencias que no existen.'),
-);
+  }, mensaje('El diagrama tiene referencias que no existen.'))
+  .refine(
+    (c) => cabeLoHeredado(c.tablas),
+    mensaje('Las tablas heredan demasiados campos en total. Quita alguna herencia.'),
+  );
 
 export type ContenidoDiagrama = z.infer<typeof contenidoDiagrama>;
 export type CampoMongo = z.infer<typeof campoMongo>;

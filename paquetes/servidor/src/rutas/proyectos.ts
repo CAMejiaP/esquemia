@@ -4,6 +4,7 @@ import {
   type ContenidoDiagrama,
   cambioDiagrama,
   cambioVersion,
+  contenidoDiagrama,
   contenidoInicial,
   crearMiniatura,
   type Diagrama,
@@ -185,7 +186,9 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       const usuario = await sesiones.exigir(peticion);
       const proyecto = await exigirProyecto(base, idDe(peticion), usuario.id, 'editor');
       const datos = leer(datosDiagrama, peticion.body);
-      const contenido = contenidoInicial(datos);
+      const inicial = contenidoInicial(datos);
+      // Al ponerlo en orden puede crecer, con lo que se hereda.
+      const contenido = datos.contenido ? leer(contenidoDiagrama, inicial) : inicial;
       const ahora = new Date().toISOString();
       const { id } = await base
         .insertInto('diagrama')

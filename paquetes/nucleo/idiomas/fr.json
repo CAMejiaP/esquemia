@@ -2336,5 +2336,6 @@
   "No se puede abrir la contraseña del directorio. Escríbela otra vez en Administración.": "Impossible de déchiffrer le mot de passe de l’annuaire. Ressaisissez-le dans Administration.",
   "No se puede abrir la contraseña del correo. Escríbela otra vez en Administración.": "Impossible de déchiffrer le mot de passe de l’e-mail. Ressaisissez-le dans Administration.",
   "Falta configurar el directorio, en Administración o con LDAP_URL.": "L’annuaire n’est pas configuré, dans Administration ou avec LDAP_URL.",
-  "Para activarlo, configura antes el correo.": "Pour l’activer, configurez d’abord l’e-mail."
+  "Para activarlo, configura antes el correo.": "Pour l’activer, configurez d’abord l’e-mail.",
+  "Las tablas heredan demasiados campos en total. Quita alguna herencia.": "Les tables héritent de trop de champs au total. Retirez un héritage."
 }

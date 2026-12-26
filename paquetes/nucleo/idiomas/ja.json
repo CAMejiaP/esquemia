@@ -2336,5 +2336,6 @@
   "No se puede abrir la contraseña del directorio. Escríbela otra vez en Administración.": "ディレクトリのパスワードを復号できません。「管理」で再入力してください。",
   "No se puede abrir la contraseña del correo. Escríbela otra vez en Administración.": "メールのパスワードを復号できません。「管理」で再入力してください。",
   "Falta configurar el directorio, en Administración o con LDAP_URL.": "ディレクトリが未設定です。「管理」または LDAP_URL で設定してください。",
-  "Para activarlo, configura antes el correo.": "有効にするには、先にメールを設定してください。"
+  "Para activarlo, configura antes el correo.": "有効にするには、先にメールを設定してください。",
+  "Las tablas heredan demasiados campos en total. Quita alguna herencia.": "テーブルが継承するフィールドの合計が多すぎます。継承を減らしてください。"
 }

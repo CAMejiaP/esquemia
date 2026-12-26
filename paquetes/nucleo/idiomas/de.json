@@ -2336,5 +2336,6 @@
   "No se puede abrir la contraseña del directorio. Escríbela otra vez en Administración.": "Das Passwort des Verzeichnisses lässt sich nicht entschlüsseln. Geben Sie es unter Verwaltung erneut ein.",
   "No se puede abrir la contraseña del correo. Escríbela otra vez en Administración.": "Das E-Mail-Passwort lässt sich nicht entschlüsseln. Geben Sie es unter Verwaltung erneut ein.",
   "Falta configurar el directorio, en Administración o con LDAP_URL.": "Das Verzeichnis ist nicht eingerichtet, weder unter Verwaltung noch mit LDAP_URL.",
-  "Para activarlo, configura antes el correo.": "Richten Sie zum Einschalten zuerst die E-Mail ein."
+  "Para activarlo, configura antes el correo.": "Richten Sie zum Einschalten zuerst die E-Mail ein.",
+  "Las tablas heredan demasiados campos en total. Quita alguna herencia.": "Die Tabellen erben insgesamt zu viele Felder. Entfernen Sie eine Vererbung."
 }

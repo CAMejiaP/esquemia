@@ -155,6 +155,12 @@ export function crearApp({
     if (!soloLee && origin) comprobarOrigen(origin, host, urlPublica);
   });
 
+  // Lo que admite un cuerpo grande es para quien ya entró: a los demás no se les lee.
+  const normal = app.initialConfig.bodyLimit ?? 0;
+  app.addHook('preParsing', async (peticion) => {
+    if (peticion.routeOptions.bodyLimit > normal) await contexto.sesiones.exigir(peticion);
+  });
+
   app.setErrorHandler((error: Error & { statusCode?: number }, peticion, respuesta) =>
     enIdiomaDe(peticion, () => {
       if (error instanceof ErrorApi) {

@@ -2336,5 +2336,6 @@
   "No se puede abrir la contraseña del directorio. Escríbela otra vez en Administración.": "Não é possível abrir a senha do diretório. Escreva-a de novo em Administração.",
   "No se puede abrir la contraseña del correo. Escríbela otra vez en Administración.": "Não é possível abrir a senha do e-mail. Escreva-a de novo em Administração.",
   "Falta configurar el directorio, en Administración o con LDAP_URL.": "Falta configurar o diretório, em Administração ou com LDAP_URL.",
-  "Para activarlo, configura antes el correo.": "Para ativar, configure antes o e-mail."
+  "Para activarlo, configura antes el correo.": "Para ativar, configure antes o e-mail.",
+  "Las tablas heredan demasiados campos en total. Quita alguna herencia.": "As tabelas herdam campos demais no total. Tire alguma herança."
 }

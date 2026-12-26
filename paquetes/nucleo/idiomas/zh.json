@@ -2336,5 +2336,6 @@
   "No se puede abrir la contraseña del directorio. Escríbela otra vez en Administración.": "无法解密目录密码。请在“管理”中重新输入。",
   "No se puede abrir la contraseña del correo. Escríbela otra vez en Administración.": "无法解密邮件密码。请在“管理”中重新输入。",
   "Falta configurar el directorio, en Administración o con LDAP_URL.": "尚未设置目录，请在“管理”中或通过 LDAP_URL 设置。",
-  "Para activarlo, configura antes el correo.": "要启用此功能，请先设置邮件。"
+  "Para activarlo, configura antes el correo.": "要启用此功能，请先设置邮件。",
+  "Las tablas heredan demasiados campos en total. Quita alguna herencia.": "各表继承的字段总数过多。请移除部分继承。"
 }

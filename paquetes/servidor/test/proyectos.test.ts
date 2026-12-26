@@ -190,6 +190,14 @@ test('un diagrama puede empezar desde un archivo, si es de su motor', async () =
   // Un diagrama grande pasa de lo que cabe en las demás peticiones.
   const grande = { ...contenido, notas: Array.from({ length: 400 }, (_, i) => nota(`n${i}`)) };
   expect((await crear('mysql', grande)).estado).toBe(201);
+  // A quien no entró ni se le lee, aunque lo que mande esté mal escrito.
+  const deFuera = await e.app.inject({
+    method: 'POST',
+    url: `/api/proyectos/${proyecto.id}/diagramas`,
+    headers: { 'content-type': 'application/json' },
+    payload: '{',
+  });
+  expect(deFuera.statusCode).toBe(401);
 });
 
 const nota = (id: string) => ({
