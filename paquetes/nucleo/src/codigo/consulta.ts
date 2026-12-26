@@ -35,7 +35,7 @@ export interface Variable {
   columnas?: ColumnaVisible[] | null;
 }
 
-interface Grupo {
+export interface Grupo {
   padre: number | null;
   /** Las piezas que están justo a este nivel. */
   piezas: number[];

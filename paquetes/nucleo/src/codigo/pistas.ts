@@ -301,6 +301,9 @@ function sinDestino(
         (p, i) => palabra(p) === 'LANGUAGE' && /^plpgsql$/i.test(piezas[i + 1]?.valor ?? ''),
       ));
   if (!deBloque || o.clase === 'vista') return [];
+  const deFilas =
+    o.clase === 'funcion' &&
+    /^(SETOF|TABLE)\b/i.test(leerFirma(motor, o.sql, 'funcion')?.devuelve?.texto ?? '');
   return sentencias.flatMap((s, n) => {
     const p = piezas[s.desde] as Pieza;
     if (s.primera !== 'SELECT' || s.hasta === s.desde || sentencias[n - 1]?.primera === 'CURSOR')
@@ -309,6 +312,7 @@ function sinDestino(
       s.grupos.some((g) => g.padre === null && g.piezas.some((i) => palabra(piezas[i]) === 'INTO'))
     )
       return [];
+    const nuevo = deFilas ? 'RETURN QUERY SELECT' : 'PERFORM';
     return [
       {
         desde: p.desde,
@@ -318,13 +322,21 @@ function sinDestino(
         ayuda:
           motor === 'oracle'
             ? tr('Guarda lo que da en una variable: SELECT campo INTO variable FROM tabla.')
-            : tr(
-                'Guarda lo que da en una variable con INTO, devuélvelo con RETURN QUERY, o cámbialo por PERFORM si no lo necesitas.',
-              ),
+            : deFilas
+              ? tr('Para que la función devuelva esas filas, va RETURN QUERY antes.')
+              : o.clase === 'procedimiento'
+                ? tr(
+                    'Un procedimiento no devuelve filas: para eso crea una función con RETURNS TABLE. Para un solo valor usa INTO. PERFORM la ejecuta y descarta lo que da.',
+                  )
+                : tr(
+                    'Para un solo valor usa INTO, y para devolver filas, RETURNS TABLE con RETURN QUERY. PERFORM la ejecuta y descarta lo que da.',
+                  ),
         ...(motor === 'postgresql' && {
           arreglo: {
-            etiqueta: tr('Cambiar por {nombre}', { nombre: 'PERFORM' }),
-            aplicar: enCodigo(o, p, 'PERFORM'),
+            etiqueta: deFilas
+              ? tr('Cambiar por {nombre}', { nombre: 'RETURN QUERY' })
+              : tr('Cambiar por PERFORM y descartar las filas'),
+            aplicar: enCodigo(o, p, nuevo),
           },
         }),
       },

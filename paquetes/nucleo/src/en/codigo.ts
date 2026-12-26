@@ -14,8 +14,6 @@ export const codigo = {
   'Apunta a una fila que no existe, o que otra tabla todavía usa':
     'It points to a row that does not exist, or that another table still uses',
   'Aquí ya no se puede cambiar la fila': 'The row can no longer be changed here',
-  'Cada BEGIN termina con su END, cada IF con END IF y cada LOOP con END LOOP.':
-    'Each BEGIN ends with its END, each IF with END IF and each LOOP with END LOOP.',
   'Cambia la fila con NEW antes de guardar (BEFORE), sin volver a usar su tabla.':
     'Change the row through NEW before saving (BEFORE), without using its table again.',
   'Cambiar por {nombre}': 'Change to {nombre}',
@@ -49,10 +47,6 @@ export const codigo = {
   'Falta el valor de un campo obligatorio': 'A required field has no value',
   'Falta un END': 'An END is missing',
   'Falta un punto y coma al final': 'A semicolon is missing at the end',
-  'Guarda lo que da en una variable con INTO, devuélvelo con RETURN QUERY, o cámbialo por PERFORM si no lo necesitas.':
-    'Store its result in a variable with INTO, return it with RETURN QUERY, or change it to PERFORM if you do not need it.',
-  'Guarda lo que da en una variable con INTO, o quítalo si no lo necesitas.':
-    'Store its result in a variable with INTO, or remove it if you do not need it.',
   'Guarda lo que da en una variable: SELECT campo INTO variable FROM tabla.':
     'Store its result in a variable: SELECT field INTO variable FROM table.',
   'Hay más de una cosa con ese nombre, y el motor no sabe cuál es':

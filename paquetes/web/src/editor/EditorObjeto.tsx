@@ -248,9 +248,10 @@ export function EditorObjeto({ objeto: o, destino, problemas, conPanel, cerrar, 
               {aLaVista.map((p) => (
                 <li key={`${p.linea}:${p.mensaje}`} data-nivel={p.nivel}>
                   {p.nivel === 'error' ? <CircleAlert /> : <Lightbulb />}
-                  <span title={p.ayuda}>
+                  <span>
                     {p.linea ? `${tr('Línea {n}', { n: p.linea })}: ` : ''}
                     {p.mensaje}
+                    {p.ayuda && <small>{p.ayuda}</small>}
                   </span>
                   {p.linea && (
                     <button

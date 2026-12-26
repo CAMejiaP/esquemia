@@ -218,6 +218,42 @@ export function casosDeFallo(motor: MotorSql): CasoDeFallo[] {
       seArregla: motor === 'postgresql',
     });
   }
+  if (motor !== 'sqlserver') {
+    casos.push(
+      {
+        nombre: 'el punto y coma de la última sentencia',
+        clase: 'procedimiento',
+        sql: v('procedimiento', 'UPDATE cliente\n    SET saldo = 1'),
+        que: /Falta un punto y coma/,
+        linea: 7,
+        seArregla: true,
+      },
+      {
+        nombre: 'un IF sin su THEN',
+        clase: 'procedimiento',
+        sql: v('procedimiento', 'IF p_uno = 1\n    UPDATE cliente SET saldo = 1;\n  END IF;'),
+        que: /Falta THEN/,
+        linea: 6,
+        seArregla: true,
+      },
+    );
+  }
+  if (motor === 'postgresql') {
+    casos.push({
+      nombre: 'un SELECT suelto y sin punto y coma',
+      clase: 'procedimiento',
+      sql: 'CREATE PROCEDURE procedimiento()\nLANGUAGE plpgsql AS $$\nBEGIN\n  SELECT *\n  FROM cliente\nEND\n$$',
+      que: /Falta un punto y coma/,
+      linea: 5,
+    });
+  }
+  casos.push({
+    nombre: 'una comilla sin cerrar',
+    clase: 'procedimiento',
+    sql: v('procedimiento', "UPDATE cliente SET saldo = 'uno WHERE id = 1;"),
+    que: /comilla sin cerrar/,
+    linea: 6,
+  });
   casos.push({
     nombre: 'una función que no devuelve nada',
     clase: 'funcion',

@@ -5,7 +5,7 @@ import {
   guardadoOracle,
   MAXIMO_FILAS,
   type PlanPrueba,
-  partesDe,
+  piezasDeCodigo,
   recortar,
   type TablaResultado,
 } from '@esquemia/nucleo';
@@ -214,7 +214,8 @@ async function abrir(d: DestinoPrueba, nombre: string, clave: string): Promise<P
 
 /** Oracle crea lo que no compila, y solo después se le pregunta qué tenía. */
 async function deCompilar(conexion: oracledb.Connection, sql: string, aviso: string) {
-  const cabecera = partesDe('oracle', sql).map(cabeceraDe).find(Boolean);
+  // Con una comilla abierta el texto no se puede partir en sentencias, y aquí solo hay una.
+  const cabecera = cabeceraDe([...piezasDeCodigo('oracle', sql)]);
   const { rows = [] } = await conexion.execute<[number, string]>(
     `SELECT line, text FROM user_errors WHERE name = :nombre AND attribute = 'ERROR'
      ORDER BY sequence`,

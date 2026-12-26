@@ -2484,6 +2484,12 @@ kbd {
   white-space: nowrap;
 }
 
+.objeto-problemas small {
+  display: block;
+  white-space: normal;
+  color: var(--tenue);
+}
+
 .objeto-problemas .enlace,
 .objeto-avisos > .enlace {
   flex: none;

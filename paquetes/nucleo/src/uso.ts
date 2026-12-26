@@ -193,7 +193,9 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
     while (signo(piezas[j - 1], '.') && esNombre(piezas[j - 2])) j -= 2;
     const antes = anterior(j);
     const enLista = signo(piezas[j - 1], ',') && deLista(piezas, j - 1, deTabla);
-    if (!(ANTES_DE_TABLA.has(antes) || enLista || (t && anterior(j) === 'only'))) return;
+    // `INSERT t` y `DELETE t`, sin INTO ni FROM.
+    const directa = t && /^(only|insert|delete)$/.test(antes);
+    if (!(ANTES_DE_TABLA.has(antes) || enLista || directa)) return;
     // `ON` también une tablas, y ahí no viene una.
     if (antes === 'on' && !t) return;
     if (antes === 'of' && !t) return;
