@@ -10,6 +10,7 @@ import { Inicial } from '../componentes/Inicial.tsx';
 import { fecha } from '../fecha.ts';
 import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
+import { AjustesOpcionales } from './Preparar.tsx';
 
 const NOMBRES: Record<Nivel, Frase> = {
   usuario: 'Usuario',
@@ -106,6 +107,8 @@ export function Administracion() {
           />
         </label>
       </section>
+
+      <AjustesOpcionales />
 
       <section className="seccion">
         <h2>

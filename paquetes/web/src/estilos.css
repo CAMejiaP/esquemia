@@ -166,10 +166,6 @@ textarea {
   text-decoration: underline;
 }
 
-.pie-pagina .selector-idioma {
-  margin-left: auto;
-}
-
 .barra > .boton {
   margin-left: auto;
   text-decoration: none;
@@ -191,15 +187,6 @@ textarea {
 .selector-idioma svg {
   width: 1.1em;
   height: 1.1em;
-}
-
-.pie-pagina .selector-idioma select {
-  height: 24px;
-  padding-block: 0;
-  border-color: transparent;
-  color: inherit;
-  background-color: transparent;
-  font-size: inherit;
 }
 
 /* --- Colores de las tablas --- */
@@ -288,8 +275,49 @@ textarea {
   border-color: var(--acento);
 }
 
-.barra > .menu {
+.barra > nav + .menu,
+.barra > .marca + .menu {
   margin-left: auto;
+}
+
+.barra > .menu + .menu,
+.barra > .menu + .boton {
+  margin-left: -0.9rem;
+}
+
+.barra-idioma {
+  color: var(--tenue);
+  font-weight: 400;
+}
+
+.menu:has(> .barra-idioma) .menu-lista {
+  width: 11rem;
+}
+
+.menu-lista .lucide-check {
+  margin-left: auto;
+  color: var(--acento);
+}
+
+.menu-lista [aria-current] {
+  font-weight: 600;
+}
+
+.menu-quien {
+  display: grid;
+  padding: 0.3rem 0.64rem;
+}
+
+.menu-quien > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acceso-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem 0 1.7rem;
 }
 
 .inicial {
@@ -432,10 +460,6 @@ html:has(.contenido) {
   gap: 2rem;
   padding: 1.1rem 0 0;
   background: var(--hoja);
-}
-
-.acceso-hoja > .marca {
-  padding: 0 1.7rem;
 }
 
 .acceso-formulario {
@@ -1885,11 +1909,11 @@ dialog > .boton-icono {
   }
 
   /* La inicial basta; el nombre sigue ahí para los lectores de pantalla. */
-  .barra-cuenta {
-    padding: 0 0.2rem;
+  .barra .menu > :is(.barra-cuenta, .barra-idioma) {
+    padding: 0 0.4rem;
   }
 
-  .barra-cuenta > span:last-child {
+  .barra .menu > :is(.barra-cuenta, .barra-idioma) > span:last-child {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2091,5 +2115,245 @@ dialog > .boton-icono {
   /* Queda el gatito: con el nombre no caben las secciones. */
   .barra .marca {
     font-size: 0;
+  }
+}
+
+/* --- Preparar la instalación --- */
+
+.preparar {
+  display: grid;
+  place-content: center;
+  gap: 1.1rem;
+  min-height: calc(100vh - 44px);
+  padding: 1rem;
+  grid-template-columns: minmax(0, 66rem);
+}
+
+.preparar-titulo {
+  display: grid;
+  gap: 0.15rem;
+}
+
+/* El mismo alto en todos los pasos: los botones no se mueven al avanzar. */
+.preparar-hoja {
+  display: grid;
+  grid-template-columns: 19.5rem minmax(0, 1fr);
+  height: clamp(30rem, 100vh - 10.5rem, 36rem);
+  overflow: hidden;
+  background: var(--hoja);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.preparar-pasos {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  margin: 0;
+  padding: 0.7rem;
+  list-style: none;
+  background: var(--fondo);
+  border-right: 1px solid var(--borde);
+}
+
+.preparar-pasos button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 0 0.7rem;
+  align-items: center;
+  width: 100%;
+  min-height: 3.6rem;
+  padding: 0.4rem 0.7rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.preparar-pasos button:hover {
+  background: var(--realce);
+}
+
+.preparar-pasos [aria-current] {
+  font-weight: 600;
+  background: var(--acento-suave);
+}
+
+.preparar-pasos .lucide {
+  color: var(--tenue);
+}
+
+.preparar-pasos :is([aria-current], [data-hecho]) .lucide {
+  color: var(--acento);
+}
+
+.preparar-pasos small {
+  display: block;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preparar-paso {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.preparar-cuerpo {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+  padding: 1.1rem 1.5rem;
+  overflow-y: auto;
+}
+
+.preparar-botones {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  padding: 0.8rem 1.5rem;
+  border-top: 1px solid var(--borde);
+}
+
+.preparar-botones > .boton-suave {
+  margin-right: auto;
+}
+
+.preparar .selector-idioma,
+.preparar .selector-idioma select {
+  width: 100%;
+}
+
+.elegir {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.elegir label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.elegir label:has(:checked) {
+  background: var(--acento-suave);
+  border-color: var(--acento);
+}
+
+.elegir :is(strong, small) {
+  display: block;
+}
+
+.elegir input {
+  margin: 0;
+}
+
+.elegir-idioma {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.elegir-idioma label {
+  padding: 0.6rem 0.8rem;
+}
+
+.preparar-cuerpo legend,
+.dialogo-cuerpo .segmentos-campo legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+
+.segmentos-campo {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmentos-campo .modos {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.probar-conexion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.probar-conexion .campo {
+  flex: 0 1 15rem;
+}
+
+.probar-conexion [role="status"] {
+  flex: 1 1 14rem;
+  align-self: center;
+}
+
+.probar-conexion:has(.campo) [role="status"] {
+  align-self: end;
+  padding-bottom: 0.3rem;
+}
+
+.dos-columnas > .probar-conexion {
+  align-items: center;
+  padding-top: 1.7rem;
+}
+
+.desplegable[open] > summary {
+  margin-bottom: 0.8rem;
+}
+
+@media (width < 50rem) {
+  .preparar {
+    place-content: start stretch;
+  }
+
+  .preparar-hoja {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: auto;
+    min-height: 34rem;
+  }
+
+  .preparar-pasos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-right: 0;
+    border-bottom: 1px solid var(--borde);
+  }
+
+  /* Solo el icono de cada paso: el título ya está abajo. */
+  .preparar-pasos button {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    min-height: 2.8rem;
+  }
+
+  .preparar-pasos button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .elegir-idioma {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .preparar-botones,
+  .preparar-cuerpo {
+    padding-inline: 1rem;
   }
 }

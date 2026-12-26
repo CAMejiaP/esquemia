@@ -10,8 +10,9 @@ import {
   traducir,
   usarIdioma,
 } from '@esquemia/nucleo';
-import { Languages } from 'lucide-react';
+import { Check, Languages } from 'lucide-react';
 import { Fragment, type ReactNode, useSyncExternalStore } from 'react';
+import { Menu } from './componentes/Menu.tsx';
 
 /** La página de presentación usa la misma clave. */
 const CLAVE = 'esquemia-idioma';
@@ -87,3 +88,33 @@ export const SelectorIdioma = () => (
     </select>
   </label>
 );
+
+/** El de la barra de arriba. */
+export function MenuIdioma() {
+  const actual = useIdioma();
+  return (
+    <Menu
+      etiqueta={tr('Idioma')}
+      clase="boton boton-suave barra-idioma"
+      boton={
+        <>
+          <Languages />
+          <span>{IDIOMAS.find((i) => i.id === actual)?.nombre}</span>
+        </>
+      }
+    >
+      {IDIOMAS.map((i) => (
+        <button
+          key={i.id}
+          type="button"
+          lang={i.id}
+          aria-current={i.id === actual || undefined}
+          onClick={() => guardarIdioma(i.id)}
+        >
+          {i.nombre}
+          {i.id === actual && <Check />}
+        </button>
+      ))}
+    </Menu>
+  );
+}

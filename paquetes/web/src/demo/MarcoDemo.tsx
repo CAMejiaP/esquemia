@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { Link, Outlet } from 'react-router';
 import { Marca } from '../componentes/Marca.tsx';
 import { PieDePagina } from '../componentes/Marco.tsx';
+import { MenuIdioma } from '../idioma.tsx';
 
 /** Lo que rodea a los proyectos en la demo: sin cuenta, y con el camino para instalar Esquemia. */
 export function MarcoDemo() {
@@ -13,6 +14,7 @@ export function MarcoDemo() {
           <Marca />
           Esquemia
         </Link>
+        <MenuIdioma />
         <a className="boton" href="../#instalar">
           <Download />
           {tr('Instalar')}

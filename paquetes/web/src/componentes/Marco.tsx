@@ -1,10 +1,10 @@
 import { tr } from '@esquemia/nucleo';
-import { LogOut, UserRound } from 'lucide-react';
+import { LogOut, Settings, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import paquete from '../../package.json' with { type: 'json' };
 import { pedir } from '../api.ts';
-import { SelectorIdioma } from '../idioma.tsx';
+import { MenuIdioma } from '../idioma.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { Ilustracion } from './Ilustracion.tsx';
 import { Inicial } from './Inicial.tsx';
@@ -24,7 +24,6 @@ export function PieDePagina() {
       <a href={`${CODIGO}#${tr('marcas')}`} target="_blank" rel="noreferrer">
         {tr('Las marcas son de sus dueños')}
       </a>
-      <SelectorIdioma />
     </footer>
   );
 }
@@ -60,10 +59,8 @@ export function Marco() {
           >
             {tr('Proyectos')}
           </NavLink>
-          {usuario.esAdministrador && (
-            <NavLink to="/administracion">{tr('Administración')}</NavLink>
-          )}
         </nav>
+        <MenuIdioma />
         <Menu
           etiqueta={tr('Tu cuenta: {correo}', { correo: usuario.correo })}
           clase="boton boton-suave barra-cuenta"
@@ -74,10 +71,22 @@ export function Marco() {
             </>
           }
         >
+          <div className="menu-quien">
+            <strong>{usuario.nombre}</strong>
+            <small>{usuario.correo}</small>
+          </div>
+          <hr />
           <Link to="/perfil">
             <UserRound />
             {tr('Tu cuenta')}
           </Link>
+          {usuario.esAdministrador && (
+            <Link to="/administracion">
+              <Settings />
+              {tr('Administración')}
+            </Link>
+          )}
+          <hr />
           <button type="button" onClick={salir}>
             <LogOut />
             {tr('Salir')}
@@ -102,10 +111,13 @@ export function MarcoAcceso() {
   return (
     <div className="acceso">
       <main className="acceso-hoja">
-        <Link to="/" className="marca">
-          <Marca lado={32} />
-          Esquemia
-        </Link>
+        <div className="acceso-barra">
+          <Link to="/" className="marca">
+            <Marca lado={32} />
+            Esquemia
+          </Link>
+          <MenuIdioma />
+        </div>
         <div className="acceso-formulario">
           <Outlet />
         </div>

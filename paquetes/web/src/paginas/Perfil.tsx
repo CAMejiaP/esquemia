@@ -11,7 +11,7 @@ import { useSesion, useUsuario } from '../sesion.tsx';
 import { guardarTema, leerTema, type Tema } from '../tema.ts';
 import { useDatos } from '../useDatos.ts';
 
-const TEMAS = [
+export const TEMAS = [
   { id: 'sistema', nombre: 'Automático', Icono: Monitor },
   { id: 'claro', nombre: 'Claro', Icono: Sun },
   { id: 'oscuro', nombre: 'Oscuro', Icono: Moon },
