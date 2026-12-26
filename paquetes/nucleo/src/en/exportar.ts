@@ -2,6 +2,8 @@
 export const exportar = {
   'Abrir un archivo de Esquemia': 'Open an Esquemia file',
   'Con todo: ábrelo en otro Esquemia': 'Everything: open it in another Esquemia',
+  'Crea la base al ejecutarlo': 'Creates the database when you run it',
+  'Crea la base al ejecutarlo en mongosh': 'Creates the database when you run it in mongosh',
   'DBML no lleva vistas, funciones ni triggers. Para guardarlo todo, usa JSON.':
     'DBML leaves out views, functions and triggers. To save everything, use JSON.',
   'El diagrama es demasiado grande para Mermaid. Prueba con DBML.':

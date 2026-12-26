@@ -325,6 +325,14 @@ test('los errores bloquean la descarga y se corrigen desde la lista', async ({ p
   const script = page.getByRole('region', { name: 'Script MySQL' });
   await expect(script.getByRole('button', { name: 'Descargar .sql' })).toBeDisabled();
   await script.getByRole('button', { name: 'Ver qué corregir' }).click();
+  // Desde Exportar tampoco sale un script que va a fallar; lo demás sí.
+  await menu(page, 'Exportar');
+  const exportar = page.getByRole('dialog');
+  await expect(exportar).toContainText('Un error haría fallar este script.');
+  await expect(exportar.getByRole('button', { name: 'Descargar .sql' })).toBeDisabled();
+  await exportar.getByRole('radio', { name: 'DBML' }).check();
+  await expect(exportar.getByRole('button', { name: 'Descargar .dbml' })).toBeEnabled();
+  await page.keyboard.press('Escape');
   const problemas = page.getByRole('complementary', { name: 'Avisos' });
   await expect(problemas).toContainText('cliente.campo: VARCHAR necesita una longitud.');
   // Ir abre el campo, aunque ya no esté seleccionado.
@@ -401,6 +409,7 @@ test('una plantilla se ordena, se busca en ella y se exporta', async ({ page }) 
   const leer = async (formato: string, extension: string) =>
     readFileSync(await exportar(formato, extension)).toString();
   expect(await leer('SVG', 'svg')).toContain('Falta decidir los envíos');
+  expect(await leer('SQL', 'sql')).toContain('CREATE TABLE `producto`');
   expect(await leer('Mermaid', 'mmd')).toMatch(/^erDiagram\n/);
   expect(await leer('DBML', 'dbml')).toContain('Table producto [');
   await guardado(page);
@@ -554,6 +563,15 @@ test('MongoDB: colecciones, campos dentro de objetos, referencias y script', asy
   expect(readFileSync(await archivo.path(), 'utf8')).toBe(
     await salida.locator('pre code').textContent(),
   );
+
+  // En Exportar sale el mismo.
+  await menu(page, 'Exportar');
+  const exportar = page.getByRole('dialog');
+  await expect(exportar.getByRole('radio', { name: 'JavaScript' })).toBeChecked();
+  expect(await exportar.locator('pre code').textContent()).toBe(
+    await salida.locator('pre code').textContent(),
+  );
+  await page.keyboard.press('Escape');
 
   await page.reload();
   await expect(page.locator('.relacion')).toHaveCount(1);

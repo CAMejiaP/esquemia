@@ -970,12 +970,12 @@
 }
 
 dialog:has(.exportar) {
-  width: min(54rem, 100vw - 2rem);
+  width: min(63rem, 100vw - 2rem);
 }
 
 .exportar {
   display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
+  grid-template-columns: 22.5rem minmax(0, 1fr);
   gap: 1.1rem;
 }
 
@@ -995,7 +995,7 @@ dialog:has(.exportar) {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 0.75rem;
   align-items: center;
-  padding: 0.5rem 0.75rem;
+  padding: 0.4rem 0.75rem;
   border: 1px solid var(--borde);
   border-radius: 6px;
   cursor: pointer;
@@ -1079,7 +1079,7 @@ dialog:has(.exportar) {
   }
 
   .exportar-formatos {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .exportar-formatos label {
@@ -1098,7 +1098,7 @@ dialog:has(.exportar) {
   }
 
   .exportar-vista {
-    height: min(26rem, 100dvh - 15rem);
+    height: min(26rem, 100dvh - 19rem);
   }
 }
 

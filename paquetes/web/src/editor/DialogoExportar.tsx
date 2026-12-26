@@ -1,26 +1,41 @@
 import {
+  conAviso,
   diagramaMermaid,
   escribirArchivo,
   exportarDbml,
   type Frase,
+  generarScript,
+  type Motor,
+  revisar,
   sinDibujo,
   tr,
 } from '@esquemia/nucleo';
-import { Braces, Copy, Download, FileCode, FileImage, PenTool, Workflow } from 'lucide-react';
+import {
+  Braces,
+  CodeXml,
+  Copy,
+  Download,
+  FileCode,
+  FileImage,
+  PenTool,
+  Workflow,
+} from 'lucide-react';
 import { type ComponentType, useMemo, useRef, useState } from 'react';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { useEditor } from './contexto.ts';
-import { copiar } from './copiar.ts';
+import { archivoDe, copiar } from './copiar.ts';
 import { descargar } from './descargar.ts';
 import { dibujarPng, dibujarSvg } from './imagen.ts';
+import { resaltar } from './resaltar.tsx';
 
-type Formato = 'png' | 'svg' | 'mermaid' | 'dbml' | 'json';
+type Formato = 'script' | 'png' | 'svg' | 'mermaid' | 'dbml' | 'json';
 
 interface DatosFormato {
   id: Formato;
   nombre: string;
   para: Frase;
   extension: string;
+  tipo: string;
   Icono: ComponentType;
 }
 const FORMATOS: DatosFormato[] = [
@@ -29,6 +44,7 @@ const FORMATOS: DatosFormato[] = [
     nombre: 'PNG',
     para: 'Para documentos, chats y presentaciones',
     extension: 'png',
+    tipo: 'image/png',
     Icono: FileImage,
   },
   {
@@ -36,6 +52,7 @@ const FORMATOS: DatosFormato[] = [
     nombre: 'SVG',
     para: 'Se amplía o imprime sin perder calidad',
     extension: 'svg',
+    tipo: 'image/svg+xml',
     Icono: PenTool,
   },
   {
@@ -43,6 +60,7 @@ const FORMATOS: DatosFormato[] = [
     nombre: 'Mermaid',
     para: 'Para GitHub, GitLab o una wiki',
     extension: 'mmd',
+    tipo: 'text/plain',
     Icono: Workflow,
   },
   {
@@ -50,6 +68,7 @@ const FORMATOS: DatosFormato[] = [
     nombre: 'DBML',
     para: 'Para dbdiagram.io y otras herramientas',
     extension: 'dbml',
+    tipo: 'text/plain',
     Icono: FileCode,
   },
   {
@@ -57,17 +76,40 @@ const FORMATOS: DatosFormato[] = [
     nombre: 'JSON',
     para: 'Con todo: ábrelo en otro Esquemia',
     extension: 'json',
+    tipo: 'application/json',
     Icono: Braces,
   },
+];
+
+/** Primero el script de su motor: es para lo que se diseña. */
+const formatosDe = (motor: Motor): DatosFormato[] => [
+  {
+    id: 'script',
+    nombre: motor === 'mongodb' ? 'JavaScript' : 'SQL',
+    para:
+      motor === 'mongodb' ? 'Crea la base al ejecutarlo en mongosh' : 'Crea la base al ejecutarlo',
+    ...archivoDe(motor),
+    Icono: CodeXml,
+  },
+  ...FORMATOS,
 ];
 
 /** Llevar el diagrama a otra parte: se elige el formato, se ve cómo queda y se descarga. */
 export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: () => void }) {
   const { motor, contenido, sinAprobar } = useEditor();
-  const sirve = (f: Formato) =>
-    f === 'json' ||
-    (f === 'png' || f === 'svg' ? !sinDibujo(contenido) : !!contenido.tablas.length);
-  const [formato, setFormato] = useState<Formato>(sirve('png') ? 'png' : 'json');
+  const conTablas = contenido.tablas.length > 0;
+  const conDibujo = !sinDibujo(contenido);
+  const sirve: Record<Formato, boolean> = {
+    script: conTablas || !!contenido.objetos?.length,
+    png: conDibujo,
+    svg: conDibujo,
+    mermaid: conTablas,
+    dbml: conTablas,
+    json: true,
+  };
+  const [formato, setFormato] = useState<Formato>(
+    () => (['script', 'png'] as const).find((f) => sirve[f]) ?? 'json',
+  );
   const [resultado, setResultado] = useState('');
   const [error, setError] = useState('');
   const codigo = useRef<HTMLElement>(null);
@@ -75,6 +117,10 @@ export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: ()
 
   const svg = useMemo(() => (esImagen ? dibujarSvg(contenido).svg : ''), [esImagen, contenido]);
   const texto = useMemo(() => {
+    if (formato === 'script') {
+      const script = generarScript(motor, contenido);
+      return sinAprobar ? conAviso(motor, script) : script;
+    }
     if (formato === 'json') return escribirArchivo({ nombre, motor, contenido });
     const hecho =
       formato === 'dbml'
@@ -86,6 +132,14 @@ export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: ()
     const marca = formato === 'dbml' ? '//' : '%%';
     return `${marca} ${tr('Propuesta sin aprobar: la base puede no ser así.')}\n${hecho}`;
   }, [formato, nombre, motor, contenido, sinAprobar]);
+
+  const errores = useMemo(
+    () =>
+      formato === 'script'
+        ? revisar(motor, contenido).filter((p) => p.nivel === 'error').length
+        : 0,
+    [formato, motor, contenido],
+  );
 
   const nota = () => {
     if (formato === 'mermaid') {
@@ -103,20 +157,14 @@ export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: ()
     return '';
   };
 
-  const elegido = FORMATOS.find((f) => f.id === formato);
+  const formatos = formatosDe(motor);
+  const elegido = formatos.find((f) => f.id === formato);
   const guardar = async () => {
     try {
       const datos =
         formato === 'png'
           ? await dibujarPng(contenido)
-          : new Blob([svg || texto], {
-              type:
-                formato === 'svg'
-                  ? 'image/svg+xml'
-                  : formato === 'json'
-                    ? 'application/json'
-                    : 'text/plain',
-            });
+          : new Blob([svg || texto], { type: elegido?.tipo ?? '' });
       descargar(datos, nombre, elegido?.extension ?? 'txt');
       cerrar();
     } catch {
@@ -129,13 +177,13 @@ export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: ()
       <div className="exportar">
         <fieldset className="exportar-formatos">
           <legend className="oculto">{tr('Formato')}</legend>
-          {FORMATOS.map(({ id, nombre: cual, para, Icono }) => (
+          {formatos.map(({ id, nombre: cual, para, Icono }) => (
             <label key={id}>
               <input
                 type="radio"
                 name="formato"
                 checked={formato === id}
-                disabled={!sirve(id)}
+                disabled={!sirve[id]}
                 onChange={() => {
                   setFormato(id);
                   setError('');
@@ -161,11 +209,18 @@ export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: ()
               aria-label={tr('Vista previa')}
             >
               <pre>
-                <code ref={codigo}>{texto}</code>
+                <code ref={codigo}>{formato === 'script' ? resaltar(texto, motor) : texto}</code>
               </pre>
             </section>
           )}
           {nota() && <p className="nota">{nota()}</p>}
+          {errores > 0 && (
+            <p className="error">
+              {errores === 1
+                ? tr('Un error haría fallar este script.')
+                : tr('{errores} errores harían fallar este script.', { errores })}
+            </p>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -175,7 +230,7 @@ export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: ()
             <button
               type="button"
               className="boton boton-principal"
-              disabled={!svg && !texto}
+              disabled={(!svg && !texto) || errores > 0}
               onClick={guardar}
             >
               <Download />
@@ -185,7 +240,7 @@ export function DialogoExportar({ nombre, cerrar }: { nombre: string; cerrar: ()
               <button
                 type="button"
                 className="boton"
-                disabled={!texto}
+                disabled={!texto || errores > 0}
                 onClick={async () => {
                   try {
                     await copiar(texto, codigo.current);
