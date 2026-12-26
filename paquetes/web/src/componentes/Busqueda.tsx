@@ -1,5 +1,3 @@
-import { Search } from 'lucide-react';
-
 interface Props {
   etiqueta: string;
   valor: string;
@@ -9,7 +7,6 @@ interface Props {
 
 export const Busqueda = ({ etiqueta, valor, cambiar, autoFocus }: Props) => (
   <label className="busqueda">
-    <Search aria-hidden="true" />
     <input
       type="search"
       aria-label={etiqueta}

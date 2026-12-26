@@ -1,5 +1,5 @@
-import { MOTORES, type ResumenProyecto, tr } from '@esquemia/nucleo';
-import { Folder, LayoutGrid, List, Plus, Users } from 'lucide-react';
+import { MOTORES, type Motor, type ResumenProyecto, tr } from '@esquemia/nucleo';
+import { ArrowDown, Folder, LayoutGrid, List, Plus, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { pedir } from '../api.ts';
@@ -7,22 +7,29 @@ import { Busqueda } from '../componentes/Busqueda.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
-import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Ilustracion } from '../componentes/Ilustracion.tsx';
+import { MenuDe } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
 import { fecha, haceCuanto } from '../fecha.ts';
 import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 import { buscarProyectos, type Filtros, type Hallazgo, motoresDe } from './buscarProyectos.ts';
+import {
+  cuantosDiagramas,
+  DialogoProyecto,
+  OpcionesProyecto,
+  type QueProyecto,
+} from './DialogoProyecto.tsx';
 import { Motores } from './Motores.tsx';
 
 const CLAVE_VISTA = 'esquemia-vista-proyectos';
 type Vista = 'tarjetas' | 'lista';
 
 const MEDIDAS: Record<Vista, Medidas> = {
-  tarjetas: { ancho: 16, alto: 6.2, hueco: 1, minimo: 2 },
-  lista: { ancho: 21, alto: 2.7, hueco: 0.5, minimo: 5 },
+  tarjetas: { ancho: 19.3, alto: 7.9, hueco: 0.86, minimo: 2 },
+  // Más ancho que cualquier ventana: siempre es una sola columna.
+  lista: { ancho: 1000, alto: 2.6, hueco: 0, minimo: 5 },
 };
 
 const vistaGuardada = (): Vista => {
@@ -40,13 +47,16 @@ const INICIO: Estado = { texto: '', motor: null, de: 'todos', orden: 'recientes'
 /** Al volver de un proyecto se sigue donde se estaba. Es de cada cuenta, no de quien entre después. */
 let recuerdo = { cuenta: 0, estado: INICIO };
 
-const cuantos = (n: number) =>
-  n === 0 ? tr('Sin diagramas') : n === 1 ? tr('1 diagrama') : tr('{n} diagramas', { n });
 const cuantasBases = (n: number) => (n === 1 ? tr('1 base') : tr('{n} bases', { n }));
 
 export function Proyectos() {
   const { datos, error, recargar } = useDatos<ResumenProyecto[]>('/proyectos');
   const [creando, setCreando] = useState(false);
+  const [abierto, setAbierto] = useState<{ que: QueProyecto; proyecto: ResumenProyecto }>();
+  const terminar = async () => {
+    await recargar();
+    setAbierto(undefined);
+  };
   const navegar = useNavigate();
   const { id: cuenta } = useUsuario();
   const [estado, setEstado] = useState(recuerdo.cuenta === cuenta ? recuerdo.estado : INICIO);
@@ -71,7 +81,9 @@ export function Proyectos() {
   // Un filtro que ya no se ofrece no puede seguir escondiendo proyectos.
   const motor = estado.motor && usados.has(estado.motor) ? estado.motor : null;
   const de = hayAjenos ? estado.de : 'todos';
-  const { texto, orden } = estado;
+  const { texto } = estado;
+  // Se ordena desde los títulos de las columnas, que solo tiene la lista.
+  const orden = vista === 'lista' ? estado.orden : 'recientes';
   const hallazgos = useMemo(
     () => buscarProyectos(datos ?? [], { texto, motor, de, orden }),
     [datos, texto, motor, de, orden],
@@ -80,6 +92,24 @@ export function Proyectos() {
     <button type="button" className="boton boton-principal" onClick={() => setCreando(true)}>
       <Plus />
       {tr('Nuevo proyecto')}
+    </button>
+  );
+
+  const menu = (proyecto: ResumenProyecto) => (
+    <MenuDe nombre={proyecto.nombre}>
+      <OpcionesProyecto proyecto={proyecto} elegir={(que) => setAbierto({ que, proyecto })} />
+    </MenuDe>
+  );
+
+  const titulo = (cual: Filtros['orden'], nombre: string, ayuda: string) => (
+    <button
+      type="button"
+      title={ayuda}
+      aria-pressed={orden === cual}
+      onClick={() => cambiar({ orden: cual })}
+    >
+      {nombre}
+      <ArrowDown aria-hidden="true" />
     </button>
   );
 
@@ -94,6 +124,20 @@ export function Proyectos() {
               valor={texto}
               cambiar={(x) => cambiar({ texto: x })}
             />
+            {usados.size > 1 && (
+              <select
+                aria-label={tr('Motor')}
+                value={motor ?? ''}
+                onChange={(e) => cambiar({ motor: (e.target.value as Motor) || null })}
+              >
+                <option value="">{tr('Todos los motores')}</option>
+                {MOTORES.filter((m) => usados.has(m.id)).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {marcaMotor(m.id)}
+                  </option>
+                ))}
+              </select>
+            )}
             {hayAjenos && (
               <select
                 aria-label={tr('De quién')}
@@ -105,15 +149,7 @@ export function Proyectos() {
                 <option value="compartidos">{tr('Compartidos conmigo')}</option>
               </select>
             )}
-            <select
-              aria-label={tr('Orden')}
-              value={orden}
-              onChange={(e) => cambiar({ orden: e.target.value as Filtros['orden'] })}
-            >
-              <option value="recientes">{tr('Más recientes')}</option>
-              <option value="nombre">{tr('Por nombre')}</option>
-            </select>
-            <span className="vistas">
+            <div className="al-final">
               <BotonVista
                 nombre={tr('Ver en tarjetas')}
                 puesta={vista === 'tarjetas'}
@@ -128,32 +164,12 @@ export function Proyectos() {
               >
                 <List />
               </BotonVista>
-            </span>
-            {crear}
+              <span className="separador" />
+              {crear}
+            </div>
           </>
         )}
       </div>
-      {usados.size > 1 && (
-        <fieldset className="filtro-motores">
-          <legend className="oculto">{tr('Motor')}</legend>
-          <button type="button" aria-pressed={!motor} onClick={() => cambiar({ motor: null })}>
-            {tr('Todos los motores')}
-          </button>
-          {MOTORES.filter((m) => usados.has(m.id)).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              aria-pressed={motor === m.id}
-              title={marcaMotor(m.id)}
-              onClick={() => cambiar({ motor: m.id })}
-            >
-              <IconoMotor motor={m.id} />
-              <span>{marcaMotor(m.id)}</span>
-            </button>
-          ))}
-        </fieldset>
-      )}
-
       {error && <ErrorCarga error={error} reintentar={recargar} />}
       {datos?.length === 0 && (
         <div className="vacio">
@@ -172,14 +188,29 @@ export function Proyectos() {
             nombre={tr('Proyectos')}
             clase={vista === 'tarjetas' ? 'carpetas' : 'renglones'}
             medidas={MEDIDAS[vista]}
+            total={
+              hallazgos.length === 1
+                ? tr('1 proyecto')
+                : tr('{n} proyectos', { n: hallazgos.length })
+            }
+            cabeza={
+              vista === 'lista' && (
+                <div className="renglon renglon-cabeza">
+                  {titulo('nombre', tr('Proyecto'), tr('Ordenar por nombre'))}
+                  <span>{tr('Motores')}</span>
+                  <span>{tr('Diagramas')}</span>
+                  {titulo('recientes', tr('Último cambio'), tr('Primero lo más reciente'))}
+                </div>
+              )
+            }
             pagina={estado.pagina}
             irA={(pagina) => cambiar({ pagina })}
           >
             {(h) =>
               vista === 'tarjetas' ? (
-                <Carpeta key={h.proyecto.id} {...h} />
+                <Carpeta key={h.proyecto.id} {...h} menu={menu(h.proyecto)} />
               ) : (
-                <Renglon key={h.proyecto.id} {...h} />
+                <Renglon key={h.proyecto.id} {...h} menu={menu(h.proyecto)} />
               )
             }
           </Paginas>
@@ -196,6 +227,14 @@ export function Proyectos() {
           </p>
         ))}
 
+      {abierto && (
+        <DialogoProyecto
+          {...abierto}
+          cerrar={() => setAbierto(undefined)}
+          alCambiar={terminar}
+          alPerder={terminar}
+        />
+      )}
       {creando && (
         <Dialogo titulo={tr('Nuevo proyecto')} cerrar={() => setCreando(false)}>
           <Formulario
@@ -271,7 +310,20 @@ const TeToca = ({ proyecto: { id, propuestas } }: Pick<Hallazgo, 'proyecto'>) =>
     </Link>
   );
 
-function Carpeta({ proyecto: p, por }: Hallazgo) {
+type PropsFila = Hallazgo & { menu: React.ReactNode };
+
+/** Con cuántas personas se comparte. */
+const Compartido = ({ proyecto: p }: Pick<Hallazgo, 'proyecto'>) =>
+  p.rol === 'dueno' &&
+  p.miembros > 0 && (
+    <span className="compartido" title={tr('Compartido con {miembros}', { miembros: p.miembros })}>
+      <Users aria-hidden="true" />
+      <span className="oculto">{tr('Compartido con {miembros}', { miembros: p.miembros })}</span>
+      <span aria-hidden="true">{p.miembros}</span>
+    </span>
+  );
+
+function Carpeta({ proyecto: p, por, menu }: PropsFila) {
   return (
     <li className="tarjeta carpeta">
       <span className="carpeta-nombre">
@@ -285,36 +337,31 @@ function Carpeta({ proyecto: p, por }: Hallazgo) {
       ) : (
         <small title={fecha(p.fechaModificacion)}>
           {[
-            cuantos(p.diagramas.length),
+            cuantosDiagramas(p.diagramas.length),
             ...(p.bases.length ? [cuantasBases(p.bases.length)] : []),
             p.rol === 'dueno'
               ? haceCuanto(p.fechaModificacion)
               : tr('De {dueno}', { dueno: p.dueno }),
-          ].join(' · ')}
-          {p.rol === 'dueno' && p.miembros > 0 && (
-            <span
-              className="compartido"
-              title={tr('Compartido con {miembros}', { miembros: p.miembros })}
-            >
-              <Users aria-hidden="true" />
-              <span className="oculto">
-                {tr('Compartido con {miembros}', { miembros: p.miembros })}
-              </span>
-              <span aria-hidden="true">{p.miembros}</span>
-            </span>
-          )}
+          ].join(', ')}
+          <Compartido proyecto={p} />
         </small>
       )}
+      {menu}
     </li>
   );
 }
 
-const Renglon = ({ proyecto: p, por }: Hallazgo) => (
-  <li className="tarjeta renglon">
-    <Folder aria-hidden="true" />
-    <Enlace proyecto={p} />
-    <Coincidencia por={por} />
-    <TeToca proyecto={p} />
+const Renglon = ({ proyecto: p, por, menu }: PropsFila) => (
+  <li className="renglon">
+    <span className="carpeta-nombre">
+      <Enlace proyecto={p} />
+      <Coincidencia por={por} />
+      <Compartido proyecto={p} />
+      <TeToca proyecto={p} />
+    </span>
     <Motores motores={motoresDe(p)} />
+    <span>{p.diagramas.length}</span>
+    <small title={fecha(p.fechaModificacion)}>{haceCuanto(p.fechaModificacion)}</small>
+    {menu}
   </li>
 );

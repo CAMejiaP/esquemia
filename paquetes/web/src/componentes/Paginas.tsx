@@ -1,5 +1,4 @@
 import { tr } from '@esquemia/nucleo';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 /** Medidas de cada elemento, en rem. El alto es el que le da su estilo. */
@@ -11,8 +10,8 @@ export interface Medidas {
   minimo: number;
 }
 
-/** Lo que va debajo de la lista: los botones de página y el pie. */
-const DEBAJO = 6.8;
+/** Lo que va debajo de la lista: los botones de página, el pie y el aire entre ellos. */
+const DEBAJO = 6.4;
 
 interface Props<T> {
   lista: T[];
@@ -20,13 +19,27 @@ interface Props<T> {
   nombre: string;
   clase: string;
   medidas: Medidas;
+  /** Cuántos hay en total: «12 proyectos». */
+  total: string;
+  /** Los títulos de las columnas, si la lista es una tabla. */
+  cabeza?: ReactNode;
   pagina: number;
   irA: (pagina: number) => void;
   children: (elemento: T) => ReactNode;
 }
 
 /** Reparte una lista en páginas que caben en la ventana, para no tener que bajar. */
-export function Paginas<T>({ lista, nombre, clase, medidas, pagina, irA, children }: Props<T>) {
+export function Paginas<T>({
+  lista,
+  nombre,
+  clase,
+  medidas,
+  total,
+  cabeza,
+  pagina,
+  irA,
+  children,
+}: Props<T>) {
   const { ancho, alto, hueco, minimo } = medidas;
   const ref = useRef<HTMLUListElement>(null);
   const [caben, setCaben] = useState({ columnas: 1, filas: minimo });
@@ -61,12 +74,10 @@ export function Paginas<T>({ lista, nombre, clase, medidas, pagina, irA, childre
   const paginas = Math.max(1, Math.ceil(lista.length / porPagina));
   const actual = Math.min(pagina, paginas - 1);
   const desde = actual * porPagina;
-  const cercanas = [...new Set([0, actual - 1, actual, actual + 1, paginas - 1])].filter(
-    (n) => n >= 0 && n < paginas,
-  );
 
   return (
     <div className="paginas">
+      {cabeza}
       <ul
         ref={ref}
         className={clase}
@@ -75,49 +86,33 @@ export function Paginas<T>({ lista, nombre, clase, medidas, pagina, irA, childre
       >
         {lista.slice(desde, desde + porPagina).map(children)}
       </ul>
-      {paginas > 1 && (
-        <nav className="paginador" aria-label={tr('Páginas de {nombre}', { nombre })}>
-          <span aria-live="polite">
-            {tr('{desde} a {hasta} de {total}', {
-              desde: desde + 1,
-              hasta: Math.min(lista.length, desde + porPagina),
-              total: lista.length,
-            })}
-          </span>
-          <button
-            type="button"
-            className="boton-icono"
-            aria-label={tr('Página anterior')}
-            disabled={actual === 0}
-            onClick={() => irA(actual - 1)}
-          >
-            <ChevronLeft />
-          </button>
-          {cercanas.map((n, i) => (
-            <span key={n}>
-              {n > (cercanas[i - 1] ?? -1) + 1 && <span aria-hidden="true">…</span>}
-              <button
-                type="button"
-                className="boton-icono"
-                aria-label={tr('Página {n}', { n: n + 1 })}
-                aria-current={n === actual ? 'page' : undefined}
-                onClick={() => irA(n)}
-              >
-                {n + 1}
-              </button>
-            </span>
-          ))}
-          <button
-            type="button"
-            className="boton-icono"
-            aria-label={tr('Página siguiente')}
-            disabled={actual === paginas - 1}
-            onClick={() => irA(actual + 1)}
-          >
-            <ChevronRight />
-          </button>
-        </nav>
-      )}
+      <nav className="paginador" aria-label={tr('Páginas de {nombre}', { nombre })}>
+        <small aria-live="polite">
+          {paginas > 1
+            ? tr('{desde} a {hasta} de {total}', {
+                desde: desde + 1,
+                hasta: Math.min(lista.length, desde + porPagina),
+                total,
+              })
+            : total}
+        </small>
+        <button
+          type="button"
+          className="boton boton-suave"
+          disabled={actual === 0}
+          onClick={() => irA(actual - 1)}
+        >
+          {tr('Anterior')}
+        </button>
+        <button
+          type="button"
+          className="boton boton-suave"
+          disabled={actual === paginas - 1}
+          onClick={() => irA(actual + 1)}
+        >
+          {tr('Siguiente')}
+        </button>
+      </nav>
     </div>
   );
 }
