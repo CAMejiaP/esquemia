@@ -1,5 +1,6 @@
 import { tipoDe } from './cambios/campos.ts';
 import {
+  type Area,
   type Campo,
   CLASES_OBJETO,
   type ClaseObjeto,
@@ -98,7 +99,7 @@ const enOrdenDeClase = (c: ContenidoDiagrama): [ClaseObjeto, Objeto[]][] =>
     return suyos.length ? [[clase, suyos]] : [];
   });
 
-function resumir(motor: Motor, c: ContenidoDiagrama): string {
+export function resumir(motor: Motor, c: ContenidoDiagrama): string {
   const mongo = motor === 'mongodb';
   return [
     nombreMotor(motor),
@@ -113,12 +114,12 @@ function resumir(motor: Motor, c: ContenidoDiagrama): string {
 }
 
 /** Las tablas en los mismos grupos que se ven en el lienzo. */
-function gruposDe(c: ContenidoDiagrama): { nombre: string; tablas: Tabla[] }[] {
+export function gruposDe(c: ContenidoDiagrama): { nombre: string; area?: Area; tablas: Tabla[] }[] {
   const areas = c.areas ?? [];
   const porArea = Map.groupBy(c.tablas, (t) => areaDe(areas, cajaTabla(t)));
   const grupos = areas.flatMap((a) => {
     const tablas = porArea.get(a);
-    return tablas ? [{ nombre: llamar(a.nombre), tablas }] : [];
+    return tablas ? [{ nombre: llamar(a.nombre), area: a, tablas }] : [];
   });
   const sueltas = porArea.get(undefined);
   if (!sueltas) return grupos;
@@ -133,23 +134,35 @@ function gruposDe(c: ContenidoDiagrama): { nombre: string; tablas: Tabla[] }[] {
   return [...grupos, { nombre, tablas: sueltas }];
 }
 
-/** El tipo como se escribe en el motor. Los valores de una lista cerrada van aparte. */
-function tipoDocumentado(motor: Motor, c: Campo): string {
+/** El tipo como se escribe en el motor. Los valores de una lista cerrada van aparte, si no se piden. */
+export function tipoDocumentado(motor: Motor, c: Campo, conValores = false): string {
   if (motor === 'mongodb') return `${c.tipo}${c.mongo?.lista ? '[]' : ''}`;
   const tipo = tipoDe(motor, c);
-  return c.valores.length && tipo.includes("'")
+  return !conValores && c.valores.length && tipo.includes("'")
     ? `${c.tipo}${campoPostgres(c).lista ? '[]' : ''}`
     : tipo;
 }
 
-function detallesDe(motor: Motor, t: Tabla, c: Campo, apunta: string[]): string[] {
-  const claves = t.campos.filter((x) => x.pk).length;
+/** Lo que MongoDB comprueba en un campo, además de su tipo. */
+export function limitesDe(c: Campo): string[] {
   const m = c.mongo;
   const texto = c.tipo === 'string';
   const limites: [string | undefined, Frase, Frase][] = [
     [m?.minimo, 'Largo mínimo: {n}', 'Mínimo: {n}'],
     [m?.maximo, 'Largo máximo: {n}', 'Máximo: {n}'],
   ];
+  return [
+    ...limites.map(([n, letras, valor]) => n && tr(texto ? letras : valor, { n })),
+    m?.patron && tr('Cumple el patrón {patron}', { patron: m.patron }),
+    m?.minElementos && tr('Mínimo de elementos: {n}', { n: m.minElementos }),
+    m?.maxElementos && tr('Máximo de elementos: {n}', { n: m.maxElementos }),
+    m?.sinRepetir && tr('Sin elementos repetidos'),
+    m?.aceptaNull && tr('Puede ser null'),
+  ].filter((x): x is string => !!x);
+}
+
+function detallesDe(motor: Motor, t: Tabla, c: Campo, apunta: string[]): string[] {
+  const claves = t.campos.filter((x) => x.pk).length;
   return [
     c.pk &&
       (motor === 'mongodb'
@@ -167,12 +180,7 @@ function detallesDe(motor: Motor, t: Tabla, c: Campo, apunta: string[]): string[
     ),
     c.unico && tr('No se repite'),
     c.valores.length > 0 && tr('Valores: {valores}', { valores: valoresEscritos(c.valores) }),
-    ...limites.map(([n, letras, valor]) => n && tr(texto ? letras : valor, { n })),
-    m?.patron && tr('Cumple el patrón {patron}', { patron: m.patron }),
-    m?.minElementos && tr('Mínimo de elementos: {n}', { n: m.minElementos }),
-    m?.maxElementos && tr('Máximo de elementos: {n}', { n: m.maxElementos }),
-    m?.sinRepetir && tr('Sin elementos repetidos'),
-    m?.aceptaNull && tr('Puede ser null'),
+    ...limitesDe(c),
     c.porDefecto !== null && tr('Por defecto: {valor}', { valor: c.porDefecto || "''" }),
     campoPostgres(c).actualizar && tr('Cambia solo cada vez que se modifica la fila'),
   ].filter((x): x is string => !!x);
@@ -197,11 +205,16 @@ function indiceEscrito(t: Tabla, i: Indice): string {
   return `${nombre}: ${nombres.join(', ')}${extras.length ? ` (${extras.join(', ')})` : ''}`;
 }
 
-const reglasDe = (t: Tabla): string[] => [
+/** Qué hace una colección con un documento que no cumple. */
+export const reglasMongo = (t: Tabla): string[] => [
   ...(t.mongo?.cerrada ? [tr('Rechaza los campos que no están en esta lista')] : []),
   ...(t.mongo?.accion === 'warn'
     ? [tr('Un documento que no cumple se guarda igual, y queda un aviso en el servidor')]
     : []),
+];
+
+const reglasDe = (t: Tabla): string[] => [
+  ...reglasMongo(t),
   ...t.restricciones.map((x) => tr('Se comprueba que {condicion}', { condicion: x.expresion })),
   ...t.indices.map((i) => indiceEscrito(t, i)),
 ];

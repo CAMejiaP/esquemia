@@ -47,11 +47,11 @@ import {
   FolderOpen,
   GitCompareArrows,
   History,
-  ImageDown,
   LayoutDashboard,
   PanelLeft,
   Plus,
   Redo2,
+  Share,
   ShieldCheck,
   SquareDashed,
   StickyNote,
@@ -81,7 +81,7 @@ import {
   type Editor as TipoEditor,
 } from './contexto.ts';
 import { DialogoDocumentar } from './DialogoDocumentar.tsx';
-import { DialogoImagen } from './DialogoImagen.tsx';
+import { DialogoExportar } from './DialogoExportar.tsx';
 import { DialogoImportar } from './DialogoImportar.tsx';
 import { EditorObjeto } from './EditorObjeto.tsx';
 import { type EnCodigo, Estructura } from './Estructura.tsx';
@@ -223,7 +223,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
   const [conScript, setConScript] = useState(false);
   const diferido = useDeferredValue(contenido);
   const problemas = useMemo(() => revisar(motor, diferido), [motor, diferido]);
-  const [conImagen, setConImagen] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [documentando, setDocumentando] = useState(false);
   /** Abierto, y en qué versión empieza. */
   const [historial, setHistorial] = useState<{ version?: number | undefined } | null>(null);
@@ -681,9 +681,9 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
                 <FileText />
                 {tr('Generar documentación')}
               </button>
-              <button type="button" disabled={sinNada} onClick={() => setConImagen(true)}>
-                <ImageDown />
-                {tr('Descargar como imagen')}
+              <button type="button" disabled={vacio} onClick={() => setExportando(true)}>
+                <Share />
+                {tr('Exportar')}
               </button>
             </Menu>
           </div>
@@ -1034,7 +1034,9 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
       {documentando && (
         <DialogoDocumentar nombre={diagrama.nombre} cerrar={() => setDocumentando(false)} />
       )}
-      {conImagen && <DialogoImagen nombre={diagrama.nombre} cerrar={() => setConImagen(false)} />}
+      {exportando && (
+        <DialogoExportar nombre={diagrama.nombre} cerrar={() => setExportando(false)} />
+      )}
     </ContextoEditor>
   );
 }

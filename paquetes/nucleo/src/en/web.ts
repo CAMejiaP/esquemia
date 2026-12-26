@@ -48,7 +48,6 @@ export const web = {
   'Aquí ahora': 'Here now',
   'No se pudo crear la imagen. Prueba con el otro formato.':
     'The image could not be created. Try the other format.',
-  'Descargar imagen': 'Download image',
   'Para documentos, chats y presentaciones': 'For documents, chats and presentations',
   'Se amplía o imprime sin perder calidad': 'Scales and prints without losing quality',
   'Ese archivo pasa de {maximo} MB. Exporta solo la estructura, sin los datos, y prueba de nuevo.':
@@ -620,7 +619,6 @@ export const web = {
   'Ocultar la lista': 'Hide the list',
   'Mostrar la lista': 'Show the list',
   'Generar documentación': 'Generate documentation',
-  'Descargar como imagen': 'Download as an image',
   'Con los cambios': 'With changes',
   'O haz doble clic en el lienzo': 'Or double-click the canvas',
   'Nueva área: agrupa a la vista las {varias} que elijas':

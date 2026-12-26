@@ -1,14 +1,19 @@
 import {
+  type ArchivoEsquemia,
   crearMiniatura,
   type Frase,
   type ListaConexiones,
+  leerArchivo,
+  MAXIMO_ARCHIVO_MB,
   MOTORES,
   type Motor,
   PLANTILLAS,
   type Proyecto,
+  resumir,
   tr,
 } from '@esquemia/nucleo';
-import { useMemo, useState } from 'react';
+import { FileUp } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { EN_DEMO, pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
@@ -30,6 +35,9 @@ const DESCRIPCION: Record<Motor, Frase> = {
   mongodb: 'Colecciones, validaciones y script para mongosh',
 };
 
+/** De dónde sale un diagrama nuevo. */
+type Comienzo = 'blanco' | 'base' | 'archivo';
+
 interface Props {
   proyecto: Proyecto;
   /** Para empezar desde esta base del proyecto. */
@@ -40,7 +48,8 @@ interface Props {
 export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
   const [motor, setMotor] = useState<Motor>('mysql');
   const [nombre, setNombre] = useState('');
-  const [desdeBase, setDesdeBase] = useState(conexion !== undefined);
+  const [origen, setOrigen] = useState<Comienzo>(conexion === undefined ? 'blanco' : 'base');
+  const [archivo, setArchivo] = useState<ArchivoEsquemia | null>(null);
   const navegar = useNavigate();
   const crear = async (campos: object) => {
     const { id } = await pedir<{ id: number }>(
@@ -55,18 +64,18 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
     <Campo
       name="nombre"
       etiqueta={tr('Nombre')}
-      placeholder={desdeBase ? tr('El de la conexión') : tr('Ventas')}
+      placeholder={origen === 'base' ? tr('El de la conexión') : tr('Ventas')}
       value={nombre}
       onChange={(e) => setNombre(e.target.value)}
       maxLength={100}
-      autoFocus
+      autoFocus={origen !== 'archivo'}
     />
   );
 
   return (
     <Dialogo titulo={tr('Nuevo diagrama')} ancho cerrar={cerrar}>
-      {!EN_DEMO && <Origen proyecto={proyecto.id} desdeBase={desdeBase} cambiar={setDesdeBase} />}
-      {desdeBase ? (
+      <Origen proyecto={proyecto.id} origen={origen} cambiar={setOrigen} />
+      {origen === 'base' ? (
         <>
           {campoNombre}
           <ElegirConexion
@@ -81,6 +90,29 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
             }}
           />
         </>
+      ) : origen === 'archivo' ? (
+        <Formulario
+          boton={tr('Crear diagrama')}
+          bloqueado={!archivo}
+          cancelar={cerrar}
+          enviar={async (campos) => {
+            const id = await crear({
+              nombre: campos.nombre,
+              motor: archivo?.motor,
+              contenido: archivo?.contenido,
+            });
+            navegar(`/diagramas/${id}`);
+          }}
+        >
+          <ElegirArchivo
+            archivo={archivo}
+            alLeer={(leido) => {
+              setArchivo(leido);
+              if (leido && !nombre.trim()) setNombre(leido.nombre.slice(0, 100));
+            }}
+          />
+          {campoNombre}
+        </Formulario>
       ) : (
         <Formulario
           boton={tr('Crear diagrama')}
@@ -118,26 +150,107 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
 
 interface PropsOrigen {
   proyecto: number;
-  desdeBase: boolean;
-  cambiar: (desdeBase: boolean) => void;
+  origen: Comienzo;
+  cambiar: (origen: Comienzo) => void;
 }
 
-/** Solo se pregunta si hay alguna base, o si se puede agregar una. */
-function Origen({ proyecto, desdeBase, cambiar }: PropsOrigen) {
-  const { datos } = useDatos<ListaConexiones>(`/proyectos/${proyecto}/conexiones`);
-  if (!datos || (datos.puede !== 'crear' && !datos.conexiones.length)) return null;
+function Origen(props: PropsOrigen) {
   return (
     <fieldset className="origen">
       <legend className="oculto">{tr('Cómo empezar')}</legend>
-      <label className="opcion">
-        <input type="radio" name="origen" checked={!desdeBase} onChange={() => cambiar(false)} />
-        {tr('En blanco o con un ejemplo')}
-      </label>
-      <label className="opcion">
-        <input type="radio" name="origen" checked={desdeBase} onChange={() => cambiar(true)} />
-        {tr('Desde una base que ya existe')}
-      </label>
+      <OpcionOrigen {...props} cual="blanco" texto={tr('En blanco o con un ejemplo')} />
+      {!EN_DEMO && <DesdeBase {...props} />}
+      <OpcionOrigen {...props} cual="archivo" texto={tr('Desde un archivo')} />
     </fieldset>
+  );
+}
+
+/** Solo se ofrece si hay alguna base, o si se puede agregar una. */
+function DesdeBase(props: PropsOrigen) {
+  const { datos } = useDatos<ListaConexiones>(`/proyectos/${props.proyecto}/conexiones`);
+  if (!datos || (datos.puede !== 'crear' && !datos.conexiones.length)) return null;
+  return <OpcionOrigen {...props} cual="base" texto={tr('Desde una base que ya existe')} />;
+}
+
+function OpcionOrigen({
+  origen,
+  cambiar,
+  cual,
+  texto,
+}: PropsOrigen & { cual: Comienzo; texto: string }) {
+  return (
+    <label className="opcion">
+      <input type="radio" name="origen" checked={origen === cual} onChange={() => cambiar(cual)} />
+      {texto}
+    </label>
+  );
+}
+
+interface PropsArchivo {
+  archivo: ArchivoEsquemia | null;
+  alLeer: (archivo: ArchivoEsquemia | null) => void;
+}
+
+function ElegirArchivo({ archivo, alLeer }: PropsArchivo) {
+  const [error, setError] = useState('');
+  const selector = useRef<HTMLInputElement>(null);
+
+  const abrir = async (elegido: File | undefined) => {
+    if (!elegido) return;
+    const leido =
+      elegido.size > MAXIMO_ARCHIVO_MB * 1024 * 1024
+        ? { error: tr('Ese archivo pasa de {maximo} MB.', { maximo: MAXIMO_ARCHIVO_MB }) }
+        : await elegido
+            .text()
+            .then(leerArchivo, () => ({ error: tr('No se pudo leer ese archivo.') }));
+    const mal = 'error' in leido;
+    setError(mal ? leido.error : '');
+    alLeer(mal ? null : leido);
+  };
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: soltar un archivo es un atajo del botón.
+    <div
+      className="abrir-archivo"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        abrir(e.dataTransfer.files[0]);
+      }}
+    >
+      {archivo && <Miniatura datos={crearMiniatura(archivo.contenido)} />}
+      <p role="status">
+        {archivo ? (
+          <>
+            <strong>{archivo.nombre || tr('Sin nombre')}</strong>
+            <small>{resumir(archivo.motor, archivo.contenido)}</small>
+          </>
+        ) : (
+          tr('Elige el archivo .json que descargaste con Exportar.')
+        )}
+      </p>
+      <button type="button" className="boton" onClick={() => selector.current?.click()}>
+        <FileUp />
+        {tr('Abrir archivo')}
+      </button>
+      <input
+        ref={selector}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        aria-label={tr('Abrir un archivo de Esquemia')}
+        onChange={(e) => {
+          abrir(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

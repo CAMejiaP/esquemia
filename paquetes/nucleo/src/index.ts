@@ -1,3 +1,4 @@
+export * from './archivo-esquemia.ts';
 export * from './archivo-sqlite.ts';
 export * from './cambios/alinear.ts';
 export * from './cambios/campos.ts';
@@ -29,6 +30,7 @@ export * from './documentar.ts';
 export * from './documentar-markdown.ts';
 export * from './en-vivo.ts';
 export * from './esqueletos.ts';
+export * from './exportar-dbml.ts';
 export * from './geometria.ts';
 export * from './guardado.ts';
 export * from './idioma.ts';

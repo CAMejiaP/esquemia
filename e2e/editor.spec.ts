@@ -345,7 +345,7 @@ test('los errores bloquean la descarga y se corrigen desde la lista', async ({ p
   await expect(script).toContainText('necesita MySQL 8.0 o posterior');
 });
 
-test('una plantilla se ordena, se busca en ella y se descarga como imagen', async ({ page }) => {
+test('una plantilla se ordena, se busca en ella y se exporta', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await abrirDiagrama(page, 'plantilla@x.com', 'Tienda en línea');
   await expect(page.locator('.nodo')).toHaveCount(6);
@@ -382,16 +382,55 @@ test('una plantilla se ordena, se busca en ella y se descarga como imagen', asyn
     panel(page).getByRole('button', { name: 'Atributos de existencias' }),
   ).toHaveAttribute('aria-expanded', 'true');
 
-  for (const formato of ['PNG', 'SVG']) {
-    await menu(page, 'Descargar como imagen');
+  const exportar = async (formato: string, extension: string) => {
+    await menu(page, 'Exportar');
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByRole('radio', { name: formato }).check();
     const descarga = page.waitForEvent('download');
-    await page.getByRole('dialog').getByRole('button', { name: formato }).click();
+    await dialogo.getByRole('button', { name: `Descargar .${extension}` }).click();
     const archivo = await descarga;
-    expect(archivo.suggestedFilename()).toBe(`Ventas.${formato.toLowerCase()}`);
-    const datos = readFileSync(await archivo.path());
-    if (formato === 'PNG') expect(datos.subarray(1, 4).toString()).toBe('PNG');
-    else expect(datos.toString()).toContain('Falta decidir los envíos');
-  }
+    expect(archivo.suggestedFilename()).toBe(`Ventas.${extension}`);
+    await expect(dialogo).toHaveCount(0);
+    return archivo.path();
+  };
+  expect(
+    readFileSync(await exportar('PNG', 'png'))
+      .subarray(1, 4)
+      .toString(),
+  ).toBe('PNG');
+  const leer = async (formato: string, extension: string) =>
+    readFileSync(await exportar(formato, extension)).toString();
+  expect(await leer('SVG', 'svg')).toContain('Falta decidir los envíos');
+  expect(await leer('Mermaid', 'mmd')).toMatch(/^erDiagram\n/);
+  expect(await leer('DBML', 'dbml')).toContain('Table producto [');
+  await guardado(page);
+  const json = await exportar('JSON', 'json');
+
+  // El archivo se abre como otro diagrama, igual al primero.
+  const original = page.url();
+  const suyo = await estado(page);
+  await page.getByRole('link', { name: 'Tienda', exact: true }).click();
+  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
+  await page.getByRole('radio', { name: 'Desde un archivo' }).check();
+  const crear = page.getByRole('button', { name: 'Crear diagrama' });
+  const elegir = page.locator('input[type=file]');
+  await elegir.setInputFiles({
+    name: 'otro.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  });
+  await expect(page.getByRole('alert')).toContainText('no es un diagrama de Esquemia');
+  await expect(crear).toBeDisabled();
+  await elegir.setInputFiles(json);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('MySQL · 6 tablas');
+  await expect(page.getByLabel('Nombre')).toHaveValue('Ventas');
+  await crear.click();
+  await expect(page.locator('.nodo')).toHaveCount(6);
+  expect(page.url()).not.toBe(original);
+  expect((await estado(page)).contenido).toEqual(suyo.contenido);
+  await page.goto(original);
+  await expect(page.locator('.nodo')).toHaveCount(6);
 
   await guardado(page);
   const contenido = await estado(page);

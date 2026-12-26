@@ -1697,6 +1697,38 @@ a.boton {
   border: 0;
 }
 
+.abrir-archivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+}
+
+.abrir-archivo p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.abrir-archivo small {
+  display: block;
+  color: var(--tenue);
+}
+
+.abrir-archivo .miniatura {
+  flex: none;
+  width: 7rem;
+  height: 4rem;
+}
+
+.abrir-archivo .error {
+  flex-basis: 100%;
+}
+
 /* --- Elegir motor y plantilla --- */
 
 .motores,
