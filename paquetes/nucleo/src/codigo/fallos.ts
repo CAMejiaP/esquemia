@@ -1,5 +1,5 @@
 import type { ContenidoDiagrama, Objeto } from '../diagrama.ts';
-import { tr } from '../idioma.ts';
+import { enMedio, tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { nombreClase } from '../objetos.ts';
 import type { Problema } from '../problema.ts';
@@ -731,7 +731,7 @@ export function explicarFallo(
         return {
           que: tr('{nombre} no se pudo llamar con esos valores', { nombre: corto }),
           como: tr('Compara cuántos valores recibe y de qué tipo son con los de su {clase}.', {
-            clase: nombreClase(suya.clase).toLowerCase(),
+            clase: enMedio(nombreClase(suya.clase)),
           }),
           ...linea,
         };

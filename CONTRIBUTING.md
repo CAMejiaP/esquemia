@@ -41,6 +41,7 @@ npm run test:e2e    # la primera vez: npx playwright install chromium
 
 - El código y sus comentarios están en español.
 - Los textos que ve la gente se escriben en español con `tr('…')` y su traducción se agrega en `paquetes/nucleo/src/en`. Si falta, `npm run tipos` lo dice. `tr` se llama al mostrar el texto, no al cargar el módulo, porque el idioma puede cambiar.
+- Los demás idiomas están en `paquetes/nucleo/idiomas`, uno por archivo, con la frase en español y su traducción. No hace falta completarlos en cada cambio: lo que falte sale en inglés, y `npm run idiomas` lo lista. Corregir una traducción es editar ese archivo. Para agregar un idioma, crea su archivo, ponlo en `paquetes/nucleo/src/idioma.ts` y `npm run tipos` dice qué más falta.
 - La página, la guía, el README y este documento existen en los dos idiomas: cambia ambos. Si no escribes uno de los dos, dilo en el pull request.
 - Todo cambio de comportamiento lleva su prueba.
 - Si cambias la base de Esquemia, agrega un archivo nuevo en `paquetes/servidor/migraciones`. No edites los que ya existen.
@@ -73,8 +74,9 @@ Las pruebas automáticas usan MySQL 5.7, 8.0, 8.4 y 9.7, MariaDB 10.6, 10.11, 11
 ## Publicar una versión
 
 1. Cambia la versión en los cuatro `package.json` y ejecuta `npm install`.
-2. Espera a que las pruebas de `main` pasen.
-3. Crea la etiqueta: `git tag v1.2.3 && git push origin v1.2.3`. Eso publica la imagen en `ghcr.io/camejiap/esquemia`. Si el repositorio tiene la variable `DOCKERHUB_USUARIO` y el secreto `DOCKERHUB_CLAVE`, también la copia a Docker Hub. La descripción de su página está en `.github/docker-hub.md` y se pega a mano.
+2. Ejecuta `npm run idiomas` y completa lo que falte: con textos sin traducir, la versión no se publica.
+3. Espera a que las pruebas de `main` pasen.
+4. Crea la etiqueta: `git tag v1.2.3 && git push origin v1.2.3`. Eso publica la imagen en `ghcr.io/camejiap/esquemia`. Si el repositorio tiene la variable `DOCKERHUB_USUARIO` y el secreto `DOCKERHUB_CLAVE`, también la copia a Docker Hub. La descripción de su página está en `.github/docker-hub.md` y se pega a mano.
 
 ## Licencia
 

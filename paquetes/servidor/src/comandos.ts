@@ -13,7 +13,7 @@ import { idiomaDelProceso } from './idioma.ts';
 import { DIA } from './seguridad.ts';
 import { emitirToken } from './tokens.ts';
 
-/** Cada comando se puede escribir en español o en inglés, y contesta en el mismo idioma. */
+/** Cada comando se puede escribir en español o en inglés. En inglés no contesta en español. */
 const EN_INGLES = new Map([
   ['backup', 'copiar'],
   ['restore', 'restaurar'],
@@ -23,7 +23,8 @@ const EN_INGLES = new Map([
 
 const [escrito = '', argumento] = process.argv.slice(2);
 const comando = EN_INGLES.get(escrito) ?? escrito;
-idiomaDelProceso(EN_INGLES.has(escrito) ? 'en' : process.env.IDIOMA);
+idiomaDelProceso(process.env.IDIOMA);
+if (EN_INGLES.has(escrito) && idiomaActual() === 'es') idiomaDelProceso('en');
 
 const ayuda = () => `${tr('Uso: esquemia <comando>')}
 

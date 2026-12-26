@@ -1,9 +1,18 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { esIdioma, type Idioma, idiomaPreferido, usarIdioma } from '@esquemia/nucleo';
+import {
+  cargarIdioma,
+  esIdioma,
+  IDIOMAS,
+  type Idioma,
+  idiomaPreferido,
+  usarIdioma,
+} from '@esquemia/nucleo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 const dePeticion = new AsyncLocalStorage<Idioma>();
 let delProceso: Idioma = 'es';
+
+await Promise.all(IDIOMAS.map((i) => cargarIdioma(i.id)));
 
 usarIdioma(() => dePeticion.getStore() ?? delProceso);
 

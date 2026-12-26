@@ -1,6 +1,7 @@
 import { type Parametro, parametrosDe } from '../codigo/firma.ts';
 import { leerTrigger } from '../codigo/trigger.ts';
 import type { ContenidoDiagrama, Objeto, Tabla } from '../diagrama.ts';
+import { trNombre } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { sqlDe } from '../objetos.ts';
 import { NOMBRAR } from '../renombrar.ts';
@@ -159,7 +160,7 @@ export function llamadaInicial(motor: Motor, c: ContenidoDiagrama, o: Objeto): s
         .map((p) => valorDeParametro(motor, p));
       const llamar = `${nombre}(${lista.join(', ')})`;
       if (devuelveFilas(motor, sql)) return `SELECT * FROM ${llamar};`;
-      return `SELECT ${llamar} AS ${NOMBRAR[motor]('resultado')}${motor === 'oracle' ? ' FROM dual' : ''};`;
+      return `SELECT ${llamar} AS ${NOMBRAR[motor](trNombre('resultado'))}${motor === 'oracle' ? ' FROM dual' : ''};`;
     }
   }
 }

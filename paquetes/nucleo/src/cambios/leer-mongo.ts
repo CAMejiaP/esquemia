@@ -1,5 +1,12 @@
 import type { ColeccionLeida, VistaLeida } from '../conexion.ts';
-import type { Campo, ContenidoDiagrama, Indice, Objeto, Tabla } from '../diagrama.ts';
+import {
+  type Campo,
+  type ContenidoDiagrama,
+  IDIOMAS_MONGO,
+  type Indice,
+  type Objeto,
+  type Tabla,
+} from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { ErrorLectura } from '../importar/lexico.ts';
 import { sinTexto } from '../importar/objetos.ts';
@@ -195,7 +202,7 @@ export function leerMongo(
         continue;
       }
       const deTexto = texto && {
-        idioma: i.default_language === 'spanish' ? ('spanish' as const) : ('english' as const),
+        idioma: IDIOMAS_MONGO.find((x) => x === i.default_language) ?? 'english',
       };
       const ids = suyos.flatMap((c) => (c ? [c.id] : []));
       const [solo, ...mas] = suyos;
@@ -206,7 +213,7 @@ export function leerMongo(
         'collation',
         'hidden',
         'wildcardProjection',
-        ...(texto && !/^(spanish|english)$/.test(String(i.default_language))
+        ...(texto && !IDIOMAS_MONGO.some((x) => x === i.default_language)
           ? ['default_language']
           : []),
       ].filter((k) => i[k] !== undefined && i[k] !== false);

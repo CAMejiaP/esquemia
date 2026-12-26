@@ -1,4 +1,5 @@
 import {
+  cargarIdioma,
   esIdioma,
   type Frase,
   IDIOMAS,
@@ -28,7 +29,14 @@ function leerIdioma(): Idioma {
 let actual: Idioma = 'es';
 const oyentes = new Set<() => void>();
 
-function aplicarIdioma(idioma: Idioma) {
+let pedido: Idioma;
+
+async function aplicarIdioma(idioma: Idioma) {
+  pedido = idioma;
+  // Si no llega, los textos salen en inglés.
+  await cargarIdioma(idioma).catch(() => {});
+  // Mientras bajaba se pudo elegir otro.
+  if (pedido !== idioma) return;
   actual = idioma;
   document.documentElement.lang = idioma;
   for (const avisar of oyentes) avisar();
@@ -37,7 +45,7 @@ function aplicarIdioma(idioma: Idioma) {
 /** Se llama antes de dibujar nada. */
 export function iniciarIdioma() {
   usarIdioma(() => actual);
-  aplicarIdioma(leerIdioma());
+  return aplicarIdioma(leerIdioma());
 }
 
 export function guardarIdioma(idioma: Idioma) {
@@ -46,7 +54,7 @@ export function guardarIdioma(idioma: Idioma) {
   } catch {
     // Sin almacenamiento, el idioma dura lo que la pestaña.
   }
-  aplicarIdioma(idioma);
+  void aplicarIdioma(idioma);
 }
 
 export const useIdioma = () =>

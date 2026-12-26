@@ -3,10 +3,11 @@ import { Lightbulb } from 'lucide-react';
 import { EN_DEMO } from '../api.ts';
 import { CODIGO } from '../componentes/Marco.tsx';
 
-const GUIA = {
-  es: `${CODIGO}/blob/main/docs/instalacion.md#probar-en-otros-motores`,
-  en: `${CODIGO}/blob/main/docs/installation.md#testing-on-other-engines`,
-};
+/** La guía está en español y en inglés. */
+const guia = () =>
+  idiomaActual() === 'es'
+    ? `${CODIGO}/blob/main/docs/instalacion.md#probar-en-otros-motores`
+    : `${CODIGO}/blob/main/docs/installation.md#testing-on-other-engines`;
 
 /** Lo que falta para probar en los motores que no corren en el navegador. */
 export function SinMotor({ motor }: { motor: Motor }) {
@@ -29,7 +30,7 @@ export function SinMotor({ motor }: { motor: Motor }) {
       </p>
       {!EN_DEMO && (
         <p className="nota">
-          <a href={GUIA[idiomaActual()]} target="_blank" rel="noreferrer">
+          <a href={guia()} target="_blank" rel="noreferrer">
             {tr('Cómo encenderlo')}
           </a>
         </p>

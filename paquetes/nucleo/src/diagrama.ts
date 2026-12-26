@@ -82,6 +82,18 @@ const campo = z.object({
     .optional(),
 });
 
+/** Los de un índice de texto. `none` separa las palabras y nada más: MongoDB no sabe chino ni japonés. */
+export const IDIOMAS_MONGO = [
+  'spanish',
+  'english',
+  'portuguese',
+  'french',
+  'german',
+  'italian',
+  'none',
+] as const;
+export type IdiomaMongo = (typeof IDIOMAS_MONGO)[number];
+
 const indice = z.object({
   id,
   nombre,
@@ -95,7 +107,7 @@ const indice = z.object({
       /** Para buscar palabras dentro de los textos. */
       texto: z.boolean(),
       /** En qué idioma están esos textos, para que «canción» encuentre «canciones». */
-      idioma: z.enum(['spanish', 'english']).optional(),
+      idioma: z.enum(IDIOMAS_MONGO).optional(),
       /** Segundos que vive un documento desde la fecha del campo. Vacío si no caduca. */
       caduca: z.string().max(10),
     })

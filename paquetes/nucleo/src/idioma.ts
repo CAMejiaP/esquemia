@@ -7,6 +7,12 @@ export type { Frase };
 export const IDIOMAS = [
   { id: 'es', nombre: 'Español' },
   { id: 'en', nombre: 'English' },
+  { id: 'pt', nombre: 'Português' },
+  { id: 'fr', nombre: 'Français' },
+  { id: 'de', nombre: 'Deutsch' },
+  { id: 'it', nombre: 'Italiano' },
+  { id: 'zh', nombre: '中文' },
+  { id: 'ja', nombre: '日本語' },
 ] as const;
 export type Idioma = (typeof IDIOMAS)[number]['id'];
 
@@ -21,6 +27,26 @@ export function idiomaPreferido(preferidos: string): Idioma {
   return propios.find(esIdioma) ?? 'en';
 }
 
+type Traduccion = Partial<Record<string, string>>;
+
+/** El inglés va siempre: es lo que se ve si a otro idioma le falta una frase. */
+const cargadas: Partial<Record<Idioma, Traduccion>> = { en };
+
+/** Los demás pesan, así que el navegador baja solo el que se usa. */
+const ARCHIVOS: Partial<Record<Idioma, () => Promise<{ default: Traduccion }>>> = {
+  pt: () => import('../idiomas/pt.json', { with: { type: 'json' } }),
+  fr: () => import('../idiomas/fr.json', { with: { type: 'json' } }),
+  de: () => import('../idiomas/de.json', { with: { type: 'json' } }),
+  it: () => import('../idiomas/it.json', { with: { type: 'json' } }),
+  zh: () => import('../idiomas/zh.json', { with: { type: 'json' } }),
+  ja: () => import('../idiomas/ja.json', { with: { type: 'json' } }),
+};
+
+/** Hay que esperarla antes de usar un idioma: mientras tanto, sus textos salen en inglés. */
+export async function cargarIdioma(idioma: Idioma) {
+  cargadas[idioma] ??= (await ARCHIVOS[idioma]?.())?.default;
+}
+
 let leerIdioma: () => Idioma = () => 'es';
 
 /** Quién dice en qué idioma va lo que se está escribiendo: en el servidor cambia con cada petición. */
@@ -31,7 +57,10 @@ export function usarIdioma(leer: () => Idioma) {
 export const idiomaActual = (): Idioma => leerIdioma();
 
 /** Un texto en el idioma actual, sin poner los datos en su sitio. */
-export const traducir = (texto: Frase): string => (leerIdioma() === 'en' ? en[texto] : texto);
+export function traducir(texto: Frase): string {
+  const idioma = leerIdioma();
+  return idioma === 'es' ? texto : (cargadas[idioma]?.[texto] ?? en[texto]);
+}
 
 /**
  * Un texto en el idioma actual. Los datos van entre llaves: `tr('Borrar {nombre}', { nombre })`.
@@ -45,6 +74,9 @@ export function tr(texto: Frase, datos?: Record<string, string | number | null |
   );
 }
 
+/** Un texto que iba solo, en medio de una frase. El alemán conserva la mayúscula de sus sustantivos. */
+export const enMedio = (texto: string) => (leerIdioma() === 'de' ? texto : texto.toLowerCase());
+
 /** Un mensaje de zod, que se traduce cuando se encuentra el error. */
 export const mensaje = (texto: Frase, datos?: Record<string, string | number>) => ({
   error: () => tr(texto, datos),
@@ -52,7 +84,7 @@ export const mensaje = (texto: Frase, datos?: Record<string, string | number>) =
 
 /**
  * El nombre de una tabla, un campo o un valor de los ejemplos. `cliente_id` se traduce por partes.
- * Lo que no conoce se queda igual.
+ * Lo que no conoce se queda igual. Fuera del español van en inglés, como en casi todas las bases.
  */
 export function trNombre(nombre: string): string {
   if (leerIdioma() === 'es') return nombre;

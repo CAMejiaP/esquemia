@@ -1,4 +1,11 @@
-import { type FotoBase, type Motor, nombreMotor, type Revision, tr } from '@esquemia/nucleo';
+import {
+  enMedio,
+  type FotoBase,
+  type Motor,
+  nombreMotor,
+  type Revision,
+  tr,
+} from '@esquemia/nucleo';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { pedir } from '../api.ts';
 import { avisoLargo } from '../componentes/avisoBase.ts';
@@ -126,7 +133,7 @@ export function PanelBase({ diagrama, motor, revision, en, cerrar, comparar, cam
         {revision.fallo && (
           <p className="error">
             {tr('No se pudo revisar {cuando}. {motivo}', {
-              cuando: haceCuanto(revision.fallo.fecha).toLowerCase(),
+              cuando: enMedio(haceCuanto(revision.fallo.fecha)),
               motivo: revision.fallo.motivo,
             })}
           </p>
