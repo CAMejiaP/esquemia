@@ -456,7 +456,8 @@ test('en la dirección vieja avisa de la mudanza a quien tiene algo que llevarse
   const VIEJA = 'https://camejiap.github.io/esquemia/app/';
   await page.route(`${VIEJA}**`, async (r) => {
     const url = r.request().url().replace(VIEJA, DEMO);
-    await r.fulfill({ response: await r.fetch({ url }) });
+    // Sin las cabeceras de la petición: Firefox manda ahí la dirección vieja, y el servidor la rechaza.
+    await r.fulfill({ response: await page.request.get(url) });
   });
   await page.goto(VIEJA);
   await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
