@@ -1,5 +1,4 @@
 import {
-  buscarTabla,
   type ComentarioPropuesta,
   cambiosMenores,
   conMarcas,
@@ -25,14 +24,15 @@ import { Inicial } from '../componentes/Inicial.tsx';
 import { Marca } from '../componentes/Marca.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { claseDe, enLienzo, esCorto } from '../editor/clases.ts';
-import { ContextoEditor, type Marcas } from '../editor/contexto.ts';
+import { ContextoEditor } from '../editor/contexto.ts';
 import { editorFijo } from '../editor/editorFijo.ts';
 import '../editor/editor.css';
 import { Lienzo } from '../editor/Lienzo.tsx';
-import { textoTipo } from '../editor/NodoTabla.tsx';
 import { esperarGuardado } from '../editor/useEnVivo.ts';
 import { haceCuanto, momento } from '../fecha.ts';
 import { Choques } from '../propuestas/Choques.tsx';
+import { conDetalle } from '../propuestas/conDetalle.ts';
+import { DetalleCambio, nombreDe } from '../propuestas/DetalleCambio.tsx';
 import { Estado, resumirCambios, tambienCambia, tituloPropuesta } from '../propuestas/estado.tsx';
 import { ScriptPropuesta } from '../propuestas/ScriptPropuesta.tsx';
 import { useDatos } from '../useDatos.ts';
@@ -452,9 +452,14 @@ function Revision({
             peligro
             cancelar={() => setCerrando(false)}
             enviar={async () => {
-              await pedir('POST', `/propuestas/${p.id}/cerrar`);
+              const { borrada } = await pedir<{ borrada: boolean }>(
+                'POST',
+                `/propuestas/${p.id}/cerrar`,
+              );
               setCerrando(false);
-              await recargar();
+              // La que nunca se envió ya no existe.
+              if (borrada) navegar(`/proyectos/${p.proyecto.id}?ver=propuestas`, { replace: true });
+              else await recargar();
             }}
           />
         </Dialogo>
@@ -462,36 +467,6 @@ function Revision({
     </div>
   );
 }
-
-const nombreDe = (d: Diferencia) => (d.de ? `${d.de}.${d.nombre}` : d.nombre);
-
-/** Lo que el lienzo no enseña por sí solo: el tipo que tenía un campo, y las tablas con otros cambios. */
-function conDetalle(
-  marcas: ReturnType<typeof conMarcas>['marcas'],
-  cambios: Diferencia[],
-  antes: Propuesta['antes'],
-  despues: Propuesta['despues'],
-): Marcas {
-  const todas = new Map<string, { marca: 'nueva' | 'cambia' | 'quita'; antes?: string }>(
-    [...marcas].map(([id, marca]) => [id, { marca }]),
-  );
-  for (const d of cambios) {
-    if (d.clase === 'indice' || d.clase === 'condicion') {
-      const suya = `tabla:${d.tabla}`;
-      if (!todas.has(suya)) todas.set(suya, { marca: 'cambia' });
-    }
-    if (d.clase !== 'campo' || d.estado !== 'distinta') continue;
-    const tipo = (c: Propuesta['antes']) => {
-      const campo = buscarTabla(c, d.tabla)?.campos.find((x) => `campo:${x.id}` === d.id);
-      return campo && textoTipo(campo);
-    };
-    const viejo = tipo(antes);
-    if (viejo && viejo !== tipo(despues)) todas.set(d.id, { marca: 'cambia', antes: viejo });
-  }
-  return todas;
-}
-
-const SIGNOS = { diagrama: '+', distinta: '~', base: '−' };
 
 interface PropsCambio {
   d: Diferencia;
@@ -502,35 +477,10 @@ interface PropsCambio {
 }
 
 function Cambio({ d, clase, elegido, elegir, comentarios }: PropsCambio) {
-  const conDatos = d.clase === 'tabla' || d.clase === 'campo';
   return (
     <li>
       <button type="button" aria-expanded={elegido} onClick={elegir}>
-        <span className="signo" data-estado={d.estado} aria-hidden="true">
-          {SIGNOS[d.estado]}
-        </span>
-        <span className="revision-cambio">
-          <strong>{nombreDe(d)}</strong>
-          <small>
-            {d.estado === 'diagrama' &&
-              tr('Nuevo: {clase}{detalle}', { clase, detalle: d.detalle ? `, ${d.detalle}` : '' })}
-            {d.estado === 'base' &&
-              (conDatos
-                ? tr('Se quita: {clase}, con los datos que tenga', { clase })
-                : tr('Se quita: {clase}', { clase }))}
-            {d.estado === 'distinta' &&
-              d.cambios.map((c) => (
-                <span key={c.que} className="diferencia-cambio">
-                  {c.que}
-                  {esCorto(c) && (
-                    <>
-                      : <del>{c.base || '—'}</del> → <ins>{c.diagrama || '—'}</ins>
-                    </>
-                  )}
-                </span>
-              ))}
-          </small>
-        </span>
+        <DetalleCambio d={d} clase={clase} />
         {comentarios.length > 0 && (
           <span
             className="revision-dichos"

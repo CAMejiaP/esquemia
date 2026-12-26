@@ -11,6 +11,7 @@ import {
   diagramaVacio,
   PLANTILLAS,
   type Proyecto,
+  pideAprobacion,
   type ResumenProyecto,
   type ResumenVersion,
   VERSION_FORMATO,
@@ -24,10 +25,11 @@ import {
   exigirProyecto,
   marcarModificado,
   rolDe,
+  vieneDeBase,
 } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
 import { leer, noEncontrado } from '../errores.ts';
-import { contarPropuestas, SIN_PROPUESTAS } from '../propuestas.ts';
+import { contarPropuestas, enPropuesta, miAbierta, SIN_PROPUESTAS } from '../propuestas.ts';
 import { anotarVersion } from '../versiones.ts';
 
 export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }: Contexto) {
@@ -103,7 +105,7 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
     const diagramas = await base
       .selectFrom('diagrama')
       .select(['id', 'nombre', 'motor', 'contenido', 'fecha_modificacion as fechaModificacion'])
-      .select('protegido')
+      .select(['protegido', vieneDeBase.as('de_base')])
       .where('proyecto_id', '=', proyecto.id)
       .where('propuesta_de', 'is', null)
       .orderBy('fecha_modificacion', 'desc')
@@ -136,14 +138,14 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       bases,
       propuestas:
         (await contarPropuestas(base, usuario.id, proyecto.id)).get(proyecto.id) ?? SIN_PROPUESTAS,
-      diagramas: diagramas.map(({ contenido: texto, protegido, ...d }) => {
+      diagramas: diagramas.map(({ contenido: texto, protegido, de_base, ...d }) => {
         const contenido: ContenidoDiagrama = JSON.parse(texto);
         return {
           ...d,
           tablas: contenido.tablas.length,
           miniatura: crearMiniatura(contenido),
           aviso: avisar(d.id),
-          protegido: !!protegido,
+          protegido: pideAprobacion({ escudo: !!protegido, deBase: !!de_base }),
         };
       }),
     };
@@ -211,12 +213,10 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       proyecto: { id: d.proyecto_id, nombre: d.proyecto_nombre },
       rol: d.rol,
       revision,
-      protegido: !!d.protegido,
-      propuesta: d.estado && {
-        titulo: d.titulo ?? '',
-        estado: d.estado,
-        diagrama: d.propuesta_de ?? d.id,
-      },
+      protegido: d.pideAprobacion,
+      deBase: !!d.de_base,
+      miPropuesta: d.pideAprobacion ? await miAbierta(base, d.id, usuario.id) : null,
+      propuesta: d.estado ? await enPropuesta(base, d, usuario.id) : null,
       contenido: JSON.parse(contenido),
     };
   });

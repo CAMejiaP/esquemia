@@ -7,7 +7,7 @@ import {
 } from '@esquemia/nucleo';
 
 const TEXTOS: Record<ResumenPropuesta['estado'], Frase> = {
-  borrador: 'Borrador',
+  borrador: 'Solo tú la ves',
   revision: 'En revisión',
   cambios: 'Por corregir',
   aprobada: 'Aprobada',

@@ -19,7 +19,7 @@ Herramienta web autoalojada y de código abierto para diseñar bases de datos en
 - **Se documenta sola:** descarga en Markdown un documento que explica la base, con el diagrama, qué guarda cada tabla y cada campo, sus relaciones y el código de las vistas y rutinas. Te dice qué falta por describir y lo escribes ahí mismo.
 - **Con historial:** vuelve a cualquier versión anterior del diagrama, y ponle nombre a las que quieras conservar.
 - **En equipo:** compartes un proyecto con otras cuentas de tu instalación, para que lo editen o solo lo vean. Pueden trabajar a la vez en el mismo diagrama, con los cambios y los cursores de cada quien a la vista.
-- **Con aprobación, si la quieres:** los cambios se proponen en una copia, otra persona los ve marcados en el diagrama, los comenta y los aprueba. Puedes exigirlo en los diagramas que importan.
+- **Con aprobación:** los cambios se proponen en una copia, otra persona los ve marcados en el diagrama, los comenta y los aprueba. En los diagramas de una base real va siempre así, y puedes exigirlo en los que importan.
 - **Tuya:** cuentas propias o de Active Directory y OpenLDAP, varios proyectos y todos los datos en tu servidor.
 - **En español y en inglés:** usa el idioma de tu navegador, y se cambia al pie de la página.
 

@@ -40,7 +40,7 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones, documentos }
 
       return salas.enTurno(id, async () => {
         // Pudo perder el acceso, o cambiar el diagrama de reglas, mientras esperaba su turno.
-        const { protegido } = await exigirDiagrama(base, id, usuario.id, 'editor');
+        const d = await exigirDiagrama(base, id, usuario.id, 'editor');
         const guardado = await documentos.leer(id);
         const { revision, contenido: actual } = guardado;
         const alDia = () => salas.faltan(id, desde, revision) ?? guardado;
@@ -48,8 +48,14 @@ export function rutasEnVivo(app: FastifyInstance, { base, sesiones, documentos }
         const aplicado = aplicarCambio(actual, parche);
         if ('motivo' in aplicado) throw new ErrorApi(422, aplicado.motivo);
         const { contenido } = aplicado;
-        if (protegido && !mismaEstructura(actual, contenido)) {
-          throw new ErrorApi(422, tr('Este diagrama solo cambia con una propuesta aprobada.'));
+        // Al dibujar por primera vez la base que se leyó todavía no hay nada que cuidar.
+        const estrena = !d.protegido && !actual.tablas.length && !actual.objetos?.length;
+        if (d.pideAprobacion && !estrena && !mismaEstructura(actual, contenido)) {
+          throw new ErrorApi(
+            422,
+            tr('Este diagrama solo cambia con una propuesta aprobada.'),
+            'aprobacion',
+          );
         }
         const cambio = await documentos.guardar(id, proyecto_id, guardado, contenido, {
           envio,

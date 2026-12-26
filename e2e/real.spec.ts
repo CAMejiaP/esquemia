@@ -358,6 +358,12 @@ test('avisa cuando la base y el diagrama dejan de coincidir', async ({ page }) =
   await nodo(page, 'cliente').click({ position: { x: 60, y: 12 } });
   await panel(page).getByLabel('Nombre del campo').nth(1).fill('nombre_completo');
   await page.keyboard.press('Tab');
+  // Viene de una base: el cambio empieza una propuesta, y cuenta cuando se aplica.
+  const barra = page.getByRole('region', { name: 'Tu propuesta' });
+  await barra.getByRole('button', { name: 'Entendido' }).click();
+  await expect(barra).toContainText('1 cambio');
+  await barra.getByRole('button', { name: 'Aplicar al diagrama' }).click();
+  await expect(page.getByText('ya está en el diagrama')).toBeVisible();
   await page.getByRole('button', { name: 'Base real' }).click();
   await expect(dialogo(page)).toContainText('Un cambio del diagrama no está en la base, desde hoy');
   await page.getByRole('button', { name: 'Ver las diferencias' }).click();

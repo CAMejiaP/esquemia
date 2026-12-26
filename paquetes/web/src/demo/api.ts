@@ -221,6 +221,8 @@ const RUTAS: Record<string, Accion> = {
       revision,
       contenido,
       protegido: false,
+      deBase: false,
+      miPropuesta: null,
       propuesta: null,
     };
   },

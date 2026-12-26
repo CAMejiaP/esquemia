@@ -125,6 +125,8 @@ test('los cambios se aplican sobre lo último guardado', async () => {
     revision: 1,
     contenido: vacio,
     protegido: false,
+    deBase: false,
+    miPropuesta: null,
     propuesta: null,
   });
 

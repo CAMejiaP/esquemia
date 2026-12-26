@@ -31,7 +31,7 @@ const MAXIMO_FOTO = 25 * 1024 * 1024;
 
 export function rutasConexiones(
   app: FastifyInstance,
-  { base, sesiones, llavero, lecturas, revisor }: Contexto,
+  { base, sesiones, llavero, lecturas, revisor, documentos }: Contexto,
 ) {
   const contar = (c: Fila): Conexion => {
     const {
@@ -244,13 +244,25 @@ export function rutasConexiones(
           .executeTakeFirst()
       : undefined;
     await revisor.anotarVista(d.id, foto, conexion?.id ?? null);
+    // Desde ahora pide aprobación: quienes lo tienen abierto tienen que verlo.
+    if (!d.de_base) documentos.salas.avisar(d.id);
     return respuesta.code(204).send();
   });
 
   app.delete('/api/diagramas/:id/foto', async (peticion, respuesta) => {
     const usuario = await sesiones.exigir(peticion);
-    const { id } = await exigirOriginal(base, idDe(peticion), usuario.id, 'editor');
+    const { id, protegido, aprueba } = await exigirOriginal(
+      base,
+      idDe(peticion),
+      usuario.id,
+      'editor',
+    );
+    // Sin conexión, olvidarla haría que el diagrama ya no pidiera aprobación.
+    if (!protegido && !aprueba && !(await revisor.sigueDeBase(id))) {
+      throw new ErrorApi(403, tr('Solo puede olvidarla quien aprueba los cambios.'));
+    }
     await revisor.olvidar(id);
+    documentos.salas.avisar(id);
     return respuesta.code(204).send();
   });
 

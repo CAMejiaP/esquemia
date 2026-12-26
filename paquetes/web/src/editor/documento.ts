@@ -5,6 +5,7 @@ import {
   diferencia,
   estaVacio,
   mezclar,
+  mismaEstructura,
   type Parche,
   type PuestaAlDia,
 } from '@esquemia/nucleo';
@@ -68,6 +69,14 @@ export class Documento {
   };
 
   readonly estado = () => this.#estado;
+
+  /** Falta enviar algo que cambia la base. En un diagrama vacío no cuenta: se está estrenando. */
+  get cambiaEstructura() {
+    const { tablas, objetos } = this.#servidor;
+    return (
+      (tablas.length > 0 || !!objetos?.length) && !mismaEstructura(this.#servidor, this.#actual)
+    );
+  }
 
   get revision() {
     return this.#revision;
@@ -171,15 +180,38 @@ export class Documento {
     this.#fusion = null;
   }
 
+  /**
+   * Sigue en otro diagrama: del original a la copia de una propuesta, o de vuelta. Lo que todavía no se
+   * guardaba queda por enviar ahí. `desde` es de dónde se cuenta lo que falta: lo último que confirmó el
+   * servidor, si no se dice otra cosa.
+   */
+  mudar(contenido: ContenidoDiagrama, revision: number, desde = this.#servidor) {
+    const falta = diferencia(desde, this.#actual);
+    this.#envio = null;
+    this.#servidor = contenido;
+    this.#enviado = contenido;
+    this.#revision = revision;
+    const ahora = mezclar(contenido, falta);
+    // Si se ve igual, lo que hay en pantalla no se vuelve a dibujar.
+    if (!estaVacio(diferencia(this.#actual, ahora))) this.#actual = ahora;
+    if (estaVacio(diferencia(contenido, this.#actual))) this.#enviado = this.#actual;
+    this.#avisar();
+  }
+
+  /** Lo de antes ya no se deshace. */
+  olvidarPasos() {
+    this.#pasado = [];
+    this.#futuro = [];
+    this.#fusion = null;
+    this.#avisar();
+  }
+
   /** Olvida lo que el servidor no aceptó. */
   descartar() {
     this.#envio = null;
     this.#enviado = this.#servidor;
     this.#actual = this.#servidor;
-    this.#pasado = [];
-    this.#futuro = [];
-    this.#fusion = null;
-    this.#avisar();
+    this.olvidarPasos();
   }
 
   #resumir(): EstadoDocumento {

@@ -99,8 +99,8 @@ test('documentar una base, describirla y descargarla', async ({ page: cesar, bro
     'Guarda las ventas.',
   );
   await cesar.keyboard.press('Escape');
-  await cesar.getByRole('button', { name: 'Proponer' }).click();
-  await expect(cesar.getByText('Trabajas en una copia')).toBeVisible();
+  await cesar.getByRole('button', { name: 'Nueva tabla' }).click();
+  await cesar.getByRole('button', { name: 'Entendido' }).click();
   await abrir(cesar);
   expect((await descargar(cesar)).datos.toString()).toContain('Propuesta sin aprobar');
   expect(fallos).toEqual([]);

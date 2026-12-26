@@ -78,7 +78,7 @@ export function Propuestas({ proyecto, pestanas }: Props) {
       {datos?.length === 0 && (
         <p className="nota">
           {tr(
-            'Una propuesta cambia una copia del diagrama, y otra persona la revisa antes de que llegue. Ábrelo y elige «Proponer un cambio».',
+            'Una propuesta empieza sola cuando cambias algo en un diagrama que pide aprobación. Solo tú la ves hasta que la envías.',
           )}
         </p>
       )}

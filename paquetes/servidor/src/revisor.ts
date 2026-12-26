@@ -49,6 +49,16 @@ export class Revisor {
       .executeTakeFirst();
   }
 
+  /** Si, aun sin la última lectura, se sabe que el diagrama viene de una base. */
+  async sigueDeBase(diagrama: number) {
+    const fila = await this.#base
+      .selectFrom('revision_base')
+      .select('diagrama_id')
+      .where('diagrama_id', '=', diagrama)
+      .executeTakeFirst();
+    return !!fila;
+  }
+
   async foto(diagrama: number): Promise<FotoBase | null> {
     const fila = await this.#base
       .selectFrom('revision_base')

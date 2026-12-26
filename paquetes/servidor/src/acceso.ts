@@ -1,5 +1,6 @@
 import type { RolMiembro, RolProyecto } from '@esquemia/nucleo';
-import { estaAbierta, type Frase, tr } from '@esquemia/nucleo';
+import { estaAbierta, type Frase, pideAprobacion, tr } from '@esquemia/nucleo';
+import { sql } from 'kysely';
 import type { Base } from './base.ts';
 import { ErrorApi, noEncontrado } from './errores.ts';
 
@@ -59,6 +60,21 @@ export async function exigirProyecto(
 }
 
 /**
+ * Un borrador solo lo ve quien lo hace, hasta que lo envía. Si ya no tiene cuenta, lo ve el dueño, para
+ * que pueda cerrarlo.
+ */
+export const aLaVista = (usuarioId: number) => sql<boolean>`(
+  propuesta.estado IS NULL OR propuesta.estado <> 'borrador' OR propuesta.autor_id = ${usuarioId}
+  OR (propuesta.autor_id IS NULL AND proyecto.usuario_id = ${usuarioId})
+)`;
+
+/** Si el diagrama se leyó de una base real, o se comparó con ella. */
+export const vieneDeBase = sql<number>`(
+  EXISTS (SELECT 1 FROM foto_base WHERE foto_base.diagrama_id = diagrama.id)
+  OR EXISTS (SELECT 1 FROM revision_base WHERE revision_base.diagrama_id = diagrama.id)
+)`;
+
+/**
  * En la copia de una propuesta, el rol es el que se tiene ahí: solo la cambia quien propone, y
  * mientras siga abierta.
  */
@@ -76,13 +92,24 @@ export async function exigirDiagrama(
     .select(['diagrama.revision', 'diagrama.protegido', 'diagrama.propuesta_de'])
     .select(['propuesta.autor_id', 'propuesta.estado', 'propuesta.titulo'])
     .select(['proyecto.nombre as proyecto_nombre', 'miembro.rol as rol_miembro'])
+    .select(['miembro.aprueba', vieneDeBase.as('de_base')])
     .where('diagrama.id', '=', id)
+    .where(aLaVista(usuarioId))
     .executeTakeFirst();
   if (!fila) throw noEncontrado();
   const suyo = rolDe(fila.rol_miembro);
+  const comun = {
+    ...fila,
+    /** El rol en el proyecto, que en una copia no es el mismo. */
+    suyo,
+    aprueba: puedeAprobar(suyo, fila.aprueba),
+    // Una copia se cambia libremente: lo que se aprueba es ella.
+    pideAprobacion:
+      !fila.estado && pideAprobacion({ escudo: !!fila.protegido, deBase: !!fila.de_base }),
+  };
   if (!fila.estado) {
     exigirRol(suyo, minimo);
-    return { ...fila, rol: suyo };
+    return { ...comun, rol: suyo };
   }
   const escribe = fila.autor_id === usuarioId && suyo !== 'lector' && estaAbierta(fila.estado);
   const rol: RolProyecto = escribe ? 'editor' : 'lector';
@@ -92,7 +119,7 @@ export async function exigirDiagrama(
       tr('Una propuesta solo la cambia quien la hizo, y mientras esté abierta.'),
     );
   }
-  return { ...fila, rol };
+  return { ...comun, rol };
 }
 
 /** Un diagrama del proyecto, y no la copia de una propuesta. */
