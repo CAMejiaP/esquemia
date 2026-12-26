@@ -45,7 +45,15 @@ export function abrirLaboratorio(
   const fallos: unknown[] = [];
   const laboratorio = new Laboratorio(
     { [motor]: destinoDe(motor, direccion) },
-    { compartido: true, segundos, turno, alFallar: (e) => fallos.push(e) },
+    {
+      compartido: true,
+      segundos,
+      turno,
+      alFallar: (e) => {
+        console.error(e);
+        fallos.push(e);
+      },
+    },
   );
   const probar = async (c: ContenidoDiagrama, o: Objeto) =>
     laboratorio.probar(planDe(motor, c, o), nadie());

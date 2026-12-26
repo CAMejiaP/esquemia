@@ -1,6 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as esperar } from 'node:timers/promises';
-import { type Motor, nombreMotor, type PlanDePrueba, type Resultado, tr } from '@esquemia/nucleo';
+import {
+  ensayar,
+  type Motor,
+  nombreMotor,
+  type PedidoEnsayo,
+  type PlanDePrueba,
+  type Resultado,
+  type ResultadoEnsayo,
+  tr,
+} from '@esquemia/nucleo';
 import { ErrorApi } from '../errores.ts';
 import {
   type AbrirTaller,
@@ -16,7 +25,7 @@ import {
 /** Cada driver se carga solo si se usa: juntos ocupan mucha memoria. */
 const TALLERES: Record<MotorDePrueba, () => Promise<AbrirTaller>> = {
   mysql: async () => (await import('./mysql.ts')).tallerMysql,
-  mariadb: async () => (await import('./mysql.ts')).tallerMysql,
+  mariadb: async () => (await import('./mysql.ts')).tallerMariadb,
   sqlserver: async () => (await import('./sqlserver.ts')).tallerSqlserver,
   oracle: async () => (await import('./oracle.ts')).tallerOracle,
   mongodb: async () => (await import('./mongo.ts')).tallerMongo,
@@ -24,6 +33,8 @@ const TALLERES: Record<MotorDePrueba, () => Promise<AbrirTaller>> = {
 
 /** Cuánto puede tardar una prueba. Un ciclo que no termina se corta aquí. */
 export const SEGUNDOS = 10;
+/** Un ensayo crea todas las tablas, y las vuelve a leer tres veces. */
+export const SEGUNDOS_DE_ENSAYO = 60;
 /** Crear una base vacía toma un momento, y más si el motor está ocupado. */
 const SEGUNDOS_DE_PREPARAR = 40;
 /** Los motores de prueba tienen poca memoria: no conviene llenarlos. */
@@ -70,8 +81,37 @@ export class Laboratorio {
     return this.#vivas.size;
   }
 
-  async probar(plan: PlanDePrueba, señal: AbortSignal): Promise<Resultado> {
-    const motor = plan.motor as MotorDePrueba;
+  probar(plan: PlanDePrueba, señal: AbortSignal): Promise<Resultado> {
+    return this.#usar(plan.motor, señal, SEGUNDOS, async (puesto, limpiar) => {
+      const r = await puesto.correr(plan);
+      return {
+        ...r,
+        mensajes: r.mensajes.map(limpiar),
+        avisos: r.avisos.map(limpiar),
+        ...(r.fallo && { fallo: { ...r.fallo, mensaje: limpiar(r.fallo.mensaje) } }),
+      };
+    });
+  }
+
+  /** Ejecuta un script de cambios en una copia de la estructura, y lo deshace. */
+  ensayar(pedido: PedidoEnsayo, señal: AbortSignal): Promise<ResultadoEnsayo> {
+    return this.#usar(pedido.motor, señal, SEGUNDOS_DE_ENSAYO, async (puesto, limpiar) => {
+      const r = await ensayar(pedido, puesto.mesa);
+      return {
+        ...r,
+        avisos: r.avisos.map(limpiar),
+        ...(r.fallo && { fallo: { ...r.fallo, mensaje: limpiar(r.fallo.mensaje) } }),
+      };
+    });
+  }
+
+  async #usar<T>(
+    cual: Motor,
+    señal: AbortSignal,
+    segundos: number,
+    hacer: (puesto: Puesto, limpiar: (texto: string) => string) => Promise<T>,
+  ): Promise<T> {
+    const motor = cual as MotorDePrueba;
     const destino = Object.hasOwn(TALLERES, motor) ? this.#destinos[motor] : undefined;
     if (!destino) {
       throw new ErrorApi(
@@ -118,10 +158,9 @@ export class Laboratorio {
         if (puesto.leido() > MAXIMO_LEIDO) pasado.reject(new DemasiadasFilas());
       }, 50);
       try {
-        const segundos = this.#opciones.segundos ?? SEGUNDOS;
-        const corrida = puesto.correr(plan);
-        const r = await conLimite(Promise.race([corrida, pasado.promise]), segundos, señal);
-        return sinNombre(r, nombre);
+        const corrida = hacer(puesto, sinNombre(nombre));
+        const tope = this.#opciones.segundos ?? segundos;
+        return await conLimite(Promise.race([corrida, pasado.promise]), tope, señal);
       } finally {
         clearInterval(medir);
       }
@@ -186,15 +225,9 @@ export class Laboratorio {
 }
 
 /** El nombre de la base de paso no le dice nada a quien prueba. */
-function sinNombre(r: Resultado, nombre: string): Resultado {
+function sinNombre(nombre: string) {
   const suyo = new RegExp(`([\`"[]?)${nombre}[\`"\\]]?\\.`, 'gi');
-  const limpiar = (x: string) => x.replace(suyo, '').slice(0, 5000);
-  return {
-    ...r,
-    mensajes: r.mensajes.map(limpiar),
-    avisos: r.avisos.map(limpiar),
-    ...(r.fallo && { fallo: { ...r.fallo, mensaje: limpiar(r.fallo.mensaje) } }),
-  };
+  return (texto: string) => texto.replace(suyo, '').slice(0, 5000);
 }
 
 async function conLimite<T>(tarea: Promise<T>, segundos: number, señal: AbortSignal): Promise<T> {

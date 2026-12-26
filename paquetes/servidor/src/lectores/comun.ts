@@ -1,5 +1,7 @@
 import { Socket } from 'node:net';
-import type { Lectura, MotorConConexion } from '@esquemia/nucleo';
+import { DemasiadoGrande, type Lectura, type MotorConConexion } from '@esquemia/nucleo';
+
+export { DemasiadoGrande, MAXIMO_SCRIPT, porTabla, Redactor } from '@esquemia/nucleo';
 
 /** A qué base conectarse, con la dirección ya resuelta y permitida. */
 export interface Destino {
@@ -26,7 +28,6 @@ export type Lector = (d: Destino, alCerrar: (cerrar: () => unknown) => void) => 
 export class ErrorBase extends Error {}
 
 export const MAXIMO_TABLAS = 1000;
-export const MAXIMO_SCRIPT = 20 * 1024 * 1024;
 export const ESPERA_CONEXION = 10_000;
 /** Lo que puede tardar una sola consulta en el servidor de la base. */
 export const ESPERA_CONSULTA = 30_000;
@@ -50,30 +51,6 @@ export class EnchufeFijo extends Socket {
   }
 }
 
-/** Junta las sentencias que describen la base, sin dejar que ocupen toda la memoria. */
-export class Redactor {
-  private readonly partes: string[] = [];
-  private largo = 0;
-
-  poner(...sentencias: string[]) {
-    for (const x of sentencias) {
-      this.largo += x.length + 2;
-      if (this.largo > MAXIMO_SCRIPT) throw new DemasiadoGrande();
-      this.partes.push(x);
-    }
-  }
-
-  get texto(): string {
-    return `${this.partes.join('\n')}\n`;
-  }
-}
-
-export class DemasiadoGrande extends Error {}
-
 export function limitarTablas(cuantas: number) {
   if (cuantas > MAXIMO_TABLAS) throw new DemasiadoGrande();
 }
-
-/** Las filas de una misma tabla juntas, en el orden en que llegaron. */
-export const porTabla = <T extends { tabla: string }>(filas: T[]) =>
-  Map.groupBy(filas, (f) => f.tabla);

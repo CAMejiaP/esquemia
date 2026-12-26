@@ -277,5 +277,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
   return {
     script: plan.escribir(partes, borrar, { antes: usar, numerar: true }),
     advertencias: plan.advertencias,
+    borrar,
+    apartados: plan.apartados,
   };
 }

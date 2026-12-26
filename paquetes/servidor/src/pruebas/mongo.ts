@@ -1,10 +1,19 @@
-import { celda, MAXIMO_FILAS, type PlanMongo, type Resultado, tr } from '@esquemia/nucleo';
-import { BSON, type Document, MongoClient, MongoServerError } from 'mongodb';
+import {
+  celda,
+  FalloSql,
+  MAXIMO_FILAS,
+  type OrdenMongo,
+  type PlanMongo,
+  type Resultado,
+  tr,
+} from '@esquemia/nucleo';
+import { BSON, type Db, type Document, MongoClient, MongoServerError } from 'mongodb';
 import {
   type AbrirTaller,
   DemasiadasFilas,
   type DestinoPrueba,
   ESPERA_CONEXION,
+  lectorDe,
   MAXIMO_LEIDAS,
   MAXIMO_LEIDO,
   PREFIJO,
@@ -82,6 +91,57 @@ function sinTipos(x: unknown): unknown {
   return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, sinTipos(v)]));
 }
 
+/** El error, si es por lo que se escribió. */
+const intentar = async (hacer: () => Promise<unknown>) => {
+  try {
+    await hacer();
+    return null;
+  } catch (e) {
+    // Lo que rechaza el propio driver también es por lo que se escribió.
+    if (!(e instanceof MongoServerError || e instanceof BSON.BSONError)) throw e;
+    const { errInfo } = e as MongoServerError;
+    const reglas = errInfo ? `\n${JSON.stringify(errInfo.details ?? errInfo).slice(0, 1000)}` : '';
+    return e.message + reglas;
+  }
+};
+
+/** Las órdenes que escribe Esquemia en un script de cambios. Ninguna otra se ejecuta. */
+async function ejecutarOrden(base: Db, { coleccion, orden, datos }: OrdenMongo): Promise<unknown> {
+  const [uno, dos, tres] = datos;
+  const suya = base.collection(coleccion || '-');
+  switch (coleccion ? orden : `db.${orden}`) {
+    case 'db.createCollection':
+      return base.createCollection(String(uno), leer(dos ?? {}));
+    case 'db.createView':
+      return base.createCollection(String(uno), {
+        viewOn: String(dos),
+        pipeline: (tres as unknown[]).map(leer),
+      });
+    case 'db.runCommand': {
+      const comando = leer(uno);
+      if (Object.keys(comando)[0] !== 'collMod') break;
+      return base.command(comando);
+    }
+    case 'renameCollection':
+      return suya.rename(String(uno));
+    case 'dropIndex':
+      return suya.dropIndex(String(uno));
+    case 'drop':
+      return suya.drop();
+    case 'insertOne':
+      return suya.insertOne(leer(uno));
+    case 'createIndex':
+      return suya.createIndex(leer(uno) as never, leer(dos ?? {}));
+    case 'updateMany':
+      return suya.updateMany(
+        leer(uno),
+        (Array.isArray(dos) ? dos.map(leer) : leer(dos)) as Document[],
+        leer(tres ?? {}),
+      );
+  }
+  throw new FalloSql(tr('No se esperaba {letra}', { letra: orden }));
+}
+
 async function abrir(d: DestinoPrueba, nombre: string, clave: string): Promise<Puesto> {
   const cliente = await conectar(d, nombre, clave, nombre);
   const base = cliente.db(nombre);
@@ -100,21 +160,6 @@ async function abrir(d: DestinoPrueba, nombre: string, clave: string): Promise<P
       milisegundos: Math.round(performance.now() - inicio),
       ...(fallo && { fallo }),
     });
-    const intentar = async (hacer: () => Promise<unknown>) => {
-      try {
-        await hacer();
-        return null;
-      } catch (e) {
-        // Lo que rechaza el propio driver también es por lo que se escribió.
-        if (!(e instanceof MongoServerError || e instanceof BSON.BSONError)) throw e;
-        const { errInfo } = e as MongoServerError;
-        const reglas = errInfo
-          ? `\n${JSON.stringify(errInfo.details ?? errInfo).slice(0, 1000)}`
-          : '';
-        return e.message + reglas;
-      }
-    };
-
     for (const c of plan.colecciones) {
       const mensaje =
         (await intentar(() => base.createCollection(c.nombre, leer(c.opciones)))) ??
@@ -174,10 +219,19 @@ async function abrir(d: DestinoPrueba, nombre: string, clave: string): Promise<P
     return terminar();
   };
 
+  const lector = lectorDe('mongodb', d, nombre, clave);
   return {
     correr: (plan) => correr(plan as PlanMongo),
+    mesa: {
+      async ejecutar(orden) {
+        const mensaje = await intentar(() => ejecutarOrden(base, orden as OrdenMongo));
+        if (mensaje !== null) throw new FalloSql(mensaje);
+      },
+      leer: lector.leer,
+    },
     leido: () => 0,
     soltar: () => {
+      lector.cortar();
       cliente.close(true).catch(() => {});
     },
   };

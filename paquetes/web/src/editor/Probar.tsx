@@ -8,7 +8,6 @@ import {
   explicarFallo,
   type FalloExplicado,
   type Fila,
-  idiomaActual,
   llamadaInicial,
   type Motor,
   necesarios,
@@ -32,9 +31,9 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { EN_DEMO, pedir } from '../api.ts';
-import { CODIGO } from '../componentes/Marco.tsx';
+import { pedir } from '../api.ts';
 import { enNavegador, probarAqui } from '../probar/probar.ts';
+import { SinMotor } from '../probar/SinMotor.tsx';
 import { useSesion } from '../sesion.tsx';
 import { useEditor } from './contexto.ts';
 import type { MarcaCodigo } from './EditorCodigo.tsx';
@@ -236,41 +235,6 @@ export function Probar({ objeto: o, errores, irA, alFallar }: Props) {
         </div>
       )}
     </section>
-  );
-}
-
-const GUIA = {
-  es: `${CODIGO}/blob/main/docs/instalacion.md#probar-en-otros-motores`,
-  en: `${CODIGO}/blob/main/docs/installation.md#testing-on-other-engines`,
-};
-
-/** Lo que falta para probar en los motores que no corren en el navegador. */
-function SinMotor({ motor }: { motor: Motor }) {
-  const nombre = nombreMotor(motor);
-  return (
-    <>
-      <p className="probar-aviso">
-        <Lightbulb />
-        <span>
-          {EN_DEMO
-            ? tr(
-                'Aquí se prueban PostgreSQL y SQLite, que corren en tu navegador. Con {motor} se prueba en tu propia instalación de Esquemia.',
-                { motor: nombre },
-              )
-            : tr(
-                'Para probar aquí hace falta un {motor} aparte, que solo sirve para eso. Quien administra Esquemia puede encenderlo.',
-                { motor: nombre },
-              )}
-        </span>
-      </p>
-      {!EN_DEMO && (
-        <p className="nota">
-          <a href={GUIA[idiomaActual()]} target="_blank" rel="noreferrer">
-            {tr('Cómo encenderlo')}
-          </a>
-        </p>
-      )}
-    </>
   );
 }
 

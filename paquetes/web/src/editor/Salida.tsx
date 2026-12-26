@@ -18,6 +18,9 @@ import { CircleCheck, Copy, Download, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { momento } from '../fecha.ts';
 import { trNodos } from '../idioma.tsx';
+import { BotonEnsayar, Ensayo, LineaMala, salioBien } from '../probar/Ensayo.tsx';
+import { enNavegador } from '../probar/probar.ts';
+import { useEnsayo } from '../probar/useEnsayo.ts';
 import { palabras, useEditor } from './contexto.ts';
 import { Casilla, Texto } from './controles.tsx';
 import { archivoDe, copiar } from './copiar.ts';
@@ -26,8 +29,8 @@ import { resaltar } from './resaltar.tsx';
 import type { Lectura } from './useFoto.ts';
 import { Versiones } from './Versiones.tsx';
 
-/** Crear la base entera, o cambiar la que ya se leyó. */
-export type ModoScript = 'todo' | 'cambios';
+/** Crear la base entera, cambiar la que ya se leyó, o deshacer esos cambios. */
+export type ModoScript = 'todo' | 'cambios' | 'deshacer';
 
 const DESCRIPCION: Record<Intercalacion, Frase> = {
   utf8mb4_0900_ai_ci: 'No distingue mayúsculas ni acentos',
@@ -71,7 +74,7 @@ interface Props {
 
 /** El script, debajo de lo que se está viendo. */
 export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, elegirModo }: Props) {
-  const { motor, contenido, soloVer, aplicar, sinAprobar } = useEditor();
+  const { id, motor, contenido, soloVer, aplicar, sinAprobar } = useEditor();
   const { extension, tipo } = archivoDe(motor);
   const crear = CREAR[motor];
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
@@ -79,7 +82,7 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
   useEffect(() => {
     cargar().catch(() => {});
   }, [cargar]);
-  const deCambios = modo === 'cambios' && !!foto;
+  const deCambios = modo !== 'todo' && !!foto;
   const generar = (c: ContenidoDiagrama) => {
     const r = deCambios
       ? generarCambios(motor, foto, c)
@@ -90,29 +93,66 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
     () => generar(diferido),
     [motor, diferido, foto, deCambios],
   );
-  const pintado = useMemo(() => resaltar(script, motor), [script, motor]);
+  const { estado, ensayar, detener } = useEnsayo(id, motor);
+  const ensayado = estado.tipo === 'listo' && estado.script === script ? estado.resultado : null;
+  const falla = !!ensayado?.fallo && ensayado.fallo.paso !== 'deshacer';
+  // Si dejó de funcionar mientras se veía, se vuelve al script de cambios.
+  const alReves = modo === 'deshacer' && deCambios && !falla;
+  const vuelta = ensayado?.deshacer ?? '';
+  const visto = !alReves ? script : sinAprobar ? conAviso(motor, vuelta) : vuelta;
+  const avisosDeVisto = alReves ? (ensayado?.alDeshacer ?? []) : advertencias;
+  const pintado = useMemo(() => resaltar(visto, motor), [visto, motor]);
+  const marca = useRef<HTMLSpanElement>(null);
+  const lineasAntes = sinAprobar ? 1 : 0;
+  const mala =
+    !alReves && ensayado?.fallo?.paso === 'cambiar' && ensayado.fallo.linea
+      ? ensayado.fallo.linea + lineasAntes
+      : 0;
+  const irAMala = () => marca.current?.scrollIntoView({ block: 'center' });
+  useEffect(() => {
+    if (mala) irAMala();
+  }, [mala]);
+  // Quien solo mira no puede usar el servidor, pero sí su navegador.
+  const seEnsaya = deCambios && !!script && (!soloVer || enNavegador(motor));
+  const alEnsayar = async () => {
+    if (!foto) return;
+    const r = await ensayar(foto, diferido, script);
+    if (r && !salioBien(r)) elegirModo('cambios');
+  };
   const [resultado, setResultado] = useState('');
   const codigo = useRef<HTMLElement>(null);
   const base = opcionesBase(contenido);
   const errores = problemas.filter((p) => p.nivel === 'error').length;
-  const bloqueado = errores > 0 || !script;
+  const bloqueado = errores > 0 || !visto;
 
   return (
-    <section className="salida" aria-label={titulo(motor)}>
+    <section
+      className="salida"
+      aria-label={titulo(motor)}
+      data-ensayo={(deCambios && estado.tipo !== 'quieto') || undefined}
+    >
       <header>
         <h2>{titulo(motor)}</h2>
         {foto && (
           <fieldset className="modos">
             <legend className="oculto">{tr('Qué hace el script')}</legend>
-            {(['todo', 'cambios'] as const).map((x) => (
-              <label key={x}>
+            {(['todo', 'cambios', 'deshacer'] as const).map((x) => (
+              <label
+                key={x}
+                title={x === 'deshacer' && falla ? tr('Primero tiene que funcionar') : undefined}
+              >
                 <input
                   type="radio"
                   name="modo-script"
-                  checked={modo === x}
+                  checked={x === (alReves ? 'deshacer' : deCambios ? 'cambios' : 'todo')}
+                  disabled={x === 'deshacer' && falla}
                   onChange={() => elegirModo(x)}
                 />
-                {x === 'todo' ? tr('Crear todo') : tr('Solo los cambios')}
+                {x === 'todo'
+                  ? tr('Crear todo')
+                  : x === 'cambios'
+                    ? tr('Solo los cambios')
+                    : tr('Deshacerlos')}
               </label>
             ))}
           </fieldset>
@@ -121,13 +161,22 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
           {resultado}
         </span>
         <div className="acciones">
+          {seEnsaya && (
+            <BotonEnsayar
+              estado={estado}
+              principal
+              bloqueado={errores > 0 || diferido !== contenido}
+              ensayar={alEnsayar}
+              detener={detener}
+            />
+          )}
           <button
             type="button"
             className="boton boton-suave"
             disabled={bloqueado}
             onClick={async () => {
               try {
-                await copiar(generar(contenido).script, codigo.current);
+                await copiar(alReves ? visto : generar(contenido).script, codigo.current);
                 setResultado(tr('Copiado'));
               } catch {
                 setResultado(tr('No se pudo copiar. Selecciona el texto y cópialo.'));
@@ -143,8 +192,13 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
             className="boton boton-suave"
             disabled={bloqueado}
             onClick={() => {
-              const archivo = new Blob([generar(contenido).script], { type: tipo });
-              descargar(archivo, deCambios ? `${nombre} ${tr('cambios')}` : nombre, extension);
+              const texto = alReves ? visto : generar(contenido).script;
+              const que = alReves ? tr('deshacer cambios') : tr('cambios');
+              descargar(
+                new Blob([texto], { type: tipo }),
+                deCambios ? `${nombre} ${que}` : nombre,
+                extension,
+              );
             }}
           >
             <Download />
@@ -172,7 +226,15 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
             </button>
           </p>
         )}
-        {deCambios && (
+        {alReves && vuelta && (
+          <p className="nota">
+            {tr(
+              'Deja {origen} como estaba antes de los cambios. Quitar lo nuevo borra lo que ya se haya guardado ahí: por eso esa parte va comentada, al final. No sirve si ya ejecutaste la parte comentada de los cambios.',
+              { origen: foto.origen },
+            )}
+          </p>
+        )}
+        {deCambios && !alReves && (
           <p className="nota">
             {tr(
               'Lleva {origen}, leída el {fecha}, a como está el diagrama. Esquemia no lo ejecuta: revísalo y ejecútalo tú.',
@@ -180,15 +242,15 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
             )}
           </p>
         )}
-        {advertencias.length > 0 && (
+        {avisosDeVisto.length > 0 && (
           <details>
             <summary>
-              {advertencias.length === 1
+              {avisosDeVisto.length === 1
                 ? tr('Una cosa que revisar antes de ejecutarlo')
-                : tr('{n} cosas que revisar antes de ejecutarlo', { n: advertencias.length })}
+                : tr('{n} cosas que revisar antes de ejecutarlo', { n: avisosDeVisto.length })}
             </summary>
             <ul className="advertencias">
-              {advertencias.map((a) => (
+              {avisosDeVisto.map((a) => (
                 <li key={a.mensaje}>
                   {a.mensaje}
                   {a.consulta && <code>{a.consulta}</code>}
@@ -288,10 +350,34 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
         <Versiones />
       </div>
       {script ? (
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: así se puede desplazar con el teclado.
-        <pre tabIndex={0}>
-          <code ref={codigo}>{pintado}</code>
-        </pre>
+        <div className="salida-cuerpo">
+          {visto || !alReves ? (
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: así se puede desplazar con el teclado.
+            <pre tabIndex={0}>
+              {mala > 0 && <LineaMala ref={marca} linea={mala} />}
+              <code ref={codigo}>{pintado}</code>
+            </pre>
+          ) : (
+            <p className="nota salida-vacia">
+              {estado.tipo === 'corriendo'
+                ? tr('Al terminar el ensayo, aquí sale el script para deshacerlos.')
+                : ensayado
+                  ? tr('No hay nada que deshacer.')
+                  : tr(
+                      'El script para deshacer los cambios sale del ensayo, ya probado. Toca «Ensayar».',
+                    )}
+            </p>
+          )}
+          {deCambios && (
+            <Ensayo
+              motor={motor}
+              estado={estado}
+              vigente={!!ensayado}
+              antes={lineasAntes}
+              irA={irAMala}
+            />
+          )}
+        </div>
       ) : deCambios ? (
         !errores && (
           <p className="todo-bien">

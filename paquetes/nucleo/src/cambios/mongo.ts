@@ -130,10 +130,12 @@ export function cambiosMongo(cmp: Comparacion): ScriptCambios {
     partes.push(`${coleccion(r.de)}.renameCollection(${escribirTexto(r.a)});`);
   }
 
+  const apartados = new Map(apartadas.map((x) => [x.id, x.a]));
   for (const cambio of comunes) {
     const suya = new CambiosColeccion(cmp, cambio, advertir);
     partes.push(...suya.partes);
     borrar.push(...suya.borrar);
+    for (const [id, a] of suya.apartados) apartados.set(id, a);
   }
   for (const t of nuevas) partes.push(coleccionMongo(despues, t));
   partes.push(...objetos.poner);
@@ -157,12 +159,19 @@ export function cambiosMongo(cmp: Comparacion): ScriptCambios {
     numerar: true,
     notas: [tr('Es para mongosh, conectado al servidor donde está la base.')],
   });
-  return { script, advertencias };
+  return {
+    script,
+    advertencias,
+    borrar,
+    apartados,
+  };
 }
 
 class CambiosColeccion {
   readonly partes: string[] = [];
   readonly borrar: string[] = [];
+  /** Los campos que se van y dejan su nombre a otro. */
+  readonly apartados = new Map<string, string>();
   readonly #cmp: Comparacion;
   readonly #cambio: CambioTabla;
   readonly #advertir: (mensaje: string, consulta?: string) => void;
@@ -337,7 +346,9 @@ class CambiosColeccion {
       const porId = new Map(hermanos.map((c) => [c.id, c]));
       for (const { id, a } of pedidos) {
         const c = porId.get(id);
-        if (c) this.#avisarNombre(c, a);
+        if (!c) continue;
+        if (quitados.includes(c)) this.apartados.set(id, a);
+        this.#avisarNombre(c, a);
       }
       for (const { id, de, a } of ordenarRenombres(pedidos, enBase)) {
         const c = porId.get(id);

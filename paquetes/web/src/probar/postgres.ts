@@ -1,5 +1,6 @@
 import { PGlite, types } from '@electric-sql/pglite';
-import { FalloSql, recortar, type Sesion } from '@esquemia/nucleo';
+import { FalloSql, leerEsquemaPostgres, recortar } from '@esquemia/nucleo';
+import type { BaseAqui } from './trabajar.ts';
 
 /** Los valores llegan como los escribe PostgreSQL, sin pasar por los tipos de JavaScript. */
 const TAL_CUAL = Object.fromEntries(
@@ -30,8 +31,8 @@ function fallo(e: unknown): FalloSql {
 }
 
 /** Una base de PostgreSQL nueva, que vive en la memoria de esta página. */
-export async function abrirPostgres(): Promise<Sesion & { cerrar(): Promise<void> }> {
-  const base = await PGlite.create({ parsers: TAL_CUAL });
+export async function abrirPostgres(valoresTalCual = true): Promise<BaseAqui> {
+  const base = await PGlite.create(valoresTalCual ? { parsers: TAL_CUAL } : {});
   let avisos: string[] = [];
   return {
     async ejecutar(sql) {
@@ -59,6 +60,14 @@ export async function abrirPostgres(): Promise<Sesion & { cerrar(): Promise<void
       const dichos = avisos;
       avisos = [];
       return dichos;
+    },
+    async leer() {
+      const script = await leerEsquemaPostgres(
+        async <T extends object>(sql: string, valores: string[]) =>
+          (await base.query<T>(sql, valores)).rows,
+        'public',
+      );
+      return { script: script ?? '', base: '', esquema: 'public' };
     },
     cerrar: () => base.close(),
   };

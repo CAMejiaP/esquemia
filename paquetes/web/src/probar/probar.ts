@@ -1,8 +1,18 @@
-import { idiomaActual, type Motor, type PlanPrueba, type Resultado, tr } from '@esquemia/nucleo';
+import {
+  idiomaActual,
+  type Motor,
+  type PedidoEnsayo,
+  type PlanPrueba,
+  type Resultado,
+  type ResultadoEnsayo,
+  tr,
+} from '@esquemia/nucleo';
 import type { Encargo, Respuesta } from './trabajar.ts';
 
 /** Cuánto puede tardar una prueba. Un ciclo que no termina se corta aquí. */
 export const SEGUNDOS = 10;
+/** Un ensayo crea todas las tablas, y las vuelve a leer tres veces. */
+export const SEGUNDOS_DE_ENSAYO = 60;
 /** La primera vez hay que bajar el motor, que en PostgreSQL pesa unos 5 MB. */
 const SEGUNDOS_DE_CARGA = 90;
 
@@ -15,11 +25,32 @@ const ABRIR: Partial<Record<Motor, () => Worker>> = {
 /** Los motores que se prueban en la misma página, sin servidor. */
 export const enNavegador = (motor: Motor) => motor in ABRIR;
 
-/** Prueba en una base que se crea para esto, en un Worker aparte que se cierra al terminar. */
-export function probarAqui(plan: PlanPrueba, señal: AbortSignal): Promise<Resultado> {
+export const probarAqui = (plan: PlanPrueba, señal: AbortSignal) =>
+  encargar<Resultado>(plan.motor, { plan }, señal, SEGUNDOS, () =>
+    tr('Se cortó a los {n} segundos: puede tener un ciclo que nunca termina.', { n: SEGUNDOS }),
+  );
+
+/** Ejecuta los cambios en una copia de la estructura, y los deshace. */
+export const ensayarAqui = (ensayo: PedidoEnsayo, señal: AbortSignal) =>
+  encargar<ResultadoEnsayo>(ensayo.motor, { ensayo }, señal, SEGUNDOS_DE_ENSAYO, () =>
+    tr('Se cortó a los {n} segundos: es demasiado para ensayarlo de una vez.', {
+      n: SEGUNDOS_DE_ENSAYO,
+    }),
+  );
+
+type SinIdioma = { plan: PlanPrueba } | { ensayo: PedidoEnsayo };
+
+/** Lo hace en una base que se crea para esto, en un Worker aparte que se cierra al terminar. */
+function encargar<T extends Resultado | ResultadoEnsayo>(
+  motor: Motor,
+  encargo: SinIdioma,
+  señal: AbortSignal,
+  segundos: number,
+  demasiado: () => string,
+): Promise<T> {
   return new Promise((resolver, rechazar) => {
-    const trabajador = ABRIR[plan.motor]?.();
-    if (!trabajador) return rechazar(new Error(plan.motor));
+    const trabajador = ABRIR[motor]?.();
+    if (!trabajador) return rechazar(new Error(motor));
     let reloj = 0;
     const terminar = (hacer: () => void) => {
       clearTimeout(reloj);
@@ -46,14 +77,10 @@ export function probarAqui(plan: PlanPrueba, señal: AbortSignal): Promise<Resul
     });
     trabajador.addEventListener('message', ({ data }: MessageEvent<Respuesta>) => {
       if (data.tipo === 'listo') {
-        cortarA(SEGUNDOS, () =>
-          tr('Se cortó a los {n} segundos: puede tener un ciclo que nunca termina.', {
-            n: SEGUNDOS,
-          }),
-        );
-      } else if (data.tipo === 'resultado') terminar(() => resolver(data.resultado));
+        cortarA(segundos, demasiado);
+      } else if (data.tipo === 'resultado') terminar(() => resolver(data.resultado as T));
       else terminar(() => rechazar(new Error(data.mensaje)));
     });
-    trabajador.postMessage({ plan, idioma: idiomaActual() } satisfies Encargo);
+    trabajador.postMessage({ ...encargo, idioma: idiomaActual() } satisfies Encargo);
   });
 }

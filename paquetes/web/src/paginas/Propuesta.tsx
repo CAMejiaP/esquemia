@@ -43,6 +43,7 @@ import { conDetalle } from '../propuestas/conDetalle.ts';
 import { DetalleCambio, nombreDe } from '../propuestas/DetalleCambio.tsx';
 import { Estado, resumirCambios, tambienCambia, tituloPropuesta } from '../propuestas/estado.tsx';
 import { ScriptPropuesta } from '../propuestas/ScriptPropuesta.tsx';
+import { SelloEnsayo } from '../propuestas/SelloEnsayo.tsx';
 import { useDatos } from '../useDatos.ts';
 
 /** Cada cuánto se mira si algo cambió mientras está a la vista. */
@@ -439,6 +440,7 @@ function Revision({
                 ` · ${tr('La revisa {nombres}', { nombres: p.revisores.map((r) => r.nombre).join(', ') })}`}
             </small>
             {p.motivo && <p className="texto-libre">{p.motivo}</p>}
+            {(p.estado !== 'cerrada' || p.ensayo) && <SelloEnsayo ensayo={p.ensayo} />}
             {p.estado === 'aprobada' && (
               <p className="nota">
                 {sola
@@ -530,7 +532,9 @@ function Revision({
               ) : (
                 <p className="nota">{tr('Esta propuesta no cambia nada en el diagrama.')}</p>
               ))}
-            {pestana === 'script' && <ScriptPropuesta propuesta={{ ...p, antes, despues }} />}
+            {pestana === 'script' && (
+              <ScriptPropuesta propuesta={{ ...p, antes, despues }} alEnsayar={recargar} />
+            )}
             {pestana === 'comentarios' &&
               (p.comentarios.length ? (
                 <ul className="comentarios">

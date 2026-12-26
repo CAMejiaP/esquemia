@@ -1,23 +1,27 @@
 import {
   correr,
+  ensayar,
   type Idioma,
+  type Lectura,
+  type PedidoEnsayo,
   type PlanPrueba,
   type Resultado,
+  type ResultadoEnsayo,
   type Sesion,
   usarIdioma,
 } from '@esquemia/nucleo';
 
-export interface Encargo {
-  plan: PlanPrueba;
-  idioma: Idioma;
-}
+/** Una base recién creada, de la que también se puede leer la estructura. */
+export type BaseAqui = Sesion & { leer(): Promise<Lectura>; cerrar(): unknown };
+
+export type Encargo = { idioma: Idioma } & ({ plan: PlanPrueba } | { ensayo: PedidoEnsayo });
 export type Respuesta =
   | { tipo: 'listo' }
-  | { tipo: 'resultado'; resultado: Resultado }
+  | { tipo: 'resultado'; resultado: Resultado | ResultadoEnsayo }
   | { tipo: 'error'; mensaje: string };
 
 /** Lo que hace cada Worker: abre una base, prueba una vez y avisa. */
-export function trabajar(abrir: () => Promise<Sesion>) {
+export function trabajar(abrir: (valoresTalCual: boolean) => Promise<BaseAqui>) {
   const responder = (x: Respuesta) => postMessage(x);
   // Si el .wasm no carga, PGlite no lo dice en su promesa.
   addEventListener('unhandledrejection', ({ reason }) => {
@@ -29,9 +33,16 @@ export function trabajar(abrir: () => Promise<Sesion>) {
   addEventListener('message', async ({ data }: MessageEvent<Encargo>) => {
     usarIdioma(() => data.idioma);
     try {
-      const sesion = await abrir();
+      const sesion = await abrir('plan' in data);
       responder({ tipo: 'listo' });
-      responder({ tipo: 'resultado', resultado: await correr(data.plan, sesion) });
+      const resultado =
+        'plan' in data
+          ? await correr(data.plan, sesion)
+          : await ensayar(data.ensayo, {
+              ejecutar: (sql) => sesion.ejecutar(sql as string),
+              leer: sesion.leer,
+            });
+      responder({ tipo: 'resultado', resultado });
     } catch (e) {
       responder({ tipo: 'error', mensaje: e instanceof Error ? e.message : String(e) });
     }

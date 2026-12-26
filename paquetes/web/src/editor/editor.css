@@ -1454,8 +1454,128 @@
   padding: 0.75rem 14px;
 }
 
+/* Con un ensayo al lado hace falta más lugar. */
+.salida[data-ensayo] {
+  height: 58%;
+}
+
+.salida-cuerpo {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.salida-vacia {
+  flex: 1;
+  margin: 0;
+  padding: 0.75rem 14px;
+}
+
+.salida-cuerpo > .ensayo {
+  flex: 0 0 42%;
+  padding: 12px 14px;
+  overflow-y: auto;
+  background: var(--hoja);
+  border-left: 1px solid var(--borde);
+}
+
+.ensayo {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.ensayo > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.ensayo h3 {
+  display: flex;
+  gap: 0.45rem;
+  align-items: start;
+  color: var(--tinta);
+  font-size: 1rem;
+}
+
+.ensayo-pasos {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+
+.ensayo-pasos li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.ensayo-pasos small {
+  margin-left: 0.3rem;
+  color: var(--tenue);
+}
+
+.ensayo-pasos .falta {
+  color: var(--tenue);
+}
+
+:is(.ensayo h3, .ensayo-pasos, .sello-ensayo) .lucide {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+
+:is(.ensayo h3, .ensayo-pasos li).bien .lucide,
+.sello-ensayo[data-bien="true"] .lucide {
+  color: var(--acento);
+}
+
+.ensayo h3.regular .lucide {
+  color: var(--atento);
+}
+
+:is(.ensayo h3, .ensayo-pasos li).mal .lucide,
+.sello-ensayo[data-bien="false"] .lucide {
+  color: var(--peligro);
+}
+
+.sello-ensayo {
+  display: flex;
+  gap: 0.4rem;
+  align-items: start;
+  margin: 0;
+  color: var(--tenue);
+}
+
+.sello-ensayo[data-bien] {
+  color: var(--tinta);
+}
+
+:is(.salida, .revision-cuerpo) pre {
+  position: relative;
+}
+
+.linea-mala {
+  position: absolute;
+  top: calc(10px + (var(--linea) - 1) * 1lh);
+  left: 0;
+  width: 100%;
+  height: 1lh;
+  background: color-mix(in srgb, var(--peligro) 22%, transparent);
+  pointer-events: none;
+}
+
+.revision-cuerpo .linea-mala {
+  top: calc(0.7rem + (var(--linea) - 1) * 1lh);
+}
+
 .salida pre {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   margin: 0;
   padding: 10px 14px;

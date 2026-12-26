@@ -73,6 +73,13 @@ export const pedidoCambios = z.object({ texto: lleno });
 const visto = { revision: z.number().int(), revisionDestino: z.number().int() };
 export const aprobacion = z.object({ ...visto, texto: texto.default('') });
 export const aplicacion = z.object(visto);
+/** Quien ensayó el script dice con qué lo hizo y cómo salió. */
+export const ensayoHecho = z.object({
+  ...visto,
+  /** Cuándo se leyó la base con la que se hizo el script, si se leyó. */
+  foto: z.string().max(100).nullable(),
+  bien: z.boolean(),
+});
 /** Con `vacia`, solo si ya no cambia nada. */
 export const cierre = z.object({ vacia: z.boolean().default(false) });
 
@@ -141,6 +148,17 @@ export interface Propuesta extends ResumenPropuesta {
   revision: number;
   revisionDestino: number;
   comentarios: ComentarioPropuesta[];
+  ensayo: EnsayoPropuesta | null;
+}
+
+/** El último ensayo del script de una propuesta. */
+export interface EnsayoPropuesta {
+  /** Nulo si ya no tiene cuenta. */
+  persona: PersonaPropuesta | null;
+  fecha: string;
+  bien: boolean;
+  /** Nada cambió desde entonces: el script es el que se ensayó. */
+  vigente: boolean;
 }
 
 /** Lo que solo es presentación: dónde está cada cosa, su color y lo que no llega a la base. */
@@ -322,22 +340,29 @@ function fotoDelDiagrama(motor: Motor, origen: string, c: ContenidoDiagrama): Fo
   }
 }
 
+/** Desde qué base se hacen los cambios de una propuesta. */
+export function fotoDePropuesta(
+  { motor, nombre }: { motor: Motor; nombre: string },
+  foto: FotoBase | null,
+  antes: ContenidoDiagrama,
+): FotoBase {
+  // Con la base leída, el script usa los nombres que las cosas tienen ahí. Si no estaba igual que el
+  // diagrama, llevaría también cambios que no son de esta propuesta.
+  const sirve = foto && !diferencias(motor, foto, antes).length;
+  return sirve ? foto : fotoDelDiagrama(motor, nombre, antes);
+}
+
 /** El script de una propuesta. Mientras no se apruebe, lo dice en su primera línea. */
 export function scriptPropuesta(
-  { motor, nombre }: { motor: Motor; nombre: string },
+  diagrama: { motor: Motor; nombre: string },
   foto: FotoBase | null,
   antes: ContenidoDiagrama,
   despues: ContenidoDiagrama,
   aprobada: boolean,
 ) {
-  // Con la base leída, el script usa los nombres que las cosas tienen ahí. Si no estaba igual que el
-  // diagrama, llevaría también cambios que no son de esta propuesta.
-  const sirve = foto && !diferencias(motor, foto, antes).length;
-  const { script, advertencias } = generarCambios(
-    motor,
-    sirve ? foto : fotoDelDiagrama(motor, nombre, antes),
-    despues,
-  );
+  const { motor } = diagrama;
+  const desde = fotoDePropuesta(diagrama, foto, antes);
+  const { script, advertencias } = generarCambios(motor, desde, despues);
   return { script: aprobada ? script : conAviso(motor, script), advertencias };
 }
 

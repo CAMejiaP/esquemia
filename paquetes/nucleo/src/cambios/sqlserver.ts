@@ -56,7 +56,7 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     nombrarTabla,
     maximo: LARGO_NOMBRE_SQLSERVER,
     largo: (campo) => `LEN(${campo})`,
-    busca: (p) => p.clase !== 'check' && p.clase !== 'disparador',
+    busca: (p) => p.clase !== 'disparador',
     copia,
     estorba: (p, tocados) => {
       const deja = (c: CambioCampo) => c.autoincremento && c.antes.autoincremento;
@@ -134,6 +134,26 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     switch (pieza.clase) {
       case 'pk':
         return buscar(t, 'key_constraints', `x.type = 'PK'`);
+      case 'check': {
+        // SQL Server guarda la condición con otros corchetes, paréntesis y espacios.
+        const { expresion = '' } = t.restricciones.find((x) => x.id === pieza.elemento.id) ?? {};
+        const sinAdornos = [...'[]() '].reduce(
+          (x, letra) => `REPLACE(${x}, N'${letra}', N'')`,
+          'x.definition',
+        );
+        const suya = textoSqlserver(expresion.replace(/[[\]()\s]/g, ''));
+        // Si no aparece, mejor parar antes de cambiar nada que dejarla puesta sin decirlo.
+        const falta = textoSqlserver(
+          tr('No se encontró la condición {condicion} de {tabla}.', {
+            condicion: expresion.slice(0, 500),
+            tabla: t.nombre,
+          }),
+        );
+        return buscar(t, 'check_constraints', `${sinAdornos} = ${suya}`).replace(
+          '\nEXEC(@orden);',
+          () => `\nIF @orden IS NULL THROW 50000, ${falta}, 1;\nEXEC(@orden);`,
+        );
+      }
       case 'tipo':
         return buscar(t, 'check_constraints', `x.parent_column_id = ${columna(t, campo)}`);
       case 'fk':
@@ -151,7 +171,8 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     }
   };
 
-  const conDefecto = (c: Campo) => c.porDefecto !== null || !!reales.nombres[`df:${c.id}`];
+  const conDefecto = (c: Campo) =>
+    c.porDefecto !== null || reales.nombres[`df:${c.id}`] !== undefined;
   const quitarDefecto = (t: Tabla, c: Campo): string => {
     const nombre = reales.nombres[`df:${c.id}`];
     return nombre
@@ -409,6 +430,7 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
   const cual = foto.base || (base.crear ? base.nombre : '');
   const hay = partes.length > 0 || objetos.length > 0 || borrar.length > 0;
   const declarar = busca ? ['DECLARE @orden nvarchar(max);'] : [];
+  const alFinal = borrar.some((x) => x.includes('@orden')) ? [...declarar, ...borrar] : borrar;
   return {
     script: plan.escribir(
       partes.length || objetos.length
@@ -422,10 +444,12 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
             ...objetos,
           ]
         : [],
-      borrar.some((x) => x.includes('@orden')) ? [...declarar, ...borrar] : borrar,
+      alFinal,
       { antes: cual && hay ? [`USE ${nombreSqlserver(cual)};\nGO`] : [] },
     ),
     advertencias: plan.advertencias,
+    borrar: alFinal,
+    apartados: plan.apartados,
   };
 }
 
