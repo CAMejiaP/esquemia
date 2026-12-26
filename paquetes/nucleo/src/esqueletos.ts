@@ -1,3 +1,4 @@
+import type { Evento, Momento } from './codigo/trigger.ts';
 import type { ClaseObjeto, ContenidoDiagrama, Objeto } from './diagrama.ts';
 import { tr, trNombre } from './idioma.ts';
 import type { Motor } from './motor.ts';
@@ -17,14 +18,6 @@ export interface DatosObjeto {
   momento: Momento;
   evento: Evento;
 }
-export type Momento = 'BEFORE' | 'AFTER';
-export type Evento = 'INSERT' | 'UPDATE' | 'DELETE';
-export const EVENTOS: readonly Evento[] = ['INSERT', 'UPDATE', 'DELETE'];
-
-/** SQL Server solo avisa después de guardar. */
-export const momentosDe = (motor: Motor): readonly Momento[] =>
-  motor === 'sqlserver' ? ['AFTER'] : ['BEFORE', 'AFTER'];
-
 /** Los tipos que más se usan en un parámetro. Se puede escribir otro. */
 const TIPOS: Record<MotorSql, readonly [string, ...string[]]> = {
   mysql: ['INT', 'BIGINT', 'DECIMAL(10,2)', 'VARCHAR(255)', 'TEXT', 'DATE', 'DATETIME', 'BOOLEAN'],
@@ -89,7 +82,7 @@ export function esqueleto(motor: MotorSql, clase: Exclude<ClaseObjeto, 'vista'>,
     const cuerpo = `AS\nBEGIN\n  SET NOCOUNT ON;\n  ${nota}\nEND`;
     return clase === 'procedimiento'
       ? `CREATE PROCEDURE ${nombre}${lista && `\n  ${lista}`}\n${cuerpo}`
-      : `CREATE TRIGGER ${nombre} ON ${tabla}\nAFTER ${d.evento}\n${cuerpo}`;
+      : `CREATE TRIGGER ${nombre} ON ${tabla}\n${d.momento === 'INSTEAD OF' ? d.momento : 'AFTER'} ${d.evento}\n${cuerpo}`;
   }
   if (motor === 'oracle') {
     const parentesis = lista && `(${lista})`;

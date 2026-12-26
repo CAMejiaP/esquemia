@@ -28,13 +28,15 @@ export interface Roto {
   tabla: string;
   campo: string;
   linea: number;
+  desde: number;
+  hasta: number;
 }
 
 export interface Analisis {
   usos: Uso[];
   rotos: Roto[];
   /** Tablas que no están en el diagrama. */
-  ajenas: { nombre: string; linea: number }[];
+  ajenas: { nombre: string; linea: number; desde: number; hasta: number }[];
   /** La línea donde arma SQL al ejecutarse. */
   dinamico: number | null;
 }
@@ -42,7 +44,7 @@ export interface Analisis {
 const NADA: Analisis = { usos: [], rotos: [], ajenas: [], dinamico: null };
 
 /** Lo que puede seguir a una tabla sin ser su alias. */
-const NO_ALIAS = new Set(
+export const NO_ALIAS = new Set(
   'on where set values select inner left right full cross join natural group order having limit union except intersect minus using for when as begin end then if fetch offset with default returning output into from is and or not loop do after before instead referencing old new row each statement execute window qualify straight_join force use ignore partition apply outer pivot tablesample update delete insert merge matched in like between exists case else declare return returns'.split(
     ' ',
   ),
@@ -147,7 +149,7 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
     const creadas = creadasEn(piezas, clave);
     const consulta = deConsulta(piezas);
     return sinDibujar.flatMap((i) => {
-      const { valor: nombre, clase, desde } = piezas[i] as Pieza;
+      const { valor: nombre, clase, desde, hasta } = piezas[i] as Pieza;
       const conocida =
         suyos.has(clave(nombre)) ||
         declarados.has(clave(nombre)) ||
@@ -159,7 +161,7 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
         !consulta[i] ||
         // Una consulta con nombre, o una tabla que crea él mismo.
         creadas.has(clave(nombre));
-      return conocida ? [] : [{ nombre, linea: lineaEn(desde) }];
+      return conocida ? [] : [{ nombre, linea: lineaEn(desde), desde, hasta }];
     });
   };
   let delTrigger: Tabla | undefined;
@@ -235,7 +237,7 @@ function enSql(motor: MotorSql, c: ContenidoDiagrama, o: Objeto): Analisis {
         !signo(piezas[i + 1], '(') &&
         !/^(ctid|xmin|oid|rowid|rowscn|_rowid_|\$\w+)$/i.test(p.valor)
       ) {
-        rotos.push({ tabla: t.nombre, campo: p.valor, linea: uso.linea });
+        rotos.push({ tabla: t.nombre, campo: p.valor, ...uso });
       }
       return;
     }

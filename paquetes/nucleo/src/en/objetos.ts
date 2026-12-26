@@ -118,4 +118,20 @@ export const objetos = {
     'They are already in the database, but the reading could not see how they are made, and the script does not touch them: {nombres}.',
   'El script quita y vuelve a crear {nombres}: después hay que darles otra vez sus permisos, y sus índices si tenían.':
     'The script drops and recreates {nombres}: afterwards, give them their permissions again, and their indexes if they had any.',
+
+  // Sugerencias del código.
+  tabla: 'table',
+  vista: 'view',
+  parámetro: 'parameter',
+  variable: 'variable',
+  función: 'function',
+  colección: 'collection',
+  paso: 'stage',
+  operador: 'operator',
+  'de esta consulta': 'from this query',
+  'las filas del trigger': 'the trigger rows',
+  'alias de {nombre}': 'alias of {nombre}',
+  'la fila de antes': 'the old row',
+  'la fila nueva': 'the new row',
+  'la fila que se quiso guardar': 'the row that was being saved',
 } as const;
