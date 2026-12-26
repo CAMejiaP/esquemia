@@ -109,12 +109,12 @@ export function rutasCuentas(
     const datos = leer(registro, peticion.body);
     limitar(`registro|${red(peticion.ip)}`, 20, HORA);
     const verificar = await seVerifica();
-    const { registroAbierto } = await leerAjustes(base);
     const hash = await crearHashContrasena(datos.contrasena);
 
     const resultado = await base.transaction().execute(async (tx) => {
       const primera = !(await tx.selectFrom('usuario').select('id').limit(1).executeTakeFirst());
-      if (!primera && !registroAbierto) {
+      // Aquí adentro: otra cuenta pudo ser la primera, y cerrar el registro, un momento antes.
+      if (!primera && !(await leerAjustes(tx)).registroAbierto) {
         throw new ErrorApi(
           403,
           tr('El registro está cerrado. Pide acceso a quien administra Esquemia.'),

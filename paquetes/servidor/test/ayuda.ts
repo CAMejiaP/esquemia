@@ -14,7 +14,7 @@ export const CLAVE = 'una clave larga';
 
 export function crearEntorno({
   conCorreo = false,
-  urlPublica = 'http://esquemia.test',
+  urlPublica = 'http://esquemia.test' as string | null,
   directorio = null as Directorio | null,
   servidoresPermitidos = [] as string[],
   laboratorio = undefined as Laboratorio | undefined,

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { enIngles } from './ingles.ts';
 
 const CLAVE = 'una clave larga';
 
@@ -12,9 +13,56 @@ async function registrar(page: Page, nombre: string, correo: string) {
 }
 
 /** La cuenta está detrás de su nombre. */
-async function cuenta(page: Page, nombre: string) {
+async function cuenta(page: Page, nombre: string, opcion = 'Tu cuenta') {
   await page.getByRole('banner').getByRole('button', { name: nombre }).click();
-  await page.getByRole('link', { name: 'Tu cuenta' }).click();
+  await page.getByRole('link', { name: opcion }).click();
+}
+
+/** Lo que se elige una sola vez, después de crear la primera cuenta. */
+async function preparar(page: Page) {
+  const paso = (nombre: string) => page.getByRole('heading', { name: nombre, exact: true });
+  const continuar = () => page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(paso('Idioma y apariencia')).toBeVisible();
+  // En inglés está todo, y se cambia aquí mismo.
+  await page.getByRole('radio', { name: 'English' }).check();
+  for (let i = 0; i < 4; i++) {
+    await page.locator('.preparar-pasos button').nth(i).click();
+    await enIngles(page);
+    if (i < 2) continue;
+    // Con todos los campos a la vista también cabe en un teléfono.
+    await page.getByRole('radio', { name: i === 2 ? 'OpenLDAP' : 'SMTP' }).check();
+    await page.locator('details').evaluateAll((todos) => {
+      for (const d of todos) d.setAttribute('open', '');
+    });
+    await enIngles(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    const sobra = () => document.documentElement.scrollWidth - innerWidth;
+    expect(await page.evaluate(sobra)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.locator('.segmentos-campo input').first().check();
+  }
+  await page.locator('.preparar-pasos button').first().click();
+  await page.getByRole('radio', { name: 'Español' }).check();
+
+  // Sin terminar, al volver sigue pendiente.
+  await page.reload();
+  await continuar();
+  await expect(paso('Quién puede entrar')).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Nadie más, por ahora' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Cualquiera que abra esta dirección' }).check();
+  await continuar();
+  await expect(paso('Usuarios de tu organización')).toBeVisible();
+  await page.getByRole('radio', { name: 'Active Directory' }).check();
+  await continuar();
+  // Lo que falta se dice en su campo, y se puede seguir sin conectar nada.
+  await expect(page.getByLabel('Servidor')).toHaveAttribute('aria-invalid', 'true');
+  await page.getByRole('radio', { name: 'No usar' }).check();
+  await continuar();
+  await expect(paso('Correo de Esquemia')).toBeVisible();
+  await page.getByRole('button', { name: 'Terminar y entrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 }
 
 test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ page, browser }) => {
@@ -30,8 +78,10 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await page.getByLabel('Correo').fill('luis@x.com');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
 
+  await preparar(page);
+
   // La única cuenta no puede quedarse sin administrar, y borrarla deja vacía la instalación.
-  await page.getByRole('link', { name: 'Administración' }).click();
+  await cuenta(page, 'Luis', 'Administración');
   await expect(page.getByLabel('Nivel de Luis')).toBeDisabled();
   await expect(page.getByLabel('Nivel de Luis')).toHaveAccessibleDescription(/nombra antes a otra/);
   await cuenta(page, 'Luis');
@@ -118,6 +168,8 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   const ana = await otro.newPage();
   await registrar(ana, 'Luis', 'ana@x.com');
   await expect(ana.getByText('Todavía no tienes proyectos')).toBeVisible();
+  await ana.getByRole('banner').getByRole('button', { name: 'Luis' }).click();
+  await expect(ana.getByRole('link', { name: 'Tu cuenta' })).toBeVisible();
   await expect(ana.getByRole('link', { name: 'Administración' })).toHaveCount(0);
   await ana.goto(direccion);
   await expect(ana.getByRole('alert')).toContainText('No encontrado');
@@ -130,7 +182,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
 
   // La administración le entrega un enlace para cambiar la contraseña.
-  await page.getByRole('link', { name: 'Administración' }).click();
+  await cuenta(page, 'Luis', 'Administración');
   const fila = page.getByRole('row').filter({ hasText: 'ana@x.com' });
   await fila.getByRole('button', { name: 'Enlace de contraseña' }).click();
   const enlace = await page.getByRole('textbox', { name: 'Enlace' }).inputValue();

@@ -6,10 +6,11 @@ import {
   type PruebaDirectorio,
   tr,
 } from '@esquemia/nucleo';
-import { type InputHTMLAttributes, type ReactNode, useId, useState } from 'react';
+import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useState } from 'react';
 import { ErrorPeticion, pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
+import { useIdioma } from '../idioma.tsx';
 import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 
@@ -83,9 +84,34 @@ interface PropsDato extends InputHTMLAttributes<HTMLInputElement> {
   largo?: boolean;
 }
 
+/** Lleva al campo que falló: puede quedar fuera de la vista, en una pantalla baja. */
+function useIrAlFallo(id: string | undefined, fallo: Fallo | null) {
+  useEffect(() => {
+    if (!id || !fallo) return;
+    // Después de abrir lo que lo esconda.
+    const espera = requestAnimationFrame(() => {
+      const campo = document.getElementById(id);
+      campo?.scrollIntoView({ block: 'center' });
+      campo?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(espera);
+  }, [id, fallo]);
+}
+
+const AVANZADOS = ['grupoAdmin', 'grupoConexiones', 'filtro', 'ca'];
+
 /** Los campos del directorio o del correo. Van en el asistente y en Administración. */
 export function CamposServicio(p: PropsFormulario) {
   const { cual, estado, borrador, fallo } = p;
+  const idioma = useIdioma();
+  const [avanzado, setAvanzado] = useState(() =>
+    AVANZADOS.some((k) => (borrador.datos[k] ?? '') !== ''),
+  );
+  // Si el error está adentro, se abre para que se vea.
+  useEffect(() => {
+    if (cual === 'directorio' && AVANZADOS.includes(fallo?.campo ?? '')) setAvanzado(true);
+  }, [cual, fallo]);
+  useIrAlFallo(fallo?.campo && `${cual}-${fallo.campo}`, fallo);
   if (estado[cual].origen === 'entorno') {
     return (
       <p className="tenue">
@@ -93,6 +119,8 @@ export function CamposServicio(p: PropsFormulario) {
       </p>
     );
   }
+  /** Como los demás nombres de ejemplo: fuera del español van en inglés. */
+  const ejemplo = (enEspanol: string, enIngles: string) => (idioma === 'es' ? enEspanol : enIngles);
   const poner = (k: string, valor: string) =>
     p.cambiar({ ...borrador, datos: { ...borrador.datos, [k]: valor } });
 
@@ -163,16 +191,22 @@ export function CamposServicio(p: PropsFormulario) {
         ) : (
           <>
             <div className="dos-columnas">
-              {dato({ k: 'url', etiqueta: tr('Servidor'), placeholder: 'ldaps://dc.ejemplo.com' })}
+              {dato({
+                k: 'url',
+                etiqueta: tr('Servidor'),
+                placeholder: ejemplo('ldaps://dc.ejemplo.com', 'ldaps://dc.example.com'),
+              })}
               {dato({
                 k: 'base',
                 etiqueta: tr('Dónde buscar a las personas'),
-                placeholder: 'DC=ejemplo,DC=com',
+                placeholder: ejemplo('DC=ejemplo,DC=com', 'DC=example,DC=com'),
               })}
               {dato({
                 k: 'usuario',
                 etiqueta: tr('Cuenta para buscar'),
-                placeholder: ad ? 'esquemia@ejemplo.com' : 'cn=esquemia,dc=ejemplo,dc=com',
+                placeholder: ad
+                  ? ejemplo('esquemia@ejemplo.com', 'esquemia@example.com')
+                  : ejemplo('cn=esquemia,dc=ejemplo,dc=com', 'cn=esquemia,dc=example,dc=com'),
                 ayuda: tr('Una cuenta normal, sin permisos especiales.'),
               })}
               {clave}
@@ -186,29 +220,34 @@ export function CamposServicio(p: PropsFormulario) {
             </Probar>
             <details
               className="desplegable"
-              // Si el error está adentro, se abre para que se vea.
-              open={
-                /^(grupo|filtro|ca$)/.test(fallo?.campo ?? '') ||
-                !!estado.directorio.datos?.grupoAdmin ||
-                undefined
-              }
+              open={avanzado}
+              onToggle={(e) => setAvanzado(e.currentTarget.open)}
             >
               <summary>{tr('Grupos, filtro y certificado')}</summary>
               <div className="dos-columnas">
                 {dato({
                   k: 'grupoAdmin',
                   etiqueta: tr('Grupo que administra Esquemia'),
-                  placeholder: 'CN=Admins de Esquemia,OU=Grupos,DC=ejemplo,DC=com',
+                  placeholder: ejemplo(
+                    'CN=Admins de Esquemia,OU=Grupos,DC=ejemplo,DC=com',
+                    'CN=Esquemia Admins,OU=Groups,DC=example,DC=com',
+                  ),
                 })}
                 {dato({
                   k: 'grupoConexiones',
                   etiqueta: tr('Grupo que conecta bases'),
-                  placeholder: 'CN=DBA,OU=Grupos,DC=ejemplo,DC=com',
+                  placeholder: ejemplo(
+                    'CN=DBA,OU=Grupos,DC=ejemplo,DC=com',
+                    'CN=DBA,OU=Groups,DC=example,DC=com',
+                  ),
                 })}
                 {dato({
                   k: 'filtro',
                   etiqueta: tr('Condición para entrar'),
-                  placeholder: '(memberOf=CN=Equipo,OU=Grupos,DC=ejemplo,DC=com)',
+                  placeholder: ejemplo(
+                    '(memberOf=CN=Equipo,OU=Grupos,DC=ejemplo,DC=com)',
+                    '(memberOf=CN=Team,OU=Groups,DC=example,DC=com)',
+                  ),
                 })}
                 {dato({
                   k: 'ca',
@@ -246,19 +285,19 @@ export function CamposServicio(p: PropsFormulario) {
               {dato({
                 k: 'servidor',
                 etiqueta: tr('Servidor SMTP'),
-                placeholder: 'smtp.ejemplo.com',
+                placeholder: ejemplo('smtp.ejemplo.com', 'smtp.example.com'),
               })}
               {dato({ k: 'puerto', etiqueta: tr('Puerto'), inputMode: 'numeric' })}
             </div>
             {dato({
               k: 'remitente',
               etiqueta: tr('Correo que lo envía'),
-              placeholder: 'esquemia@ejemplo.com',
+              placeholder: ejemplo('esquemia@ejemplo.com', 'esquemia@example.com'),
             })}
             {dato({
               k: 'usuario',
               etiqueta: tr('Usuario'),
-              placeholder: 'esquemia@ejemplo.com',
+              placeholder: ejemplo('esquemia@ejemplo.com', 'esquemia@example.com'),
             })}
             {clave}
             {dato({
@@ -448,6 +487,7 @@ function DialogoServicio(props: {
   const [ocupado, setOcupado] = useState(false);
   const id = useId();
   const deContrasena = fallo?.campo === 'contrasena';
+  useIrAlFallo(deContrasena ? id : undefined, fallo);
   const sinCambio = !borrador.usar && !estado[cual].origen;
   return (
     <Dialogo ancho titulo={props.titulo} cerrar={cerrar}>

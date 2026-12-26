@@ -22,8 +22,9 @@ test('empieza en el idioma del navegador y se cambia a cualquiera de los demás'
   await page.goto('/entrar');
   const html = page.locator('html');
   await expect(html).toHaveAttribute('lang', 'pt');
-  for (const { id } of IDIOMAS) {
-    await page.locator('.selector-idioma select').first().selectOption(id);
+  for (const { id, nombre } of IDIOMAS) {
+    await page.locator('.barra-idioma').click();
+    await page.locator('.menu-lista').getByRole('button', { name: nombre }).click();
     await expect(html).toHaveAttribute('lang', id);
     await expect(page.getByRole('heading', { name: ENTRAR[id], exact: true })).toBeVisible();
   }

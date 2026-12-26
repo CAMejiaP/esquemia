@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { menu, panelCambios, verCambios } from './ayuda.ts';
+import { instalar, menu, panelCambios, verCambios } from './ayuda.ts';
+
+test.beforeAll(instalar);
 
 const CLAVE = 'una clave larga';
 

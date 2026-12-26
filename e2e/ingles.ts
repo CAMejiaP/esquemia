@@ -12,7 +12,8 @@ const SIN_TRADUCIR = new Set(
 export async function enIngles(page: Page) {
   const textos = await page.evaluate(() => {
     const visibles = [...document.querySelectorAll<HTMLElement>('body *')].filter(
-      (x) => x.checkVisibility() && !x.closest('.selector-idioma'),
+      (x) =>
+        x.checkVisibility() && !x.closest('.selector-idioma, .elegir-idioma, [lang]:not(html)'),
     );
     return visibles.flatMap((x) => [
       ...[...x.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent),

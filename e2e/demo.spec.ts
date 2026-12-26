@@ -126,7 +126,8 @@ test('la demo se usa en inglés', async ({ browser }) => {
   await expect(page.getByRole('status')).toHaveText('Saved in this browser');
   await enIngles(page);
   await page.goto(DEMO);
-  await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Español' }).click();
   await expect(page.getByText('Versión de prueba.')).toBeVisible();
   await contexto.close();
 });

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
-import { menu } from './ayuda.ts';
+import { instalar, menu } from './ayuda.ts';
+
+test.beforeAll(instalar);
 
 let visitas = 0;
 

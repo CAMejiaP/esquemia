@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { alPie, menu } from './ayuda.ts';
+import { alPie, instalar, menu } from './ayuda.ts';
+
+test.beforeAll(instalar);
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Estructura' });
 const tarjeta = (page: Page) => page.getByRole('region', { name: 'Relación' });

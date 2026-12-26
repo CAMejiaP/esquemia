@@ -31,7 +31,9 @@ docker compose up -d
 
 Docker descarga la imagen publicada. Si no la encuentra, la construye a partir del código, y eso tarda unos minutos.
 
-Abre <http://localhost:3000>. La primera cuenta que se crea es la administradora, así que créala antes de compartir la dirección. Después puedes cerrar el registro en **Administración**.
+Abre <http://localhost:3000>. La primera cuenta que se crea es la administradora, así que créala antes de compartir la dirección. Enseguida, Esquemia te deja elegir el idioma, quién puede crear cuentas, el directorio de tu organización y el correo. Todo es opcional y se cambia después en **Administración**.
+
+En una instalación nueva el registro empieza cerrado: nadie más crea una cuenta hasta que lo abras.
 
 Al principio solo se entra desde el propio servidor. Para entrar desde otro equipo, lo mejor es [ponerla detrás de HTTPS](#abrirla-a-otros-equipos-con-https). En una red de confianza basta con escribir `PUERTO_WEB=3000` en un archivo `.env`, ejecutar `docker compose up -d` y abrir `http://IP-del-servidor:3000`.
 
@@ -54,7 +56,9 @@ docker compose up -d
 | `IDIOMA`                | Idioma de los comandos y del registro del servidor: `es`, `en`, `pt`, `fr`, `de`, `it`, `zh` o `ja`. Vacío es español       |
 | `SERVIDORES_PERMITIDOS` | Los únicos servidores a los que se puede [conectar para leer una base](#conectarse-a-bases-que-ya-existen). Vacío no limita |
 
-Con `SMTP_URL`, Esquemia confirma los correos y envía los enlaces para recuperar contraseñas. Sin él, la persona administradora crea esos enlaces desde **Administración**, y al registrarse se puede saber si un correo ya tiene cuenta.
+El correo también se configura en **Administración**, con una prueba de envío y sin reiniciar. Si está en `.env`, manda lo de `.env`.
+
+Con un servidor de correo, Esquemia confirma los correos y envía los enlaces para recuperar contraseñas. Sin él, la persona administradora crea esos enlaces desde **Administración**, y al registrarse se puede saber si un correo ya tiene cuenta.
 
 ## Entrar con Active Directory u OpenLDAP
 
@@ -64,7 +68,15 @@ Cada cambio de Esquemia se prueba con Samba como Active Directory y con OpenLDAP
 
 1. Crea la cuenta administradora en Esquemia, si aún no existe. Esa siempre tiene contraseña propia.
 2. En el directorio, crea una cuenta normal, sin permisos especiales, para que Esquemia busque a las personas.
-3. Agrega esto a `.env`. Las comillas simples evitan problemas con los símbolos de la contraseña:
+3. En Esquemia, abre **Administración**, **Usuarios de tu organización**. Escribe el servidor y la cuenta, prueba con el usuario de alguien y guarda. Se usa desde ese momento, sin reiniciar.
+
+La contraseña se guarda cifrada y no se vuelve a mostrar. Si cambias el servidor, la cuenta o el certificado, hay que escribirla otra vez.
+
+### Configurarlo en `.env`
+
+Sirve para dejar la configuración fuera de la interfaz: lo que está en `.env` manda, y en **Administración** ya no se puede cambiar.
+
+1. Agrega esto a `.env`. Las comillas simples evitan problemas con los símbolos de la contraseña:
 
    ```
    LDAP_URL='ldaps://dc.ejemplo.com'
@@ -74,14 +86,14 @@ Cada cambio de Esquemia se prueba con Samba como Active Directory y con OpenLDAP
    LDAP_GRUPO_ADMIN='CN=Admins de Esquemia,OU=Grupos,DC=ejemplo,DC=com'
    ```
 
-4. Aplica los cambios y prueba con el usuario de alguien:
+2. Aplica los cambios y prueba con el usuario de alguien:
 
    ```bash
    docker compose up -d
    docker compose exec esquemia esquemia directorio ana
    ```
 
-   Muestra su nombre, su correo y si administra o conecta bases, o el motivo por el que no se pudo.
+   Muestra su nombre, su correo y si administra o conecta bases, o el motivo por el que no se pudo. El comando también sirve con lo configurado en **Administración**.
 
 | Variable                | Para qué sirve                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -98,7 +110,7 @@ Cada cambio de Esquemia se prueba con Samba como Active Directory y con OpenLDAP
 
 Con `ldap://`, Esquemia cifra la conexión con StartTLS.
 
-Si la prueba dice que el certificado no es de confianza, lo firmó una autoridad interna. En el servidor de certificados de Windows, `certutil -ca.cert ca.cer` y `certutil -encode ca.cer ca.pem` dejan en `ca.pem` lo que va en `LDAP_CA`:
+Si la prueba dice que el certificado no es de confianza, lo firmó una autoridad interna. En el servidor de certificados de Windows, `certutil -ca.cert ca.cer` y `certutil -encode ca.cer ca.pem` dejan en `ca.pem` lo que va en el campo del certificado, o en `LDAP_CA`:
 
 ```
 LDAP_CA='-----BEGIN CERTIFICATE-----
@@ -106,14 +118,14 @@ MIID...
 -----END CERTIFICATE-----'
 ```
 
-Cómo funciona:
+### Cómo funciona
 
 - **Cuentas:** se crean solas la primera vez que alguien entra, aunque el registro esté cerrado. Se entra con el usuario o con el correo. El correo sale del directorio; en Active Directory, si no hay, se usa el nombre principal (`ana@ejemplo.com`).
 - **Quien ya tenía cuenta** con el mismo correo entra con su contraseña de Esquemia y la une a su usuario en **Tu cuenta**.
 - **Administración y conexiones:** cada grupo da su nivel al entrar y lo quita al salir de él. Quien lo recibió dentro de Esquemia lo conserva.
 - **Bajas:** cada hora se cierran las sesiones de quienes ya no están activos en el directorio, también si su cuenta de Active Directory venció. Si alguien unió una cuenta que tenía contraseña propia, esa contraseña sigue sirviendo.
 
-Si dejas de usar el directorio, borra `LDAP_URL`. Quienes solo entraban con él necesitan un enlace de contraseña, que se crea en **Administración**.
+Si dejas de usar el directorio, elige **No usar** en **Administración** o borra `LDAP_URL`. Quienes solo entraban con él necesitan un enlace de contraseña, que se crea en **Administración**.
 
 ## Conectarse a bases que ya existen
 
@@ -254,7 +266,7 @@ proxy_set_header Connection "upgrade";
 
 Si el proxy no lo permite se puede seguir trabajando, pero no se ven los cursores y los cambios de los demás tardan unos segundos.
 
-Si cualquiera puede llegar a la dirección, crea tu cuenta y cierra el registro en **Administración**.
+Si cualquiera puede llegar a la dirección, crea tu cuenta antes y deja cerrado el registro en **Administración**.
 
 ## Actualizar
 
@@ -286,7 +298,7 @@ docker compose up -d
 
 La copia contiene los correos, los hashes de las contraseñas y todos los proyectos. Guárdala fuera del servidor y en un lugar privado, junto con tu `.env`.
 
-No incluye la clave con la que se cifran las contraseñas de las [conexiones](#conectarse-a-bases-que-ya-existen): al restaurarla en otro servidor, las conexiones siguen ahí y hay que volver a escribir sus contraseñas. En cambio, la carpeta entera sí trae esa clave.
+No incluye la clave con la que se cifran las contraseñas de las [conexiones](#conectarse-a-bases-que-ya-existen), del directorio y del correo: al restaurarla en otro servidor, todo sigue ahí y hay que volver a escribir esas contraseñas. En cambio, la carpeta entera sí trae esa clave.
 
 Para sacar una cada noche a las 3 y conservar las de los últimos 30 días, crea la carpeta `copias` y agrega esto con `crontab -e`, cambiando la ruta por la tuya:
 

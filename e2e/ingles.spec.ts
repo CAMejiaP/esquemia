@@ -1,6 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
+import { instalar } from './ayuda.ts';
 import { crearTienda } from './ayuda-sqlite.ts';
 import { enIngles } from './ingles.ts';
+
+test.beforeAll(instalar);
 
 test.use({ actionTimeout: 6000, locale: 'en-US', viewport: { width: 1440, height: 900 } });
 
@@ -164,7 +167,7 @@ test('todo se puede hacer en inglés, y el idioma se cambia a mano', async ({ pa
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
   await enIngles(page);
 
-  await page.getByRole('combobox', { name: 'Language' }).first().selectOption('es');
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('es');
   await expect(page.getByRole('heading', { name: 'Tu cuenta' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await page.reload();
