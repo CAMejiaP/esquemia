@@ -1,6 +1,6 @@
 {
   "name": "@esquemia/web",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -19,7 +19,7 @@
     "@codemirror/view": "^6.44.5",
     "@dagrejs/dagre": "^3.1.5",
     "@electric-sql/pglite": "^0.6.4",
-    "@esquemia/nucleo": "^2.3.0",
+    "@esquemia/nucleo": "^2.4.0",
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@lezer/common": "^1.5.7",

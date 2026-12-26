@@ -47,7 +47,9 @@ export function ScriptPropuesta({
   const codigo = useRef<HTMLElement>(null);
   const marca = useRef<HTMLSpanElement>(null);
   const { estado, ensayar, detener } = useEnsayo(id, motor);
-  const ensayado = estado.tipo === 'listo' && estado.script === script ? estado.resultado : null;
+  const de = `${p.revision} ${p.revisionDestino}`;
+  const vigente = estado.tipo === 'listo' && estado.script === script && estado.de === de;
+  const ensayado = vigente ? estado.resultado : null;
   // Mientras no se aprueba, el script empieza con una línea que lo dice.
   const lineasAntes = aprobada ? 0 : 1;
   const mala = ensayado?.fallo?.paso === 'cambiar' ? (ensayado.fallo.linea ?? 0) : 0;
@@ -58,7 +60,7 @@ export function ScriptPropuesta({
   const alTocar = async () => {
     if (foto === undefined) return;
     const { revision, revisionDestino } = p;
-    const r = await ensayar(fotoDePropuesta(p.diagrama, foto, p.antes), p.despues, script);
+    const r = await ensayar(fotoDePropuesta(p.diagrama, foto, p.antes), p.despues, script, de);
     if (!r) return;
     await pedir('POST', `/propuestas/${p.id}/ensayo`, {
       revision,

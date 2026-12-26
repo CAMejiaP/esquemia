@@ -11,6 +11,7 @@
 - **Draw everything:** create tables or collections and drag from one field to another to connect them. The foreign key and its index are created for you.
 - **Start from what you have:** import an SQL script, or connect to a database to read its structure.
 - **Change a database safely:** edit the diagram and get the `ALTER TABLE` script. Esquemia never runs it on your database: you review it and run it.
+- **Rehearse it first:** the script runs on a throwaway database, and you also get the script that undoes it, already tested.
 - **Views, functions, procedures and triggers:** write them with help and try them on a throwaway database.
 - **Work as a team:** share projects, edit the same diagram at the same time, and approve changes before they go in.
 - **Keep it yours:** all the data stays on your server. It has its own accounts, and can also use Active Directory or OpenLDAP.

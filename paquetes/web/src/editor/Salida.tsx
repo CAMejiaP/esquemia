@@ -94,7 +94,10 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
     [motor, diferido, foto, deCambios],
   );
   const { estado, ensayar, detener } = useEnsayo(id, motor);
-  const ensayado = estado.tipo === 'listo' && estado.script === script ? estado.resultado : null;
+  // El mismo script, con otra lectura de la base, puede no deshacerse igual.
+  const vigente =
+    estado.tipo === 'listo' && estado.script === script && estado.de === (foto?.fecha ?? '');
+  const ensayado = vigente ? estado.resultado : null;
   const falla = !!ensayado?.fallo && ensayado.fallo.paso !== 'deshacer';
   // Si dejó de funcionar mientras se veía, se vuelve al script de cambios.
   const alReves = modo === 'deshacer' && deCambios && !falla;
@@ -116,7 +119,7 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
   const seEnsaya = deCambios && !!script && (!soloVer || enNavegador(motor));
   const alEnsayar = async () => {
     if (!foto) return;
-    const r = await ensayar(foto, diferido, script);
+    const r = await ensayar(foto, diferido, script, foto.fecha);
     if (r && !salioBien(r)) elegirModo('cambios');
   };
   const [resultado, setResultado] = useState('');

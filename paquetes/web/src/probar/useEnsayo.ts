@@ -8,8 +8,8 @@ export type EstadoEnsayo =
   | { tipo: 'quieto' }
   | { tipo: 'sin motor' }
   | { tipo: 'corriendo' }
-  /** `script` es el que se ensayó: si ya es otro, el resultado no sirve. */
-  | { tipo: 'listo'; resultado: ResultadoEnsayo; script: string }
+  /** Con qué script y con qué lectura se ensayó: si algo ya es otro, el resultado no sirve. */
+  | { tipo: 'listo'; resultado: ResultadoEnsayo; script: string; de: string }
   | { tipo: 'error'; mensaje: string };
 
 /** Ensaya un script de cambios en una base de usar y tirar: en la página, o en el servidor. */
@@ -25,6 +25,7 @@ export function useEnsayo(diagrama: number, motor: Motor) {
     foto: FotoBase,
     despues: ContenidoDiagrama,
     script: string,
+    de: string,
   ): Promise<ResultadoEnsayo | null> => {
     if (!aqui && !motoresDePrueba.includes(motor)) {
       setEstado({ tipo: 'sin motor' });
@@ -45,7 +46,7 @@ export function useEnsayo(diagrama: number, motor: Motor) {
             cancelar.signal,
           );
       if (cancelar.signal.aborted) return null;
-      setEstado({ tipo: 'listo', resultado, script });
+      setEstado({ tipo: 'listo', resultado, script, de });
       return resultado;
     } catch (e) {
       if (!cancelar.signal.aborted) setEstado({ tipo: 'error', mensaje: (e as Error).message });
