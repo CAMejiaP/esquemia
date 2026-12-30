@@ -107,17 +107,51 @@ export async function mariadbWasm(): Promise<Fuente> {
   });
 }
 
+type Destino = { config: object; soltar(): Promise<unknown> };
+
 export async function bitsql(): Promise<Fuente> {
-  const { default: mssql } = await import('mssql');
   const { default: emulador } = await import(`${PAQUETES}/bitsql/package/dist/index.js`);
+  return deMssql(async () => {
+    const s = await emulador.start({ databases: ['app'] });
+    return { config: s.mssql('app'), soltar: () => s.stop() };
+  });
+}
+
+export async function sqlserverReal(direccion: string): Promise<Fuente> {
+  const { default: mssql } = await import('mssql');
+  const u = new URL(direccion);
+  const de = (database: string) => ({
+    server: u.hostname,
+    port: Number(u.port),
+    user: u.username,
+    password: u.password,
+    database,
+    options: { encrypt: true, trustServerCertificate: true },
+  });
+  const raiz = await new mssql.ConnectionPool(de('master')).connect();
+  return deMssql(async () => {
+    const base = `caso_${process.pid}_${numero++}`;
+    await raiz.batch(`CREATE DATABASE ${base}`);
+    return {
+      config: de(base),
+      soltar: () =>
+        raiz.batch(
+          `ALTER DATABASE ${base} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ${base}`,
+        ),
+    };
+  });
+}
+
+function deMssql(nueva: () => Promise<Destino>): Fuente {
   return {
     async abrir() {
-      const s = await emulador.start({ databases: ['app'] });
+      const { default: mssql } = await import('mssql');
+      const s = await nueva();
       const x = await new mssql.ConnectionPool({
-        ...s.mssql('app'),
+        ...s.config,
         requestTimeout: 15000,
         pool: { max: 1, min: 0 },
-      }).connect();
+      } as never).connect();
       let avisos: string[] = [];
       return {
         ejecutar: (sql) =>
@@ -162,7 +196,7 @@ export async function bitsql(): Promise<Fuente> {
         },
         async cerrar() {
           await x.close();
-          await s.stop();
+          await s.soltar();
         },
       };
     },

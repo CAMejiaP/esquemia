@@ -1,8 +1,9 @@
-const http = require('http'),
-  fs = require('fs'),
-  path = require('path');
-const { chromium } = require('playwright');
-const W = '/tmp/lab/web';
+const http = require('node:http'),
+  fs = require('node:fs'),
+  path = require('node:path');
+const nombre = process.argv[2] || 'chromium';
+const motor = require('@playwright/test')[nombre];
+const W = process.env.WEB; // Sirve los archivos sin cabeceras especiales, como GitHub Pages.
 const T = {
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
@@ -12,7 +13,7 @@ const T = {
 http
   .createServer((q, r) => {
     const p = path.join(W, decodeURIComponent(new URL(q.url, 'http://x').pathname));
-    const f = p.endsWith('/') ? p + 'index.html' : p;
+    const f = p.endsWith('/') ? `${p}index.html` : p;
     if (!f.startsWith(W) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
       r.writeHead(404);
       return r.end();
@@ -21,7 +22,9 @@ http
     fs.createReadStream(f).pipe(r);
   })
   .listen(8099, '127.0.0.1', async () => {
-    const b = await chromium.launch();
+    const b = await motor.launch({
+      ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
+    });
     const p = await b.newPage();
     p.on('pageerror', (e) => console.log('pageerror', e.message));
     p.on('console', (m) => console.log('consola', m.text()));
@@ -41,11 +44,13 @@ http
       "CREATE TRIGGER tr AFTER INSERT ON emp FOR EACH ROW BEGIN INSERT INTO aviso VALUES (CONCAT('entro ', NEW.nombre)); END",
       "INSERT INTO emp VALUES ('1','Ana'),('2','Luis')",
     ];
+    let fallos = 0;
     const medir = async (n, f) => {
       try {
-        console.log(n, JSON.stringify(await p.evaluate(f, SQL)));
+        console.log(nombre, n, JSON.stringify(await p.evaluate(f, SQL)));
       } catch (e) {
-        console.log(n, 'FALLO', e.message.slice(0, 600));
+        fallos++;
+        console.log(nombre, n, 'FALLO', e.message.slice(0, 600));
       }
     };
     await medir('mysql', async (SQL) => {
@@ -105,7 +110,7 @@ http
         if (k === 1) by();
         else if (k === 7 || k === 8 || k === 6) i += 8;
         else if (k === 9) {
-          const m = v.getUint32(i - 4, true);
+          const _m = v.getUint32(i - 4, true);
           let q = v.getUint32(i, true);
           i += 4;
           while (q--) {
@@ -122,12 +127,6 @@ http
         r: todo.replace(/\0/g, '').match(/entro (Ana|Luis)/g),
       };
     });
-    console.log(
-      'memoria MB',
-      Math.round(
-        (await (await p.context().newCDPSession(p)).send('Runtime.getHeapUsage')).usedSize / 1e6,
-      ),
-    );
     await b.close();
-    process.exit(0);
+    process.exit(fallos);
   });

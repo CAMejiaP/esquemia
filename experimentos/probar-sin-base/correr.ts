@@ -7,16 +7,25 @@ import {
   type Resultado,
 } from '../../paquetes/nucleo/src/index.ts';
 import { casos, type Motor } from './casos.ts';
-import { bitsql, type Fuente, mariadbWasm, mysqlReal, mysqlWasm } from './sesiones.ts';
+import {
+  bitsql,
+  type Fuente,
+  mariadbWasm,
+  mysqlReal,
+  mysqlWasm,
+  sqlserverReal,
+} from './sesiones.ts';
 
-const [motor = '', cual = '', salida = ''] = process.argv.slice(2);
+const [motor = '', cual = '', salida = '', parte = '1/1'] = process.argv.slice(2);
+const [suya = 1, partes = 1] = parte.split('/').map(Number);
 const DE: Record<string, () => Promise<Fuente>> = {
   'mysql-wasm': mysqlWasm,
   'mariadb-wasm': mariadbWasm,
   bitsql,
 };
 // Las reales toman su dirección de una variable, para no escribir la contraseña en la orden.
-const abrir = () => DE[cual]?.() ?? mysqlReal(process.env[cual] ?? '');
+const abrir = () =>
+  DE[cual]?.() ?? (motor === 'sqlserver' ? sqlserverReal : mysqlReal)(process.env[cual] ?? '');
 const limite = <T>(p: Promise<T>) =>
   Promise.race([
     p,
@@ -28,7 +37,9 @@ const inicio = performance.now();
 let fuente = await limite(abrir());
 const arranque = Math.round(performance.now() - inicio);
 const dado: Record<string, Resultado | { cayo: string }> = {};
-for (const { grupo, nombre, c, o } of casos(motor as Motor)) {
+for (const { grupo, nombre, c, o } of casos(motor as Motor).filter(
+  (_, i) => i % partes === suya - 1,
+)) {
   try {
     dado[`${grupo}|${nombre}`] = await limite(
       (async () => {
