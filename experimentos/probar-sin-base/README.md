@@ -10,7 +10,7 @@ reales, y los compara. Probado el 2026-12-30.
 | bitsql 0.1.35 (emulador) | SQL Server 2022 | 71 de 76 casos de uso iguales; en 100 de 101 errores acierta si falla o no |
 | mingo 7.2.8 | MongoDB 8.0 | 84 tuberías: 49 iguales, 14 fallan en los dos, 21 distintas |
 
-En MongoDB, 9 de las 21 distintas solo cambian en un número de más de 53 bits. Oracle: no hay pieza que probar.
+En MongoDB, 8 de las 21 distintas solo cambian en un número de más de 53 bits. Oracle: no hay pieza que probar.
 
 MySQL, MariaDB y bitsql abren y disparan un trigger en Chromium, Firefox y WebKit. MySQL y MariaDB piden
 aislamiento de origen: sin cabeceras del servidor funciona con `navegador/sw.js`, que recarga la página la
