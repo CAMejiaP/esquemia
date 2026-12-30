@@ -127,6 +127,41 @@ http
         r: todo.replace(/\0/g, '').match(/entro (Ana|Luis)/g),
       };
     });
+    await medir('tsql de Microsoft', async () => {
+      const t = performance.now();
+      const m = await import('/tsql/dist/browser.js');
+      await m.initMssqlParser({ assetsPath: '/tsql/assets/wasm' });
+      const a = performance.now() - t;
+      const e = (x) => m.parse(x).errors.map((y) => [y.line, y.message]);
+      const r = [
+        e('CREATE TRIGGER t ON emp AFTER INSERT AS\nBEGIN\n  SELECT 1;\nEND'),
+        e('CREATE TRIGGER t ON emp AFTER INSERT AS\nBEGIN\n  SELEC 1 FRM x;\nEND'),
+      ];
+      return { abrir: Math.round(a), todo: Math.round(performance.now() - t), r };
+    });
+    await medir('plsql', async () => {
+      const t = performance.now();
+      const m = await import('/plsql.js');
+      const a = performance.now() - t;
+      const e = (x) => {
+        const p = m.getParserFromInput(x),
+          s = [];
+        p.removeErrorListeners();
+        p.addErrorListener({
+          syntaxError: (_, __, l, ___, y) => s.push([l, y.slice(0, 60)]),
+          reportAmbiguity() {},
+          reportAttemptingFullContext() {},
+          reportContextSensitivity() {},
+        });
+        p.sql_script();
+        return s;
+      };
+      const r = [
+        e('CREATE PROCEDURE p IS\nBEGIN\n  NULL;\nEND;\n'),
+        e('CREATE PROCEDURE p IS\nBEGIN\n  NULL\nEND;\n'),
+      ];
+      return { abrir: Math.round(a), todo: Math.round(performance.now() - t), r };
+    });
     await b.close();
     process.exit(fallos);
   });

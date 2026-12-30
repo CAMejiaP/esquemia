@@ -1,4 +1,5 @@
 import type { ClaseObjeto } from '../../paquetes/nucleo/src/index.ts';
+import { MAS_ORACLE } from './mas-oracle.ts';
 import { MAS_SQLSERVER } from './mas-sqlserver.ts';
 
 type Propio = [nombre: string, clase: ClaseObjeto, sql: string, llamada: string];
@@ -192,8 +193,9 @@ SELECT [1] AS uno, [2] AS dos FROM (SELECT cliente_id, id FROM pedido) s PIVOT (
   ],
 ];
 
-export const PROPIOS: Record<'mysql' | 'mariadb' | 'sqlserver', Propio[]> = {
+export const PROPIOS: Record<'mysql' | 'mariadb' | 'sqlserver' | 'oracle', Propio[]> = {
   mysql: MYSQL,
   mariadb: MYSQL,
   sqlserver: [...SQLSERVER, ...MAS_SQLSERVER],
+  oracle: MAS_ORACLE,
 };

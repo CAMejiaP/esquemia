@@ -14,7 +14,7 @@ import {
 } from '../../paquetes/nucleo/test/casos-objetos.ts';
 import { PROPIOS } from './propios.ts';
 
-export type Motor = 'mysql' | 'mariadb' | 'sqlserver';
+export type Motor = 'mysql' | 'mariadb' | 'sqlserver' | 'oracle';
 export interface Caso {
   grupo: string;
   nombre: string;
@@ -25,7 +25,7 @@ export interface Caso {
 export function casos(motor: Motor): Caso[] {
   const todos: Caso[] = [];
   const de = (grupo: string, c: ContenidoDiagrama) => {
-    for (const o of c.objetos ?? []) todos.push({ grupo, nombre: o.nombre, c, o });
+    for (const o of c.objetos) todos.push({ grupo, nombre: o.nombre, c, o });
   };
   const uno = (
     grupo: string,
