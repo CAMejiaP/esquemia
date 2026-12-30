@@ -1,20 +1,21 @@
 # Probar en cualquier motor, sin base detrás
 
-Experimento, no parte de Esquemia. Corre los casos de `paquetes/nucleo/test` en motores que caben en el
-navegador y los compara con motores reales. Probado el 2026-12-30.
+Experimento, no parte de Esquemia. Corre los mismos casos en motores que caben en el navegador y en motores
+reales, y los compara. Probado el 2026-12-30.
 
-| Pieza                                                               | Casos        | Igual que el real                                                                                        |
-| ------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------- |
-| mysql-wasm 0.4.0 (MySQL 9.7.4), contra MySQL 8.4.13                 | 142          | 142                                                                                                      |
-| @adrianfalleiro/mariadb-wasm 0.1.2 (11.8.9), contra MariaDB 11.8.10 | 142          | 134; en 7 cambia el número de línea de un error, en 1 el orden de filas empatadas                        |
-| bitsql 0.1.35, contra los errores grabados de SQL Server 2022       | 101 de error | 64; en 26 cambia la línea, en 10 el mensaje, y 1 lo da por bueno y el real falla (subconsulta sin alias) |
+| Pieza | Contra | Resultado |
+|---|---|---|
+| mysql-wasm 0.4.0 (MySQL 9.7.4) | MySQL 8.4.13 | 142 de 142 iguales |
+| @adrianfalleiro/mariadb-wasm 0.1.2 (11.8.9) | MariaDB 11.8.9 | 142 casos: 134 iguales, 7 con otra línea de error y 1 con otro orden de filas empatadas |
+| bitsql 0.1.35 (emulador) | SQL Server 2022 | 71 de 76 casos de uso iguales; en 100 de 101 errores acierta si falla o no |
+| mingo 7.2.8 | MongoDB 8.0 | 84 tuberías: 49 iguales, 14 fallan en los dos, 21 distintas |
 
-Los otros 27 casos de bitsql corren y dan lo esperado a la vista, pero no se compararon con un SQL Server real.
-Los tres abrieron en Chromium y dispararon un trigger. MySQL y MariaDB piden aislamiento de origen: sin
-cabeceras del servidor funciona con `navegador/sw.js`, que recarga la página la primera vez.
+En MongoDB, 9 de las 21 distintas solo cambian en un número de más de 53 bits. Oracle: no hay pieza que probar.
 
-No se probó: MongoDB (mingo), Oracle, Firefox, Safari ni teléfonos.
+MySQL, MariaDB y bitsql abren y disparan un trigger en Chromium, Firefox y WebKit. MySQL y MariaDB piden
+aislamiento de origen: sin cabeceras del servidor funciona con `navegador/sw.js`, que recarga la página la
+primera vez. No se probó en teléfonos.
 
-`node correr.ts <motor> <mysql-wasm|mariadb-wasm|bitsql|VARIABLE_CON_URL> <salida.json>` y después
-`node comparar.ts <motor> <navegador.json> [real.json]`. Pide Node 24 o posterior y los paquetes en
-`PAQUETES` y `MARIADB_WASM`. Los de `navegador/` llevan escritas las rutas de `/tmp/lab`.
+`node correr.ts <motor> <mysql-wasm|mariadb-wasm|bitsql|VARIABLE_CON_URL> <salida.json> [1/3]` y después
+`node comparar.ts <motor> <navegador.json> [real.json]`; `MONGO=mongodb://… node mongo.ts`. Pide Node 24 o
+posterior y los paquetes en `PAQUETES` y `MARIADB_WASM`. Para los navegadores, `navegador/preparar.sh`.
