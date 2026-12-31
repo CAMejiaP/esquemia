@@ -265,6 +265,25 @@ mark {
   background: none;
 }
 
+/* Entrar a la cuenta */
+header .entrar:not(.marca) {
+  padding: 8px 18px;
+  border: 1.5px solid rgb(255 255 255 / 70%);
+  border-radius: 9px;
+  font-weight: 600;
+}
+header .entrar:not(.marca):hover {
+  color: #0b4a3e;
+  background: #fff;
+  text-decoration: none;
+}
+.cuentas-caidas:not(:empty) {
+  margin-top: 14px;
+  padding: 12px 18px;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 28%);
+}
+
 /* En línea o en tu servidor */
 .donde article {
   align-items: start;
@@ -272,6 +291,12 @@ mark {
   border: 1px solid var(--borde);
   border-radius: 12px;
   background: var(--hoja);
+}
+@media (min-width: 1000px) {
+  .donde:has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
 }
 .donde ul {
   display: grid;
@@ -396,6 +421,13 @@ footer span {
     gap: 18px;
   }
   header .guia {
+    display: none;
+  }
+  /* Con el botón de entrar no cabe todo, y las donaciones también están al final. */
+  header:has(.entrar) {
+    gap: 12px;
+  }
+  header:has(.entrar) :is(.codigo, [href="#donar"]) {
     display: none;
   }
   dl {

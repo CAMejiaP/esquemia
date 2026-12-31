@@ -340,6 +340,88 @@ describe('robots', () => {
   });
 });
 
+describe('unida a la versión sin cuenta', () => {
+  const sinCuenta = 'https://esquemia.test/app/';
+  const cabeceras = async (ruta: string) => (await e.navegador()('GET', ruta)).respuesta.headers;
+
+  test('la dirección se lee de VERSION_SIN_CUENTA, y una mala no arranca', () => {
+    const leer = (VERSION_SIN_CUENTA: string) =>
+      leerConfig({ VERSION_SIN_CUENTA }).publica.sinCuenta;
+    expect(leer('')).toBeNull();
+    expect(leer('https://esquemia.test/app')).toBe(sinCuenta);
+    expect(leer(sinCuenta)).toBe(sinCuenta);
+    expect(leer('https://esquemia.test')).toBe('https://esquemia.test/');
+    for (const mala of [
+      'esquemia.test',
+      'javascript:alert(1)',
+      'https://esquemia.test/a;b/',
+      "https://esquemia.test/'x'/",
+    ]) {
+      expect(() => leer(mala), mala).toThrow('VERSION_SIN_CUENTA');
+    }
+  });
+
+  test('solo se abre su puente, y solo donde hace falta', async () => {
+    e = crearEntorno({ publica: { sinCuenta, turnstile: { sitio: 'a', secreta: 'b' } } });
+    const politica = async (ruta: string) =>
+      String((await cabeceras(ruta))['content-security-policy']);
+    for (const ruta of ['/entrar', '/traer?x=1']) {
+      expect(await politica(ruta)).toMatch(
+        /; frame-src https:\/\/esquemia\.test\/app\/puente\.html$/,
+      );
+      expect(await politica(ruta)).not.toContain('cloudflare');
+      expect((await cabeceras(ruta))['cross-origin-embedder-policy']).toBeUndefined();
+      expect((await cabeceras(ruta))['cross-origin-opener-policy']).toBe('same-origin');
+    }
+    expect(await politica('/registro')).toContain(
+      'frame-src https://challenges.cloudflare.com https://esquemia.test/app/puente.html',
+    );
+    for (const ruta of ['/', '/recuperar', '/diagramas/1', '/traer/x', '/api/sesion?/traer']) {
+      expect(await politica(ruta), ruta).not.toContain('esquemia.test');
+    }
+    expect((await cabeceras('/'))['cross-origin-embedder-policy']).toBe('require-corp');
+    await e.cerrar();
+    e = crearEntorno();
+    expect((await cabeceras('/entrar'))['cross-origin-embedder-policy']).toBe('require-corp');
+  });
+
+  test('desde allá solo se puede preguntar si esto contesta', async () => {
+    e = crearEntorno({ publica: { sinCuenta } });
+    const permiso = async (ruta: string) => (await cabeceras(ruta))['access-control-allow-origin'];
+    expect(await permiso('/api/salud')).toBe('https://esquemia.test');
+    expect((await cabeceras('/api/salud'))['access-control-allow-credentials']).toBeUndefined();
+    for (const ruta of ['/api/sesion', '/api/proyectos', '/api/cuenta/copia', '/']) {
+      expect(await permiso(ruta)).toBeUndefined();
+    }
+    await e.cerrar();
+    e = crearEntorno();
+    expect(await permiso('/api/salud')).toBeUndefined();
+  });
+
+  test('al entrar se avisa sin decir de quién, y al salir se quita', async () => {
+    const galletas = async (urlPublica: string, alla: string | null = sinCuenta) => {
+      e = crearEntorno({ urlPublica, publica: { sinCuenta: alla } });
+      const ana = await e.registrar('Ana', 'ana@x.com');
+      const alEntrar = ana.registro.respuesta.cookies;
+      const alSalir = (await ana('DELETE', '/api/sesion')).respuesta.cookies;
+      await e.cerrar();
+      const aviso = (lista: typeof alEntrar) => lista.find((c) => c.name === 'esquemia_cuenta');
+      // La de la sesión nunca sale de su dirección.
+      expect(alEntrar.find((c) => c.name === 'esquemia_sesion')).toMatchObject({ httpOnly: true });
+      expect(alEntrar.find((c) => c.name === 'esquemia_sesion')?.domain).toBeUndefined();
+      return [aviso(alEntrar), aviso(alSalir)];
+    };
+    const [puesta, quitada] = await galletas('https://cuenta.esquemia.test');
+    expect(puesta).toMatchObject({ value: '1', domain: 'esquemia.test', secure: true });
+    expect(quitada).toMatchObject({ value: '', domain: 'esquemia.test' });
+    // En otro dominio el navegador no la aceptaría, y sin unir no hay a quién avisar.
+    expect(await galletas('https://cuenta.otra.test')).toEqual([undefined, undefined]);
+    expect(await galletas('https://malaesquemia.test')).toEqual([undefined, undefined]);
+    expect(await galletas('https://cuenta.esquemia.test', null)).toEqual([undefined, undefined]);
+    e = crearEntorno();
+  });
+});
+
 describe('administración aparte', () => {
   const entrar = (quien: Navegador, correo: string) =>
     quien('POST', '/api/sesion', { correo, contrasena: CLAVE });
@@ -586,6 +668,7 @@ describe('configuración', () => {
       turnstile: null,
       conexiones: true,
       privacidad: null,
+      sinCuenta: null,
     });
     expect(puertoAdministracion).toBeNull();
   });
@@ -601,6 +684,7 @@ describe('configuración', () => {
       DIAS_DE_COPIAS: '30',
       PASA_POR_CLOUDFLARE: 'si',
       PUERTO_ADMINISTRACION: '3001',
+      VERSION_SIN_CUENTA: 'https://esquemia.ejemplo.com/app/',
     });
     expect(publica).toEqual({
       espacioPorCuenta: 50 * 1024 * 1024,
@@ -608,6 +692,7 @@ describe('configuración', () => {
       turnstile: { sitio: 'a', secreta: 'b' },
       conexiones: false,
       privacidad: { contacto: 'hola@ejemplo.com', diasDeCopias: 30, cloudflare: true },
+      sinCuenta: 'https://esquemia.ejemplo.com/app/',
     });
     expect(puertoAdministracion).toBe(3001);
   });

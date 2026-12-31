@@ -105,6 +105,8 @@ export interface ResumenProyecto {
   bases: { nombre: string; motor: Motor }[];
   /** Las que siguen abiertas, y cuántas esperan a quien pregunta. */
   propuestas: { abiertas: number; teTocan: number };
+  /** Solo sin cuenta: ya se llevó a una, con ese número si se sabe, y aquí no ha cambiado. */
+  enCuenta?: { id: number | null };
 }
 
 export interface Proyecto extends Omit<ResumenProyecto, 'diagramas'> {

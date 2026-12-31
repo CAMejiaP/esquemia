@@ -121,6 +121,7 @@ export function rutasCuentas(
       motoresDePrueba: usuario ? laboratorio.motores : [],
       conexiones: publica.conexiones,
       turnstile: hayFreno(peticion) ? (publica.turnstile?.sitio ?? null) : null,
+      sinCuenta: publica.sinCuenta,
       privacidad: publica.privacidad && {
         ...publica.privacidad,
         turnstile: publica.turnstile !== null,

@@ -6,6 +6,8 @@ export interface FilaProyecto {
   nombre: string;
   descripcion: string;
   fecha: string;
+  /** Se llevó a una cuenta cuando su fecha era esa. `id` es su número allá, si se sabe. */
+  enCuenta?: { id: number | null; fecha: string };
 }
 
 export interface FilaDiagrama {

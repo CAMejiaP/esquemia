@@ -287,6 +287,7 @@ All of this is off by default. It’s for when anyone will be able to create an 
 | `CONTACTO_PRIVACIDAD`                  | Who to write to. Setting it turns on the privacy page                                                                                                                      |
 | `DIAS_DE_COPIAS`                       | How many days you keep backups. The privacy page states it                                                                                                                 |
 | `PASA_POR_CLOUDFLARE`                  | `yes` when visits arrive through Cloudflare. The privacy page states it                                                                                                    |
+| `VERSION_SIN_CUENTA`                   | The address of an online version without accounts, to join it to this one: people bring in what they made there. Both on one domain                                        |
 
 Also set up email and leave **Ask people to confirm their email** on.
 

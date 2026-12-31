@@ -3,8 +3,10 @@ import { LogOut, Settings, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import paquete from '../../package.json' with { type: 'json' };
-import { pedir } from '../api.ts';
+import { EN_DEMO, pedir } from '../api.ts';
+import { CUENTAS } from '../demo/cuentas.ts';
 import { MenuIdioma } from '../idioma.tsx';
+import { OpcionTraer } from '../paginas/Traer.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { Ilustracion } from './Ilustracion.tsx';
 import { Inicial } from './Inicial.tsx';
@@ -20,6 +22,7 @@ export function PieDePagina() {
     <footer className="pie-pagina">
       <span>Esquemia {paquete.version}</span>
       {privacidad && <Link to="/privacidad">{tr('Privacidad')}</Link>}
+      {EN_DEMO && CUENTAS && <a href="../#instalar">{tr('Instalar en tu servidor')}</a>}
       <a href={CODIGO} target="_blank" rel="noreferrer">
         {tr('Código abierto, AGPL-3.0')}
       </a>
@@ -82,6 +85,7 @@ export function Marco() {
             <UserRound />
             {tr('Tu cuenta')}
           </Link>
+          <OpcionTraer />
           {usuario.esAdministrador && (
             <Link to="/administracion">
               <Settings />

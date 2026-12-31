@@ -31,7 +31,14 @@ const conAislar = (): Plugin => ({
   },
 });
 
+/** Con ella, la versión en línea ofrece entrar a las cuentas y llevarse lo hecho. Vacía, no dice nada. */
+const cuentas = process.env.CUENTAS_EN?.trim() ?? '';
+if (cuentas && new URL(cuentas).origin !== cuentas) {
+  throw new Error('CUENTAS_EN debe ser una dirección como https://cuenta.ejemplo.com, sin más.');
+}
+
 export default defineConfig(({ mode }) => ({
+  define: { CUENTAS_EN: JSON.stringify(cuentas) },
   // GitHub Pages comprime por su cuenta.
   plugins: [react(), motores(), ...(mode === 'demo' ? [conAislar()] : [comprimir()])],
   // Traen su propio .wasm, y así lo encuentran.
@@ -48,5 +55,12 @@ export default defineConfig(({ mode }) => ({
   // La versión en línea se sirve sin cabeceras, como en GitHub Pages: las pone aislar.js.
   preview: { headers: {} },
   // La versión en línea va en una carpeta de la página de Esquemia, sea cual sea su dirección.
-  ...(mode === 'demo' && { base: './', build: { outDir: '../../sitio/app', emptyOutDir: true } }),
+  ...(mode === 'demo' && {
+    base: './',
+    build: {
+      outDir: '../../sitio/app',
+      emptyOutDir: true,
+      ...(cuentas && { rolldownOptions: { input: ['index.html', 'puente.html'] } }),
+    },
+  }),
 }));

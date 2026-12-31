@@ -5,7 +5,9 @@ import { Link, Outlet } from 'react-router';
 import { Marca } from '../componentes/Marca.tsx';
 import { PieDePagina } from '../componentes/Marco.tsx';
 import { MenuIdioma } from '../idioma.tsx';
+import { BotonEntrar, GuardarEnCuenta } from './BotonCuenta.tsx';
 import { callar, type EstadoCopia, useCopia } from './copia.ts';
+import { CUENTAS } from './cuentas.ts';
 import { DialogoCopia, guardarCopia } from './DialogoCopia.tsx';
 
 /** Lo que rodea a los proyectos en línea: sin cuenta, con la copia a mano. */
@@ -23,10 +25,17 @@ export function MarcoDemo() {
           Esquemia
         </Link>
         <MenuIdioma />
-        <a className="boton boton-suave" href="../#instalar" title={tr('Instalar en tu servidor')}>
-          <Server />
-          <span>{tr('Instalar')}</span>
-        </a>
+        {/* Con el botón de entrar no cabe todo: pasa al pie. */}
+        {!CUENTAS && (
+          <a
+            className="boton boton-suave"
+            href="../#instalar"
+            title={tr('Instalar en tu servidor')}
+          >
+            <Server />
+            <span>{tr('Instalar')}</span>
+          </a>
+        )}
         <button
           type="button"
           className="boton"
@@ -37,6 +46,7 @@ export function MarcoDemo() {
           <span>{tr('Guardar copia')}</span>
           {pendientes > 0 && <i className="punto-pendiente" />}
         </button>
+        <BotonEntrar />
       </header>
       <main className="contenido">
         {estado?.recordar && <Recordar estado={estado} />}
@@ -56,7 +66,7 @@ function Guardar() {
     <>
       <button
         type="button"
-        className="boton boton-principal"
+        className={CUENTAS ? 'boton' : 'boton boton-principal'}
         onClick={() =>
           guardarCopia().then(
             () => setError(''),
@@ -91,6 +101,7 @@ function Recordar({ estado }: { estado: EstadoCopia }) {
         {tr('Ahora no')}
       </button>
       <Guardar />
+      <GuardarEnCuenta />
     </div>
   );
 }

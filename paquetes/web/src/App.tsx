@@ -1,4 +1,4 @@
-import { conPruebaRobot } from '@esquemia/nucleo';
+import { conPruebaRobot, conPuente } from '@esquemia/nucleo';
 import { lazy, Suspense, useEffect } from 'react';
 import {
   BrowserRouter,
@@ -19,7 +19,9 @@ import { Preparar } from './paginas/Preparar.tsx';
 import { PaginaPrivacidad } from './paginas/Privacidad.tsx';
 import { PaginaProyecto } from './paginas/Proyecto.tsx';
 import { Proyectos } from './paginas/Proyectos.tsx';
+import { PaginaTraer } from './paginas/Traer.tsx';
 import { ProveedorSesion, useSesion } from './sesion.tsx';
+import { alEntrar } from './traer.ts';
 
 /** La página de la demo es un archivo suelto: no hay servidor que conozca otras direcciones. */
 const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
@@ -27,13 +29,15 @@ const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
 const PaginaDiagrama = lazy(() => import('./paginas/Diagrama.tsx'));
 const PaginaPropuesta = lazy(() => import('./paginas/Propuesta.tsx'));
 
-const abiertaConPrueba = conPruebaRobot(location.pathname);
+const abierta = location.pathname;
 
 /** Lo que una página puede cargar se decide al abrirla: al entrar o salir de esas, se abre de nuevo. */
 function AbrirEntera() {
-  const { turnstile } = useSesion();
+  const { turnstile, sinCuenta } = useSesion();
   const { pathname } = useLocation();
-  const cambia = turnstile !== null && conPruebaRobot(pathname) !== abiertaConPrueba;
+  const cambia =
+    (turnstile !== null && conPruebaRobot(pathname) !== conPruebaRobot(abierta)) ||
+    (sinCuenta !== null && conPuente(pathname) !== conPuente(abierta));
   useEffect(() => {
     if (cambia) location.reload();
   }, [cambia]);
@@ -48,7 +52,7 @@ function ConSesion() {
 }
 
 function SinSesion() {
-  return useSesion().usuario ? <Navigate to="/" replace /> : <Outlet />;
+  return useSesion().usuario ? <Navigate to={alEntrar()} replace /> : <Outlet />;
 }
 
 export function App() {
@@ -65,6 +69,7 @@ export function App() {
                   <>
                     <Route path="perfil" element={<Perfil />} />
                     <Route path="administracion" element={<Administracion />} />
+                    <Route path="traer" element={<PaginaTraer />} />
                   </>
                 )}
               </Route>

@@ -5,7 +5,9 @@ import { AbrirCopia, abrirArchivo, descargarCopia } from '../componentes/AbrirCo
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { haceCuanto } from '../fecha.ts';
 import type { Copia } from '../leerCopia.ts';
+import { OfrecerCuenta } from './BotonCuenta.tsx';
 import { abrirCopia, hacerCopia, useCopia } from './copia.ts';
+import { CUENTAS } from './cuentas.ts';
 
 export const guardarCopia = async () => descargarCopia(await hacerCopia());
 
@@ -93,6 +95,7 @@ export function DialogoCopia({ cerrar, alAgregar }: Props) {
           {error}
         </p>
       )}
+      <OfrecerCuenta />
       <div className="acciones copia-acciones">
         <button type="button" className="boton" onClick={() => selector.current?.click()}>
           <FileUp />
@@ -100,7 +103,7 @@ export function DialogoCopia({ cerrar, alAgregar }: Props) {
         </button>
         <button
           type="button"
-          className="boton boton-principal"
+          className={CUENTAS ? 'boton' : 'boton boton-principal'}
           onClick={() =>
             probar(async () => {
               await guardarCopia();

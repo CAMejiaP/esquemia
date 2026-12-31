@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { conPruebaRobot, tr } from '@esquemia/nucleo';
+import { conPruebaRobot, conPuente, PUENTE, tr } from '@esquemia/nucleo';
 import cookies from '@fastify/cookie';
 import estaticos from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -27,7 +27,7 @@ import { rutasPropuestas } from './rutas/propuestas.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
 import { rutasPruebas } from './rutas/pruebas.ts';
 import { Servicios } from './servicios.ts';
-import { Sesiones } from './sesiones.ts';
+import { dondeAvisar, Sesiones } from './sesiones.ts';
 
 const WEB = join(import.meta.dirname, '..', '..', 'web', 'dist');
 
@@ -67,9 +67,12 @@ const soloSusArchivos = (servidores: string[]) => {
   return `${CABECERAS['content-security-policy']}; connect-src ${suyos.join(' ') || "'none'"}`;
 };
 
-/** Turnstile es lo único que se carga de otro sitio, y solo si se configuró. */
-const conTurnstile = (csp: string) =>
-  `${csp.replace("'wasm-unsafe-eval'", `$& ${ORIGEN_TURNSTILE}`)}; frame-src ${ORIGEN_TURNSTILE}`;
+/** De otro sitio solo se cargan Turnstile y el puente con la versión sin cuenta, si se configuraron. */
+const conMarcos = (csp: string, turnstile: boolean, puente: string | null) =>
+  `${turnstile ? csp.replace("'wasm-unsafe-eval'", `$& ${ORIGEN_TURNSTILE}`) : csp}; frame-src ${[
+    ...(turnstile ? [ORIGEN_TURNSTILE] : []),
+    ...(puente ? [puente] : []),
+  ].join(' ')}`;
 
 export interface Contexto {
   base: Base;
@@ -150,7 +153,7 @@ export function crearApp({
 }: OpcionesApp) {
   const app = Fastify(fastify);
   const publica = { ...SIN_LIMITES, ...opcionesPublica };
-  const { turnstile } = publica;
+  const { turnstile, sinCuenta } = publica;
   const lecturas = new Lecturas(llavero, servidoresPermitidos, publica.conexiones);
   const cupos = new Cupos(base, publica);
   const llegaDeFuera = esPublica ?? (() => false);
@@ -166,6 +169,7 @@ export function crearApp({
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false, {
       esPublica: llegaDeFuera,
       conexiones: publica.conexiones,
+      aviso: dondeAvisar(urlPublica, sinCuenta),
     }),
     cupos,
     publica,
@@ -195,13 +199,16 @@ export function crearApp({
 
   app.addHook('onSend', async (peticion, respuesta) => {
     respuesta.headers(CABECERAS);
+    const pagina = peticion.url.replace(/\?.*/, '');
+    const robot = hayFreno(peticion) && conPruebaRobot(pagina);
+    const puente = sinCuenta && conPuente(pagina) ? sinCuenta + PUENTE : null;
     if (APARTE.test(peticion.url)) {
       const servidores = [peticion.host, urlPublica ? new URL(urlPublica).host : ''];
       respuesta.header('content-security-policy', soloSusArchivos(servidores));
-    } else if (hayFreno(peticion) && conPruebaRobot(peticion.url.replace(/\?.*/, ''))) {
+    } else if (robot || puente) {
       respuesta.header(
         'content-security-policy',
-        conTurnstile(CABECERAS['content-security-policy']),
+        conMarcos(CABECERAS['content-security-policy'], robot, puente),
       );
       // Una página aislada no puede mostrar nada de otro sitio.
       respuesta.removeHeader('cross-origin-embedder-policy');
@@ -248,7 +255,9 @@ export function crearApp({
     }),
   );
 
-  app.get('/api/salud', async () => {
+  app.get('/api/salud', async (_, respuesta) => {
+    // Desde la versión sin cuenta se pregunta si esto contesta, antes de mandar a nadie aquí.
+    if (sinCuenta) respuesta.header('access-control-allow-origin', new URL(sinCuenta).origin);
     const { version, instalada } = await base
       .selectFrom('migracion')
       .select((e) => [

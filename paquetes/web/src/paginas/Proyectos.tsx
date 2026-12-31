@@ -12,6 +12,7 @@ import { MenuDe } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
 import { SubirCopia } from '../componentes/SubirCopia.tsx';
+import { EnlaceCuenta, EnTuCuenta, OpcionesEnCuenta } from '../demo/BotonCuenta.tsx';
 import { fecha, haceCuanto } from '../fecha.ts';
 import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
@@ -98,6 +99,7 @@ export function Proyectos() {
 
   const menu = (proyecto: ResumenProyecto) => (
     <MenuDe nombre={proyecto.nombre}>
+      {proyecto.enCuenta && <OpcionesEnCuenta aqui={proyecto.id} alla={proyecto.enCuenta.id} />}
       <OpcionesProyecto proyecto={proyecto} elegir={(que) => setAbierto({ que, proyecto })} />
     </MenuDe>
   );
@@ -283,11 +285,16 @@ const BotonVista = ({ nombre, puesta, ver, children }: PropsVista) => (
   </button>
 );
 
-const Enlace = ({ proyecto: p }: Hallazgo) => (
-  <Link to={`/proyectos/${p.id}`} title={p.descripcion || undefined}>
-    {p.nombre}
-  </Link>
-);
+const Enlace = ({ proyecto: p }: Hallazgo) =>
+  p.enCuenta ? (
+    <EnlaceCuenta id={p.enCuenta.id} titulo={p.descripcion || undefined}>
+      {p.nombre}
+    </EnlaceCuenta>
+  ) : (
+    <Link to={`/proyectos/${p.id}`} title={p.descripcion || undefined}>
+      {p.nombre}
+    </Link>
+  );
 
 /** Si la búsqueda dio con algo de adentro, se dice qué, y se puede abrir de una vez. */
 function Coincidencia({ por }: Pick<Hallazgo, 'por'>) {
@@ -338,6 +345,8 @@ function Carpeta({ proyecto: p, por, menu }: PropsFila) {
       <Motores motores={motoresDe(p)} />
       {por ? (
         <Coincidencia por={por} />
+      ) : p.enCuenta ? (
+        <EnTuCuenta />
       ) : (
         <small title={fecha(p.fechaModificacion)}>
           {[
@@ -360,6 +369,7 @@ const Renglon = ({ proyecto: p, por, menu }: PropsFila) => (
     <span className="carpeta-nombre">
       <Enlace proyecto={p} />
       <Coincidencia por={por} />
+      {p.enCuenta && <EnTuCuenta />}
       <Compartido proyecto={p} />
       <TeToca proyecto={p} />
     </span>

@@ -1,5 +1,5 @@
 import type { Usuario } from '@esquemia/nucleo';
-import { tr } from '@esquemia/nucleo';
+import { COOKIE_AVISO, tr } from '@esquemia/nucleo';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Base } from './base.ts';
 import { ErrorApi } from './errores.ts';
@@ -12,6 +12,16 @@ export interface Reglas {
   /** Si llegó por la dirección pública de una instalación con la administración aparte. */
   esPublica: (peticion: FastifyRequest) => boolean;
   conexiones: boolean;
+  /** Dónde vale la cookie de aviso, o nulo si no hay a quién avisar. */
+  aviso: { domain?: string } | null;
+}
+
+/** La versión sin cuenta solo puede ver la cookie si está en la misma dirección o en una de más arriba. */
+export function dondeAvisar(urlPublica: string | null, sinCuenta: string | null): Reglas['aviso'] {
+  if (!urlPublica || !sinCuenta) return null;
+  const [aqui, alla] = [new URL(urlPublica).hostname, new URL(sinCuenta).hostname];
+  if (aqui === alla) return {};
+  return aqui.endsWith(`.${alla}`) ? { domain: alla } : null;
 }
 
 export class Sesiones {
@@ -22,7 +32,7 @@ export class Sesiones {
   constructor(base: Base, segura: boolean, reglas: Partial<Reglas> = {}) {
     this.#base = base;
     this.#segura = segura;
-    this.#reglas = { esPublica: () => false, conexiones: true, ...reglas };
+    this.#reglas = { esPublica: () => false, conexiones: true, aviso: null, ...reglas };
   }
 
   async usuario(peticion: FastifyRequest): Promise<Usuario | null> {
@@ -84,6 +94,17 @@ export class Sesiones {
       secure: this.#segura,
       maxAge: DURACION / 1000,
     });
+    const { aviso } = this.#reglas;
+    if (aviso) {
+      // Sin nada de la sesión: la lee JavaScript en otra página.
+      respuesta.setCookie(COOKIE_AVISO, '1', {
+        path: '/',
+        sameSite: 'lax',
+        secure: this.#segura,
+        maxAge: DURACION / 1000,
+        ...aviso,
+      });
+    }
   }
 
   async cerrar(peticion: FastifyRequest, respuesta: FastifyReply) {
@@ -92,6 +113,8 @@ export class Sesiones {
       await this.#base.deleteFrom('sesion').where('hash_token', '=', hashToken(token)).execute();
     }
     respuesta.clearCookie(COOKIE, { path: '/' });
+    const { aviso } = this.#reglas;
+    if (aviso) respuesta.clearCookie(COOKIE_AVISO, { path: '/', ...aviso });
   }
 
   async cerrarTodas(usuarioId: number) {

@@ -44,12 +44,14 @@
     <a class="codigo" href="https://github.com/CAMejiaP/esquemia">GitHub</a>
     <a href="#donar">Donar</a>
     <a class="idioma" href="en/" lang="en" hreflang="en" data-idioma="en">English</a>
+    <!--con-cuentas <a class="entrar" href="%CUENTAS%/" data-dentro="Mi cuenta">Entrar</a> /con-cuentas-->
   </header>
+  <!--con-cuentas <p class="cuentas-caidas" id="cuentas-caidas" role="status" data-texto="Las cuentas no responden ahora. Puedes empezar sin cuenta."></p> /con-cuentas-->
   <main>
     <div class="lema">
       <h1>Dibuja tu base de datos, en el motor que ya usas</h1>
       <div>
-        <p>Para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB. Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. Gratis, sin cuenta y sin instalar nada. Es de código abierto.</p>
+        <p>Para MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite y MongoDB. Creas las tablas o colecciones, las unes arrastrando y descargas el script que las crea. <!--sin-cuentas-->Gratis, sin cuenta y sin instalar nada. Es de código abierto.<!--/sin-cuentas--><!--con-cuentas Gratis y sin instalar nada. Empiezas sin cuenta, y creas una si quieres guardar en línea. Es de código abierto. /con-cuentas--></p>
         <div class="botones">
           <a class="boton lleno" href="app/">Empezar a diseñar</a>
           <a class="boton" href="#instalar">Instalar en tu servidor</a>
@@ -154,25 +156,36 @@
 </section>
 
 <section class="franja" id="donde">
-  <h2>Úsala en línea o en tu servidor</h2>
-  <p class="entrada"><span>Es el mismo editor en los dos sitios, y un diagrama se lleva de uno a otro en un archivo.</span></p>
+  <h2><!--sin-cuentas-->Úsala en línea o en tu servidor<!--/sin-cuentas--><!--con-cuentas Sin cuenta, con cuenta o en tu servidor /con-cuentas--></h2>
+  <p class="entrada"><span><!--sin-cuentas-->Es el mismo editor en los dos sitios, y un diagrama se lleva de uno a otro en un archivo.<!--/sin-cuentas--><!--con-cuentas Es el mismo editor en los tres. Lo que haces sin cuenta te lo llevas al entrar. /con-cuentas--></span></p>
   <div class="lados donde">
     <article>
-      <h3>En línea</h3>
+      <h3><!--sin-cuentas-->En línea<!--/sin-cuentas--><!--con-cuentas Sin cuenta /con-cuentas--></h3>
       <p>Para diseñar por tu cuenta, desde ya.</p>
       <ul>
         <li>Los siete motores, importar tu script SQL y exportar</li>
         <li>Tus diagramas se quedan en tu navegador: no se envían a ningún servidor</li>
-        <li>Guardas todo en un archivo y lo abres en otra computadora</li>
+        <li><!--sin-cuentas-->Guardas todo en un archivo y lo abres en otra computadora<!--/sin-cuentas--><!--con-cuentas Al crear una cuenta los traes contigo, y también puedes guardarlos en un archivo /con-cuentas--></li>
         <li>Pruebas vistas y funciones en MySQL, MariaDB, PostgreSQL y SQLite, y en los demás se revisan</li>
       </ul>
       <a class="boton lleno" href="app/">Empezar a diseñar</a>
     </article>
+    <!--con-cuentas <article>
+      <h3>Con una cuenta gratis</h3>
+      <p>Para seguir en otra computadora o trabajar con otras personas.</p>
+      <ul>
+        <li>Todo lo de sin cuenta, guardado en línea</li>
+        <li>Lo abres desde cualquier equipo con tu correo</li>
+        <li>Compartes un proyecto para verlo o editarlo a la vez</li>
+        <li>Puedes descargarlo todo o borrar la cuenta cuando quieras</li>
+      </ul>
+      <a class="boton" href="%CUENTAS%/registro">Crear una cuenta</a>
+    </article> /con-cuentas-->
     <article>
       <h3>En tu servidor</h3>
       <p>Para un equipo, o para trabajar con bases que ya existen.</p>
       <ul>
-        <li>Todo lo de en línea, con los diagramas guardados en tu servidor</li>
+        <li><!--sin-cuentas-->Todo lo de en línea, con los diagramas guardados en tu servidor<!--/sin-cuentas--><!--con-cuentas Todo lo anterior, con los diagramas guardados en tu servidor /con-cuentas--></li>
         <li>Cuentas propias o de Active Directory y OpenLDAP</li>
         <li>Compartir, editar a la vez y aprobar cambios</li>
         <li>Leer tus bases reales y avisarte si cambian</li>
@@ -241,5 +254,6 @@ for (const enlace of document.querySelectorAll('[data-idioma]')) {
   });
 }
 </script>
+<!--con-cuentas <script src="pagina/cuentas.js"></script> /con-cuentas-->
 </body>
 </html>

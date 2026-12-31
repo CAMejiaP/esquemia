@@ -60,6 +60,13 @@ export const soloCorreo = z.object({ correo });
  */
 export const conPruebaRobot = (ruta: string) => /^\/(registro|recuperar)\/?$/.test(ruta);
 
+/** Las que le preguntan a la versión sin cuenta qué hay en este navegador. También se abren enteras. */
+export const conPuente = (ruta: string) => /^\/(entrar|registro|traer)\/?$/.test(ruta);
+/** El archivo de la versión sin cuenta que contesta. */
+export const PUENTE = 'puente.html';
+/** La cookie que le avisa a la versión sin cuenta que aquí hay una sesión. No dice de quién. */
+export const COOKIE_AVISO = 'esquemia_cuenta';
+
 export const pruebaRobot = z.object({
   robot: z
     .string(mensaje('Confirma que eres una persona.'))
@@ -122,6 +129,8 @@ export interface EstadoSesion {
   conexiones: boolean;
   /** La clave pública de Turnstile, si hay que demostrar que se es una persona. */
   turnstile: string | null;
+  /** Dónde se diseña sin cuenta, con su barra final. Lo hecho ahí se puede traer. Nula si no hay dónde. */
+  sinCuenta: string | null;
   /** Nula si la instalación no publica su página de privacidad. */
   privacidad: Privacidad | null;
 }

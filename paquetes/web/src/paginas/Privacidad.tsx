@@ -13,7 +13,7 @@ const Parte = ({ titulo, children }: { titulo: string; children: ReactNode }) =>
 
 /** Qué guarda una instalación abierta a cualquiera. Solo dice lo que Esquemia hace de verdad. */
 export function PaginaPrivacidad() {
-  const { privacidad, usuario, hayServidorCorreo } = useSesion();
+  const { privacidad, usuario, hayServidorCorreo, sinCuenta } = useSesion();
   if (!privacidad) return <Navigate to="/" replace />;
   const { contacto, diasDeCopias, turnstile, cloudflare } = privacidad;
   return (
@@ -41,9 +41,17 @@ export function PaginaPrivacidad() {
       </Parte>
       <Parte titulo={tr('Lo que pasa por otros')}>
         <p>
-          {tr(
-            'No hay publicidad ni herramientas de análisis. Solo se usa una cookie, para que sigas dentro.',
-          )}{' '}
+          {sinCuenta
+            ? tr(
+                'No hay publicidad ni herramientas de análisis. Se usan dos cookies: una para que sigas dentro, y otra que solo dice que entraste, para que la versión sin cuenta te muestre «Mi cuenta».',
+              )
+            : tr(
+                'No hay publicidad ni herramientas de análisis. Solo se usa una cookie, para que sigas dentro.',
+              )}{' '}
+          {sinCuenta &&
+            tr(
+              'Lo que haces sin cuenta se queda en tu navegador, y solo llega aquí si eliges traerlo.',
+            )}{' '}
           {tr('El servidor anota la dirección IP de cada visita, para detectar abusos.')}{' '}
           {cloudflare &&
             tr(

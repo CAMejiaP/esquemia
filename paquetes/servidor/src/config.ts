@@ -34,6 +34,8 @@ export interface ConfigPublica {
   /** Falso para que nadie pueda conectarse a una base desde aquí. */
   conexiones: boolean;
   privacidad: Omit<Privacidad, 'turnstile'> | null;
+  /** La versión sin cuenta que se une a esta, con su barra final. */
+  sinCuenta: string | null;
 }
 
 export const SIN_LIMITES: ConfigPublica = {
@@ -42,6 +44,7 @@ export const SIN_LIMITES: ConfigPublica = {
   turnstile: null,
   conexiones: true,
   privacidad: null,
+  sinCuenta: null,
 };
 
 const esSi = (valor: string | undefined) => /^(s[ií]|yes)$/i.test(valor?.trim() ?? '');
@@ -150,6 +153,19 @@ function leerSiNo(entorno: NodeJS.ProcessEnv, variable: string): boolean {
   return esSi(texto);
 }
 
+function leerSinCuenta(entorno: NodeJS.ProcessEnv): string | null {
+  const texto = entorno.VERSION_SIN_CUENTA?.trim();
+  if (!texto) return null;
+  const url = URL.canParse(texto) ? new URL(texto) : null;
+  // Va en una cabecera que decide qué puede abrir la página: solo una dirección simple.
+  if (!url || !/^https?:$/.test(url.protocol) || !/^[\w./-]+$/.test(url.pathname)) {
+    throw new Error(
+      tr('VERSION_SIN_CUENTA debe ser una dirección como https://esquemia.ejemplo.com/app/.'),
+    );
+  }
+  return `${url.origin}${url.pathname.replace(/\/$/, '')}/`;
+}
+
 function leerPublica(entorno: NodeJS.ProcessEnv): ConfigPublica {
   const sitio = entorno.TURNSTILE_SITIO?.trim() || null;
   const secreta = entorno.TURNSTILE_SECRETA?.trim() || null;
@@ -170,6 +186,7 @@ function leerPublica(entorno: NodeJS.ProcessEnv): ConfigPublica {
           cloudflare: leerSiNo(entorno, 'PASA_POR_CLOUDFLARE'),
         }
       : null,
+    sinCuenta: leerSinCuenta(entorno),
   };
 }
 
