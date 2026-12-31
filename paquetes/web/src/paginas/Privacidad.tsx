@@ -1,0 +1,81 @@
+import { tr } from '@esquemia/nucleo';
+import type { ReactNode } from 'react';
+import { Link, Navigate } from 'react-router';
+import { trNodos } from '../idioma.tsx';
+import { useSesion } from '../sesion.tsx';
+
+const Parte = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+  <section>
+    <h2>{titulo}</h2>
+    {children}
+  </section>
+);
+
+/** Qué guarda una instalación abierta a cualquiera. Solo dice lo que Esquemia hace de verdad. */
+export function PaginaPrivacidad() {
+  const { privacidad, usuario } = useSesion();
+  if (!privacidad) return <Navigate to="/" replace />;
+  const { contacto, diasDeCopias, turnstile } = privacidad;
+  return (
+    <div className="privacidad">
+      <h1>{tr('Privacidad')}</h1>
+      <Parte titulo={tr('Qué se guarda')}>
+        <p>
+          {tr(
+            'Tu nombre, tu correo, tu contraseña cifrada de forma que nadie puede leerla, y los proyectos y diagramas que haces, con su historial.',
+          )}{' '}
+          {tr('Las sesiones abiertas vencen a los 30 días.')}
+        </p>
+        <p>
+          {tr(
+            'No pongas en un diagrama datos reales de personas ni contraseñas: es para diseñar la base, no para guardar lo que lleva dentro.',
+          )}
+        </p>
+      </Parte>
+      <Parte titulo={tr('Quién lo ve')}>
+        <p>
+          {tr(
+            'Tú y las personas con quienes compartes cada proyecto. Ellas ven también tu nombre y tu correo. Quien administra el servidor ve las cuentas, y podría llegar a los datos porque están en su equipo. No se venden ni se usan para publicidad.',
+          )}
+        </p>
+      </Parte>
+      <Parte titulo={tr('Lo que pasa por otros')}>
+        <p>
+          {tr(
+            'No hay publicidad ni herramientas de análisis. Solo se usa una cookie, para que sigas dentro.',
+          )}{' '}
+          {tr('El servidor anota la dirección IP de cada visita, para detectar abusos.')}{' '}
+          {turnstile &&
+            tr(
+              'Al crear una cuenta, Cloudflare comprueba que eres una persona, y para eso recibe tu dirección IP y datos de tu navegador.',
+            )}
+        </p>
+      </Parte>
+      <Parte titulo={tr('Llevártelo o borrarlo')}>
+        <p>
+          {tr(
+            'En Tu cuenta descargas todos tus proyectos en un archivo, y borras la cuenta con todo lo tuyo en el momento.',
+          )}{' '}
+          {diasDeCopias !== null &&
+            tr('De las copias de seguridad, que están cifradas, desaparece en {n} días.', {
+              n: diasDeCopias,
+            })}
+        </p>
+      </Parte>
+      <Parte titulo={tr('Preguntas')}>
+        <p>
+          {trNodos('Escribe a {contacto}.', {
+            contacto: contacto.includes('@') ? (
+              <a href={`mailto:${contacto}`}>{contacto}</a>
+            ) : (
+              contacto
+            ),
+          })}
+        </p>
+      </Parte>
+      <p className="pie">
+        <Link to="/">{usuario ? tr('Ir a mis proyectos') : tr('Volver')}</Link>
+      </p>
+    </div>
+  );
+}

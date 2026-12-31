@@ -1,13 +1,15 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { InjectOptions } from 'fastify';
+import type { FastifyRequest, InjectOptions } from 'fastify';
 import { crearApp } from '../src/app.ts';
 import { abrirBase } from '../src/base.ts';
+import type { ConfigPublica } from '../src/config.ts';
 import type { Mensaje } from '../src/correo.ts';
 import type { Directorio } from '../src/directorio.ts';
 import { Llavero } from '../src/llavero.ts';
 import type { Laboratorio } from '../src/pruebas/laboratorio.ts';
+import type { ComprobarRobot } from '../src/robots.ts';
 import { Servicios } from '../src/servicios.ts';
 
 export const CLAVE = 'una clave larga';
@@ -21,6 +23,10 @@ export function crearEntorno({
   crear = undefined as ConstructorParameters<typeof Servicios>[0]['crear'],
   /** Las demás pruebas crean varias cuentas: no empiezan con el registro cerrado. */
   registroAbierto = true,
+  publica = {} as Partial<ConfigPublica>,
+  comprobarRobot = undefined as ComprobarRobot | undefined,
+  /** Las peticiones con `x-aparte` llegan por el puerto de administración. */
+  apartada = false,
 } = {}) {
   const carpeta = mkdtempSync(join(tmpdir(), 'esquemia-'));
   const base = abrirBase(carpeta);
@@ -43,14 +49,18 @@ export function crearEntorno({
     servicios,
     urlPublica,
     servidoresPermitidos,
+    publica,
+    ...(comprobarRobot && { comprobarRobot }),
+    ...(apartada && { esPublica: (p: FastifyRequest) => !p.headers['x-aparte'] }),
     ...(laboratorio && { laboratorio }),
   });
 
   /** Un navegador con su propia cookie. */
-  const navegador = () => {
+  const navegador = (aparte = false) => {
     let cookie = '';
     const pedir = async (method: InjectOptions['method'], url: string, payload?: object) => {
-      const r = await app.inject({ method, url, payload, headers: cookie ? { cookie } : {} });
+      const headers = { ...(cookie && { cookie }), ...(aparte && { 'x-aparte': 'si' }) };
+      const r = await app.inject({ method, url, payload, headers });
       const nueva = r.cookies[0];
       if (nueva) cookie = nueva.value ? `${nueva.name}=${nueva.value}` : '';
       return { estado: r.statusCode, datos: r.body ? r.json() : null, respuesta: r };

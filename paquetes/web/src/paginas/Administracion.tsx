@@ -29,7 +29,9 @@ const nivelDe = (c: CuentaAdministrada): Nivel =>
   c.esAdministrador ? 'administra' : c.conectaBases ? 'conecta' : 'usuario';
 
 export function Administracion() {
-  const { actualizar, hayDirectorio } = useSesion();
+  const { actualizar, hayDirectorio, conexiones } = useSesion();
+  // Donde nadie se conecta a bases, ese nivel no agrega nada.
+  const niveles = NIVELES.filter((n) => conexiones || n !== 'conecta');
   const { datos, error, recargar } = useDatos<EstadoAdministracion>('/administracion');
   const [fallo, setFallo] = useState('');
   const [cambio, setCambio] = useState<{ cuenta: CuentaAdministrada; nivel: Nivel } | null>(null);
@@ -50,11 +52,11 @@ export function Administracion() {
 
   const crearEnlace = (cuenta: CuentaAdministrada) =>
     hacer(async () => {
-      const { ruta } = await pedir<{ ruta: string }>(
+      const { ruta, direccion } = await pedir<{ ruta: string; direccion: string | null }>(
         'POST',
         `/administracion/cuentas/${cuenta.id}/enlace`,
       );
-      setEnlace({ nombre: cuenta.nombre, url: location.origin + ruta });
+      setEnlace({ nombre: cuenta.nombre, url: (direccion ?? location.origin) + ruta });
     });
 
   if (error) return <ErrorCarga error={error} reintentar={recargar} />;
@@ -119,6 +121,12 @@ export function Administracion() {
         <h2>
           {tr('Cuentas')} <span className="cuenta-total">{datos.cuentas.length}</span>
         </h2>
+        {datos.maximoCuentas !== null && (
+          <p className="tenue">
+            {tr('Caben {n}.', { n: datos.maximoCuentas })}{' '}
+            {datos.sinLugar && tr('Ya están todas, así que nadie más puede registrarse.')}
+          </p>
+        )}
         <div className="desplazable">
           <table>
             <thead>
@@ -156,7 +164,7 @@ export function Administracion() {
                       aria-describedby={c.unicaAdministradora ? 'unica-administradora' : undefined}
                       onChange={(e) => setCambio({ cuenta: c, nivel: e.target.value as Nivel })}
                     >
-                      {NIVELES.map((n) => (
+                      {NIVELES.filter((n) => niveles.includes(n) || n === nivelDe(c)).map((n) => (
                         <option key={n} value={n} disabled={c.conectaPorGrupo && n === 'usuario'}>
                           {tr(NOMBRES[n])}
                         </option>
@@ -203,7 +211,7 @@ export function Administracion() {
       <section className="seccion niveles">
         <h2>{tr('Qué puede hacer cada nivel')}</h2>
         <dl>
-          {NIVELES.map((n) => (
+          {niveles.map((n) => (
             <div key={n}>
               <dt>{tr(NOMBRES[n])}</dt>
               <dd>{tr(EXPLICACION[n])}</dd>

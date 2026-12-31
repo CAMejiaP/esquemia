@@ -53,6 +53,13 @@ export const union = z.object({
   contrasena: contrasenaActual,
 });
 export const soloCorreo = z.object({ correo });
+/** Lo que da Turnstile al comprobar que hay una persona. Dura cinco minutos y sirve una vez. */
+export const pruebaRobot = z.object({
+  robot: z
+    .string(mensaje('Confirma que eres una persona.'))
+    .min(1, mensaje('Confirma que eres una persona.'))
+    .max(2048, mensaje('Confirma otra vez que eres una persona.')),
+});
 export const soloToken = z.object({ token });
 export const restablecer = z.object({ token, contrasena: contrasenaNueva });
 export const perfil = z.object({ nombre: nombreUsuario });
@@ -103,6 +110,30 @@ export interface EstadoSesion {
   porPreparar: boolean;
   /** En cuáles se pueden probar los objetos, además de los que corren en el navegador. */
   motoresDePrueba: Motor[];
+  /** El registro está abierto, pero la instalación ya tiene todas las cuentas que admite. */
+  sinLugar: boolean;
+  /** Si desde aquí se puede leer una base real. */
+  conexiones: boolean;
+  /** La clave pública de Turnstile, si hay que demostrar que se es una persona. */
+  turnstile: string | null;
+  /** Nula si la instalación no publica su página de privacidad. */
+  privacidad: Privacidad | null;
+}
+
+export interface Privacidad {
+  /** A quién se le escribe. */
+  contacto: string;
+  /** Cuánto se guardan las copias de seguridad. Nulo si no se dice. */
+  diasDeCopias: number | null;
+  /** Cloudflare comprueba que quien se registra es una persona. */
+  turnstile: boolean;
+}
+
+/** En bytes. */
+export interface Espacio {
+  usado: number;
+  /** Nulo si no hay límite. */
+  maximo: number | null;
 }
 
 export interface CuentaAdministrada extends Usuario {
@@ -122,4 +153,7 @@ export interface EstadoAdministracion {
   cuentas: CuentaAdministrada[];
   ajustes: Ajustes;
   hayServidorCorreo: boolean;
+  /** Nulo si no hay tope. */
+  maximoCuentas: number | null;
+  sinLugar: boolean;
 }

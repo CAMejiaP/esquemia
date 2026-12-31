@@ -9,6 +9,9 @@ import { PLANTILLAS } from './plantillas.ts';
 /** Aumenta si cambia la forma del archivo, que no es la del diagrama. */
 const VERSION_ARCHIVO = 1;
 
+/** La de un archivo con todos los proyectos. */
+export const VERSION_COPIA = 1;
+
 /** Un diagrama enorme pasa de 10 MB, escrito para que se pueda leer. */
 export const MAXIMO_ARCHIVO_MB = 30;
 

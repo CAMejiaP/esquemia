@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { ErrorPeticion } from '../api.ts';
 
-const ErrorDe = createContext<{ campo?: string | undefined; mensaje: string } | null>(null);
+export const ErrorDe = createContext<{ campo?: string | undefined; mensaje: string } | null>(null);
 
 interface PropsFormulario {
   enviar: (datos: Record<string, string>) => Promise<unknown>;
@@ -44,7 +44,7 @@ export function Formulario(props: PropsFormulario) {
     } catch (e) {
       const campo = e instanceof ErrorPeticion ? e.campo : undefined;
       const control = campo ? formulario.elements.namedItem(campo) : null;
-      const visible = control instanceof HTMLElement;
+      const visible = control instanceof HTMLElement && !control.matches('[type=hidden]');
       setError({ campo: visible ? campo : undefined, mensaje: (e as Error).message });
       if (visible) control.focus();
     } finally {

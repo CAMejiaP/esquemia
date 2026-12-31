@@ -15,9 +15,11 @@ import { Menu } from './Menu.tsx';
 export const CODIGO = 'https://github.com/CAMejiaP/esquemia';
 
 export function PieDePagina() {
+  const { privacidad } = useSesion();
   return (
     <footer className="pie-pagina">
       <span>Esquemia {paquete.version}</span>
+      {privacidad && <Link to="/privacidad">{tr('Privacidad')}</Link>}
       <a href={CODIGO} target="_blank" rel="noreferrer">
         {tr('Código abierto, AGPL-3.0')}
       </a>

@@ -15,7 +15,7 @@ import {
 import { FileUp } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { EN_DEMO, pedir } from '../api.ts';
+import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
@@ -23,6 +23,7 @@ import { Miniatura } from '../componentes/Miniatura.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
 import { pasarLectura } from '../conexiones/lectura.ts';
+import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 
 const DESCRIPCION: Record<Motor, Frase> = {
@@ -155,11 +156,12 @@ interface PropsOrigen {
 }
 
 function Origen(props: PropsOrigen) {
+  const { conexiones } = useSesion();
   return (
     <fieldset className="segmentos origen">
       <legend className="oculto">{tr('Cómo empezar')}</legend>
       <OpcionOrigen {...props} cual="blanco" texto={tr('En blanco o con un ejemplo')} />
-      {!EN_DEMO && <DesdeBase {...props} />}
+      {conexiones && <DesdeBase {...props} />}
       <OpcionOrigen {...props} cual="archivo" texto={tr('Desde un archivo')} />
     </fieldset>
   );

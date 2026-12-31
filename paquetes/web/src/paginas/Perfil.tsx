@@ -1,11 +1,21 @@
-import { type AntesDeBorrar, CONTRASENA_MINIMA, type Frase, tr } from '@esquemia/nucleo';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import {
+  type AntesDeBorrar,
+  CONTRASENA_MINIMA,
+  type Espacio,
+  type Frase,
+  idiomaActual,
+  tr,
+} from '@esquemia/nucleo';
+import { Download, Monitor, Moon, Sun } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { pedir } from '../api.ts';
+import { descargarCopia } from '../componentes/AbrirCopia.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { SubirCopia } from '../componentes/SubirCopia.tsx';
+import { bajarCopia } from '../copiaCuenta.ts';
 import { SelectorIdioma, trNodos } from '../idioma.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
 import { guardarTema, leerTema, type Tema } from '../tema.ts';
@@ -219,6 +229,8 @@ export function Perfil() {
         </Seccion>
       )}
 
+      <TusProyectos />
+
       <Seccion
         titulo={tr('Sesiones')}
         detalle={tr('Sal de Esquemia en todos los dispositivos, incluido este.')}
@@ -245,6 +257,94 @@ export function Perfil() {
 
       {borrando && <BorrarCuenta cerrar={() => setBorrando(false)} />}
     </>
+  );
+}
+
+function TusProyectos() {
+  const { datos: espacio, recargar } = useDatos<Espacio>('/cuenta/espacio');
+  const [aviso, setAviso] = useState('');
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  const bajar = async () => {
+    setAviso('');
+    setError('');
+    setOcupado(true);
+    try {
+      descargarCopia(await bajarCopia());
+      setAviso(tr('Copia descargada. Guárdala donde no se te pierda.'));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setOcupado(false);
+  };
+
+  return (
+    <Seccion
+      titulo={tr('Tus proyectos')}
+      detalle={tr(
+        'Llévate en un archivo todos los que son tuyos, o trae los que guardaste en otro sitio. La copia no lleva el historial de versiones ni las propuestas.',
+      )}
+    >
+      {espacio && <Ocupado {...espacio} />}
+      <div className="acciones">
+        <button
+          type="button"
+          className="boton"
+          onClick={bajar}
+          disabled={ocupado}
+          aria-busy={ocupado}
+        >
+          <Download />
+          {tr('Descargar todo')}
+        </button>
+        <SubirCopia
+          alTerminar={(texto) => {
+            setError('');
+            setAviso(texto);
+            recargar();
+          }}
+        />
+      </div>
+      {aviso && (
+        <p className="exito" role="status">
+          {aviso}
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </Seccion>
+  );
+}
+
+function Ocupado({ usado, maximo }: Espacio) {
+  const megas = (bytes: number) =>
+    (bytes / 1024 / 1024).toLocaleString(idiomaActual(), { maximumFractionDigits: 1 });
+  if (maximo === null) return <p>{tr('Ocupan {usado} MB.', { usado: megas(usado) })}</p>;
+  return (
+    <div className="ocupado">
+      <span id="espacio-usado">
+        {tr('Ocupan {usado} de {maximo} MB, con su historial.', {
+          usado: megas(usado),
+          maximo: megas(maximo),
+        })}
+      </span>
+      <meter
+        aria-labelledby="espacio-usado"
+        max={maximo}
+        high={maximo * 0.9}
+        optimum={0}
+        value={Math.min(usado, maximo)}
+      />
+      {usado > maximo * 0.9 && (
+        <small>
+          {tr('Queda poco. Las versiones más viejas se borran solas para dejar lugar a lo nuevo.')}
+        </small>
+      )}
+    </div>
   );
 }
 

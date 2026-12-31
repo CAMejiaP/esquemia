@@ -1,6 +1,7 @@
 import { baseReal } from './base-real.ts';
 import { codigo } from './codigo.ts';
 import { consejos } from './consejos.ts';
+import { cuentas } from './cuentas.ts';
 import { demo } from './demo.ts';
 import { documentar } from './documentar.ts';
 import { ensayo } from './ensayo.ts';
@@ -24,6 +25,7 @@ export const en = {
   ...errores,
   ...exportar,
   ...consejos,
+  ...cuentas,
   ...demo,
   ...documentar,
   ...nucleo,

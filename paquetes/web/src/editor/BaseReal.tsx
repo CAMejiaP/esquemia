@@ -16,6 +16,7 @@ import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
 import type { RecienLeida } from '../conexiones/lectura.ts';
 import { momento } from '../fecha.ts';
+import { useSesion } from '../sesion.tsx';
 import { Comparar } from './Comparar.tsx';
 import { useEditor } from './contexto.ts';
 import type { Lectura as LecturaGuardada } from './useFoto.ts';
@@ -46,6 +47,7 @@ export function BaseReal({
   terminar,
 }: Props) {
   const { motor, contenido } = useEditor();
+  const { conexiones } = useSesion();
   const [inicial] = useState((): { leida: FotoBase | null; fallo: string } => {
     try {
       if (revisada) return { leida: revisada.foto, fallo: '' };
@@ -115,8 +117,8 @@ export function BaseReal({
           </p>
           {motor === 'sqlite' ? (
             <ArchivoSqlite alLeer={alLeer} fallar={setFallo} />
-          ) : EN_DEMO ? (
-            <EnDemo importar={importar} />
+          ) : !conexiones ? (
+            <SinConexiones importar={importar} />
           ) : (
             seConecta(motor) &&
             anterior !== undefined && (
@@ -167,20 +169,26 @@ export function BaseReal({
   );
 }
 
-function EnDemo({ importar }: { importar: () => void }) {
+function SinConexiones({ importar }: { importar: () => void }) {
   const { motor } = useEditor();
   return (
     <>
       <p>
-        {seImporta(motor)
-          ? tr(
-              'La demo no tiene servidor, así que no puede conectarse a {motor}. Importa el script de tu base y marca «Es la base que ya tengo»: también sirve para sacar los cambios.',
-              { motor: nombreMotor(motor) },
-            )
-          : tr(
-              'La demo no tiene servidor, así que no puede conectarse a {motor}. En tu propia instalación sí.',
-              { motor: nombreMotor(motor) },
-            )}
+        {!EN_DEMO
+          ? seImporta(motor)
+            ? tr(
+                'Aquí nadie se conecta a bases reales. Importa el script de la tuya y marca «Es la base que ya tengo»: también sirve para sacar los cambios.',
+              )
+            : tr('Aquí nadie se conecta a bases reales. En tu propia instalación de Esquemia sí.')
+          : seImporta(motor)
+            ? tr(
+                'La demo no tiene servidor, así que no puede conectarse a {motor}. Importa el script de tu base y marca «Es la base que ya tengo»: también sirve para sacar los cambios.',
+                { motor: nombreMotor(motor) },
+              )
+            : tr(
+                'La demo no tiene servidor, así que no puede conectarse a {motor}. En tu propia instalación sí.',
+                { motor: nombreMotor(motor) },
+              )}
       </p>
       {seImporta(motor) && (
         <div className="acciones">

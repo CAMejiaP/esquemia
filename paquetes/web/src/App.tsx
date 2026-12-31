@@ -7,6 +7,7 @@ import { Confirmar, Entrar, Recuperar, Registro, Restablecer } from './paginas/A
 import { Administracion } from './paginas/Administracion.tsx';
 import { Perfil } from './paginas/Perfil.tsx';
 import { Preparar } from './paginas/Preparar.tsx';
+import { PaginaPrivacidad } from './paginas/Privacidad.tsx';
 import { PaginaProyecto } from './paginas/Proyecto.tsx';
 import { Proyectos } from './paginas/Proyectos.tsx';
 import { ProveedorSesion, useSesion } from './sesion.tsx';
@@ -72,6 +73,7 @@ export function App() {
               <Route path="recuperar" element={<Recuperar />} />
               <Route path="restablecer" element={<Restablecer />} />
               <Route path="confirmar" element={<Confirmar />} />
+              <Route path="privacidad" element={<PaginaPrivacidad />} />
             </Route>
           )}
           <Route path="*" element={<Navigate to="/" replace />} />
