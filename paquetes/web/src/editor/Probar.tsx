@@ -49,7 +49,11 @@ type Estado =
   | { tipo: 'error'; mensaje: string };
 
 /** Un motor en el que se prueba sin salir de la página. */
-const VERSION: Partial<Record<Motor, string>> = { postgresql: 'PostgreSQL 19' };
+const VERSION: Partial<Record<Motor, string>> = {
+  postgresql: 'PostgreSQL 19',
+  mysql: 'MySQL 9.7',
+  mariadb: 'MariaDB 11.8',
+};
 
 interface Props {
   objeto: Objeto;
@@ -65,7 +69,8 @@ interface Props {
 export function Probar({ objeto: o, errores, revision, irA, alFallar }: Props) {
   const { id: diagrama, motor, contenido, aplicar, terminarFusion, abrirObjeto } = useEditor();
   const { motoresDePrueba } = useSesion();
-  const aqui = enNavegador(motor);
+  // Si la instalación tiene un motor de prueba, es de la versión que eligió quien la administra.
+  const aqui = enNavegador(motor) && !motoresDePrueba.includes(motor);
   const id = useId();
   const [estado, setEstado] = useState<Estado>({ tipo: 'quieto' });
   const salida = useRef<HTMLDivElement>(null);
@@ -217,7 +222,7 @@ export function Probar({ objeto: o, errores, revision, irA, alFallar }: Props) {
             aqui
               ? 'Se prueba en una base vacía de {motor} que se crea en tu navegador y se borra al terminar, con filas inventadas. Nunca toca tu base real.'
               : 'Se prueba en una base vacía de {motor} que se crea en el servidor de Esquemia y se borra al terminar, con datos inventados. Nunca toca tu base real.',
-            { motor: VERSION[motor] ?? nombreMotor(motor) },
+            { motor: (aqui && VERSION[motor]) || nombreMotor(motor) },
           )}
         </p>
       </div>

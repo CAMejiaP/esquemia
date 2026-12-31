@@ -18,13 +18,33 @@ const comprimir = (): Plugin => ({
   },
 });
 
+/** Solo en la versión en línea: con un servidor propio, las cabeceras las pone él. */
+const conAislar = (): Plugin => ({
+  name: 'aislar',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: 'aislar.js',
+      source: readFileSync(join(import.meta.dirname, 'aislar.js')),
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
   // GitHub Pages comprime por su cuenta.
-  plugins: [react(), motores(), ...(mode === 'demo' ? [] : [comprimir()])],
+  plugins: [react(), motores(), ...(mode === 'demo' ? [conAislar()] : [comprimir()])],
   // Traen su propio .wasm, y así lo encuentran.
   optimizeDeps: { exclude: ['@electric-sql/pglite', '@sqlite.org/sqlite-wasm'] },
   worker: { format: 'es' },
-  server: { proxy: { '/api': { target: 'http://localhost:3000', ws: true } } },
+  server: {
+    // Como las pone el servidor de Esquemia: MySQL y MariaDB las piden para correr en la página.
+    headers: {
+      'cross-origin-opener-policy': 'same-origin',
+      'cross-origin-embedder-policy': 'require-corp',
+    },
+    proxy: { '/api': { target: 'http://localhost:3000', ws: true } },
+  },
   // La versión en línea va en una carpeta de la página de Esquemia, sea cual sea su dirección.
   ...(mode === 'demo' && { base: './', build: { outDir: '../../sitio/app', emptyOutDir: true } }),
 }));

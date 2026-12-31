@@ -156,4 +156,12 @@ export const revisar = {
   'Para ejecutarlo de verdad': 'To really run it',
   'El analizador dijo:': 'The analyzer said:',
   'No es un error': 'Not an error',
+  '{motor} corre en tu navegador, pero esta página todavía no está lista para eso. Vuelve a cargarla; si sigue igual, prueba en otro navegador.':
+    '{motor} runs in your browser, but this page is not ready for that yet. Reload it; if it stays the same, try another browser.',
+  '{motor} corre en tu navegador solo si Esquemia se abre con https, o en este mismo equipo con localhost. También sirve un {motor} de prueba, que puede encender quien administra Esquemia.':
+    '{motor} runs in your browser only if Esquemia is opened with https, or on this same computer with localhost. A test {motor} also works, which whoever runs Esquemia can turn on.',
+  '{motor} no corre en un navegador. En tu propia instalación de Esquemia se puede encender uno de prueba, y «Probar» lo usa con filas de ejemplo.':
+    '{motor} does not run in a browser. In your own Esquemia installation a test one can be turned on, and “Test” uses it with sample rows.',
+  'Dos campos se llaman {nombre}, y aquí se ve el mismo valor en los dos. Ponles un alias.':
+    'Two fields are named {nombre}, and the same value is shown for both here. Give them an alias.',
 };

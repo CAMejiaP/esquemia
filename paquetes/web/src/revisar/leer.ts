@@ -1,14 +1,11 @@
 import type { Motor } from '@esquemia/nucleo';
 import type { LecturaCodigo } from '@esquemia/nucleo/revisar';
+import { carpetaDe } from '../probar/carpeta.ts';
 import type { Leido, Pedido } from './atender.ts';
 
 /** Los motores cuyo código se revisa sin ejecutarlo. */
 export const seRevisa = (motor: Motor) =>
   motor === 'sqlserver' || motor === 'oracle' || motor === 'mongodb';
-
-/** Dónde quedan los archivos de un motor que no se empaquetan con lo demás. Ver vite.config.ts. */
-export const carpetaDe = (motor: keyof typeof MOTORES) =>
-  new URL(`${import.meta.env.BASE_URL}${MOTORES[motor]}`, document.baseURI).href;
 
 const ABRIR = {
   sqlserver: () =>

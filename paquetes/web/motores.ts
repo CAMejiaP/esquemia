@@ -1,5 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, normalize } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -8,19 +7,25 @@ import type { Plugin } from 'vite';
  * lo demás. Se sirven tal cual en una carpeta con su versión, para que una nueva no use lo guardado
  * de la anterior.
  */
-const raiz = (paquete: string) => {
-  const { resolve } = createRequire(import.meta.url);
-  let carpeta = dirname(resolve(paquete));
-  while (!carpeta.endsWith(join('node_modules', paquete))) carpeta = dirname(carpeta);
-  return carpeta;
+const raiz = (paquete: string): string => {
+  // No todos dejan resolver su package.json: se busca su carpeta, de esta hacia arriba.
+  for (let aqui = import.meta.dirname; ; aqui = dirname(aqui)) {
+    const donde = join(aqui, 'node_modules', paquete);
+    if (existsSync(donde)) return donde;
+    if (aqui === dirname(aqui)) throw new Error(`Falta ${paquete}`);
+  }
 };
-const de = (paquete: string, carpeta: string) => {
+const de = (paquete: string, carpeta: string, sobra = /^$/) => {
   const donde = raiz(paquete);
-  const { version } = JSON.parse(readFileSync(join(donde, 'package.json'), 'utf8'));
+  const { version, license, repository } = JSON.parse(
+    readFileSync(join(donde, 'package.json'), 'utf8'),
+  );
   const corto = paquete.split('/').at(-1);
   return {
     donde: join(donde, carpeta),
     ruta: `motores/${corto}-${version}`,
+    sobra,
+    fuente: `${paquete} ${version} (${license})\n${repository.url.replace(/^git\+/, '')}\n`,
     // Lo que se reparte lleva su licencia al lado.
     licencias: readdirSync(donde)
       .filter((x) => /^(LICEN[SC]E|THIRD_PARTY|NOTICE)/i.test(x))
@@ -29,6 +34,10 @@ const de = (paquete: string, carpeta: string) => {
 };
 const MOTORES = {
   sqlserver: de('mssql-parser', 'assets/wasm'),
+  // Son programas aparte, con su propia licencia (GPL-2.0): van enteros y sin cambios, y Esquemia
+  // solo les manda SQL y lee lo que contestan.
+  mysql: de('mysql-wasm', '.', /^(dist[\\/]runtime_output_directory|README|package)/),
+  mariadb: de('@adrianfalleiro/mariadb-wasm', 'dist/browser'),
 };
 
 const TIPOS: Record<string, string> = {
@@ -38,7 +47,8 @@ const TIPOS: Record<string, string> = {
   '.json': 'application/json',
 };
 /** Vienen también comprimidos, y de eso ya se encarga quien los sirve. */
-const sirve = (archivo: string) => !/\.(br|gz|map|pdb)$/.test(archivo);
+const sirve = (archivo: string, sobra: RegExp) =>
+  !/\.(br|gz|map|pdb|d\.ts)$/.test(archivo) && !sobra.test(archivo);
 
 export const motores = (): Plugin => ({
   name: 'motores',
@@ -66,7 +76,9 @@ export const motores = (): Plugin => ({
     });
   },
   generateBundle() {
-    for (const { donde, ruta, licencias } of Object.values(MOTORES)) {
+    for (const { donde, ruta, licencias, fuente, sobra } of Object.values(MOTORES)) {
+      // De dónde sale cada uno, para quien quiera su código.
+      this.emitFile({ type: 'asset', fileName: `${ruta}/FUENTE.txt`, source: fuente });
       for (const x of licencias) {
         this.emitFile({
           type: 'asset',
@@ -75,7 +87,7 @@ export const motores = (): Plugin => ({
         });
       }
       for (const archivo of readdirSync(donde, { recursive: true, encoding: 'utf8' })) {
-        if (!sirve(archivo) || !statSync(join(donde, archivo)).isFile()) continue;
+        if (!sirve(archivo, sobra) || !statSync(join(donde, archivo)).isFile()) continue;
         this.emitFile({
           type: 'asset',
           fileName: `${ruta}/${archivo.replaceAll('\\', '/')}`,

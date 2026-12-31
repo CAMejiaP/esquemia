@@ -31,7 +31,7 @@ const CABECERAS = {
   // Los estilos en línea los usan React Flow y los colores de las tablas.
   'content-security-policy': [
     "default-src 'self'",
-    // PostgreSQL y SQLite corren en el navegador para probar: son WebAssembly, no JavaScript suelto.
+    // Los motores que corren en el navegador para probar son WebAssembly, no JavaScript suelto.
     "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
@@ -41,7 +41,9 @@ const CABECERAS = {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; '),
+  // Las dos juntas aíslan la página: sin eso, MySQL y MariaDB no pueden correr en el navegador.
   'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-embedder-policy': 'require-corp',
   'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), geolocation=(), microphone=()',
   'referrer-policy': 'same-origin',

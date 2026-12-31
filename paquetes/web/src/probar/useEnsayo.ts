@@ -15,7 +15,8 @@ export type EstadoEnsayo =
 /** Ensaya un script de cambios en una base de usar y tirar: en la página, o en el servidor. */
 export function useEnsayo(diagrama: number, motor: Motor) {
   const { motoresDePrueba } = useSesion();
-  const aqui = enNavegador(motor);
+  // Si la instalación tiene un motor de prueba, es de la versión que eligió quien la administra.
+  const aqui = enNavegador(motor) && !motoresDePrueba.includes(motor);
   const [estado, setEstado] = useState<EstadoEnsayo>({ tipo: 'quieto' });
   const corriendo = useRef<AbortController>(null);
   // Al cerrar el script no queda nada corriendo.

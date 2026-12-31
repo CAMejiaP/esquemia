@@ -8,6 +8,7 @@ export * from './cambios/foto.ts';
 export * from './cambios/generar.ts';
 export * from './cambios/leer.ts';
 export * from './cambios/leer-mongo.ts';
+export * from './cambios/leer-mysql.ts';
 export * from './cambios/leer-postgres.ts';
 export type { Advertencia, ScriptCambios } from './cambios/plan.ts';
 export * from './cambios/redactor.ts';

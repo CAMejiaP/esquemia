@@ -33,12 +33,14 @@
     "react-router": "^8.5.5"
   },
   "devDependencies": {
+    "@adrianfalleiro/mariadb-wasm": "0.1.2",
     "@griffithswaite/ts-plsql-parser": "1.1.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "antlr4": "4.13.0",
     "mssql-parser": "0.1.0",
+    "mysql-wasm": "0.4.0",
     "vite": "^8.4.6"
   }
 }
