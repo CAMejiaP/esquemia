@@ -41,5 +41,4 @@ export const exportar = {
     'A MongoDB script does not say which references there are: draw them in the diagram.',
   'Una colección no dice su nombre. No se importa.':
     'A collection does not say its name. It is not imported.',
-  '{mensaje}. Esa parte no se importa.': '{mensaje}. That part is not imported.',
 };

@@ -86,8 +86,33 @@ export function ordenesMongo(texto: string): { orden: OrdenMongo; linea: number 
 
 const ESTRUCTURA = /^(?:createCollection|createView|createIndex|createIndexes)$/;
 const CORCHETES = /db\s*\[\s*("[^"\n]*"|'[^'\n]*')\s*\]/y;
-const SUELTA = /db\s*\.\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*?)(?=\s*\.\s*[a-zA-Z]+\s*\()/y;
+const SUELTA = /db((?:\s*\.\s*[A-Za-z_$][\w$]*)+)\s*(?=\()/y;
 const ORDEN = /\s*\.\s*([a-zA-Z]+)\s*(?=\()/y;
+
+/** Lo que hay entre una orden y otra: comentarios, textos, palabras y lo demás. */
+const TROZO =
+  /\s+|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\[\s\S])*"?|'(?:[^'\\\n]|\\[\s\S])*'?|`(?:[^`\\]|\\[\s\S])*`?|[\w$]+|[\s\S]/y;
+
+/** Dónde empieza cada `db` que abre una sentencia. */
+function* ordenesSueltas(texto: string, seguir: () => number) {
+  let previo = ';';
+  let salto = false;
+  for (let i = 0; i < texto.length; ) {
+    TROZO.lastIndex = i;
+    const trozo = TROZO.exec(texto)?.[0] ?? '';
+    if (/^(?:\s|\/\/|\/\*)/.test(trozo)) {
+      salto ||= trozo.includes('\n');
+      i += trozo.length;
+      continue;
+    }
+    // `const x = db…` o `f(db…)` son parte de otra cosa. Sin punto y coma, basta otra línea.
+    const abre = /[;{}]/.test(previo) || (salto && /[\w)$\]"'`]/.test(previo));
+    if (trozo === 'db' && abre) yield i;
+    i = Math.max(i + trozo.length, seguir());
+    previo = texto[i - 1] ?? '';
+    salto = false;
+  }
+}
 
 /**
  * Las órdenes que crean algo en un script de mongosh escrito por cualquiera. Lo que no entiende de
@@ -102,25 +127,32 @@ export function ordenesDeEstructura(texto: string): {
   let linea = 1;
   let contado = 0;
   let hasta = 0;
-  // Cada orden empieza su línea, o va después de otra.
-  for (const m of texto.matchAll(/(?<=^[ \t]*|;[ \t]*)db(?=\s*[.[])/gm)) {
-    // Está dentro de otra que ya se leyó.
-    if (m.index < hasta) continue;
-    linea += texto.slice(contado, m.index).split('\n').length - 1;
-    contado = m.index;
-    const lector = lectorMongo(texto, m.index);
+  for (const inicio of ordenesSueltas(texto, () => hasta)) {
+    for (; contado < inicio; contado++) if (texto[contado] === '\n') linea++;
+    const lector = lectorMongo(texto, inicio);
     try {
       let coleccion = '';
+      let orden = '';
       if (lector.coincidir(/db\s*\.\s*getCollection\s*(?=\()/y)) {
-        coleccion = String(lector.lista(')')[0] ?? '');
+        const [nombre] = lector.lista(')');
+        coleccion = typeof nombre === 'string' ? nombre : '';
+        orden = lector.coincidir(ORDEN)?.[1] ?? '';
       } else {
         const [, citada] = lector.coincidir(CORCHETES) ?? [];
-        const [, suelta] = (!citada && lector.coincidir(SUELTA)) || [];
-        if (citada) coleccion = citada.slice(1, -1);
-        else if (suelta) coleccion = suelta;
-        else lector.coincidir(/db/y);
+        if (citada) {
+          coleccion = citada.slice(1, -1);
+          orden = lector.coincidir(ORDEN)?.[1] ?? '';
+        } else {
+          // `db.ventas.pedido.createIndex`: lo último es la orden, y lo de antes la colección.
+          const partes =
+            lector
+              .coincidir(SUELTA)?.[1]
+              ?.split('.')
+              .map((x) => x.trim()) ?? [];
+          orden = partes.pop() ?? '';
+          coleccion = partes.slice(1).join('.');
+        }
       }
-      const [, orden = ''] = lector.coincidir(ORDEN) ?? [];
       if (!ESTRUCTURA.test(orden)) continue;
       const datos = lector.lista(')').map(aJson);
       ordenes.push({ orden: { coleccion, orden, datos }, linea });
@@ -129,7 +161,10 @@ export function ordenesDeEstructura(texto: string): {
       if (!(e instanceof ErrorLectura)) throw e;
       avisos.push({
         linea,
-        mensaje: tr('{mensaje}. Esa parte no se importa.', { mensaje: e.message }),
+        mensaje: tr('{mensaje}{resto}. Esa parte no se importa.', {
+          mensaje: e.message,
+          resto: '',
+        }),
       });
     }
   }

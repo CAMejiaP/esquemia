@@ -3,7 +3,7 @@ import { leerArchivoSqlite } from '../archivo-sqlite.ts';
 import type { FotoBase } from '../cambios/foto.ts';
 import { fotoDe } from '../cambios/leer.ts';
 import type { Lectura } from '../conexion.ts';
-import { type ContenidoDiagrama, diagramaVacio } from '../diagrama.ts';
+import { type ContenidoDiagrama, contenidoDiagrama, diagramaVacio } from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import type { Motor } from '../motor.ts';
 import { leerScriptMongo } from './mongo.ts';
@@ -16,6 +16,9 @@ export type Traido =
 
 /** Con esto alcanza: una copia dice de qué motor es en las primeras líneas. */
 const MUESTRA = 2_000_000;
+
+/** Los que admite una tabla del diagrama. */
+const MAXIMO_INDICES = 64;
 
 /** Lo que dice de sí misma una copia en sus primeros comentarios. */
 const ENCABEZADOS: [Motor, RegExp][] = [
@@ -52,7 +55,9 @@ const PISTAS: [Motor, number, RegExp][] = [
 
 /** Sin comentarios ni lo que hay entre comillas: los datos pueden decir cualquier cosa. */
 const soloCodigo = (script: string) =>
-  script.replace(/\/\*(?!!)[\s\S]*?\*\/|--[^\n]*|'[^'\n]*'/g, (x) => (x[0] === "'" ? "''" : ' '));
+  script.replace(/\/\*(?!!)[\s\S]*?(?:\*\/|$)|--[^\n]*|'[^'\n]*'/g, (x) =>
+    x[0] === "'" ? "''" : ' ',
+  );
 
 /** De qué motor parece un script. Nulo si podría ser de varios: entonces lo dice la persona. */
 export function adivinarMotor(script: string): Motor | null {
@@ -128,8 +133,26 @@ export function diagramar(
     });
   }
   const foto = fotoDe(motor, lectura, origen, diagramaVacio(motor));
+  const tablas = foto.contenido.tablas.map((t) => {
+    if (t.indices.length <= MAXIMO_INDICES) return t;
+    avisos.push({
+      mensaje: tr('{nombre}: solo se importan {indices} índices.', {
+        nombre: t.nombre,
+        indices: MAXIMO_INDICES,
+      }),
+    });
+    return { ...t, indices: t.indices.slice(0, MAXIMO_INDICES) };
+  });
+  const contenido = { ...foto.contenido, tablas };
+  // El servidor no lo aceptaría: mejor decirlo antes de crearlo.
+  if (!contenidoDiagrama.safeParse(contenido).success) {
+    const mensaje = tr(
+      'El script pasa de lo que admite un diagrama: 1000 tablas, 1000 campos por tabla y 5000 relaciones.',
+    );
+    return { contenido: diagramaVacio(motor), avisos: [{ mensaje }], foto: () => foto };
+  }
   return {
-    contenido: foto.contenido,
+    contenido,
     avisos: [...avisos, ...foto.avisos],
     foto: (contenido) => fotoDe(motor, lectura, origen, contenido),
   };

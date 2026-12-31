@@ -50,6 +50,16 @@ const adivinar = (traido: Traido | null): Motor | null =>
         ? 'sqlite'
         : adivinarMotor(traido.texto);
 
+/** Un script raro no debe tirar la página: si algo falla, se dice. */
+function intentarDibujar(traido: Traido, motor: Motor, origen: string) {
+  try {
+    return dibujar(traido, motor, origen);
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+
 /** Lo que se va a dibujar, ya acomodado. */
 function dibujar(traido: Traido, motor: Motor, origen: string) {
   if (traido.clase === 'esquemia') {
@@ -83,7 +93,9 @@ export function ImportarDiagrama({ proyecto, cerrar }: Props) {
   const [encima, setEncima] = useState(false);
   const selector = useRef<HTMLInputElement>(null);
   /** Ya creado, si lo que falló fue guardar cómo está la base. */
-  const creado = useRef<number | null>(null);
+  const creado = useRef<{ id: number; de: object } | null>(null);
+  /** Si se abre otro archivo mientras se lee uno, vale el último. */
+  const turno = useRef(0);
   const navegar = useNavigate();
 
   const diferido = useDeferredValue(texto);
@@ -95,14 +107,14 @@ export function ImportarDiagrama({ proyecto, cerrar }: Props) {
   const motor = (esScript && elegido) || adivinado;
   const origen = archivo?.nombre || tr('el script');
   const dibujo = useMemo(
-    () => (traido && motor ? dibujar(traido, motor, origen) : null),
+    () => (traido && motor ? intentarDibujar(traido, motor, origen) : null),
     [traido, motor, origen],
   );
   const hayAlgo = !!dibujo && !esVacio(dibujo.contenido);
 
   const abrir = async (nuevo: File | undefined) => {
     if (!nuevo) return;
-    setElegido(null);
+    const mio = ++turno.current;
     const leido: Leido =
       nuevo.size > MAXIMO_MB * 1024 * 1024
         ? {
@@ -118,6 +130,8 @@ export function ImportarDiagrama({ proyecto, cerrar }: Props) {
                 : { traido },
             (e: unknown) => ({ error: (e as Error).message || tr('No se pudo leer ese archivo.') }),
           );
+    if (mio !== turno.current) return;
+    setElegido(null);
     setArchivo({ nombre: nuevo.name, leido });
     const suyo =
       'traido' in leido && leido.traido.clase === 'esquemia' ? leido.traido.archivo.nombre : '';
@@ -142,17 +156,19 @@ export function ImportarDiagrama({ proyecto, cerrar }: Props) {
         cancelar={cerrar}
         enviar={async (campos) => {
           if (!dibujo || !motor) return;
-          creado.current ??= (
-            await pedir<{ id: number }>('POST', `/proyectos/${proyecto}/diagramas`, {
+          if (creado.current?.de !== dibujo) {
+            const { id } = await pedir<{ id: number }>('POST', `/proyectos/${proyecto}/diagramas`, {
               nombre: campos.nombre,
               motor,
               contenido: dibujo.contenido,
-            })
-          ).id;
-          if (esLaReal && dibujo.foto) {
-            await pedir('PUT', `/diagramas/${creado.current}/foto`, dibujo.foto(dibujo.contenido));
+            });
+            creado.current = { id, de: dibujo };
           }
-          navegar(`/diagramas/${creado.current}`);
+          const { id } = creado.current;
+          if (esLaReal && dibujo.foto) {
+            await pedir('PUT', `/diagramas/${id}/foto`, dibujo.foto(dibujo.contenido));
+          }
+          navegar(`/diagramas/${id}`);
         }}
       >
         <Campo
@@ -257,9 +273,11 @@ export function ImportarDiagrama({ proyecto, cerrar }: Props) {
                       ? tr('Este script puede ser de varios motores. Elige cuál es.')
                       : hayAlgo && dibujo
                         ? resumir(motor, dibujo.contenido)
-                        : tr('No encontré nada que dibujar. ¿Es de {motor}?', {
-                            motor: nombreMotor(motor),
-                          })}
+                        : dibujo?.avisos.length
+                          ? tr('No hay nada que dibujar.')
+                          : tr('No encontré nada que dibujar. ¿Es de {motor}?', {
+                              motor: nombreMotor(motor),
+                            })}
                   </p>
                   {!!dibujo?.avisos.length && (
                     <ul className="traer-avisos" aria-label={tr('Lo que cambia o no se importa')}>

@@ -115,3 +115,47 @@ test('lo que dicen los datos no confunde', () => {
     'sqlserver',
   );
 });
+
+test('en un script de mongosh, lo comentado y lo que va dentro de otra cosa no cuenta', () => {
+  const { contenido } = traer(
+    'mongodb',
+    `/*
+db.createCollection("vieja");
+*/
+const texto = \`
+db.createCollection("escrita");
+\`;
+db.log.insertOne({ que: "x; db.createCollection('citada')" })
+db.ventas.pedido.createIndex({ fecha: 1 }); db . createCollection ( "ultima" )`,
+  );
+  expect(contenido.tablas.map((t) => t.nombre)).toEqual(['ventas.pedido', 'ultima']);
+});
+
+test('lo que no cabe en un diagrama se dice antes de crearlo', () => {
+  const muchas = (n: number, linea: (i: number) => string) =>
+    Array.from({ length: n }, (_, i) => linea(i)).join('\n');
+  for (const [motor, script] of [
+    ['mongodb', muchas(1001, (i) => `db.createCollection("c${i}")`)],
+    ['mysql', muchas(1001, (i) => `CREATE TABLE t${i} (id INT);`)],
+  ] as const) {
+    const { contenido, avisos } = traer(motor, script);
+    expect(contenido.tablas).toEqual([]);
+    expect(avisos[0]?.mensaje).toContain('pasa de lo que admite');
+  }
+  const indices = traer(
+    'mongodb',
+    muchas(70, (i) => `db.a.createIndex({ c${i}: 1, d: 1 })`),
+  );
+  expect(indices.contenido.tablas[0]?.indices).toHaveLength(64);
+  expect(indices.avisos.map((a) => a.mensaje).join()).toContain('solo se importan 64');
+});
+
+test('un texto hecho para tardar no bloquea la página', () => {
+  const n = 500_000;
+  for (const texto of ['/*'.repeat(n), ' '.repeat(n), 'db\n'.repeat(n), `db${'.a'.repeat(n)}`]) {
+    const inicio = performance.now();
+    adivinarMotor(texto);
+    traer('mongodb', texto);
+    expect(performance.now() - inicio).toBeLessThan(3000);
+  }
+});
