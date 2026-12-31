@@ -1,0 +1,57 @@
+{
+  "etiqueta": "fuentes-mysql-wasm-0.4.0-mariadb-wasm-0.1.2",
+  "mysql": {
+    "version": "0.4.0",
+    "repositorios": {
+      ".": [
+        "https://github.com/benmerckx/mysql-wasm.git",
+        "15e3a6fe5a539a48ad99a16252980f7c200106fd"
+      ],
+      "upstream/mysql-server": [
+        "https://github.com/mysql/mysql-server.git",
+        "780b506e8296a61f2a7067bf2087d32c78e0bb76"
+      ],
+      "build/openssl": ["https://github.com/openssl/openssl.git", "openssl-3.5.9"]
+    },
+    "archivos": {}
+  },
+  "mariadb": {
+    "version": "0.1.2",
+    "repositorios": {
+      ".": [
+        "https://github.com/adrianfalleiro/mariadb-wasm.git",
+        "108acdff571f96444f12ee11b89e7f5620d5885d"
+      ],
+      "mariadb": [
+        "https://github.com/MariaDB/server.git",
+        "bf9193a939f515e95dd8def1a5468088c91cede6"
+      ],
+      "mariadb/libmariadb": [
+        "https://github.com/MariaDB/mariadb-connector-c.git",
+        "8153da40fe720b1d25db12aa3f993918da15bd3b"
+      ],
+      "mariadb/extra/wolfssl/wolfssl": [
+        "https://github.com/wolfSSL/wolfssl.git",
+        "1d363f3adceba9d1478230ede476a37b0dcdef24"
+      ],
+      "mariadb/storage/maria/libmarias3": [
+        "https://github.com/mariadb-corporation/libmarias3.git",
+        "23873f4acb8038d8cccc5f0bc61c45ac07727f73"
+      ],
+      "mariadb/wsrep-lib": [
+        "https://github.com/mariadb-corporation/wsrep-lib.git",
+        "5eeef4009d52455c44b607e852cb23fbb6e84c99"
+      ]
+    },
+    "archivos": {
+      "terceros/pcre2-10.47.zip": [
+        "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47/pcre2-10.47.zip",
+        "7906aec38f872b74f1b925122dde9069"
+      ],
+      "terceros/fmt-12.2.0.zip": [
+        "https://github.com/fmtlib/fmt/releases/download/12.2.0/fmt-12.2.0.zip",
+        "6083253772ad29e73a4d5920be08918e"
+      ]
+    }
+  }
+}

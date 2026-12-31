@@ -40,8 +40,7 @@ export async function sesionMysql(
         }
         return tablas.map((t) => recortar(t.columnas, t.filas));
       } catch (e) {
-        const { sqlMessage, message } = e as Error & { sqlMessage?: string };
-        const dicho = sqlMessage ?? message;
+        const { message: dicho } = e as Error;
         const [, linea] = /at line (\d+)$/.exec(dicho) ?? [];
         throw new FalloSql(dicho, linea ? { linea: Number(linea) } : {});
       }
@@ -49,7 +48,8 @@ export async function sesionMysql(
     mensajes() {
       const suyos = avisos;
       avisos = [];
-      return suyos;
+      // MariaDB lo dice de cada campo UNSIGNED, aunque nadie escriba ZEROFILL.
+      return motor === 'mariadb' ? suyos.filter((x) => !/Zerofilling/.test(x)) : suyos;
     },
     async leer() {
       const [antes] = await consultar('SELECT @@sql_mode AS modo');
@@ -70,82 +70,41 @@ const dosIguales = (nombre: string) =>
     nombre,
   });
 
-/** Lo que se usa de mysql-wasm. */
-export interface Mysql {
-  query(sql: string, valores: undefined, opciones: { rowMode: 'array' }): Promise<Crudo>;
-  exec(sql: string): Promise<Crudo[]>;
-  close(): Promise<void>;
-}
-interface Crudo {
-  fields: { name: string }[];
-  rows: unknown[];
-}
+/** Lo que contesta el programa que tiene el motor. Ver aparte/LEEME.md. */
+type Dicho = { listo: true } | { id?: number; tablas?: Respuesta[]; error?: string };
 
-export async function conMysql(db: Mysql): Promise<BaseAqui> {
-  // Sin esto compara los textos sueltos letra por letra: 'a' = 'A' da falso.
-  await db.query('SET collation_connection = utf8mb4_0900_ai_ci', undefined, { rowMode: 'array' });
-  return sesionMysql(
-    'mysql',
-    async (sql) => {
-      // `exec` da todas las tablas, y cuenta las líneas distinto. `query` da solo una.
-      const dadas = /^\s*(CALL|SHOW)\b/i.test(sql)
-        ? await db.exec(sql)
-        : [await db.query(sql, undefined, { rowMode: 'array' })];
-      return dadas
-        .filter((x) => x.fields.length)
-        .map(({ fields, rows }) => {
-          const columnas = fields.map((x) => x.name);
-          return { columnas, filas: rows.map((x) => enLista(x, columnas)) };
-        });
-    },
-    () => db.close(),
-  );
+/**
+ * Abre el motor en su propio Worker: es otro programa, con otra licencia. De aquí solo sale SQL, y de
+ * allá solo vuelven tablas o el error.
+ */
+export async function abrirAparte(motor: 'mysql' | 'mariadb', carpeta: string): Promise<BaseAqui> {
+  const programa = new Worker(`${carpeta}/programa.js`, { type: 'module' });
+  const esperan = new Map<number, PromiseWithResolvers<Respuesta[]>>();
+  const abierto = Promise.withResolvers<void>();
+  const fallar = (mensaje: string) => {
+    abierto.reject(new Error(mensaje));
+    for (const x of esperan.values()) x.reject(new Error(mensaje));
+    esperan.clear();
+  };
+  programa.addEventListener('error', (e) => {
+    e.preventDefault();
+    fallar(e.message ?? '');
+  });
+  programa.addEventListener('message', ({ data }: MessageEvent<Dicho>) => {
+    if ('listo' in data) return abierto.resolve();
+    if (data.id === undefined) return fallar(data.error ?? '');
+    const espera = esperan.get(data.id);
+    esperan.delete(data.id);
+    if (data.tablas) espera?.resolve(data.tablas);
+    else espera?.reject(new Error(data.error));
+  });
+  await abierto.promise;
+  let ultimo = 0;
+  const enviar: Enviar = (sql) => {
+    const espera = Promise.withResolvers<Respuesta[]>();
+    esperan.set(++ultimo, espera);
+    programa.postMessage({ id: ultimo, sql });
+    return espera.promise;
+  };
+  return sesionMysql(motor, enviar, () => programa.terminate());
 }
-
-const enLista = (fila: unknown, columnas: string[]): unknown[] =>
-  Array.isArray(fila) ? fila : columnas.map((x) => (fila as Record<string, unknown>)[x]);
-
-/** Lo que se usa de mariadb-wasm, por su lado que se parece a mysql2. */
-export interface Mariadb {
-  query(sql: string): Promise<unknown>;
-  end(): Promise<void>;
-}
-type Campos = { name: string }[];
-
-export async function conMariadb(db: Mariadb): Promise<BaseAqui> {
-  const base = await sesionMysql(
-    'mariadb',
-    async (sql) => {
-      const [filas, campos] = (await db.query(sql)) as [unknown[], (Campos | undefined)[] | Campos];
-      if (!campos) return [];
-      const una = (suyas: unknown, suyos: Campos) => {
-        const columnas = suyos.map((x) => x.name);
-        return { columnas, filas: (suyas as unknown[]).map((x) => enLista(x, columnas)) };
-      };
-      // Un procedimiento da varias, y al final algo que no es una tabla.
-      const varias = campos.some((x) => !x || Array.isArray(x));
-      if (!varias) return [una(filas, campos as Campos)];
-      return campos.flatMap((x, i) => (Array.isArray(x) ? [una(filas[i], x)] : []));
-    },
-    () => db.end(),
-  );
-  // Lo dice de cada campo UNSIGNED, aunque nadie escriba ZEROFILL.
-  const { mensajes } = base;
-  return { ...base, mensajes: () => mensajes().filter((x) => !/Zerofilling/.test(x)) };
-}
-
-/** Van aparte, tal cual los publica su autor, y se piden solo al usarlos. Ver motores.ts. */
-export async function abrirMysql(carpeta: string): Promise<BaseAqui> {
-  const { MySQL } = await import(/* @vite-ignore */ `${carpeta}/src/browser.mjs`);
-  return conMysql(await MySQL.create());
-}
-
-export async function abrirMariadb(carpeta: string): Promise<BaseAqui> {
-  const { createConnection } = await import(/* @vite-ignore */ `${carpeta}/mysql2-driver.mjs`);
-  return conMariadb(await createConnection(OPCIONES_MARIADB));
-}
-export const OPCIONES_MARIADB = {
-  dateStrings: true,
-  supportBigNumbers: true,
-  bigNumberStrings: true,
-};

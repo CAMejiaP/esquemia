@@ -3,6 +3,9 @@ import { PUERTO_DEMO } from '../playwright.config.ts';
 
 const DEMO = `http://localhost:${PUERTO_DEMO}/app/`;
 
+/** Se pueden dejar fuera al compilar: ver paquetes/web/aparte/LEEME.md. */
+const CON_MYSQL = process.env.MYSQL_EN_NAVEGADOR !== 'no';
+
 const abrir = async (page: Page, motor: string) => {
   await page.goto(DEMO);
   await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
@@ -25,7 +28,11 @@ test('al elegir el motor se dice si el código se ejecuta o solo se revisa', asy
   await page.getByRole('link', { name: 'Proyecto de ejemplo' }).click();
   await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
   const dialogo = page.getByRole('dialog');
-  for (const motor of ['MySQL', 'MariaDB', 'PostgreSQL', 'SQLite']) {
+  for (const motor of ['MySQL', 'MariaDB']) {
+    const dice = CON_MYSQL ? 'Se ejecuta' : 'No se ejecuta aquí';
+    await expect(dialogo.getByRole('radio', { name: `${motor} ${dice}` })).toBeAttached();
+  }
+  for (const motor of ['PostgreSQL', 'SQLite']) {
     await expect(dialogo.getByRole('radio', { name: `${motor} Se ejecuta` })).toBeAttached();
   }
   for (const motor of ['SQL Server', 'Oracle', 'MongoDB®']) {
@@ -35,7 +42,7 @@ test('al elegir el motor se dice si el código se ejecuta o solo se revisa', asy
   await expect(dialogo.getByText(/no se ejecuta: antes de usarlo, pruébalo/)).toBeVisible();
 });
 
-for (const motor of ['MySQL', 'MariaDB', 'PostgreSQL']) {
+for (const motor of [...(CON_MYSQL ? ['MySQL', 'MariaDB'] : []), 'PostgreSQL']) {
   test(`${motor} ejecuta el script completo en el navegador, y dice qué falla`, async ({
     page,
   }) => {
@@ -67,6 +74,19 @@ for (const motor of ['MySQL', 'MariaDB', 'PostgreSQL']) {
     expect(errores).toEqual([]);
   });
 }
+
+test('sin MySQL ni MariaDB, no se reparten y se dice qué hacer', async ({ page, request }) => {
+  test.skip(CON_MYSQL, 'Se compila con MYSQL_EN_NAVEGADOR=no');
+  await abrir(page, 'MySQL');
+  await page.getByRole('button', { name: 'Script', exact: true }).click();
+  await expect(page.getByRole('region', { name: /^Script/ })).toBeVisible();
+  await escribir(page, 'uno', 'CREATE PROCEDURE uno()\nBEGIN\n  SELECT 1;\nEND');
+  await expect(page.getByText(/MySQL no corre en un navegador/).first()).toBeVisible();
+  for (const x of ['mysql-wasm-0.4.0/dist/mysqld.wasm', 'mariadb-wasm-0.1.2/mariadb.wasm']) {
+    const r = await request.get(`${DEMO}motores/${x}`);
+    expect(r.headers()['content-type'] ?? '').not.toContain('wasm');
+  }
+});
 
 test('SQL Server se revisa sin ejecutarlo, y se dice', async ({ page }) => {
   await abrir(page, 'SQL Server');

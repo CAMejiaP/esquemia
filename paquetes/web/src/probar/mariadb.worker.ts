@@ -1,4 +1,4 @@
-import { abrirMariadb } from './mysql.ts';
+import { abrirAparte } from './mysql.ts';
 import { trabajar } from './trabajar.ts';
 
-trabajar(({ carpeta }) => abrirMariadb(carpeta));
+trabajar(({ carpeta }) => abrirAparte('mariadb', carpeta));

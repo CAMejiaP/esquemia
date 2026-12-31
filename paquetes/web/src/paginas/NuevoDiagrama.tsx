@@ -10,7 +10,7 @@ import {
 } from '@esquemia/nucleo';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { pedir } from '../api.ts';
+import { EN_DEMO, pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
@@ -19,6 +19,7 @@ import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
 import { pasarLectura } from '../conexiones/lectura.ts';
 import { type ComoSePrueba, comoSePrueba } from '../probar/comoSePrueba.ts';
+import { pideAislar } from '../probar/probar.ts';
 import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 
@@ -46,6 +47,12 @@ const QUE_SE_HACE = {
     'Tu código se revisa para encontrar errores, pero no se ejecuta: antes de usarlo, pruébalo en un {motor} tuyo.',
   falta: '{motor} se ejecuta en tu navegador solo si Esquemia se abre con https o con localhost.',
 } satisfies Record<ComoSePrueba, Frase>;
+const queSeHace = (motor: Motor, como: ComoSePrueba) =>
+  como !== 'falta' || pideAislar(motor)
+    ? QUE_SE_HACE[como]
+    : EN_DEMO
+      ? '{motor} no corre en un navegador. En tu propia instalación de Esquemia se puede encender uno de prueba, y «Probar» lo usa con filas de ejemplo.'
+      : 'Para probar aquí hace falta un {motor} aparte, que solo sirve para eso. Quien administra Esquemia puede encenderlo.';
 
 /** De dónde sale un diagrama nuevo. */
 type Comienzo = 'blanco' | 'base';
@@ -133,7 +140,8 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
               </label>
             ))}
             <small aria-live="polite">
-              {tr(DESCRIPCION[motor])}. {tr(QUE_SE_HACE[como(motor)], { motor: marcaMotor(motor) })}
+              {tr(DESCRIPCION[motor])}.{' '}
+              {tr(queSeHace(motor, como(motor)), { motor: marcaMotor(motor) })}
             </small>
           </fieldset>
           <Plantillas key={motor} motor={motor} />

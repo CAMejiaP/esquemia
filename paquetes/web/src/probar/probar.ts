@@ -22,8 +22,13 @@ const ABRIR: Partial<Record<Motor, () => Worker>> = {
   postgresql: () =>
     new Worker(new URL('./postgres.worker.ts', import.meta.url), { type: 'module' }),
   sqlite: () => new Worker(new URL('./sqlite.worker.ts', import.meta.url), { type: 'module' }),
-  mysql: () => new Worker(new URL('./mysql.worker.ts', import.meta.url), { type: 'module' }),
-  mariadb: () => new Worker(new URL('./mariadb.worker.ts', import.meta.url), { type: 'module' }),
+  // Se pueden dejar fuera al compilar. Ver aparte/LEEME.md.
+  ...(MOTORES.mysql && {
+    mysql: () => new Worker(new URL('./mysql.worker.ts', import.meta.url), { type: 'module' }),
+  }),
+  ...(MOTORES.mariadb && {
+    mariadb: () => new Worker(new URL('./mariadb.worker.ts', import.meta.url), { type: 'module' }),
+  }),
 };
 
 const VERSION: Partial<Record<Motor, string>> = {
@@ -35,10 +40,11 @@ const VERSION: Partial<Record<Motor, string>> = {
 export const versionAqui = (motor: Motor) => VERSION[motor] ?? nombreMotor(motor);
 
 /** Los motores que corren en un navegador, si la página lo permite. */
-export const correEnNavegador = (motor: Motor) => motor in ABRIR;
+const correEnNavegador = (motor: Motor) => motor in ABRIR;
 
 /** Estos usan varios hilos, y el navegador solo los da a una página aislada de las demás. */
-export const pideAislar = (motor: Motor) => motor === 'mysql' || motor === 'mariadb';
+export const pideAislar = (motor: Motor) =>
+  correEnNavegador(motor) && (motor === 'mysql' || motor === 'mariadb');
 
 /** Los motores que se prueban en la misma página, sin servidor. */
 export const enNavegador = (motor: Motor) =>

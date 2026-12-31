@@ -10,7 +10,43 @@ permissions:
 concurrency:
   group: pagina-${{ github.ref }}
 jobs:
+  # La licencia de MySQL y MariaDB pide ofrecer su código junto con el programa: va antes que la página.
+  # Ver paquetes/web/aparte/LEEME.md.
+  fuentes:
+    if: github.repository == 'CAMejiaP/esquemia' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: ya
+        run: |
+          etiqueta=$(jq -r .etiqueta paquetes/web/aparte/fuentes.json)
+          echo "etiqueta=$etiqueta" >> "$GITHUB_OUTPUT"
+          archivos=$(gh release view "$etiqueta" --json assets -q '.assets | length' 2>/dev/null || true)
+          if [ "${archivos:-0}" -ge 2 ]; then echo "publicadas=si" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.ya.outputs.publicadas != 'si'
+        with:
+          node-version: 26
+      - if: steps.ya.outputs.publicadas != 'si'
+        env:
+          ETIQUETA: ${{ steps.ya.outputs.etiqueta }}
+        run: |
+          node paquetes/web/aparte/fuentes.ts fuentes
+          gh release view "$ETIQUETA" > /dev/null 2>&1 || gh release create "$ETIQUETA" --latest=false \
+            --target "$GITHUB_SHA" --title 'Código fuente de MySQL y MariaDB para el navegador' \
+            --notes 'El código fuente completo de los motores GPL-2.0 que Esquemia incluye para probar en el navegador. No es una versión de Esquemia.'
+          gh release upload "$ETIQUETA" fuentes/*.tar.xz --clobber
   publicar:
+    needs: fuentes
+    # En las demás ramas no hay fuentes que publicar, y se compila igual.
+    if: ${{ !cancelled() && needs.fuentes.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -102,6 +102,10 @@ jobs:
           MONGOSH: docker exec ${{ job.services.mongo70.id }} mongosh --quiet,docker exec ${{ job.services.mongo80.id }} mongosh --quiet,docker exec ${{ job.services.mongo90.id }} mongosh --quiet
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
+      - name: Sin MySQL ni MariaDB en el navegador, que se pueden dejar fuera
+        run: npm run test:e2e -- revisar
+        env:
+          MYSQL_EN_NAVEGADOR: "no"
   sqlserver:
     # Aparte, porque cada servidor ocupa más de un giga de memoria.
     runs-on: ubuntu-latest

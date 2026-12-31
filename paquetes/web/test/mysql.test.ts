@@ -18,18 +18,24 @@ import {
   probarCompletosQueFallanAlUsar,
 } from '../../nucleo/test/probar-completo.ts';
 import { probarFallos, probarLargos } from '../../nucleo/test/probar-fallos.ts';
-import { conMariadb, conMysql, OPCIONES_MARIADB } from '../src/probar/mysql.ts';
+import fuentes from '../aparte/fuentes.json' with { type: 'json' };
+import { conMariadb, OPCIONES } from '../aparte/mariadb.js';
+import { conMysql } from '../aparte/mysql.js';
+import web from '../package.json' with { type: 'json' };
+import { sesionMysql } from '../src/probar/mysql.ts';
 import type { BaseAqui } from '../src/probar/trabajar.ts';
 
 /** El mismo motor que corre en el navegador, abierto desde aquí. */
 const ABRIR = {
   mysql: async () => {
     const { MySQL } = await import('mysql-wasm');
-    return conMysql((await MySQL.create()) as never);
+    const db = await MySQL.create();
+    return sesionMysql('mysql', await conMysql(db), () => db.close());
   },
   mariadb: async () => {
     const { createConnection } = await import('@adrianfalleiro/mariadb-wasm/mysql2/promise');
-    return conMariadb((await createConnection(OPCIONES_MARIADB)) as never);
+    const db = await createConnection(OPCIONES);
+    return sesionMysql('mariadb', await conMariadb(db), () => db.end());
   },
 };
 
@@ -106,3 +112,13 @@ for (const motor of ['mysql', 'mariadb'] as const) {
     }, 120_000);
   });
 }
+
+test('el código que se publica es el de la versión que se reparte', () => {
+  for (const [paquete, { version }] of [
+    ['mysql-wasm', fuentes.mysql],
+    ['@adrianfalleiro/mariadb-wasm', fuentes.mariadb],
+  ] as const) {
+    expect(web.devDependencies[paquete]).toBe(version);
+    expect(fuentes.etiqueta).toContain(`${paquete.split('/').at(-1)}-${version}`);
+  }
+});

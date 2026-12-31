@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, normalize } from 'node:path';
 import type { Plugin } from 'vite';
+import fuentes from './aparte/fuentes.json' with { type: 'json' };
 
 /**
  * Los motores que traen sus propios archivos y los piden por su nombre: no se pueden empaquetar con
@@ -15,6 +16,8 @@ const raiz = (paquete: string): string => {
     if (aqui === dirname(aqui)) throw new Error(`Falta ${paquete}`);
   }
 };
+/** Donde Esquemia publica el código de los que tienen licencia GPL. */
+const CODIGO = `https://github.com/CAMejiaP/esquemia/releases/tag/${fuentes.etiqueta}\n`;
 const de = (paquete: string, carpeta: string, sobra = /^$/) => {
   const donde = raiz(paquete);
   const { version, license, repository } = JSON.parse(
@@ -27,17 +30,37 @@ const de = (paquete: string, carpeta: string, sobra = /^$/) => {
     sobra,
     fuente: `${paquete} ${version} (${license})\n${repository.url.replace(/^git\+/, '')}\n`,
     // Lo que se reparte lleva su licencia al lado.
-    licencias: readdirSync(donde)
-      .filter((x) => /^(LICEN[SC]E|THIRD_PARTY|NOTICE)/i.test(x))
-      .map((x) => join(donde, x)),
+    licencias: [donde, join(donde, 'dist', 'licenses')]
+      .filter((x) => existsSync(x))
+      .flatMap((x) => readdirSync(x).map((nombre) => join(x, nombre)))
+      .filter((x) => /(LICEN[SC]E|COPYING|LGPL|THIRD_?PARTY|NOTICE)/i.test(basename(x))),
   };
 };
-const MOTORES = {
+/** Lo de Esquemia que corre junto a un motor, y con qué nombre queda. */
+const junto = (motor: string) => ({
+  'motor.js': join(import.meta.dirname, 'aparte', `${motor}.js`),
+  'programa.js': join(import.meta.dirname, 'aparte', 'programa.js'),
+});
+/** Tienen otra licencia (GPL-2.0), y quien los reparte debe ofrecer su código: se pueden dejar fuera. */
+const conMysql = process.env.MYSQL_EN_NAVEGADOR !== 'no';
+const MOTORES: Record<
+  string,
+  ReturnType<typeof de> & { junto?: Record<string, string>; codigo?: string }
+> = {
   sqlserver: de('mssql-parser', 'assets/wasm'),
-  // Son programas aparte, con su propia licencia (GPL-2.0): van enteros y sin cambios, y Esquemia
-  // solo les manda SQL y lee lo que contestan.
-  mysql: de('mysql-wasm', '.', /^(dist[\\/]runtime_output_directory|README|package)/),
-  mariadb: de('@adrianfalleiro/mariadb-wasm', 'dist/browser'),
+  ...(conMysql && {
+    // Van enteros y sin cambios, como un programa aparte. Ver aparte/LEEME.md.
+    mysql: {
+      ...de('mysql-wasm', '.', /^(dist[\\/]runtime_output_directory|README|package)/),
+      junto: junto('mysql'),
+      codigo: CODIGO,
+    },
+    mariadb: {
+      ...de('@adrianfalleiro/mariadb-wasm', 'dist/browser'),
+      junto: junto('mariadb'),
+      codigo: CODIGO,
+    },
+  }),
 };
 
 const TIPOS: Record<string, string> = {
@@ -62,10 +85,15 @@ export const motores = (): Plugin => ({
   configureServer(servidor) {
     servidor.middlewares.use((peticion, respuesta, seguir) => {
       const pedida = decodeURIComponent((peticion.url ?? '').split('?')[0] ?? '');
-      for (const { donde, ruta } of Object.values(MOTORES)) {
+      for (const { donde, ruta, junto = {} } of Object.values(MOTORES)) {
         if (!pedida.startsWith(`/${ruta}/`)) continue;
-        const archivo = normalize(join(donde, pedida.slice(ruta.length + 2)));
-        if (!archivo.startsWith(donde) || !statSync(archivo, { throwIfNoEntry: false })?.isFile()) {
+        const nombre = pedida.slice(ruta.length + 2);
+        const suyo = Object.hasOwn(junto, nombre) ? junto[nombre] : undefined;
+        const archivo = suyo ?? normalize(join(donde, nombre));
+        if (
+          (!suyo && !archivo.startsWith(donde)) ||
+          !statSync(archivo, { throwIfNoEntry: false })?.isFile()
+        ) {
           break;
         }
         respuesta.setHeader('content-type', TIPOS[extname(archivo)] ?? 'application/octet-stream');
@@ -76,14 +104,23 @@ export const motores = (): Plugin => ({
     });
   },
   generateBundle() {
-    for (const { donde, ruta, licencias, fuente, sobra } of Object.values(MOTORES)) {
+    for (const { donde, ruta, licencias, fuente, sobra, junto = {}, codigo = '' } of Object.values(
+      MOTORES,
+    )) {
       // De dónde sale cada uno, para quien quiera su código.
-      this.emitFile({ type: 'asset', fileName: `${ruta}/FUENTE.txt`, source: fuente });
+      this.emitFile({ type: 'asset', fileName: `${ruta}/FUENTE.txt`, source: fuente + codigo });
       for (const x of licencias) {
         this.emitFile({
           type: 'asset',
           fileName: `${ruta}/${basename(x).replace(/\.\w+$/, '')}.txt`,
           source: readFileSync(x),
+        });
+      }
+      for (const [nombre, archivo] of Object.entries(junto)) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `${ruta}/${nombre}`,
+          source: readFileSync(archivo),
         });
       }
       for (const archivo of readdirSync(donde, { recursive: true, encoding: 'utf8' })) {

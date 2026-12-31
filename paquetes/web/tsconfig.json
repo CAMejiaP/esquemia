@@ -5,6 +5,8 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "resolveJsonModule": true,
+    "allowJs": true,
+    "checkJs": false,
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },

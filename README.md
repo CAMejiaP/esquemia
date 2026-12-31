@@ -59,4 +59,4 @@ The engine logos only say which database is meant. MySQL and Oracle are trademar
 
 [AGPL-3.0](LICENSE). If you offer a modified version over a network, you must offer its code to the people who use it.
 
-To test in the browser, Esquemia ships other people's programs unchanged, each with its license and the address of its code in its `motores/` folder: [mysql-wasm](https://www.npmjs.com/package/mysql-wasm) and [mariadb-wasm](https://www.npmjs.com/package/@adrianfalleiro/mariadb-wasm) (GPL-2.0), which run separately, and [mssql-parser](https://www.npmjs.com/package/mssql-parser) (MIT).
+To test in the browser, Esquemia ships other people's programs unchanged, each with its license and the address of its code in its `motores/` folder: [mysql-wasm](https://www.npmjs.com/package/mysql-wasm) and [mariadb-wasm](https://www.npmjs.com/package/@adrianfalleiro/mariadb-wasm) (GPL-2.0), which run as [separate programs](paquetes/web/aparte/LEEME.md) and whose complete source code is in the [releases](https://github.com/CAMejiaP/esquemia/releases), and [mssql-parser](https://www.npmjs.com/package/mssql-parser) (MIT).

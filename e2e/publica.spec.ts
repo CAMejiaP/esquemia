@@ -97,7 +97,6 @@ test('sin conexiones a bases se diseña y se prueba igual, y dos personas editan
 }) => {
   await entrar(page, 'Ana');
   await crearDiagrama(page, 'Tienda', 'PostgreSQL');
-  await expect(page.getByText('Desde un archivo', { exact: true })).toBeVisible();
   await expect(page.getByText('Desde una base que ya existe')).toHaveCount(0);
   await page.getByRole('button', { name: 'Crear diagrama' }).click();
   await expect(page.locator('.react-flow__node')).toHaveCount(8);
@@ -214,9 +213,9 @@ test('lo que no cabe se dice, y no deja un proyecto a medias', async ({ page }) 
   await expect(page.getByRole('link', { name: 'No cabe' })).toHaveCount(0);
 });
 
-test('para registrarse hay que ser una persona, y se lee antes qué se guarda', async ({ page }) => {
-  // Cloudflare no se alcanza desde las pruebas: contesta uno que hace lo mismo.
-  await page.route('https://challenges.cloudflare.com/**', (r) =>
+/** Cloudflare no se alcanza desde las pruebas: contesta uno que hace lo mismo. */
+const imitarTurnstile = (page: Page) =>
+  page.route('https://challenges.cloudflare.com/**', (r) =>
     r.fulfill({
       contentType: 'text/javascript',
       body: `let n = 0; window.pedidas = [];
@@ -229,6 +228,9 @@ test('para registrarse hay que ser una persona, y se lee antes qué se guarda', 
         };`,
     }),
   );
+
+test('para registrarse hay que ser una persona, y se lee antes qué se guarda', async ({ page }) => {
+  await imitarTurnstile(page);
   const fichas: string[] = [];
   await page.route('**/api/cuenta', async (r) => {
     fichas.push(r.request().postDataJSON().robot);
@@ -271,4 +273,112 @@ test('si algo bloquea la comprobación, se dice', async ({ page }) => {
   await page.route('https://challenges.cloudflare.com/**', (r) => r.abort());
   await page.goto(`${FUERA}/registro`);
   await expect(page.getByText('No se pudo cargar la comprobación de Cloudflare')).toBeVisible();
+});
+
+const CON_MYSQL = process.env.MYSQL_EN_NAVEGADOR !== 'no';
+const SCRIPT = `CREATE TABLE cliente (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(80) NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE pedido (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  cliente_id INT UNSIGNED NOT NULL,
+  total DECIMAL(10,2) NOT NULL,
+  CONSTRAINT fk_cliente FOREIGN KEY (cliente_id) REFERENCES cliente (id)
+) ENGINE=InnoDB;
+CREATE VIEW ventas AS SELECT cliente_id, SUM(total) AS total FROM pedido GROUP BY cliente_id;
+DELIMITER $$
+CREATE TRIGGER sin_negativos BEFORE INSERT ON pedido FOR EACH ROW
+BEGIN
+  IF NEW.total < 0 THEN SET NEW.total = 0; END IF;
+END$$
+DELIMITER ;`;
+
+test('al registrarse o entrar, MySQL y MariaDB ensayan lo que se importa', async ({
+  page,
+  browser,
+  request,
+}) => {
+  test.skip(!CON_MYSQL, 'Se compiló sin ellos');
+  test.setTimeout(180_000);
+  await imitarTurnstile(page);
+  await page.route('**/api/cuenta', async (r) => {
+    // La ficha no se puede comprobar aquí: la cuenta se crea por dentro, y vuelve con su sesión.
+    await r.fulfill({
+      response: await request.post(`${DENTRO}/api/cuenta`, { data: r.request().postDataJSON() }),
+    });
+  });
+  await page.goto(`${FUERA}/registro`);
+  // Donde sale Cloudflare, la página no está aislada.
+  expect(await page.evaluate('crossOriginIsolated')).toBe(false);
+  await expect(page.locator('input[name=robot]')).toHaveValue(/ficha/);
+  await page.getByLabel('Nombre').fill('Dora');
+  await page.getByLabel('Correo').fill('dora@x.com');
+  await page.getByLabel('Contraseña').fill(CLAVE);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate('crossOriginIsolated')).toBe(true);
+
+  const ensayar = async (en: Page, proyecto: string, motor: 'mysql' | 'mariadb') => {
+    const errores: string[] = [];
+    en.on('pageerror', (e) => errores.push(e.message));
+    await en.getByRole('button', { name: 'Nuevo proyecto' }).click();
+    await en.getByLabel('Nombre').fill(proyecto);
+    await en.getByRole('button', { name: 'Crear proyecto' }).click();
+    await en.getByRole('button', { name: 'Importar', exact: true }).click();
+    const dialogo = en.getByRole('dialog');
+    await dialogo.getByLabel('Nombre').fill('Ventas');
+    await dialogo.getByLabel('Script', { exact: true }).fill(SCRIPT);
+    await dialogo.getByRole('combobox').selectOption(motor);
+    await expect(dialogo.getByRole('status')).toContainText('2 tablas');
+    await dialogo.getByRole('button', { name: 'Crear diagrama' }).click();
+    await expect(en.locator('.react-flow__node')).toHaveCount(2);
+    await en.getByRole('button', { name: 'Script', exact: true }).click();
+    await en.getByRole('button', { name: 'Ensayar', exact: true }).click();
+    const panel = en.getByRole('region', { name: 'Ensayo', exact: true });
+    await expect(panel.getByRole('heading', { name: 'El script funciona' })).toBeVisible({
+      timeout: 60_000,
+    });
+    expect(errores).toEqual([]);
+  };
+  await ensayar(page, 'De Dora', 'mysql');
+  // Quien solo entra tampoco tiene que recargar nada.
+  const ana = await otra(browser, 'Ana');
+  await ensayar(ana, 'De Ana', 'mariadb');
+  await ana.context().close();
+});
+
+test('un script importado que no cabe en la cuenta se dice, y no crea nada', async ({ page }) => {
+  test.setTimeout(120_000);
+  await entrar(page, 'Beto');
+  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
+  await page.getByLabel('Nombre').fill('Enorme');
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  // Las descripciones ocupan mucho sin que el dibujo sea difícil.
+  const tabla = (i: number) =>
+    `CREATE TABLE t${i} (${Array.from({ length: 30 }, (_, c) => `c${c} INT COMMENT '${'x'.repeat(900)}'`).join(', ')}) COMMENT='${'y'.repeat(900)}';`;
+  const script = Array.from({ length: 400 }, (_, i) => tabla(i)).join('\n');
+  const archivo = { name: 'enorme.sql', mimeType: 'text/plain', buffer: Buffer.from(script) };
+  const crear = page.getByRole('button', { name: 'Crear diagrama' });
+  let creados = 0;
+  for (; creados < 5; creados++) {
+    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    await page.getByRole('dialog').locator('input[type=file]').setInputFiles(archivo);
+    await expect(page.getByRole('dialog').getByRole('status')).toContainText('400 tablas', {
+      timeout: 30_000,
+    });
+    await crear.click();
+    const alerta = page.getByRole('dialog').getByRole('alert');
+    await expect(alerta.or(page.locator('.react-flow'))).toBeVisible({ timeout: 30_000 });
+    if (await alerta.isVisible()) {
+      await expect(alerta).toContainText('cada cuenta tiene 50 MB');
+      break;
+    }
+    await page.goBack();
+  }
+  expect(creados).toBeGreaterThan(0);
+  expect(creados).toBeLessThan(5);
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'enorme', exact: true })).toHaveCount(creados);
 });
