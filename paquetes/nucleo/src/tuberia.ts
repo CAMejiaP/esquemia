@@ -84,8 +84,60 @@ export function ordenesMongo(texto: string): { orden: OrdenMongo; linea: number 
   }
 }
 
-function lectorMongo(texto: string) {
-  let i = 0;
+const ESTRUCTURA = /^(?:createCollection|createView|createIndex|createIndexes)$/;
+const CORCHETES = /db\s*\[\s*("[^"\n]*"|'[^'\n]*')\s*\]/y;
+const SUELTA = /db\s*\.\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*?)(?=\s*\.\s*[a-zA-Z]+\s*\()/y;
+const ORDEN = /\s*\.\s*([a-zA-Z]+)\s*(?=\()/y;
+
+/**
+ * Las órdenes que crean algo en un script de mongosh escrito por cualquiera. Lo que no entiende de
+ * ellas se avisa; el resto, como llenar una colección, se salta.
+ */
+export function ordenesDeEstructura(texto: string): {
+  ordenes: { orden: OrdenMongo; linea: number }[];
+  avisos: { mensaje: string; linea: number }[];
+} {
+  const ordenes: { orden: OrdenMongo; linea: number }[] = [];
+  const avisos: { mensaje: string; linea: number }[] = [];
+  let linea = 1;
+  let contado = 0;
+  let hasta = 0;
+  // Cada orden empieza su línea, o va después de otra.
+  for (const m of texto.matchAll(/(?<=^[ \t]*|;[ \t]*)db(?=\s*[.[])/gm)) {
+    // Está dentro de otra que ya se leyó.
+    if (m.index < hasta) continue;
+    linea += texto.slice(contado, m.index).split('\n').length - 1;
+    contado = m.index;
+    const lector = lectorMongo(texto, m.index);
+    try {
+      let coleccion = '';
+      if (lector.coincidir(/db\s*\.\s*getCollection\s*(?=\()/y)) {
+        coleccion = String(lector.lista(')')[0] ?? '');
+      } else {
+        const [, citada] = lector.coincidir(CORCHETES) ?? [];
+        const [, suelta] = (!citada && lector.coincidir(SUELTA)) || [];
+        if (citada) coleccion = citada.slice(1, -1);
+        else if (suelta) coleccion = suelta;
+        else lector.coincidir(/db/y);
+      }
+      const [, orden = ''] = lector.coincidir(ORDEN) ?? [];
+      if (!ESTRUCTURA.test(orden)) continue;
+      const datos = lector.lista(')').map(aJson);
+      ordenes.push({ orden: { coleccion, orden, datos }, linea });
+      hasta = lector.lugar();
+    } catch (e) {
+      if (!(e instanceof ErrorLectura)) throw e;
+      avisos.push({
+        linea,
+        mensaje: tr('{mensaje}. Esa parte no se importa.', { mensaje: e.message }),
+      });
+    }
+  }
+  return { ordenes, avisos };
+}
+
+function lectorMongo(texto: string, desde = 0) {
+  let i = desde;
   const fallar = (mensaje: string): never => {
     throw new ErrorLectura(mensaje, i);
   };
