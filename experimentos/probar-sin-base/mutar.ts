@@ -8,10 +8,11 @@ import {
   pistasDe,
   planDe,
 } from '../../paquetes/nucleo/src/index.ts';
+import { revisarModelo } from '../../paquetes/nucleo/src/revisar/index.ts';
 import { tallerOracle } from '../../paquetes/servidor/src/pruebas/oracle.ts';
 import { tallerSqlserver } from '../../paquetes/servidor/src/pruebas/sqlserver.ts';
-import { ANALIZADORES } from './analizadores.ts';
 import { casos, type Motor } from './casos.ts';
+import { lector } from './lector.ts';
 
 const [motor = '', cuantos = '100', semilla = '1', salida = ''] = process.argv.slice(2);
 let a = Number(semilla) * 7919;
@@ -29,7 +30,30 @@ function romper(sql: string): { como: string; sql: string } {
   const [x, y] = [p[i], p[i + 1]] as [RegExpExecArray, RegExpExecArray];
   const fin = x.index + x[0].length;
   const con = (nuevo: string, hasta = fin) => sql.slice(0, x.index) + nuevo + sql.slice(hasta);
-  switch (azar(4)) {
+  switch (azar(8)) {
+    case 4:
+    case 5:
+    case 6: {
+      // Un nombre por otro del mismo código.
+      const nombres = p.filter((m, k) => k > 5 && /^[@a-z]\w*$/.test(m[0]));
+      const uno = nombres[azar(nombres.length)];
+      const otro = nombres[azar(nombres.length)];
+      if (!uno || !otro) return { como: 'nada', sql };
+      return {
+        como: `cambiar ${uno[0]} por ${otro[0]}`,
+        sql: sql.slice(0, uno.index) + otro[0] + sql.slice(uno.index + uno[0].length),
+      };
+    }
+    case 7: {
+      // Una parte de una lista: `, x`.
+      const k = p.findIndex((m, j) => j >= i && m[0] === ',');
+      const [coma, tras] = [p[k], p[k + 1]];
+      if (k < 0 || !coma || !tras) return { como: 'nada', sql };
+      return {
+        como: `quitar de la lista ${tras[0]}`,
+        sql: sql.slice(0, coma.index) + sql.slice(tras.index + tras[0].length),
+      };
+    }
     case 0:
       return { como: `quitar ${x[0]}`, sql: con('') };
     case 1:
@@ -57,7 +81,7 @@ const base = `esquemia_prueba_m${semilla}`;
 await taller.borrar(base);
 await taller.crear(base, 'Esquemia_2026x');
 const { mesa } = await taller.abrir(base, 'Esquemia_2026x');
-const analizador = await ANALIZADORES[motor]?.();
+const leer = await lector(motor);
 const suyos = casos(motor as Motor).filter((x) => x.grupo === 'largo' || x.grupo === 'realista');
 const plan = (x: (typeof suyos)[0]) => planDe(motor as Motor, x.c, x.o) as PlanPrueba;
 for (const s of plan(suyos[0] as (typeof suyos)[0]).estructura) await mesa.ejecutar(s);
@@ -89,13 +113,17 @@ for (let n = -suyos.length; n < Number(cuantos); n++) {
     real = { mensaje: e.message, ...(linea && { linea }) };
   }
   const t = performance.now();
-  const sintaxis = (await analizador?.(sql)) ?? [];
+  const lectura = leer(sql);
+  const sintaxis = lectura.errores;
   ms += performance.now() - t;
   const c = {
     ...caso.c,
     objetos: caso.c.objetos?.map((o) => (o.id === 'x' ? { ...o, sql } : o)),
   } as typeof caso.c;
   const o = { ...caso.o, sql };
+  const reglas = lectura.modelo
+    ? revisarModelo(motor as 'oracle' | 'sqlserver', c, o, lectura.modelo)
+    : { hallazgos: [], fuera: [] };
   const { rotos, ajenas } = analizar(motor as Motor, c, o);
   filas.push({
     caso: caso.nombre,
@@ -103,6 +131,11 @@ for (let n = -suyos.length; n < Number(cuantos); n++) {
     sql,
     real,
     sintaxis,
+    reglas: reglas.hallazgos.map((x) => ({
+      linea: sql.slice(0, x.desde).split('\n').length,
+      mensaje: x.mensaje,
+    })),
+    fuera: reglas.fuera.map((x) => x.valor),
     propias: [...pistasDe(motor as Motor, c, o), ...rotos, ...ajenas].map((p) => ({
       linea: p.linea,
     })),

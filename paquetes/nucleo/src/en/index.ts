@@ -11,6 +11,7 @@ import { objetos } from './objetos.ts';
 import { preparar } from './preparar.ts';
 import { propuestas } from './propuestas.ts';
 import { pruebas } from './pruebas.ts';
+import { revisar } from './revisar.ts';
 import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
 import { tiposPropios } from './tipos-propios.ts';
@@ -31,6 +32,7 @@ export const en = {
   ...preparar,
   ...propuestas,
   ...pruebas,
+  ...revisar,
   ...revision,
   ...servidor,
   ...tiposPropios,

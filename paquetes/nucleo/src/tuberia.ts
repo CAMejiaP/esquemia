@@ -34,13 +34,7 @@ function esPatron(cuerpo: string, opciones: string): boolean {
   }
 }
 
-export function leerValorMongo(texto: string): Valor {
-  const { valor, saltar, lugar, fallar } = lectorMongo(texto);
-  const leido = valor();
-  saltar();
-  if (lugar() < texto.length) fallar(tr('Sobra algo al final'));
-  return leido;
-}
+export const leerValorMongo = (texto: string): Valor => leerConLugares(texto).valor;
 
 /** Una orden de mongosh, leída como datos. */
 export interface OrdenMongo {
@@ -82,6 +76,22 @@ export function ordenesMongo(texto: string): { orden: OrdenMongo; linea: number 
     const datos = lector.lista(')').map(aJson);
     ordenes.push({ orden: { coleccion: String(coleccion), orden, datos }, linea });
   }
+}
+
+interface Lugar {
+  desde: number;
+  hasta: number;
+}
+/** De cada objeto, dónde está el nombre de cada dato. De cada lista, dónde está cada uno. */
+export type Lugares = WeakMap<object, Map<string, Lugar>>;
+
+/** Los pasos de una vista, con el lugar de cada cosa. */
+export function leerConLugares(texto: string): { valor: Valor; lugares: Lugares } {
+  const { valor, saltar, lugar, fallar, lugares } = lectorMongo(texto);
+  const leido = valor();
+  saltar();
+  if (lugar() < texto.length) fallar(tr('Sobra algo al final'));
+  return { valor: leido, lugares };
 }
 
 function lectorMongo(texto: string) {
@@ -136,6 +146,9 @@ function lectorMongo(texto: string) {
     }
   };
 
+  /** Dónde está cada dato de lo que se leyó, para señalarlo. */
+  const lugares: Lugares = new WeakMap();
+
   const valor = (nivel: number): Valor => {
     saltar();
     const letra = texto[i];
@@ -144,23 +157,34 @@ function lectorMongo(texto: string) {
     if (letra === '"' || letra === "'") return cadena();
     if (letra === '[') {
       const lista: Valor[] = [];
-      separados(']', () => lista.push(valor(nivel + 1)));
+      const donde: Lugar[] = [];
+      separados(']', () => {
+        const desde = i;
+        lista.push(valor(nivel + 1));
+        donde.push({ desde, hasta: i });
+      });
+      lugares.set(lista, new Map(donde.map((x, n) => [String(n), x])));
       return lista;
     }
     if (letra === '{') {
       const datos: [string, Valor][] = [];
+      const donde = new Map<string, Lugar>();
       separados('}', () => {
+        const desde = i;
         const clave =
           texto[i] === '"' || texto[i] === "'"
             ? cadena()
             : (coincidir(PALABRA)?.[0] ?? coincidir(/\d+/y)?.[0]);
         if (clave === undefined) return fallar(tr('Falta el nombre de un dato'));
+        donde.set(clave, { desde, hasta: i });
         saltar();
         if (texto[i] !== ':') fallar(tr('Faltan dos puntos después de {clave}', { clave }));
         i++;
         datos.push([clave, valor(nivel + 1)]);
       });
-      return Object.fromEntries(datos);
+      const leido = Object.fromEntries(datos);
+      lugares.set(leido, donde);
+      return leido;
     }
     const numero = coincidir(NUMERO)?.[0];
     if (numero) return new Codigo(numero);
@@ -187,6 +211,7 @@ function lectorMongo(texto: string) {
   };
 
   return {
+    lugares,
     valor: () => valor(0),
     /** Los valores entre `(` y el cierre. */
     lista(cierre: string): Valor[] {
