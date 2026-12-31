@@ -27,8 +27,6 @@ export const cuentas = {
   'Ya están todas, así que nadie más puede registrarse.': 'It’s full, so nobody else can sign up.',
   'Trae lo que guardaste en un archivo, con cuenta o sin ella':
     'Bring in what you saved to a file, with or without an account',
-  'Empieza en blanco, con un ejemplo o desde un archivo.':
-    'Start blank, from an example, or from a file.',
   'Subir una copia': 'Upload a copy',
   'Se agregaron {n} de {total} proyectos. «{nombre}» no se pudo: {motivo}':
     '{n} of {total} projects were added. “{nombre}” couldn’t be added: {motivo}',

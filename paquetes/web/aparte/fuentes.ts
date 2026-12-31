@@ -48,7 +48,10 @@ const juntar = async (motor: keyof typeof motores) => {
     join(raiz, 'DE-DONDE-SALE.txt'),
     `${[...Object.entries(repositorios), ...Object.entries(archivos)]
       .map(([donde, [url, revision]]) => `${donde}: ${url} ${revision}`)
-      .join('\n')}\n`,
+      .join('\n')}\n
+Todo está ya en su sitio: al compilar, salta los pasos de los guiones que lo clonan o lo bajan. En
+terceros/ va lo que MariaDB baja mientras compila. El compilador es Emscripten, en la versión que dice
+el README del paquete.\n`,
   );
   execFileSync('tar', ['-cJf', join(salida, `${nombre}.tar.xz`), '-C', trabajo, nombre], {
     env: { ...process.env, XZ_OPT: '-T0 -3' },

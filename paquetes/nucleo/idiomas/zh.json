@@ -2533,7 +2533,6 @@
   "Caben {n}.": "最多可容纳 {n} 个。",
   "Ya están todas, así que nadie más puede registrarse.": "名额已满，其他人无法再注册。",
   "Trae lo que guardaste en un archivo, con cuenta o sin ella": "导入您保存在文件中的内容，有无账户均可",
-  "Empieza en blanco, con un ejemplo o desde un archivo.": "从空白、示例或文件开始。",
   "Subir una copia": "上传副本",
   "Se agregaron {n} de {total} proyectos. «{nombre}» no se pudo: {motivo}": "已添加 {n} 个项目，共 {total} 个。“{nombre}”未能添加：{motivo}",
   "Tus proyectos": "您的项目",

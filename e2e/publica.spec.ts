@@ -356,7 +356,7 @@ test('un script importado que no cabe en la cuenta se dice, y no crea nada', asy
   await page.getByRole('button', { name: 'Crear proyecto' }).click();
   // Las descripciones ocupan mucho sin que el dibujo sea difícil.
   const tabla = (i: number) =>
-    `CREATE TABLE t${i} (${Array.from({ length: 30 }, (_, c) => `c${c} INT COMMENT '${'x'.repeat(900)}'`).join(', ')}) COMMENT='${'y'.repeat(900)}';`;
+    `CREATE TABLE t${i} (${Array.from({ length: 30 }, (_, c) => `c${c} INT COMMENT '${'x'.repeat(900)}'`).join(', ')}) ENGINE=InnoDB COMMENT='${'y'.repeat(900)}';`;
   const script = Array.from({ length: 400 }, (_, i) => tabla(i)).join('\n');
   const archivo = { name: 'enorme.sql', mimeType: 'text/plain', buffer: Buffer.from(script) };
   const crear = page.getByRole('button', { name: 'Crear diagrama' });

@@ -24,11 +24,13 @@ interface Abierto {
   listo: Promise<void>;
   /** Uno a la vez: el siguiente espera. */
   ultimo: Promise<unknown>;
+  cerrado?: boolean;
 }
 const abiertos = new Map<ConAnalizador, Abierto>();
 
 function cerrar(motor: ConAnalizador, cual: Abierto) {
   cual.trabajador.terminate();
+  cual.cerrado = true;
   if (abiertos.get(motor) === cual) abiertos.delete(motor);
 }
 
@@ -82,6 +84,8 @@ export function leerCodigo(motor: ConAnalizador, sql: string): Promise<LecturaCo
     .catch(() => {})
     .then(async () => {
       await abierto.listo;
+      // El anterior tardó demasiado y se llevó este Worker: se lee en otro.
+      if (abierto.cerrado) return leerCodigo(motor, sql);
       const llega = siguiente(abierto.trabajador, SEGUNDOS);
       abierto.trabajador.postMessage({ sql } satisfies Pedido);
       try {

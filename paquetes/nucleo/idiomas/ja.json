@@ -2533,7 +2533,6 @@
   "Caben {n}.": "上限は {n} 件です。",
   "Ya están todas, así que nadie más puede registrarse.": "満員のため、これ以上登録できません。",
   "Trae lo que guardaste en un archivo, con cuenta o sin ella": "ファイルに保存したものを取り込みます。アカウントの有無は問いません",
-  "Empieza en blanco, con un ejemplo o desde un archivo.": "空の状態、サンプル、またはファイルから始めます。",
   "Subir una copia": "コピーをアップロード",
   "Se agregaron {n} de {total} proyectos. «{nombre}» no se pudo: {motivo}": "{total} 件中 {n} 件のプロジェクトを追加しました。「{nombre}」は追加できませんでした：{motivo}",
   "Tus proyectos": "自分のプロジェクト",
