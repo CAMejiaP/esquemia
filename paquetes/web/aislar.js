@@ -8,9 +8,11 @@ self.addEventListener('fetch', (e) => {
   if (new URL(request.url).origin !== self.location.origin) return;
   if (request.mode !== 'navigate' && request.destination !== 'worker') return;
   e.respondWith(
-    fetch(request).then((x) => {
+    fetch(request).then(async (x) => {
       // Una redirección la sigue el navegador.
       if (!x.status) return x;
+      // Safari pregunta si cambió lo que ya tiene, y con un «no cambió» no abre el Worker.
+      if (x.status === 304) x = await fetch(request.url);
       const headers = new Headers(x.headers);
       headers.set('cross-origin-opener-policy', 'same-origin');
       headers.set('cross-origin-embedder-policy', 'require-corp');

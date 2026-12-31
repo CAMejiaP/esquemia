@@ -202,6 +202,8 @@ export class Laboratorio {
         ),
       );
     }
+    // Ahí mismo puede haber otra prueba de Esquemia a la mitad.
+    if (this.#opciones.compartido) return;
     // Las que quedaron si el servidor se apagó a media prueba.
     for (const x of bases) {
       if (!x.startsWith(PREFIJO) || this.#vivas.has(x)) continue;
