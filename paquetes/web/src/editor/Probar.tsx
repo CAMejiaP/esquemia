@@ -35,6 +35,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { pedir } from '../api.ts';
 import { enNavegador, probarAqui } from '../probar/probar.ts';
 import { SinMotor } from '../probar/SinMotor.tsx';
+import { seRevisa } from '../revisar/leer.ts';
+import { SoloAlEjecutar } from '../revisar/SoloAlEjecutar.tsx';
+import type { EstadoRevision } from '../revisar/useRevisar.ts';
 import { useSesion } from '../sesion.tsx';
 import { useEditor } from './contexto.ts';
 import type { MarcaCodigo } from './EditorCodigo.tsx';
@@ -51,13 +54,15 @@ const VERSION: Partial<Record<Motor, string>> = { postgresql: 'PostgreSQL 19' };
 interface Props {
   objeto: Objeto;
   errores: boolean;
+  /** Lo que se encontró sin ejecutar. */
+  revision?: EstadoRevision;
   irA: (linea: number) => void;
   /** Marca en el código la línea que falló, o quita la marca. */
   alFallar: (marca: MarcaCodigo | null) => void;
 }
 
 /** Prueba un objeto en una base de usar y tirar, con filas inventadas. */
-export function Probar({ objeto: o, errores, irA, alFallar }: Props) {
+export function Probar({ objeto: o, errores, revision, irA, alFallar }: Props) {
   const { id: diagrama, motor, contenido, aplicar, terminarFusion, abrirObjeto } = useEditor();
   const { motoresDePrueba } = useSesion();
   const aqui = enNavegador(motor);
@@ -120,7 +125,11 @@ export function Probar({ objeto: o, errores, irA, alFallar }: Props) {
   if (!aqui && !motoresDePrueba.includes(motor)) {
     return (
       <section className="probar" aria-label={tr('Probar')}>
-        <SinMotor motor={motor} />
+        {revision && seRevisa(motor) ? (
+          <SoloAlEjecutar motor={motor} objeto={o} revision={revision} />
+        ) : (
+          <SinMotor motor={motor} />
+        )}
       </section>
     );
   }

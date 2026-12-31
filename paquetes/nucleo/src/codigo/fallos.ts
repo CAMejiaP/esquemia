@@ -385,6 +385,101 @@ const CASOS: readonly { patron: RegExp; que: () => string; como: () => string }[
     que: () => tr('Tardó demasiado y se detuvo'),
     como: () => tr('Revisa que los ciclos tengan cómo terminar.'),
   },
+  {
+    patron: /PLS-00302: component '/i,
+    que: () => tr('Eso no tiene ese campo'),
+    como: () => tr('Revisa cómo está escrito el nombre que va después del punto.'),
+  },
+  {
+    patron: /multi-part identifier|column prefix '.*' does not match/i,
+    que: () => tr('Aquí no hay una tabla con ese nombre'),
+    como: () => tr('Usa el nombre o el alias que tiene la tabla en el FROM de esta consulta.'),
+  },
+  {
+    patron: /Only one expression can be specified in the select list/i,
+    que: () => tr('Esta consulta de adentro debe dar un solo campo'),
+    como: () => tr('Deja uno en su SELECT, o usa EXISTS si solo quieres saber si hay filas.'),
+  },
+  {
+    patron: /function requires .+ argument|ORA-009(?:09|38|39)\b|PLS-00306/i,
+    que: () => tr('Esa función no recibe esa cantidad de valores'),
+    como: () => tr('Cuenta los que lleva entre los paréntesis.'),
+  },
+  {
+    patron: /have the same exposed names/i,
+    que: () => tr('Hay dos tablas con el mismo nombre en esta consulta'),
+    como: () => tr('Ponle un alias distinto a cada una.'),
+  },
+  {
+    patron: /ORA-01785|ORDER BY position number/i,
+    que: () => tr('El ORDER BY dice un número de campo que no hay'),
+    como: () => tr('Usa un número que esté en el SELECT, o el nombre del campo.'),
+  },
+  {
+    patron: /ORA-01730/i,
+    que: () => tr('La vista no lleva tantos nombres como campos'),
+    como: () => tr('Pon un nombre por cada campo del SELECT.'),
+  },
+  {
+    patron: /assigns a value to a variable must not be combined/i,
+    que: () => tr('Este SELECT guarda en una variable y además muestra campos'),
+    como: () => tr('Haz las dos cosas en consultas separadas.'),
+  },
+  {
+    patron: /variables declared in the INTO list must match|PLS-00394/i,
+    que: () => tr('El FETCH no guarda la misma cantidad que da el cursor'),
+    como: () => tr('Pon una variable por cada campo del cursor, en el mismo orden.'),
+  },
+  {
+    patron: /Windowed functions can only appear|ORA-30483/i,
+    que: () => tr('Una función con OVER no puede ir aquí'),
+    como: () =>
+      tr(
+        'Solo va en el SELECT o en el ORDER BY. Para filtrar por ella, ponla en una consulta de adentro.',
+      ),
+  },
+  {
+    patron: /ORA-04085/i,
+    que: () => tr('Los valores de :OLD no se pueden cambiar'),
+    como: () => tr('Son los de antes. Cambia los de :NEW, en un trigger BEFORE.'),
+  },
+  {
+    patron: /PLS-00363/i,
+    que: () => tr('Ahí no se puede guardar un valor'),
+    como: () =>
+      tr('Es una constante, un parámetro de entrada o el índice de un ciclo. Usa una variable.'),
+  },
+  {
+    patron: /outside the valid range\. Specify an error number|ORA-21000/i,
+    que: () => tr('Ese número de error está fuera de lo permitido'),
+    como: () => tr('En SQL Server va de 50000 en adelante, y en Oracle de -20000 a -20999.'),
+  },
+  {
+    patron: /Cannot access temporary tables from within a function/i,
+    que: () => tr('Una función no puede usar tablas temporales'),
+    como: () => tr('Usa una variable de tabla, o hazlo en un procedimiento.'),
+  },
+  {
+    patron: /A cursor with the name/i,
+    que: () => tr('No hay un cursor con ese nombre'),
+    como: () => tr('Decláralo antes, o revisa cómo está escrito.'),
+  },
+  {
+    patron: /Subqueries are not allowed in this context/i,
+    que: () => tr('Aquí no puede ir una consulta'),
+    como: () => tr('Guarda antes su resultado en una variable.'),
+  },
+  {
+    patron: /RETURN statement with a return value cannot/i,
+    que: () => tr('Este RETURN no puede llevar un valor'),
+    como: () => tr('Quita el valor, o hazlo en una función.'),
+  },
+  {
+    patron:
+      /columns in the INSERT statement than values|supplied values does not match|items than the insert list/i,
+    que: () => tr('El INSERT no lleva tantos valores como campos'),
+    como: () => tr('Pon un valor por cada campo, en el mismo orden.'),
+  },
 ];
 
 /** Por qué el motor no entendió el texto, mirando lo que hay cerca de donde lo dice. */
