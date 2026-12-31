@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { tr } from '@esquemia/nucleo';
+import { conPruebaRobot, tr } from '@esquemia/nucleo';
 import cookies from '@fastify/cookie';
 import estaticos from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -158,12 +158,8 @@ export function crearApp({
     apartada: esPublica !== undefined,
     esPublica: llegaDeFuera,
   };
-  const cabeceras = turnstile
-    ? {
-        ...CABECERAS,
-        'content-security-policy': conTurnstile(CABECERAS['content-security-policy']),
-      }
-    : CABECERAS;
+  const hayFreno = (peticion: FastifyRequest) =>
+    contexto.comprobarRobot !== null && (!contexto.apartada || llegaDeFuera(peticion));
 
   app.addHook('onReady', async () => {
     for (const cual of await servicios.cargar()) {
@@ -183,7 +179,15 @@ export function crearApp({
   app.register(websocket, { options: { maxPayload: 256 * 1024 } });
 
   app.addHook('onSend', async (peticion, respuesta) => {
-    respuesta.headers(cabeceras);
+    respuesta.headers(CABECERAS);
+    if (hayFreno(peticion) && conPruebaRobot(peticion.url.replace(/\?.*/, ''))) {
+      respuesta.header(
+        'content-security-policy',
+        conTurnstile(CABECERAS['content-security-policy']),
+      );
+      // Una página aislada no puede mostrar nada de otro sitio.
+      respuesta.removeHeader('cross-origin-embedder-policy');
+    }
     // Los datos de una cuenta no se quedan en el navegador al salir de ella.
     if (peticion.url.startsWith('/api/')) respuesta.header('cache-control', 'no-store');
   });

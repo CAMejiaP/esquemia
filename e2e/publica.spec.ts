@@ -241,7 +241,9 @@ test('para registrarse hay que ser una persona, y se lee antes qué se guarda', 
         : { status: 202, json: { porConfirmar: true } },
     );
   });
-  await page.goto(`${FUERA}/registro`);
+  // Se llega desde otra página, que no puede cargar nada de Cloudflare.
+  await page.goto(`${FUERA}/entrar`);
+  await page.getByRole('link', { name: 'Crear una cuenta' }).click();
   await expect(page.getByText('Comprobado')).toBeVisible();
   expect(await page.evaluate('window.pedidas[0].sitekey')).toBe('sitio-de-prueba');
   await page.getByRole('main').getByRole('link', { name: 'Privacidad' }).first().click();

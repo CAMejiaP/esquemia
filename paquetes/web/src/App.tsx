@@ -1,5 +1,14 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, HashRouter, Navigate, Outlet, Route, Routes } from 'react-router';
+import { conPruebaRobot } from '@esquemia/nucleo';
+import { lazy, Suspense, useEffect } from 'react';
+import {
+  BrowserRouter,
+  HashRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router';
 import { EN_DEMO } from './api.ts';
 import { Marco, MarcoAcceso } from './componentes/Marco.tsx';
 import { MarcoDemo } from './demo/MarcoDemo.tsx';
@@ -18,6 +27,19 @@ const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
 const PaginaDiagrama = lazy(() => import('./paginas/Diagrama.tsx'));
 const PaginaPropuesta = lazy(() => import('./paginas/Propuesta.tsx'));
 
+const abiertaConPrueba = conPruebaRobot(location.pathname);
+
+/** Lo que una página puede cargar se decide al abrirla: al entrar o salir de esas, se abre de nuevo. */
+function AbrirEntera() {
+  const { turnstile } = useSesion();
+  const { pathname } = useLocation();
+  const cambia = turnstile !== null && conPruebaRobot(pathname) !== abiertaConPrueba;
+  useEffect(() => {
+    if (cambia) location.reload();
+  }, [cambia]);
+  return cambia ? null : <Outlet />;
+}
+
 function ConSesion() {
   const { usuario, hayCuentas, porPreparar } = useSesion();
   if (!usuario) return <Navigate to={hayCuentas ? '/entrar' : '/registro'} replace />;
@@ -34,49 +56,51 @@ export function App() {
     <Enrutador>
       <ProveedorSesion>
         <Routes>
-          <Route element={<ConSesion />}>
-            <Route element={EN_DEMO ? <MarcoDemo /> : <Marco />}>
-              <Route index element={<Proyectos />} />
-              <Route path="proyectos/:id" element={<PaginaProyecto />} />
-              {!EN_DEMO && (
-                <>
-                  <Route path="perfil" element={<Perfil />} />
-                  <Route path="administracion" element={<Administracion />} />
-                </>
-              )}
-            </Route>
-            <Route
-              path="diagramas/:id"
-              element={
-                <Suspense>
-                  <PaginaDiagrama />
-                </Suspense>
-              }
-            />
-            {!EN_DEMO && (
+          <Route element={<AbrirEntera />}>
+            <Route element={<ConSesion />}>
+              <Route element={EN_DEMO ? <MarcoDemo /> : <Marco />}>
+                <Route index element={<Proyectos />} />
+                <Route path="proyectos/:id" element={<PaginaProyecto />} />
+                {!EN_DEMO && (
+                  <>
+                    <Route path="perfil" element={<Perfil />} />
+                    <Route path="administracion" element={<Administracion />} />
+                  </>
+                )}
+              </Route>
               <Route
-                path="propuestas/:id"
+                path="diagramas/:id"
                 element={
                   <Suspense>
-                    <PaginaPropuesta />
+                    <PaginaDiagrama />
                   </Suspense>
                 }
               />
-            )}
-          </Route>
-          {!EN_DEMO && (
-            <Route element={<MarcoAcceso />}>
-              <Route element={<SinSesion />}>
-                <Route path="entrar" element={<Entrar />} />
-                <Route path="registro" element={<Registro />} />
-              </Route>
-              <Route path="recuperar" element={<Recuperar />} />
-              <Route path="restablecer" element={<Restablecer />} />
-              <Route path="confirmar" element={<Confirmar />} />
-              <Route path="privacidad" element={<PaginaPrivacidad />} />
+              {!EN_DEMO && (
+                <Route
+                  path="propuestas/:id"
+                  element={
+                    <Suspense>
+                      <PaginaPropuesta />
+                    </Suspense>
+                  }
+                />
+              )}
             </Route>
-          )}
-          <Route path="*" element={<Navigate to="/" replace />} />
+            {!EN_DEMO && (
+              <Route element={<MarcoAcceso />}>
+                <Route element={<SinSesion />}>
+                  <Route path="entrar" element={<Entrar />} />
+                  <Route path="registro" element={<Registro />} />
+                </Route>
+                <Route path="recuperar" element={<Recuperar />} />
+                <Route path="restablecer" element={<Restablecer />} />
+                <Route path="confirmar" element={<Confirmar />} />
+                <Route path="privacidad" element={<PaginaPrivacidad />} />
+              </Route>
+            )}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
         </Routes>
       </ProveedorSesion>
     </Enrutador>

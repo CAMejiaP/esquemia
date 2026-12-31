@@ -54,6 +54,12 @@ export const union = z.object({
 });
 export const soloCorreo = z.object({ correo });
 /** Lo que da Turnstile al comprobar que hay una persona. Dura cinco minutos y sirve una vez. */
+/**
+ * Las páginas que comprueban que quien llena el formulario es una persona. Se abren enteras, no desde
+ * otra: son las únicas que pueden cargar algo de Cloudflare.
+ */
+export const conPruebaRobot = (ruta: string) => /^\/(registro|recuperar)\/?$/.test(ruta);
+
 export const pruebaRobot = z.object({
   robot: z
     .string(mensaje('Confirma que eres una persona.'))

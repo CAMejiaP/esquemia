@@ -315,12 +315,10 @@ describe('robots', () => {
     await expect(caido({ robot: 'x' }, '1.2.3.4')).rejects.toMatchObject({ estado: 503 });
   });
 
-  test('la política de la página solo se abre a Turnstile si se usa', async () => {
+  test('la política solo se abre a Turnstile si se usa, y donde se usa', async () => {
     e = crearEntorno();
-    const politica = async () =>
-      String(
-        (await e.navegador()('GET', '/api/salud')).respuesta.headers['content-security-policy'],
-      );
+    const politica = async (ruta = '/registro?x=1', aparte = false) =>
+      String((await e.navegador(aparte)('GET', ruta)).respuesta.headers['content-security-policy']);
     expect(await politica()).not.toContain('cloudflare');
     await e.cerrar();
     e = crearEntorno({ publica: { turnstile } });
@@ -329,6 +327,16 @@ describe('robots', () => {
     );
     expect(await politica()).toContain('frame-src https://challenges.cloudflare.com');
     expect(await politica()).toContain("default-src 'self'");
+    expect(await politica('/recuperar')).toContain('cloudflare');
+    for (const otra of ['/', '/entrar', '/diagramas/1', '/registro/x', '/api/salud?/registro']) {
+      expect(await politica(otra)).not.toContain('cloudflare');
+    }
+    // Una página aislada no podría mostrar la comprobación.
+    const { headers } = (await e.navegador()('GET', '/registro')).respuesta;
+    expect(headers['cross-origin-embedder-policy']).toBeUndefined();
+    await e.cerrar();
+    e = crearEntorno({ publica: { turnstile }, apartada: true });
+    expect(await politica('/registro', true)).not.toContain('cloudflare');
   });
 });
 

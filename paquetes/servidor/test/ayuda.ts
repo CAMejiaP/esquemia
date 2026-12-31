@@ -63,7 +63,7 @@ export function crearEntorno({
       const r = await app.inject({ method, url, payload, headers });
       const nueva = r.cookies[0];
       if (nueva) cookie = nueva.value ? `${nueva.name}=${nueva.value}` : '';
-      return { estado: r.statusCode, datos: r.body ? r.json() : null, respuesta: r };
+      return { estado: r.statusCode, datos: /^[^<]/.test(r.body) ? r.json() : null, respuesta: r };
     };
     return Object.assign(pedir, { cookie: () => cookie });
   };
