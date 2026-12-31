@@ -34,7 +34,10 @@ export async function leerEsquemaMysql(
   const [ajustes] = await consultar(
     'SELECT @@lower_case_table_names AS minusculas, VERSION() AS version',
   );
-  const [fechas] = await consultar(`SHOW VARIABLES LIKE 'explicit_defaults_for_timestamp'`);
+  const [fechas] = await consultar(
+    `SHOW VARIABLES LIKE 'explicit_defaults_for_timestamp'`,
+    // El que corre en el navegador no tiene performance_schema, de donde sale esa lista.
+  ).catch(() => consultar('SELECT @@explicit_defaults_for_timestamp AS Value'));
   const objetos = await consultar(
     `SELECT TABLE_NAME AS nombre, TABLE_TYPE AS tipo FROM information_schema.TABLES
      WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`,
@@ -91,7 +94,7 @@ export async function leerEsquemaMysql(
     esquema: '',
     tablasEnMinusculas: Number(ajustes?.minusculas) === 1,
     ...(sinRutinas && { sinRutinas }),
-    fechasSolas: fechas?.Value === 'OFF',
+    fechasSolas: /^(OFF|0)$/.test(fechas?.Value ?? ''),
     sinCondiciones: motor === 'mysql' && anteriorA(ajustes?.version ?? '', [8, 0, 16]),
   };
 }
