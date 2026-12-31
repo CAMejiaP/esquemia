@@ -10,6 +10,11 @@ import {
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { cambiosDe } from '../../nucleo/test/casos-cambios.ts';
 import { tienda } from '../../nucleo/test/casos-objetos.ts';
+import {
+  probarCompletos,
+  probarCompletosMalos,
+  probarCompletosQueFallanAlUsar,
+} from '../../nucleo/test/probar-completo.ts';
 import { abrirPostgres } from '../src/probar/postgres.ts';
 import { abrirSqlite } from '../src/probar/sqlite.ts';
 import type { BaseAqui } from '../src/probar/trabajar.ts';
@@ -60,6 +65,14 @@ for (const motor of ['postgresql', 'sqlite'] as const) {
       expect(v).toMatchObject({ distintas: [], sinVolver: [] });
       expect(v.fallo, v.deshacer).toBeUndefined();
     });
+
+    test('el script que crea todo', async () => {
+      const completo = async (despues: ContenidoDiagrama) =>
+        ensayar({ motor, despues }, await mesa());
+      await probarCompletos(motor, completo);
+      await probarCompletosMalos(motor, completo);
+      if (motor !== 'sqlite') await probarCompletosQueFallanAlUsar(motor, completo);
+    }, 120_000);
   });
 }
 

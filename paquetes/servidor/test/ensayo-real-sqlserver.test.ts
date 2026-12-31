@@ -2,7 +2,12 @@ import { cadena, cambiando, cambiosDe } from '../../nucleo/test/casos-cambios.ts
 import { VALIDOS } from '../../nucleo/test/casos-sqlserver.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
 import { direccionesDe } from './probar-base-real.ts';
-import { enLaboratorio, probarEnsayos, probarEnsayosDesde } from './probar-ensayo.ts';
+import {
+  enLaboratorio,
+  probarEnsayos,
+  probarEnsayosDesde,
+  probarScriptCompleto,
+} from './probar-ensayo.ts';
 
 const direcciones = direccionesDe('SQLSERVER_URLS');
 
@@ -32,3 +37,5 @@ probarEnsayosDesde(
   },
   enLaboratorio('sqlserver'),
 );
+
+probarScriptCompleto('sqlserver');

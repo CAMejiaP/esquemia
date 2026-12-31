@@ -52,7 +52,9 @@ export function trabajar(abrir: (x: ParaAbrir) => Promise<BaseAqui>) {
       const extensiones =
         'plan' in data
           ? (data.plan.extensiones ?? [])
-          : [data.ensayo.foto.contenido, data.ensayo.despues].flatMap(extensionesDe);
+          : [data.ensayo.foto?.contenido, data.ensayo.despues].flatMap((c) =>
+              c ? extensionesDe(c) : [],
+            );
       const sesion = await abrir({
         valoresTalCual: 'plan' in data,
         extensiones,

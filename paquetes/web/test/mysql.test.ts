@@ -12,6 +12,11 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { cambiosDe } from '../../nucleo/test/casos-cambios.ts';
 import { conEsqueletos, escritosAMano, tienda } from '../../nucleo/test/casos-objetos.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
+import {
+  probarCompletos,
+  probarCompletosMalos,
+  probarCompletosQueFallanAlUsar,
+} from '../../nucleo/test/probar-completo.ts';
 import { probarFallos, probarLargos } from '../../nucleo/test/probar-fallos.ts';
 import { conMariadb, conMysql, OPCIONES_MARIADB } from '../src/probar/mysql.ts';
 import type { BaseAqui } from '../src/probar/trabajar.ts';
@@ -91,5 +96,13 @@ for (const motor of ['mysql', 'mariadb'] as const) {
       expect(r).toMatchObject({ distintas: [], sinVolver: [] });
       expect(r.fallo, r.deshacer).toBeUndefined();
     });
+
+    test('el script que crea todo', async () => {
+      const completo = async (despues: ContenidoDiagrama) =>
+        ensayar({ motor, despues }, await mesa());
+      await probarCompletos(motor, completo);
+      await probarCompletosMalos(motor, completo);
+      await probarCompletosQueFallanAlUsar(motor, completo);
+    }, 120_000);
   });
 }

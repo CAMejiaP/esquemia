@@ -105,7 +105,7 @@ const intentar = async (hacer: () => Promise<unknown>) => {
   }
 };
 
-/** Las órdenes que escribe Esquemia en un script de cambios. Ninguna otra se ejecuta. */
+/** Las órdenes que escribe Esquemia en sus scripts, y mirar una vista. Ninguna otra se ejecuta. */
 async function ejecutarOrden(base: Db, { coleccion, orden, datos }: OrdenMongo): Promise<unknown> {
   const [uno, dos, tres] = datos;
   const suya = base.collection(coleccion || '-');
@@ -122,6 +122,8 @@ async function ejecutarOrden(base: Db, { coleccion, orden, datos }: OrdenMongo):
       if (Object.keys(comando)[0] !== 'collMod') break;
       return base.command(comando);
     }
+    case 'find':
+      return suya.find(leer(uno)).limit(MAXIMO_FILAS).toArray();
     case 'renameCollection':
       return suya.rename(String(uno));
     case 'dropIndex':
