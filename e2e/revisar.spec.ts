@@ -79,9 +79,12 @@ test('sin MySQL ni MariaDB, no se reparten y se dice qué hacer', async ({ page,
   test.skip(CON_MYSQL, 'Se compila con MYSQL_EN_NAVEGADOR=no');
   await abrir(page, 'MySQL');
   await page.getByRole('button', { name: 'Script', exact: true }).click();
-  await expect(page.getByRole('region', { name: /^Script/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Ensayar', exact: true }).click();
+  await expect(panel(page).getByText(/MySQL no corre en un navegador/)).toBeVisible();
   await escribir(page, 'uno', 'CREATE PROCEDURE uno()\nBEGIN\n  SELECT 1;\nEND');
-  await expect(page.getByText(/MySQL no corre en un navegador/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Probar', exact: true }).click();
+  const probar = page.getByRole('region', { name: 'Probar', exact: true });
+  await expect(probar.getByText(/MySQL no corre en un navegador/)).toBeVisible();
   for (const x of ['mysql-wasm-0.4.0/dist/mysqld.wasm', 'mariadb-wasm-0.1.2/mariadb.wasm']) {
     const r = await request.get(`${DEMO}motores/${x}`);
     expect(r.headers()['content-type'] ?? '').not.toContain('wasm');
