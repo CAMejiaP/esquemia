@@ -6,6 +6,7 @@ import {
   extensionesDe,
   fotoDe,
   fotoDePropuesta,
+  generarScript,
 } from '@esquemia/nucleo';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { cambiosDe } from '../../nucleo/test/casos-cambios.ts';
@@ -103,4 +104,34 @@ CREATE TABLE x (id int PRIMARY KEY, n citext, h hstore, l ltree, v vector(3), hv
   await base.cerrar();
   expect(r.avisos.join()).toContain('geometry(Point,4326)');
   expect(r.fallo?.mensaje).toMatch(/expected 4 dimensions/);
+});
+
+test('el script que crea todo, con un tipo que la base de prueba no tiene', async () => {
+  const { contenido } = fotoDe(
+    'postgresql',
+    {
+      script: 'CREATE TABLE x (id int PRIMARY KEY, g geometry(Point,4326));',
+      base: '',
+      esquema: '',
+    },
+    '',
+    diagramaVacio('postgresql'),
+  );
+  const { base: _, ...c } = contenido;
+  const vista = { id: 'v', x: 0, y: 0, clase: 'vista' as const, nombre: 'mala' };
+  const despues: ContenidoDiagrama = {
+    ...c,
+    objetos: [{ ...vista, sql: 'CREATE VIEW mala AS\nSELECT no_hay\nFROM x' }],
+  };
+  const base = await abrirPostgres(false, extensionesDe(despues));
+  const r = await ensayar(
+    { motor: 'postgresql', despues },
+    { ejecutar: (sql) => base.ejecutar(sql as string), leer: () => base.leer() },
+  );
+  await base.cerrar();
+  expect(r.avisos.join()).toContain('geometry(Point,4326)');
+  expect(r.fallo?.mensaje).toContain('no_hay');
+  // La línea es la del script que se ve, que no lleva el tipo de repuesto.
+  const lineas = generarScript('postgresql', despues).split('\n');
+  expect(lineas[(r.fallo?.linea ?? 0) - 1]).toContain('no_hay');
 });

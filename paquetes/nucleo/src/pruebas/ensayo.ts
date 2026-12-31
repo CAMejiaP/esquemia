@@ -452,7 +452,10 @@ async function ensayarTodo(
 
   let trozos: Trozo[];
   try {
-    trozos = trozosDe(motor, generarScript(motor, c));
+    const script = generarScript(motor, c);
+    // Los dobles se crean al principio, y en el script que ve la persona no están.
+    const deMas = script.split('\n').length - generarScript(motor, final).split('\n').length;
+    trozos = trozosDe(motor, script).map((x) => ({ ...x, linea: Math.max(x.linea - deMas, 0) }));
   } catch (e) {
     if (!(e instanceof ErrorLectura)) throw e;
     return terminar({ paso: 'crear', mensaje: e.message });
