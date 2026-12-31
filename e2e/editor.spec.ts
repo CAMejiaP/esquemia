@@ -421,8 +421,7 @@ test('una plantilla se ordena, se busca en ella y se exporta', async ({ page }) 
   const original = page.url();
   const suyo = await estado(page);
   await page.getByRole('link', { name: 'Tienda', exact: true }).click();
-  await page.getByRole('button', { name: 'Nuevo diagrama' }).click();
-  await page.getByRole('radio', { name: 'Desde un archivo' }).check();
+  await page.getByRole('button', { name: 'Importar' }).click();
   const crear = page.getByRole('button', { name: 'Crear diagrama' });
   const elegir = page.locator('input[type=file]');
   await elegir.setInputFiles({
@@ -448,6 +447,47 @@ test('una plantilla se ordena, se busca en ella y se exporta', async ({ page }) 
   await page.reload();
   await expect(page.locator('.nodo')).toHaveCount(6);
   expect(await estado(page)).toEqual(contenido);
+});
+
+test('un script se importa desde el proyecto, con sus vistas y triggers', async ({ page }) => {
+  await abrirDiagrama(page, 'importar-proyecto@x.com');
+  await page.getByRole('link', { name: 'Tienda', exact: true }).click();
+  await page.getByRole('button', { name: 'Importar' }).click();
+  const dialogo = page.getByRole('dialog');
+  const crear = dialogo.getByRole('button', { name: 'Crear diagrama' });
+  const script = dialogo.getByLabel('Script', { exact: true });
+  await expect(crear).toBeDisabled();
+
+  // Si puede ser de varios motores, se pregunta.
+  await script.fill('CREATE TABLE cliente (id INTEGER PRIMARY KEY, nombre VARCHAR(80));');
+  await expect(dialogo.getByRole('status')).toContainText('Elige cuál es');
+  await dialogo.getByLabel('Motor').selectOption('postgresql');
+  await expect(dialogo.getByRole('status')).toContainText('PostgreSQL · 1 tabla');
+
+  // Un archivo se reconoce solo, y propone su nombre.
+  const medidas = await dialogo.boundingBox();
+  await dialogo.locator('input[type=file]').setInputFiles({
+    name: 'ventas.sql',
+    mimeType: 'application/sql',
+    buffer: Buffer.from(`CREATE TABLE \`pedido\` (id INT PRIMARY KEY, total INT);
+CREATE VIEW caros AS SELECT id FROM pedido WHERE total > 100;
+DELIMITER $$
+CREATE TRIGGER revisar BEFORE INSERT ON pedido FOR EACH ROW BEGIN SET NEW.total = 1; END$$
+DELIMITER ;`),
+  });
+  await expect(dialogo.getByRole('status')).toHaveText(
+    'MySQL · 1 tabla · 0 relaciones · 1 vista · 1 trigger',
+  );
+  expect(await dialogo.boundingBox()).toEqual(medidas);
+  await expect(dialogo.getByLabel('Nombre')).toHaveValue('ventas');
+  await dialogo.getByLabel('Es la base que ya tengo').check();
+  await crear.click();
+  await expect(nodo(page, 'pedido')).toBeVisible();
+  await expect(page.getByText('revisar', { exact: true })).toBeVisible();
+  const { foto } = await (
+    await page.request.get(`${page.url().replace('/diag', '/api/diag')}/foto`)
+  ).json();
+  expect(foto.contenido.objetos).toHaveLength(2);
 });
 
 test('un diagrama vacío ofrece cómo empezar, y los campos se agregan sin soltar el teclado', async ({

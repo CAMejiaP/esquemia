@@ -141,7 +141,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   ).toBe(0);
   // Al cambiar de opción, la ventana no cambia de tamaño y el nombre no se mueve.
   const ventanas = new Set<string>();
-  for (const name of ['Desde una base que ya existe', 'Desde un archivo', 'En blanco o con']) {
+  for (const name of ['Desde una base que ya existe', 'En blanco o con']) {
     await page.getByRole('radio', { name }).check();
     const ventana = await page.getByRole('dialog').boundingBox();
     const campo = await page.getByLabel('Nombre', { exact: true }).boundingBox();

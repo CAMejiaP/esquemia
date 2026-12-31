@@ -35,6 +35,7 @@ export * from './exportar-dbml.ts';
 export * from './geometria.ts';
 export * from './guardado.ts';
 export * from './idioma.ts';
+export * from './importar/reconocer.ts';
 export * from './importar/sql.ts';
 export * from './miniatura.ts';
 export * from './mongo.ts';

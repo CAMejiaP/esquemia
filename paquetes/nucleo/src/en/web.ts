@@ -473,8 +473,8 @@ export const web = {
   'Salir del proyecto': 'Leave the project',
   Diagramas: 'Diagrams',
   'Este proyecto no tiene diagramas': 'This project has no diagrams',
-  'Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.':
-    'Start blank, with an example, from an existing database or from a file.',
+  'Crea uno nuevo, o importa el script de una base que ya tienes.':
+    'Create a new one, or import the script of a database you already have.',
   'Cuando alguien agregue uno, lo verás aquí.': 'When someone adds one, you will see it here.',
   Renombrar: 'Rename',
   'Borrar {nombre}': 'Delete {nombre}',
