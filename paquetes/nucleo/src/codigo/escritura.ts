@@ -166,6 +166,16 @@ const deOtro: Regla = (x) => {
       return conComillas(x, i);
     }
     const palabraDe = w(x, i);
+    const seguido = { oracle: 'ELSIF', sqlserver: 'ELSE IF' }[motor as string];
+    if (palabraDe === 'ELSEIF' && seguido) {
+      return dicho(
+        x,
+        i,
+        tr('{palabra} no es una palabra del motor', { palabra: palabraDe }),
+        tr('¿Era {otro}?', { otro: seguido }),
+        cambiar(seguido, enVezDe(x, i, seguido)),
+      );
+    }
     if (palabraDe === 'TOP' && w(x, i - 1) === 'SELECT' && motor !== 'sqlserver') {
       const n = piezas[i + 1];
       const cuantas = n?.clase === 'numero' ? n.valor : 'n';

@@ -10,6 +10,7 @@ import { analizar } from '../uso.ts';
 import { deOtroMotor } from './ajeno.ts';
 import { declaraDentro } from './bloques.ts';
 import { explicarTipo } from './cabecera.ts';
+import { escenaEn } from './consulta.ts';
 import { explicarNombre, mirarAntes, mirarComillas, mirarDespues, mirarTipo } from './escritura.ts';
 import { leerFirma } from './firma.ts';
 import { enNombre, type Lugar, lugarDe } from './lugar.ts';
@@ -688,6 +689,29 @@ const CASOS_MONGO: typeof CASOS = [
   },
 ];
 
+/** Un campo mal escrito, sin decir de qué tabla es, y el más parecido de las que lee esa consulta. */
+function columnaParecida(x: Lugar, nombre: string): FalloExplicado | undefined {
+  const { motor, c, o } = x;
+  const i = enNombre(x, nombre);
+  const p = x.piezas[i];
+  if (!p || signo(x.piezas[i - 1], '.')) return undefined;
+  const { fuentes } = escenaEn(motor, c, o, p.desde);
+  const otro = parecido(
+    nombre,
+    fuentes.flatMap((f) => f.columnas ?? []).map((y) => y.nombre),
+  );
+  if (!otro) return undefined;
+  return {
+    que: tr('{nombre} no existe', { nombre: o.sql.slice(p.desde, p.hasta) }),
+    como: tr('¿Era {otro}?', { otro }),
+    linea: lineaEn(o.sql, p.desde),
+    arreglo: {
+      etiqueta: tr('Cambiar por {nombre}', { nombre: otro }),
+      aplicar: enCodigo(o, p, nombreEscrito(motor, otro)),
+    },
+  };
+}
+
 /** Lo que pasó, en qué línea y cómo se arregla. Nulo si no se reconoce: queda lo que dijo el motor. */
 export function explicarFallo(
   motor: Motor,
@@ -781,6 +805,8 @@ export function explicarFallo(
           }),
         };
       }
+      const parecida = variable === null && deEste ? columnaParecida(lugar, corto) : undefined;
+      if (parecida) return parecida;
       return {
         que: tr('{nombre} no existe', { nombre: corto }),
         como:

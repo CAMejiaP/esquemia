@@ -130,13 +130,17 @@ export function EditorObjeto({
   const revision = useRevisar(motor, quieto.contenido, quieto.objeto);
   const { descartado, descartar, recuperar } = useDescartados(diagrama, o.id, o.sql);
   const revisados = alDia && revision.tipo === 'listo' ? revision.revision.errores : [];
+  const leido = revision.tipo !== 'listo' || revision.revision.sintaxis !== 'mal';
   const quedan = revisados.filter((x) => !descartado(x));
   const deProblemas = problemas.map((p) => ({ ...p, mensaje: sinRepetir(p, o.nombre) }));
   const yaDichos = new Set([...deProblemas, ...pistas].map((x) => `${x.linea}:${x.mensaje}`));
   const avisos: Aviso[] = [
     ...deProblemas,
     ...quedan
-      .filter((x) => !yaDichos.has(`${x.linea}:${x.que}`))
+      // Lo que no se puede leer ya lo dijo el revisor, con sus palabras.
+      .filter(
+        (x) => !yaDichos.has(`${x.linea}:${x.que}`) && !(motor === 'mongodb' && errores && !leido),
+      )
       .map((x) => ({
         nivel: 'error' as const,
         mensaje: x.que,
