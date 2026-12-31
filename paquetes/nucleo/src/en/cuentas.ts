@@ -1,6 +1,6 @@
 export const cuentas = {
   '{variable} debe ser un número entero, como 100.': '{variable} must be a whole number, like 100.',
-  'SIN_CONEXIONES debe ser si o no.': 'SIN_CONEXIONES must be yes or no.',
+  '{variable} debe ser si o no.': '{variable} must be yes or no.',
   'TURNSTILE_SITIO y TURNSTILE_SECRETA van juntas.':
     'TURNSTILE_SITIO and TURNSTILE_SECRETA go together.',
   'PUERTO_ADMINISTRACION debe ser otro puerto, como 3001.':
@@ -25,8 +25,10 @@ export const cuentas = {
     'What we keep about you and how to delete it: {enlace}.',
   'Caben {n}.': 'There’s room for {n}.',
   'Ya están todas, así que nadie más puede registrarse.': 'It’s full, so nobody else can sign up.',
-  '¿Ya usabas Esquemia sin cuenta? Guarda allá una copia y súbela aquí.':
-    'Already using Esquemia without an account? Save a copy there and upload it here.',
+  'Trae lo que guardaste en un archivo, con cuenta o sin ella':
+    'Bring in what you saved to a file, with or without an account',
+  'Empieza en blanco, con un ejemplo o desde un archivo.':
+    'Start blank, from an example, or from a file.',
   'Subir una copia': 'Upload a copy',
   'Se agregaron {n} de {total} proyectos. «{nombre}» no se pudo: {motivo}':
     '{n} of {total} projects were added. “{nombre}” couldn’t be added: {motivo}',
@@ -54,8 +56,12 @@ export const cuentas = {
     'There are no ads or analytics tools. Only one cookie is used, to keep you signed in.',
   'El servidor anota la dirección IP de cada visita, para detectar abusos.':
     'The server logs the IP address of each visit, to detect abuse.',
-  'Al crear una cuenta, Cloudflare comprueba que eres una persona, y para eso recibe tu dirección IP y datos de tu navegador.':
-    'When you create an account, Cloudflare checks that you’re a person, and for that it receives your IP address and browser details.',
+  'Al crear una cuenta o recuperar la contraseña, Cloudflare comprueba que eres una persona, y para eso recibe tu dirección IP y datos de tu navegador.':
+    'When you create an account or recover your password, Cloudflare checks that you’re a person, and for that it receives your IP address and browser details.',
+  'Todo lo que envías y recibes pasa por Cloudflare, que protege el servidor y podría verlo en el camino.':
+    'Everything you send and receive goes through Cloudflare, which protects the server and could see it along the way.',
+  'Los mensajes a tu correo salen por un servicio de correo, que ve tu dirección y lo que dicen.':
+    'Messages to your email go out through a mail service, which sees your address and what they say.',
   'Llevártelo o borrarlo': 'Take it with you or delete it',
   'En Tu cuenta descargas todos tus proyectos en un archivo, y borras la cuenta con todo lo tuyo en el momento.':
     'In Your account you can download all your projects in one file, and delete the account with everything of yours right away.',

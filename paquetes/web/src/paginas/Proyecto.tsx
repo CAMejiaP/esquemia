@@ -187,9 +187,11 @@ function Contenido({ id }: { id: number }) {
           {proyecto.diagramas.length === 0 && (
             <Vacio icono={Table2} titulo={tr('Este proyecto no tiene diagramas')}>
               {puedeEditar
-                ? tr(
-                    'Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.',
-                  )
+                ? conexiones
+                  ? tr(
+                      'Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.',
+                    )
+                  : tr('Empieza en blanco, con un ejemplo o desde un archivo.')
                 : tr('Cuando alguien agregue uno, lo verás aquí.')}
             </Vacio>
           )}

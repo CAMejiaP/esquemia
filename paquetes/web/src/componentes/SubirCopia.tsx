@@ -21,7 +21,12 @@ export function SubirCopia({ alTerminar }: { alTerminar: (aviso: string) => void
 
   return (
     <>
-      <button type="button" className="boton" onClick={() => selector.current?.click()}>
+      <button
+        type="button"
+        className="boton"
+        title={tr('Trae lo que guardaste en un archivo, con cuenta o sin ella')}
+        onClick={() => selector.current?.click()}
+      >
         <FileUp />
         {tr('Subir una copia')}
       </button>

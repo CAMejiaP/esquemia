@@ -170,6 +170,25 @@ describe('espacio por cuenta', () => {
     expect((await ana('GET', '/api/sesion')).datos.usuario).not.toBeNull();
     expect((await borrar(null)).estado).toBe(204);
   });
+
+  test('recibir un proyecto no le cuesta a nadie su historial', async () => {
+    e = crearEntorno({ publica: { espacioPorCuenta: 200 * KB } });
+    await e.registrar('Luis', 'luis@x.com');
+    const ana = await e.registrar('Ana', 'ana@x.com');
+    const beto = await e.registrar('Beto', 'beto@x.com');
+    const a = await crearProyecto(ana);
+    await crearDiagrama(ana, a, pesado(45 * KB));
+    const suyo = (await crearDiagrama(beto, await crearProyecto(beto), pesado(40 * KB))).datos.id;
+    for (const n of [39, 38]) await guardar(beto, suyo, pesado(n * KB));
+    const antes = await espacio(beto);
+    expect(antes.usado).toBeGreaterThan(110 * KB);
+    const { id } = (
+      await ana('POST', `/api/proyectos/${a}/miembros`, { correo: 'beto@x.com', rol: 'lector' })
+    ).datos;
+    const dar = { contrasena: CLAVE, proyectos: [{ id: a, pasarA: id }] };
+    expect((await ana('POST', '/api/cuenta/borrar', dar)).estado).toBe(413);
+    expect(await espacio(beto)).toEqual(antes);
+  });
 });
 
 describe('tope de cuentas', () => {
@@ -572,6 +591,7 @@ describe('configuración', () => {
       SIN_CONEXIONES: 'sí',
       CONTACTO_PRIVACIDAD: 'hola@ejemplo.com',
       DIAS_DE_COPIAS: '30',
+      PASA_POR_CLOUDFLARE: 'si',
       PUERTO_ADMINISTRACION: '3001',
     });
     expect(publica).toEqual({
@@ -579,7 +599,7 @@ describe('configuración', () => {
       maximoCuentas: 100,
       turnstile: { sitio: 'a', secreta: 'b' },
       conexiones: false,
-      privacidad: { contacto: 'hola@ejemplo.com', diasDeCopias: 30 },
+      privacidad: { contacto: 'hola@ejemplo.com', diasDeCopias: 30, cloudflare: true },
     });
     expect(puertoAdministracion).toBe(3001);
   });
@@ -589,6 +609,7 @@ describe('configuración', () => {
     { MB_POR_CUENTA: '0' },
     { MAXIMO_CUENTAS: '-1' },
     { SIN_CONEXIONES: 'true' },
+    { PASA_POR_CLOUDFLARE: '1', CONTACTO_PRIVACIDAD: 'x' },
     { TURNSTILE_SITIO: 'a' },
     { TURNSTILE_SECRETA: 'b' },
     { PUERTO_ADMINISTRACION: '3000' },

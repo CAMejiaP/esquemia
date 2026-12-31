@@ -127,6 +127,8 @@ export interface Privacidad {
   diasDeCopias: number | null;
   /** Cloudflare comprueba que quien se registra es una persona. */
   turnstile: boolean;
+  /** Las visitas llegan por la red de Cloudflare. */
+  cloudflare: boolean;
 }
 
 /** En bytes. */

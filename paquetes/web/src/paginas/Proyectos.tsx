@@ -179,15 +179,10 @@ export function Proyectos() {
           <p>
             {tr('Un proyecto junta los diagramas de una misma idea, como tu tienda o tu escuela.')}
           </p>
-          {crear}
-          {!EN_DEMO && (
-            <>
-              <p className="tenue">
-                {tr('¿Ya usabas Esquemia sin cuenta? Guarda allá una copia y súbela aquí.')}
-              </p>
-              <SubirCopia alTerminar={recargar} />
-            </>
-          )}
+          <div className="acciones">
+            {crear}
+            {!EN_DEMO && <SubirCopia alTerminar={recargar} />}
+          </div>
         </div>
       )}
       {!!datos?.length &&

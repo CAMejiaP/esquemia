@@ -45,6 +45,8 @@ export class Cupos {
     tx: Kysely<Tablas>,
     usuarioId: number,
     cambiar: () => Promise<T>,
+    /** Falso cuando el cambio lo hace otra persona: no le puede costar su historial. */
+    cede = true,
   ): Promise<T> {
     const maximo = this.#limites.espacioPorCuenta;
     if (maximo === null) return cambiar();
@@ -53,7 +55,9 @@ export class Cupos {
     const ahora = await usadoPor(tx, usuarioId);
     // Quien ya estaba pasado puede seguir quitando cosas.
     const permitido = Math.max(maximo, antes);
-    if (ahora > permitido && ahora - (await aligerar(tx, usuarioId, ahora - maximo)) > permitido) {
+    if (ahora <= permitido) return hecho;
+    const librado = cede ? await aligerar(tx, usuarioId, ahora - maximo) : 0;
+    if (ahora - librado > permitido) {
       throw new ErrorApi(
         413,
         tr(

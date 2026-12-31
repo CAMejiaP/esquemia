@@ -12,6 +12,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 - [Aprobar los cambios antes de que lleguen](#aprobar-los-cambios-antes-de-que-lleguen)
 - [Probar en otros motores](#probar-en-otros-motores)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
+- [Abrirla a cualquiera](#abrirla-a-cualquiera)
 - [Actualizar](#actualizar)
 - [Copias de seguridad](#copias-de-seguridad)
 - [Restaurar una copia](#restaurar-una-copia)
@@ -267,6 +268,33 @@ proxy_set_header Connection "upgrade";
 Si el proxy no lo permite se puede seguir trabajando, pero no se ven los cursores y los cambios de los demás tardan unos segundos.
 
 Si cualquiera puede llegar a la dirección, crea tu cuenta antes y deja cerrado el registro en **Administración**.
+
+## Abrirla a cualquiera
+
+Todo esto viene apagado. Sirve si cualquiera va a poder crear una cuenta en tu Esquemia:
+
+| Variable                               | Para qué sirve                                                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MB_POR_CUENTA`                        | Lo que pueden ocupar los proyectos de cada cuenta, con su historial. Al llenarse, primero se borran las versiones más viejas sin nombre                               |
+| `MAXIMO_CUENTAS`                       | Cuántas cuentas caben. Si se confirma el correo, solo cuentan las confirmadas, y las demás se borran solas                                                            |
+| `TURNSTILE_SITIO`, `TURNSTILE_SECRETA` | Las dos claves de [Turnstile](https://developers.cloudflare.com/turnstile/), gratis en Cloudflare, para que un programa no cree cuentas ni pida enlaces de contraseña |
+| `PUERTO_ADMINISTRACION`                | Otro puerto, como `3001`, y solo por él se administra                                                                                                                 |
+| `SIN_CONEXIONES`                       | `si` para que nadie pueda conectarse a una base real desde aquí                                                                                                       |
+| `CONTACTO_PRIVACIDAD`                  | A quién escribir. Con él aparece la página de privacidad                                                                                                              |
+| `DIAS_DE_COPIAS`                       | Cuántos días guardas las copias de seguridad. Lo dice la página de privacidad                                                                                         |
+| `PASA_POR_CLOUDFLARE`                  | `si` cuando las visitas llegan por Cloudflare. Lo dice la página de privacidad                                                                                        |
+
+Además, configura el correo y deja encendido **Pedir que confirmen su correo**.
+
+Con `PUERTO_ADMINISTRACION`, por la dirección pública la cuenta que administra es una más: ve sus proyectos, pero no Administración. Tampoco se puede crear por ahí la primera cuenta. No publiques ese puerto en internet. Con Docker, publícalo solo para el propio servidor en un `compose.override.yaml`:
+
+```yaml
+services:
+  esquemia:
+    ports: ["127.0.0.1:3001:3001"]
+```
+
+El proxy o el túnel debe apuntar solo al puerto 3000.
 
 ## Actualizar
 

@@ -332,6 +332,17 @@ describe('con servidor de correo', () => {
     expect((await ana('GET', '/api/proyectos')).estado).toBe(200);
   });
 
+  test('una cuenta no puede escribirle a muchas direcciones', async () => {
+    e = crearEntorno({ conCorreo: true });
+    const ana = await e.registrar('Ana', 'ana@x.com');
+    const estados = [];
+    for (let i = 0; i < 6; i++) {
+      const datos = { correo: `otra${i}@x.com`, contrasena: CLAVE };
+      estados.push((await ana('POST', '/api/cuenta/correo', datos)).estado);
+    }
+    expect(estados).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+
   test('el correo nuevo se confirma antes de usarse', async () => {
     e = crearEntorno({ conCorreo: true });
     const ana = await e.registrar('Ana', 'ana@x.com');

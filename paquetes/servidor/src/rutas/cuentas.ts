@@ -412,6 +412,8 @@ export function rutasCuentas(
       await cambiarCorreo(usuario.id, datos.correo, false);
       return { porConfirmar: false };
     }
+    // Una cuenta no sirve para escribirle a quien sea: el límite de cada correo no lo impide.
+    limitar(`correo-nuevo|${usuario.id}`, 5, HORA);
     const ocupado = await base
       .selectFrom('usuario')
       .select('id')
@@ -508,8 +510,12 @@ export function rutasCuentas(
           );
         }
         if (!pasarA) continue;
-        await cupos.cuidarCuenta(tx, pasarA, () =>
-          tx.updateTable('proyecto').set({ usuario_id: pasarA }).where('id', '=', id).execute(),
+        await cupos.cuidarCuenta(
+          tx,
+          pasarA,
+          () =>
+            tx.updateTable('proyecto').set({ usuario_id: pasarA }).where('id', '=', id).execute(),
+          false,
         );
         await tx
           .deleteFrom('miembro')

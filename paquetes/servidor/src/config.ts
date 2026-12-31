@@ -1,4 +1,4 @@
-import { tr } from '@esquemia/nucleo';
+import { type Privacidad, tr } from '@esquemia/nucleo';
 import { FilterParser } from 'ldapts';
 import type { ConfigSmtp } from './correo.ts';
 import type { ConfigLdap } from './directorio.ts';
@@ -33,7 +33,7 @@ export interface ConfigPublica {
   turnstile: ConfigTurnstile | null;
   /** Falso para que nadie pueda conectarse a una base desde aquí. */
   conexiones: boolean;
-  privacidad: { contacto: string; diasDeCopias: number | null } | null;
+  privacidad: Omit<Privacidad, 'turnstile'> | null;
 }
 
 export const SIN_LIMITES: ConfigPublica = {
@@ -142,11 +142,15 @@ function leerEntero(entorno: NodeJS.ProcessEnv, variable: string): number | null
   return Number(texto);
 }
 
-function leerPublica(entorno: NodeJS.ProcessEnv): ConfigPublica {
-  const sinConexiones = entorno.SIN_CONEXIONES?.trim() ?? '';
-  if (sinConexiones && !esSi(sinConexiones) && !/^no$/i.test(sinConexiones)) {
-    throw new Error(tr('SIN_CONEXIONES debe ser si o no.'));
+function leerSiNo(entorno: NodeJS.ProcessEnv, variable: string): boolean {
+  const texto = entorno[variable]?.trim();
+  if (texto && !esSi(texto) && !/^no$/i.test(texto)) {
+    throw new Error(tr('{variable} debe ser si o no.', { variable }));
   }
+  return esSi(texto);
+}
+
+function leerPublica(entorno: NodeJS.ProcessEnv): ConfigPublica {
   const sitio = entorno.TURNSTILE_SITIO?.trim() || null;
   const secreta = entorno.TURNSTILE_SECRETA?.trim() || null;
   if (!sitio !== !secreta) {
@@ -158,8 +162,14 @@ function leerPublica(entorno: NodeJS.ProcessEnv): ConfigPublica {
     espacioPorCuenta: megas && megas * 1024 * 1024,
     maximoCuentas: leerEntero(entorno, 'MAXIMO_CUENTAS'),
     turnstile: sitio && secreta ? { sitio, secreta } : null,
-    conexiones: !esSi(sinConexiones),
-    privacidad: contacto ? { contacto, diasDeCopias: leerEntero(entorno, 'DIAS_DE_COPIAS') } : null,
+    conexiones: !leerSiNo(entorno, 'SIN_CONEXIONES'),
+    privacidad: contacto
+      ? {
+          contacto,
+          diasDeCopias: leerEntero(entorno, 'DIAS_DE_COPIAS'),
+          cloudflare: leerSiNo(entorno, 'PASA_POR_CLOUDFLARE'),
+        }
+      : null,
   };
 }
 
