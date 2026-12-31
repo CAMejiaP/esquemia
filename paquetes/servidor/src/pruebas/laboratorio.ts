@@ -202,6 +202,8 @@ export class Laboratorio {
         ),
       );
     }
+    // Compartido, las que empiezan igual pueden ser de otro laboratorio que las está usando.
+    if (this.#opciones.compartido) return;
     // Las que quedaron si el servidor se apagó a media prueba.
     for (const x of bases) {
       if (!x.startsWith(PREFIJO) || this.#vivas.has(x)) continue;

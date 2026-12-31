@@ -45,6 +45,8 @@ export default defineConfig(({ mode }) => ({
     },
     proxy: { '/api': { target: 'http://localhost:3000', ws: true } },
   },
+  // La versión en línea se sirve sin cabeceras, como en GitHub Pages: las pone aislar.js.
+  preview: { headers: {} },
   // La versión en línea va en una carpeta de la página de Esquemia, sea cual sea su dirección.
   ...(mode === 'demo' && { base: './', build: { outDir: '../../sitio/app', emptyOutDir: true } }),
 }));

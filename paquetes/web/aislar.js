@@ -7,8 +7,11 @@ self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (new URL(request.url).origin !== self.location.origin) return;
   if (request.mode !== 'navigate' && request.destination !== 'worker') return;
+  // Safari pregunta si cambió lo que ya tenía, y no sabe abrir un Worker con un «no cambió» (304) que
+  // pasa por aquí. Pedido solo por su dirección, el navegador contesta con el archivo entero.
+  const pedido = request.destination === 'worker' ? request.url : request;
   e.respondWith(
-    fetch(request).then((x) => {
+    fetch(pedido).then((x) => {
       // Una redirección la sigue el navegador.
       if (!x.status) return x;
       const headers = new Headers(x.headers);
