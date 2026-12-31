@@ -116,10 +116,16 @@ const dialogo = (page: Page) =>
 
 test('se empieza sin cuenta, se entra y el trabajo va detrás', async ({ page }) => {
   const errores: string[] = [];
-  page.on('pageerror', (e) => errores.push(e.message));
+  page.on('pageerror', (e) => {
+    // Safari lo dice de lo que aún cargaba una página al salir de ella, y aquí se sale varias veces.
+    // Si le faltara a la que se queda, no saldría lo que se espera en cada paso.
+    if (e.message !== 'Importing a module script failed.')
+      errores.push(`${page.url()} ${e.message}`);
+  });
   await page.goto(SITIO);
   await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Empezar a diseñar' }).first().click();
+  await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
   await disenar(page, 'Clínica');
   await expect(page.getByRole('contentinfo').getByText('Instalar en tu servidor')).toBeVisible();
 
