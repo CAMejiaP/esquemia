@@ -179,7 +179,7 @@ In **Script**, with **Only the changes**, the **Rehearse** button runs the scrip
 
 After that, **Undo them** has the script that puts the database back as it was, already tested in that rehearsal. You can also rehearse inside a proposal: its reviewers see who did it, when and how it went. It is there to inform them, and is not required to approve.
 
-- **Where it runs:** PostgreSQL and SQLite, in the browser. The others, on the [test engines](#testing-on-other-engines). Your real database is not touched, and its connections are not used.
+- **Where it runs:** PostgreSQL, SQLite, MySQL and MariaDB, in the browser. The others, on the [test engines](#testing-on-other-engines). Your real database is not touched, and its connections are not used.
 - **Who can rehearse:** the owner and the editors. On PostgreSQL and SQLite, viewers can too, from the editor.
 - **Undoing does not bring data back.** If a change deleted a column, the script creates it again, empty. And removing what is new deletes anything already saved in it, so that part is commented out.
 - **What a rehearsal cannot see:** how long it will take with your data, whether some of it does not fit the new type, or what your database has that Esquemia does not draw. It does not rehearse what is commented out at the end of the script either. You still need the backup.
@@ -208,7 +208,11 @@ The script of a proposal that is not approved says so on its first line.
 
 ## Testing on other engines
 
-Views, functions, procedures and triggers can be tried from the editor, on a throwaway database with made-up data. PostgreSQL and SQLite run in the browser and need nothing. The others run in separate containers, which you turn on only if you want them:
+Views, functions, procedures and triggers can be tried from the editor, on a throwaway database with made-up data. PostgreSQL and SQLite run in the browser and need nothing. So do MySQL and MariaDB, if Esquemia is opened over HTTPS or from the same computer with `localhost`.
+
+SQL Server, Oracle and MongoDB do not run in a browser. Without a test engine, Esquemia **checks** their code without running it: it finds syntax errors and, in SQL Server and Oracle, wrong names and types too. Checking is not running: the screen says what is left to verify.
+
+To really run any of those five there are separate containers, which you turn on only if you want them. If you turn on the MySQL or the MariaDB one, that one is used instead of the browser's:
 
 | Engine     | Name        | Memory, roughly | Limit  |
 | ---------- | ----------- | --------------- | ------ |
@@ -228,7 +232,7 @@ CLAVE_DE_PRUEBAS=the password you got
 Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn one off, take it out of the list, run `docker compose up -d` again and then `docker compose rm -sf pruebas-mysql`, with its name.
 
 - **If something fails,** you see the line, what happened and how to fix it, next to the engine's original message. When the fix is known, a button writes it.
-- **They are also used to rehearse** the change scripts of those engines.
+- **They are also used to rehearse** the scripts of those engines: the one that creates everything and the one with the changes.
 - **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
 - **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
 - **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.

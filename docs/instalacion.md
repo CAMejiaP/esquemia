@@ -179,7 +179,7 @@ En **Script**, con **Solo los cambios**, el botón **Ensayar** ejecuta el script
 
 Después, **Deshacerlos** tiene el script que deja la base como estaba, ya probado en ese ensayo. También se puede ensayar dentro de una propuesta: quienes la revisan ven quién lo hizo, cuándo y cómo salió. Es un aviso para ellos, y no hace falta para aprobar.
 
-- **Dónde corre:** PostgreSQL y SQLite, en el navegador. Los demás, en los [motores de prueba](#probar-en-otros-motores). Tu base real no se toca, ni se usan sus conexiones.
+- **Dónde corre:** PostgreSQL, SQLite, MySQL y MariaDB, en el navegador. Los demás, en los [motores de prueba](#probar-en-otros-motores). Tu base real no se toca, ni se usan sus conexiones.
 - **Quién ensaya:** el dueño y los editores. En PostgreSQL y SQLite, también los lectores desde el editor.
 - **Deshacer no recupera datos.** Si un cambio borró una columna, el script la vuelve a crear vacía. Y quitar lo nuevo borra lo que ya se haya guardado ahí, así que esa parte va comentada.
 - **Lo que un ensayo no puede ver:** cuánto tardará con tus datos, si alguno no cabe en el tipo nuevo, ni lo que tu base tiene y Esquemia no dibuja. Tampoco ensaya lo que va comentado al final del script. La copia de seguridad sigue haciendo falta.
@@ -208,7 +208,11 @@ El script de una propuesta sin aprobar lo dice en su primera línea.
 
 ## Probar en otros motores
 
-Las vistas, funciones, procedimientos y triggers se pueden probar desde el editor, en una base de usar y tirar con datos inventados. PostgreSQL y SQLite corren en el navegador y no necesitan nada. Los demás corren en contenedores aparte, que enciendes solo si los vas a usar:
+Las vistas, funciones, procedimientos y triggers se pueden probar desde el editor, en una base de usar y tirar con datos inventados. PostgreSQL y SQLite corren en el navegador y no necesitan nada. MySQL y MariaDB también, si Esquemia se abre con HTTPS o desde el mismo equipo con `localhost`.
+
+SQL Server, Oracle y MongoDB no corren en un navegador. Sin un motor de prueba, Esquemia **revisa** su código sin ejecutarlo: encuentra errores de sintaxis y, en SQL Server y Oracle, también nombres y tipos equivocados. Revisar no es ejecutar: la pantalla dice qué queda por comprobar.
+
+Para ejecutar de verdad en cualquiera de esos cinco hay contenedores aparte, que enciendes solo si los vas a usar. Si enciendes el de MySQL o el de MariaDB, se usa ese y no el del navegador:
 
 | Motor      | Nombre      | Memoria, más o menos | Límite |
 | ---------- | ----------- | -------------------- | ------ |
@@ -228,7 +232,7 @@ CLAVE_DE_PRUEBAS=la clave que salió
 Después ejecuta `docker compose up -d`. La primera vez tardan un momento en estar listos. Para apagar uno, quítalo de la lista, ejecuta otra vez `docker compose up -d` y después `docker compose rm -sf pruebas-mysql`, con su nombre.
 
 - **Si algo falla,** se ve en qué línea, qué pasó y cómo se arregla, junto al mensaje original del motor. Cuando se sabe la corrección, un botón la escribe.
-- **También sirven para ensayar** los scripts de cambios de esos motores.
+- **También sirven para ensayar** los scripts de esos motores: el que crea todo y el de cambios.
 - **Prueban** el dueño del proyecto y los editores. Los lectores ven el código, pero no lo ejecutan.
 - **Cada prueba** tiene su propia base y su propia cuenta, que no llega a ninguna otra, y las dos se borran al terminar. Lo que tarde más de 10 segundos se corta.
 - **Nunca se usan tus bases.** Las conexiones de tus proyectos no sirven para probar, y los contenedores de prueba están en una red sin salida y sin puertos publicados. Si Esquemia encuentra en ellos una base que no creó, no prueba ahí.

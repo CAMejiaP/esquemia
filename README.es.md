@@ -58,3 +58,5 @@ Los logos de los motores solo dicen de qué base se trata. MySQL y Oracle son ma
 ## Licencia
 
 [AGPL-3.0](LICENSE). Si ofreces por red una versión modificada, debes ofrecer su código a quienes la usen.
+
+Para probar en el navegador, Esquemia trae sin cambios los programas de otros, cada uno con su licencia y la dirección de su código en su carpeta de `motores/`: [mysql-wasm](https://www.npmjs.com/package/mysql-wasm) y [mariadb-wasm](https://www.npmjs.com/package/@adrianfalleiro/mariadb-wasm) (GPL-2.0), que corren aparte, y [mssql-parser](https://www.npmjs.com/package/mssql-parser) (MIT).
