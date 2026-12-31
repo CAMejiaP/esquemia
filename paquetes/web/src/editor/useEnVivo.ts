@@ -133,7 +133,7 @@ export function useEnVivo(diagrama: Diagrama, opciones: Opciones) {
           return intentar();
         }
         if (atender(e)) return false;
-        const rechazos = copiar.current ? [400, 409] : [400, 413, 422];
+        const rechazos = copiar.current ? [400, 409, 413] : [400, 413, 422];
         if (e instanceof ErrorPeticion && rechazos.includes(e.estado)) {
           copiar.current = false;
           doc.descartar();

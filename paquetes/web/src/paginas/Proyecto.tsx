@@ -16,6 +16,7 @@ import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
 import { Vacio } from '../componentes/Vacio.tsx';
 import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
+import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 import { Bases } from './Bases.tsx';
 import { CambiarProyecto } from './CambiarProyecto.tsx';
@@ -49,7 +50,9 @@ function Contenido({ id }: { id: number }) {
   const [abierto, setAbierto] = useState<Abierto | null>(null);
   const navegar = useNavigate();
   const [parametros] = useSearchParams();
-  const ver = EN_DEMO ? null : parametros.get('ver');
+  const { conexiones } = useSesion();
+  const pedida = parametros.get('ver');
+  const ver = EN_DEMO || (pedida === 'bases' && !conexiones) ? null : pedida;
   const [texto, setTexto] = useState('');
   const [pagina, setPagina] = useState(0);
   const cerrar = () => setAbierto(null);
@@ -78,13 +81,15 @@ function Contenido({ id }: { id: number }) {
       >
         {tr('Diagramas')} <small>{proyecto.diagramas.length}</small>
       </Link>
-      <Link
-        to={`/proyectos/${id}?ver=bases`}
-        replace
-        aria-current={ver === 'bases' ? 'page' : undefined}
-      >
-        {tr('Bases')} <small>{proyecto.bases.length}</small>
-      </Link>
+      {conexiones && (
+        <Link
+          to={`/proyectos/${id}?ver=bases`}
+          replace
+          aria-current={ver === 'bases' ? 'page' : undefined}
+        >
+          {tr('Bases')} <small>{proyecto.bases.length}</small>
+        </Link>
+      )}
       <Link
         to={`/proyectos/${id}?ver=propuestas`}
         replace

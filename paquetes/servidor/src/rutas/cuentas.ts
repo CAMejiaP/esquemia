@@ -16,7 +16,7 @@ import {
   type Usuario,
   union,
 } from '@esquemia/nucleo';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { tieneProyectos } from '../acceso.ts';
 import { leerAjustes } from '../ajustes.ts';
 import type { Contexto } from '../app.ts';
@@ -25,7 +25,6 @@ import { entrarConDirectorio, unirADirectorio } from '../cuentas-directorio.ts';
 import { ErrorApi, leer } from '../errores.ts';
 import { contrasenaCorrecta, crearHashContrasena, DIA, HORA, MINUTO, red } from '../seguridad.ts';
 import { empezarAPreparar, porPreparar } from '../servicios.ts';
-import { aUsuario } from '../sesiones.ts';
 import { consumirToken, emitirToken } from '../tokens.ts';
 
 const CORREO_OCUPADO = 'Ya hay una cuenta con ese correo.';
@@ -34,7 +33,18 @@ const DE_LA_ORGANIZACION =
 
 export function rutasCuentas(
   app: FastifyInstance,
-  { base, sesiones, servicios, credenciales, laboratorio }: Contexto,
+  {
+    base,
+    sesiones,
+    servicios,
+    credenciales,
+    laboratorio,
+    cupos,
+    publica,
+    esPublica,
+    apartada,
+    comprobarRobot,
+  }: Contexto,
 ) {
   const { limitador } = credenciales;
   const limitar = credenciales.limitar.bind(credenciales);
@@ -49,8 +59,13 @@ export function rutasCuentas(
   };
   const enlace = (ruta: string, token: string) => `${servicios.direccion}${ruta}#token=${token}`;
 
-  const seVerifica = async () =>
-    servicios.enviar !== null && (await leerAjustes(base)).verificarCorreo;
+  const seVerifica = () => servicios.seVerifica();
+  /** Donde solo se administra no hay que comprobarlo: ahí no llega cualquiera. */
+  const hayFreno = (peticion: FastifyRequest) =>
+    comprobarRobot !== null && (!apartada || esPublica(peticion));
+  const frenarRobots = async (peticion: FastifyRequest) => {
+    if (hayFreno(peticion)) await comprobarRobot?.(peticion.body, peticion.ip);
+  };
 
   const mandarVerificacion = async (usuarioId: number, correo: string) => {
     const token = await emitirToken(base, usuarioId, 'verificar', DIA);
@@ -93,33 +108,44 @@ export function rutasCuentas(
     const alguna = await base.selectFrom('usuario').select('id').limit(1).executeTakeFirst();
     const { registroAbierto } = await leerAjustes(base);
     const usuario = await sesiones.usuario(peticion);
+    const lleno = !(await cupos.hayLugar(await seVerifica()));
     return {
       usuario,
       hayCuentas: alguna !== undefined,
-      registroAbierto: registroAbierto || !alguna,
+      registroAbierto: alguna ? registroAbierto && !lleno : !esPublica(peticion),
+      sinLugar: alguna !== undefined && registroAbierto && lleno,
       hayServidorCorreo: servicios.enviar !== null,
       hayDirectorio: servicios.directorio !== null,
       porPreparar: usuario?.esAdministrador === true && (await porPreparar(base)),
       // Qué hay encendido solo le sirve a quien ya entró.
       motoresDePrueba: usuario ? laboratorio.motores : [],
+      conexiones: publica.conexiones,
+      turnstile: hayFreno(peticion) ? (publica.turnstile?.sitio ?? null) : null,
+      privacidad: publica.privacidad && {
+        ...publica.privacidad,
+        turnstile: publica.turnstile !== null,
+      },
     };
   });
 
   app.post('/api/cuenta', async (peticion, respuesta) => {
     const datos = leer(registro, peticion.body);
     limitar(`registro|${red(peticion.ip)}`, 20, HORA);
+    await frenarRobots(peticion);
     const verificar = await seVerifica();
     const hash = await crearHashContrasena(datos.contrasena);
 
     const resultado = await base.transaction().execute(async (tx) => {
       const primera = !(await tx.selectFrom('usuario').select('id').limit(1).executeTakeFirst());
       // Aquí adentro: otra cuenta pudo ser la primera, y cerrar el registro, un momento antes.
-      if (!primera && !(await leerAjustes(tx)).registroAbierto) {
+      // La primera administra, así que en internet no puede ser de quien llegue antes.
+      if (primera ? esPublica(peticion) : !(await leerAjustes(tx)).registroAbierto) {
         throw new ErrorApi(
           403,
           tr('El registro está cerrado. Pide acceso a quien administra Esquemia.'),
         );
       }
+      await cupos.exigirLugar(tx, verificar);
       const existente = await tx
         .selectFrom('usuario')
         .select([
@@ -210,9 +236,9 @@ export function rutasCuentas(
         );
       }
       limitador.olvidar(clave);
-      const usuario = await entrarConDirectorio(base, persona, await seVerifica());
+      const usuario = await entrarConDirectorio(base, persona, await seVerifica(), cupos);
       await sesiones.abrir(respuesta, usuario.id);
-      return aUsuario(usuario);
+      return sesiones.aUsuario(peticion, usuario);
     }
     limitador.olvidar(clave);
     if (!fila.correo_verificado && (await seVerifica())) {
@@ -225,7 +251,7 @@ export function rutasCuentas(
       );
     }
     await sesiones.abrir(respuesta, fila.id);
-    return aUsuario(fila);
+    return sesiones.aUsuario(peticion, fila);
   });
 
   app.delete('/api/sesion', async (peticion, respuesta) => {
@@ -242,17 +268,22 @@ export function rutasCuentas(
 
   app.post('/api/cuenta/confirmar', async (peticion, respuesta) => {
     const { token } = leer(soloToken, peticion.body);
-    const { usuario_id, uso, correo_nuevo } = await consumirToken(base, token, [
-      'verificar',
-      'cambiar',
-    ]);
-    if (uso === 'verificar') {
-      await base
-        .updateTable('usuario')
-        .set({ correo_verificado: 1 })
-        .where('id', '=', usuario_id)
-        .execute();
-    } else if (correo_nuevo) {
+    const verificar = await seVerifica();
+    // Si ya no hay lugar, el enlace sigue sirviendo para cuando lo haya.
+    const { usuario_id, uso, correo_nuevo } = await base.transaction().execute(async (tx) => {
+      const leido = await consumirToken(tx, token, ['verificar', 'cambiar']);
+      if (leido.uso === 'verificar') {
+        // Con la verificación apagada ya ocupaba su lugar.
+        if (verificar) await cupos.exigirLugar(tx, true);
+        await tx
+          .updateTable('usuario')
+          .set({ correo_verificado: 1 })
+          .where('id', '=', leido.usuario_id)
+          .execute();
+      }
+      return leido;
+    });
+    if (uso === 'cambiar' && correo_nuevo) {
       await cambiarCorreo(usuario_id, correo_nuevo, true);
     }
     return respuesta.code(204).send();
@@ -261,6 +292,7 @@ export function rutasCuentas(
   app.post('/api/cuenta/recuperar', async (peticion, respuesta) => {
     const { correo } = leer(soloCorreo, peticion.body);
     limitar(`recuperar|${red(peticion.ip)}`, 20, HORA);
+    await frenarRobots(peticion);
     if (!servicios.enviar) {
       throw new ErrorApi(
         409,
@@ -380,6 +412,8 @@ export function rutasCuentas(
       await cambiarCorreo(usuario.id, datos.correo, false);
       return { porConfirmar: false };
     }
+    // Una cuenta no sirve para escribirle a quien sea: el límite de cada correo no lo impide.
+    limitar(`correo-nuevo|${usuario.id}`, 5, HORA);
     const ocupado = await base
       .selectFrom('usuario')
       .select('id')
@@ -429,16 +463,18 @@ export function rutasCuentas(
   };
 
   const sinEsta = async (conexion: Base, usuario: Usuario) => {
-    const otras = await conexion
+    const todas = await conexion
       .selectFrom('usuario')
-      .select(['es_administrador', 'ldap_administra'])
-      .where('id', '!=', usuario.id)
+      .select(['id', 'es_administrador', 'ldap_administra'])
       .execute();
+    const otras = todas.filter((o) => o.id !== usuario.id);
+    // No lo dice la sesión: por la dirección pública nadie administra.
+    const administra = todas.some((o) => o.id === usuario.id && o.es_administrador);
     // Las que administran por su grupo no cuentan: el directorio puede quitarles el rol.
     const queda = otras.some((o) => o.es_administrador && !o.ldap_administra);
     return {
       ultimaCuenta: otras.length === 0,
-      unicaAdministradora: usuario.esAdministrador && otras.length > 0 && !queda,
+      unicaAdministradora: administra && otras.length > 0 && !queda,
     };
   };
 
@@ -474,7 +510,13 @@ export function rutasCuentas(
           );
         }
         if (!pasarA) continue;
-        await tx.updateTable('proyecto').set({ usuario_id: pasarA }).where('id', '=', id).execute();
+        await cupos.cuidarCuenta(
+          tx,
+          pasarA,
+          () =>
+            tx.updateTable('proyecto').set({ usuario_id: pasarA }).where('id', '=', id).execute(),
+          false,
+        );
         await tx
           .deleteFrom('miembro')
           .where('proyecto_id', '=', id)

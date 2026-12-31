@@ -22,7 +22,7 @@ import { emitirToken } from '../tokens.ts';
 
 export function rutasAdministracion(
   app: FastifyInstance,
-  { base, sesiones, servicios, credenciales }: Contexto,
+  { base, sesiones, servicios, credenciales, cupos, publica, apartada }: Contexto,
 ) {
   app.get('/api/administracion', async (peticion): Promise<EstadoAdministracion> => {
     await sesiones.exigirAdministrador(peticion);
@@ -61,6 +61,8 @@ export function rutasAdministracion(
       })),
       ajustes: await leerAjustes(base),
       hayServidorCorreo: enviar !== null,
+      maximoCuentas: publica.maximoCuentas,
+      sinLugar: !(await cupos.hayLugar(await servicios.seVerifica())),
     };
   });
 
@@ -201,6 +203,8 @@ export function rutasAdministracion(
       throw new ErrorApi(409, tr('Esta cuenta entra con la contraseña de su organización.'));
     }
     const token = await emitirToken(base, id, 'recuperar', DIA);
-    return { ruta: `/restablecer#token=${token}` };
+    // Quien administra está en otra dirección, a la que esa persona no llega.
+    const direccion = apartada ? servicios.direccion : null;
+    return { ruta: `/restablecer#token=${token}`, direccion };
   });
 }

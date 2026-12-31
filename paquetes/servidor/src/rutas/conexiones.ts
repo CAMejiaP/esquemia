@@ -31,7 +31,7 @@ const MAXIMO_FOTO = 25 * 1024 * 1024;
 
 export function rutasConexiones(
   app: FastifyInstance,
-  { base, sesiones, llavero, lecturas, revisor, documentos }: Contexto,
+  { base, sesiones, llavero, lecturas, revisor, documentos, publica }: Contexto,
 ) {
   const contar = (c: Fila): Conexion => {
     const {
@@ -323,6 +323,7 @@ export function rutasConexiones(
   });
 
   const reloj = setInterval(() => {
+    if (!publica.conexiones) return;
     revisor
       .revisarPendientes()
       .catch((error) => app.log.error(error, tr('No se pudieron revisar las bases')));

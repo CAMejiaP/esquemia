@@ -10,7 +10,7 @@ import {
 } from '@esquemia/nucleo';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { EN_DEMO, pedir } from '../api.ts';
+import { pedir } from '../api.ts';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
@@ -62,7 +62,7 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
   const [nombre, setNombre] = useState('');
   const [origen, setOrigen] = useState<Comienzo>(conexion === undefined ? 'blanco' : 'base');
   const navegar = useNavigate();
-  const { motoresDePrueba } = useSesion();
+  const { conexiones, motoresDePrueba } = useSesion();
   const como = (m: Motor) => comoSePrueba(m, motoresDePrueba);
   const crear = async (campos: object) => {
     const { id } = await pedir<{ id: number }>(
@@ -87,7 +87,7 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
 
   return (
     <Dialogo titulo={tr('Nuevo diagrama')} ancho="fijo" cerrar={cerrar}>
-      {!EN_DEMO && <Origen proyecto={proyecto.id} origen={origen} cambiar={setOrigen} />}
+      {conexiones && <Origen proyecto={proyecto.id} origen={origen} cambiar={setOrigen} />}
       {origen === 'base' ? (
         <>
           {campoNombre}

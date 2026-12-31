@@ -12,6 +12,8 @@ import {
   type Lectura,
 } from '@esquemia/nucleo';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { SIN_LIMITES } from '../src/config.ts';
+import { Cupos } from '../src/cupos.ts';
 import { ErrorApi } from '../src/errores.ts';
 import { Lecturas } from '../src/lecturas.ts';
 import { Llavero } from '../src/llavero.ts';
@@ -123,13 +125,12 @@ beforeEach(async () => {
   const lecturas = new Lecturas(new Llavero(e.carpeta), []);
   leidas = [];
   base = async () => lectura(CLIENTE);
-  revisor = new Revisor(e.base, {
-    abrir: (c) => lecturas.abrir(c),
-    leer: async (c, contrasena) => {
-      leidas.push(`${c.nombre} ${contrasena}`);
-      return base();
-    },
-  });
+  const leer: Lecturas['leer'] = async (c, contrasena) => {
+    leidas.push(`${c.nombre} ${contrasena}`);
+    return base();
+  };
+  const cupos = new Cupos(e.base, SIN_LIMITES);
+  revisor = new Revisor(e.base, { abrir: (c) => lecturas.abrir(c), leer }, cupos);
 });
 afterEach(() => e.cerrar());
 

@@ -50,7 +50,7 @@ const MAXIMO_COMENTARIOS = 1000;
 
 export function rutasPropuestas(
   app: FastifyInstance,
-  { base, sesiones, documentos, servicios }: Contexto,
+  { base, sesiones, documentos, servicios, cupos }: Contexto,
 ) {
   const { salas } = documentos;
   const limitador = new Limitador();
@@ -97,6 +97,10 @@ export function rutasPropuestas(
     };
   };
   type Fila = Awaited<ReturnType<typeof exigir>>;
+
+  /** Lo que ocupa va a la cuenta del dueño del proyecto. */
+  const conCupo = <T>(proyecto: number, cambiar: (tx: Transaction<Tablas>) => Promise<T>) =>
+    base.transaction().execute((tx) => cupos.cuidar(tx, proyecto, () => cambiar(tx)));
 
   const exigirAutor = (p: Fila) => {
     if (!p.edita) throw new ErrorApi(403, tr('Eso solo lo hace quien hizo la propuesta.'));
@@ -305,7 +309,7 @@ export function rutasPropuestas(
       }
       const { contenido: partida } = await documentos.leer(d.id);
       const ahora = new Date().toISOString();
-      const id = await base.transaction().execute(async (tx) => {
+      const id = await conCupo(d.proyecto_id, async (tx) => {
         const copia = await tx
           .insertInto('diagrama')
           .values({
@@ -425,7 +429,7 @@ export function rutasPropuestas(
       .where('propuesta_id', '=', p.id)
       .execute();
     const deNuevo = p.estado !== 'revision';
-    await base.transaction().execute(async (tx) => {
+    await conCupo(p.proyecto_id, async (tx) => {
       const { numUpdatedRows } = await tx
         .updateTable('propuesta')
         .set({ titulo: datos.titulo, motivo: datos.motivo, estado: 'revision' })
@@ -522,7 +526,7 @@ export function rutasPropuestas(
       if (!d) throw cambio();
       sobre = { elemento, nombre: [d.de, d.nombre].filter(Boolean).join('.').slice(0, 300) };
     }
-    await anotar(base, p.id, usuario.id, 'comenta', texto, sobre);
+    await conCupo(p.proyecto_id, (tx) => anotar(tx, p.id, usuario.id, 'comenta', texto, sobre));
     return respuesta.code(201).send({});
   });
 
@@ -682,7 +686,7 @@ export function rutasPropuestas(
       aparte: true,
       ademas: alDia,
     });
-    if (!guardado) await alDia(base);
+    if (!guardado) await conCupo(proyecto_id, alDia);
   };
 
   app.post('/api/propuestas/:id/aprobar', async (peticion, respuesta) => {

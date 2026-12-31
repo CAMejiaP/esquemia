@@ -1,6 +1,7 @@
 import { tr } from '@esquemia/nucleo';
 import { tieneProyectos } from './acceso.ts';
 import type { Base } from './base.ts';
+import type { Cupos } from './cupos.ts';
 import type { Directorio, Persona } from './directorio.ts';
 import { ErrorApi } from './errores.ts';
 
@@ -30,7 +31,12 @@ async function aplicarNivel(
 const NINGUNO = { administra: false, conecta: false };
 
 /** Devuelve la cuenta de quien ya demostró ser esa persona, y la crea la primera vez. */
-export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: boolean) {
+export function entrarConDirectorio(
+  base: Base,
+  persona: Persona,
+  seVerifica: boolean,
+  cupos: Cupos,
+) {
   return base.transaction().execute(async (tx) => {
     const delCorreo = persona.correo
       ? await tx
@@ -94,6 +100,7 @@ export function entrarConDirectorio(base: Base, persona: Persona, seVerifica: bo
         }
         await tx.deleteFrom('usuario').where('id', '=', delCorreo.id).execute();
       }
+      await cupos.exigirLugar(tx, seVerifica);
       const nueva = await tx
         .insertInto('usuario')
         .values({

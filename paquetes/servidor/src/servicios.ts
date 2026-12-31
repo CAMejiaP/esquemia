@@ -15,6 +15,7 @@ import {
   NoSuchObjectError,
 } from 'ldapts';
 import type { z } from 'zod';
+import { leerAjustes } from './ajustes.ts';
 import type { Base } from './base.ts';
 import { type ConfigSmtp, crearEnvio, type Enviar, type Envio, type Mensaje } from './correo.ts';
 import { type ConfigLdap, crearDirectorio, type Directorio } from './directorio.ts';
@@ -78,6 +79,11 @@ export class Servicios {
   /** Con la que empiezan los enlaces de los correos. */
   get direccion(): string | null {
     return this.#o.urlPublica ?? this.#direccion;
+  }
+
+  /** Si las cuentas nuevas tienen que confirmar su correo. Se pregunta fuera de una transacción. */
+  async seVerifica(): Promise<boolean> {
+    return this.enviar !== null && (await leerAjustes(this.#o.base)).verificarCorreo;
   }
 
   /** Devuelve los que están guardados pero no se pueden usar, por falta de la contraseña. */

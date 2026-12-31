@@ -42,10 +42,12 @@ export class Lecturas {
   readonly #leyendo = new Set<number>();
   readonly #llavero: Llavero;
   readonly #permitidos: string[];
+  readonly #encendidas: boolean;
 
-  constructor(llavero: Llavero, permitidos: string[]) {
+  constructor(llavero: Llavero, permitidos: string[], encendidas = true) {
     this.#llavero = llavero;
     this.#permitidos = permitidos;
+    this.#encendidas = encendidas;
   }
 
   /** La contraseña guardada, o `null` si no hay o ya no se puede usar. */
@@ -86,6 +88,9 @@ export class Lecturas {
     contrasena: string,
     alIrse: (cortar: () => void) => void,
   ): Promise<Lectura> {
+    if (!this.#encendidas) {
+      throw new ErrorApi(403, tr('Esta instalación no se conecta a bases.'));
+    }
     const ip = await direccionPermitida(c.servidor, c.puerto, this.#permitidos);
     return conLimite({ ...c, ip, contrasena, ca: c.ca || null }, alIrse);
   }

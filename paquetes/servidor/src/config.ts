@@ -1,10 +1,11 @@
-import { tr } from '@esquemia/nucleo';
+import { type Privacidad, tr } from '@esquemia/nucleo';
 import { FilterParser } from 'ldapts';
 import type { ConfigSmtp } from './correo.ts';
 import type { ConfigLdap } from './directorio.ts';
 import { leerEntrada } from './permitidos.ts';
 import type { DestinoPrueba, MotorDePrueba } from './pruebas/comun.ts';
 import type { ConfigPruebas } from './pruebas/laboratorio.ts';
+import type { ConfigTurnstile } from './robots.ts';
 
 export interface Config {
   puerto: number;
@@ -19,7 +20,29 @@ export interface Config {
   servidoresPermitidos: string[];
   /** Los motores que se encendieron solo para probar. */
   pruebas: ConfigPruebas;
+  publica: ConfigPublica;
+  /** Con él, solo se administra entrando por este puerto. */
+  puertoAdministracion: number | null;
 }
+
+/** Lo que hace falta en una instalación abierta a cualquiera. De fábrica todo está apagado. */
+export interface ConfigPublica {
+  /** Lo que puede ocupar cada cuenta, en bytes. Sin límite si es nulo. */
+  espacioPorCuenta: number | null;
+  maximoCuentas: number | null;
+  turnstile: ConfigTurnstile | null;
+  /** Falso para que nadie pueda conectarse a una base desde aquí. */
+  conexiones: boolean;
+  privacidad: Omit<Privacidad, 'turnstile'> | null;
+}
+
+export const SIN_LIMITES: ConfigPublica = {
+  espacioPorCuenta: null,
+  maximoCuentas: null,
+  turnstile: null,
+  conexiones: true,
+  privacidad: null,
+};
 
 const esSi = (valor: string | undefined) => /^(s[ií]|yes)$/i.test(valor?.trim() ?? '');
 
@@ -109,6 +132,55 @@ function leerPruebas(entorno: NodeJS.ProcessEnv): ConfigPruebas {
   );
 }
 
+/** Un límite mal escrito no puede quedar en silencio como si no hubiera. */
+function leerEntero(entorno: NodeJS.ProcessEnv, variable: string): number | null {
+  const texto = entorno[variable]?.trim();
+  if (!texto) return null;
+  if (!/^[1-9]\d{0,8}$/.test(texto)) {
+    throw new Error(tr('{variable} debe ser un número entero, como 100.', { variable }));
+  }
+  return Number(texto);
+}
+
+function leerSiNo(entorno: NodeJS.ProcessEnv, variable: string): boolean {
+  const texto = entorno[variable]?.trim();
+  if (texto && !esSi(texto) && !/^no$/i.test(texto)) {
+    throw new Error(tr('{variable} debe ser si o no.', { variable }));
+  }
+  return esSi(texto);
+}
+
+function leerPublica(entorno: NodeJS.ProcessEnv): ConfigPublica {
+  const sitio = entorno.TURNSTILE_SITIO?.trim() || null;
+  const secreta = entorno.TURNSTILE_SECRETA?.trim() || null;
+  if (!sitio !== !secreta) {
+    throw new Error(tr('TURNSTILE_SITIO y TURNSTILE_SECRETA van juntas.'));
+  }
+  const megas = leerEntero(entorno, 'MB_POR_CUENTA');
+  const contacto = entorno.CONTACTO_PRIVACIDAD?.trim() || null;
+  return {
+    espacioPorCuenta: megas && megas * 1024 * 1024,
+    maximoCuentas: leerEntero(entorno, 'MAXIMO_CUENTAS'),
+    turnstile: sitio && secreta ? { sitio, secreta } : null,
+    conexiones: !leerSiNo(entorno, 'SIN_CONEXIONES'),
+    privacidad: contacto
+      ? {
+          contacto,
+          diasDeCopias: leerEntero(entorno, 'DIAS_DE_COPIAS'),
+          cloudflare: leerSiNo(entorno, 'PASA_POR_CLOUDFLARE'),
+        }
+      : null,
+  };
+}
+
+function leerPuertoAdministracion(entorno: NodeJS.ProcessEnv, puerto: number): number | null {
+  const suyo = leerEntero(entorno, 'PUERTO_ADMINISTRACION');
+  if (suyo !== null && (suyo > 65535 || suyo === puerto)) {
+    throw new Error(tr('PUERTO_ADMINISTRACION debe ser otro puerto, como 3001.'));
+  }
+  return suyo;
+}
+
 export function leerConfig(entorno: NodeJS.ProcessEnv): Config {
   const url = entorno.URL_PUBLICA?.trim();
   if (url && !/^https?:$/.test(URL.canParse(url) ? new URL(url).protocol : '')) {
@@ -121,8 +193,9 @@ export function leerConfig(entorno: NodeJS.ProcessEnv): Config {
   if (smtpUrl && !(urlPublica && remitente)) {
     throw new Error(tr('Con SMTP_URL también hacen falta URL_PUBLICA y CORREO_REMITENTE.'));
   }
+  const puerto = Number(entorno.PUERTO || 3000);
   return {
-    puerto: Number(entorno.PUERTO || 3000),
+    puerto,
     carpetaDatos: entorno.CARPETA_DATOS || 'datos',
     urlPublica,
     smtp: smtpUrl && remitente ? { url: smtpUrl, remitente } : null,
@@ -130,5 +203,7 @@ export function leerConfig(entorno: NodeJS.ProcessEnv): Config {
     confiarProxy: esSi(entorno.CONFIAR_PROXY),
     servidoresPermitidos: leerServidores(entorno.SERVIDORES_PERMITIDOS),
     pruebas: leerPruebas(entorno),
+    publica: leerPublica(entorno),
+    puertoAdministracion: leerPuertoAdministracion(entorno, puerto),
   };
 }

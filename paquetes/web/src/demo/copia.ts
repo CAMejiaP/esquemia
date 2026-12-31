@@ -1,21 +1,11 @@
-import {
-  type ContenidoDiagrama,
-  contenidoDiagrama,
-  type FotoBase,
-  type Frase,
-  fotoBase,
-  iguales,
-  leerArchivo,
-  type Motor,
-  tr,
-} from '@esquemia/nucleo';
+import { contenidoDiagrama, iguales, VERSION_COPIA } from '@esquemia/nucleo';
 import { useEffect, useState } from 'react';
+import { type Copia, conFoto, nombreLibre, type ProyectoCopia } from '../leerCopia.ts';
 import { borrarDiagrama, enTransaccion, type Operaciones } from './base.ts';
 
 /** Una copia de todo lo que hay en este navegador, en un solo archivo. */
 
 const CLAVE = 'esquemia-copia';
-const VERSION = 1;
 export const CAMBIO = 'esquemia-cambio';
 const DIAS_PARA_RECORDAR = 7;
 const DIA = 24 * 60 * 60_000;
@@ -55,25 +45,6 @@ const anotar = (marca: Marca) => {
   guardarMarca(marca);
   dispatchEvent(new Event(CAMBIO));
 };
-
-export interface DiagramaCopia {
-  nombre: string;
-  motor: Motor;
-  contenido: ContenidoDiagrama;
-  /** Lo que se leyó de su base, para seguir sacando solo los cambios. */
-  foto?: FotoBase;
-}
-export interface ProyectoCopia {
-  nombre: string;
-  descripcion: string;
-  diagramas: DiagramaCopia[];
-}
-export interface Copia {
-  fecha: string;
-  proyectos: ProyectoCopia[];
-  /** Los que esta versión no puede abrir. */
-  malos: string[];
-}
 
 export interface EstadoCopia {
   /** Diagramas cambiados desde la última copia. */
@@ -129,11 +100,6 @@ export function useCopia(): EstadoCopia | null {
   return estado;
 }
 
-function conFoto(foto: unknown): Pick<DiagramaCopia, 'foto'> {
-  const { data } = fotoBase.safeParse(foto);
-  return data ? { foto: data } : {};
-}
-
 async function reunirDe(op: Operaciones): Promise<ProyectoCopia[]> {
   const diagramas = await op.todas('diagrama');
   const fotos = new Map((await op.todas('foto')).map((f) => [f.id, f.foto]));
@@ -155,7 +121,7 @@ async function reunirDe(op: Operaciones): Promise<ProyectoCopia[]> {
 export async function hacerCopia(): Promise<Blob> {
   const fecha = new Date().toISOString();
   const texto = JSON.stringify({
-    esquemiaCopia: VERSION,
+    esquemiaCopia: VERSION_COPIA,
     fecha,
     proyectos: await enTransaccion('readonly', undefined, reunirDe),
   });
@@ -163,42 +129,6 @@ export async function hacerCopia(): Promise<Blob> {
   // Con esto el navegador procura no borrar lo guardado cuando le falta espacio.
   navigator.storage?.persist?.().catch(() => {});
   return new Blob([texto], { type: 'application/json' });
-}
-
-const MALO: Frase = 'Ese archivo no es una copia de Esquemia.';
-
-export function leerCopia(texto: string): Copia | { error: string } {
-  let datos: { esquemiaCopia?: unknown; fecha?: unknown; proyectos?: unknown; esquemia?: unknown };
-  try {
-    datos = JSON.parse(texto) ?? {};
-  } catch {
-    return { error: tr(MALO) };
-  }
-  if (typeof datos.esquemia === 'number') {
-    return {
-      error: tr('Ese archivo es de un solo diagrama. Ábrelo desde Nuevo diagrama, en un proyecto.'),
-    };
-  }
-  if (datos.esquemiaCopia !== VERSION || !Array.isArray(datos.proyectos))
-    return { error: tr(MALO) };
-  const proyectos: ProyectoCopia[] = [];
-  const malos: string[] = [];
-  for (const p of datos.proyectos) {
-    const diagramas: DiagramaCopia[] = [];
-    for (const d of Array.isArray(p?.diagramas) ? p.diagramas : []) {
-      const nombre = String(d?.nombre || tr('Sin nombre')).slice(0, 100);
-      const leido = leerArchivo(JSON.stringify({ ...d, nombre, esquemia: 1 }));
-      // Uno dañado no impide abrir los demás.
-      if ('error' in leido) malos.push(nombre);
-      else diagramas.push({ ...leido, ...conFoto(d.foto) });
-    }
-    proyectos.push({
-      nombre: String(p?.nombre || tr('Sin nombre')).slice(0, 100),
-      descripcion: String(p?.descripcion ?? '').slice(0, 500),
-      diagramas,
-    });
-  }
-  return { fecha: typeof datos.fecha === 'string' ? datos.fecha : '', proyectos, malos };
 }
 
 /** Los de ejemplo que nadie tocó dejan su lugar a los del mismo nombre que trae la copia. */
@@ -225,9 +155,7 @@ export async function abrirCopia({ proyectos }: Copia): Promise<number> {
     const nombres = new Set((await op.todas('proyecto')).map((p) => p.nombre));
     for (const { nombre, descripcion, diagramas } of faltan) {
       const proyecto = await op.crear('proyecto', {
-        nombre: nombres.has(nombre)
-          ? tr('{nombre} (de la copia)', { nombre: nombre.slice(0, 80) })
-          : nombre,
+        nombre: nombreLibre(nombre, nombres),
         descripcion,
         fecha,
       });

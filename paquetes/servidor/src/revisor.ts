@@ -7,8 +7,10 @@ import {
   type Revision,
   tr,
 } from '@esquemia/nucleo';
-import type { Base } from './base.ts';
-import { ErrorApi } from './errores.ts';
+import type { Transaction } from 'kysely';
+import type { Base, Tablas } from './base.ts';
+import type { Cupos } from './cupos.ts';
+import { ErrorApi, noEncontrado } from './errores.ts';
 import type { FilaConexion, Lecturas } from './lecturas.ts';
 import { DIA } from './seguridad.ts';
 
@@ -31,13 +33,15 @@ const tieneTablas = (lectura: Lectura) =>
 export class Revisor {
   readonly #base: Base;
   readonly #lecturas: Pick<Lecturas, 'abrir' | 'leer'>;
+  readonly #cupos: Cupos;
   #enMarcha: Promise<void> | null = null;
   #cortar: () => void = () => {};
   #detenido = false;
 
-  constructor(base: Base, lecturas: Pick<Lecturas, 'abrir' | 'leer'>) {
+  constructor(base: Base, lecturas: Pick<Lecturas, 'abrir' | 'leer'>, cupos: Cupos) {
     this.#base = base;
     this.#lecturas = lecturas;
+    this.#cupos = cupos;
   }
 
   conexionDe(diagrama: number): Promise<FilaConexion | undefined> {
@@ -72,7 +76,7 @@ export class Revisor {
   async anotarVista(diagrama: number, foto: FotoBase, conexion: number | null) {
     const contenido = JSON.stringify(foto);
     const nueva = { foto: contenido, fecha: foto.fecha, revision_diagrama: null };
-    await this.#base.transaction().execute(async (tx) => {
+    await this.#conCupo(diagrama, async (tx) => {
       await tx
         .insertInto('foto_base')
         .values({ diagrama_id: diagrama, contenido })
@@ -148,18 +152,32 @@ export class Revisor {
       // Son iguales: lo que cambie después se cuenta desde aquí, no desde la última comparación.
       return this.#siSigue(diagrama, c.id, () => this.anotarVista(diagrama, foto, c.id));
     }
-    await this.#base
-      .updateTable('revision_base')
-      .set({
-        foto: JSON.stringify(foto),
-        fecha: foto.fecha,
-        fallo: null,
-        fecha_fallo: null,
-        revision_diagrama: null,
-      })
-      .where('diagrama_id', '=', diagrama)
-      .where('conexion_id', '=', c.id)
-      .execute();
+    await this.#conCupo(diagrama, async (tx) => {
+      await tx
+        .updateTable('revision_base')
+        .set({
+          foto: JSON.stringify(foto),
+          fecha: foto.fecha,
+          fallo: null,
+          fecha_fallo: null,
+          revision_diagrama: null,
+        })
+        .where('diagrama_id', '=', diagrama)
+        .where('conexion_id', '=', c.id)
+        .execute();
+    });
+  }
+
+  #conCupo(diagrama: number, cambiar: (tx: Transaction<Tablas>) => Promise<void>) {
+    return this.#base.transaction().execute(async (tx) => {
+      const d = await tx
+        .selectFrom('diagrama')
+        .select('proyecto_id')
+        .where('id', '=', diagrama)
+        .executeTakeFirst();
+      if (!d) throw noEncontrado();
+      await this.#cupos.cuidar(tx, d.proyecto_id, () => cambiar(tx));
+    });
   }
 
   async #siSigue(diagrama: number, conexion: number, hacer: () => Promise<void>) {

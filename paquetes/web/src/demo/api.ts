@@ -53,6 +53,10 @@ const SESION: EstadoSesion = {
   hayDirectorio: false,
   porPreparar: false,
   motoresDePrueba: [],
+  sinLugar: false,
+  conexiones: false,
+  turnstile: null,
+  privacidad: null,
 };
 
 interface Esquema<T> {
