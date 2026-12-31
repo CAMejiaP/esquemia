@@ -52,6 +52,61 @@ describe.each(SQL)('%s', (motor) => {
   });
 });
 
+test('no se queja de lo que otros motores no tienen', () => {
+  const buenos: [MotorSql, ClaseObjeto, string][] = [
+    [
+      'sqlserver',
+      'funcion',
+      `CREATE FUNCTION caso(@n int) RETURNS @t TABLE (i int PRIMARY KEY, c int) AS
+BEGIN
+  INSERT INTO @t (i, c) SELECT id, saldo FROM cliente WHERE id < @n;
+  UPDATE @t SET c = 0 WHERE i = 1;
+  RETURN;
+END`,
+    ],
+    [
+      'oracle',
+      'procedimiento',
+      `CREATE OR REPLACE PROCEDURE caso IS
+BEGIN
+  INSERT ALL
+    WHEN saldo > 1 THEN INTO pedido (cliente_id) VALUES (id)
+    ELSE INTO pedido (cliente_id, "total final") VALUES (id, 0)
+  SELECT id, saldo FROM cliente;
+  INSERT ALL
+    INTO pedido (cliente_id) VALUES (id)
+    INTO pedido (cliente_id) VALUES (doble)
+  SELECT id, id * 2 doble FROM cliente;
+END;`,
+    ],
+    [
+      'oracle',
+      'vista',
+      `CREATE OR REPLACE VIEW caso AS
+SELECT m.ini FROM pedido
+MATCH_RECOGNIZE (
+  PARTITION BY cliente_id ORDER BY id
+  MEASURES FIRST(a.id) AS ini, LAST(b.id) AS fin
+  ONE ROW PER MATCH
+  PATTERN (a b*)
+  DEFINE b AS b."total final" > PREV(b."total final")
+) m WHERE m.fin > 1`,
+    ],
+  ];
+  for (const [motor, clase, sql] of buenos) expect(de(motor, clase, sql).pistas, sql).toEqual([]);
+  // Lo malo de al lado se sigue viendo.
+  const { pistas } = de(
+    'sqlserver',
+    'funcion',
+    `CREATE FUNCTION caso() RETURNS @t TABLE (i int) AS
+BEGIN
+  INSERT INTO @x (i) VALUES (1);
+  RETURN;
+END`,
+  );
+  expect(pistas).toMatchObject([{ linea: 3, mensaje: '@x no está declarado' }]);
+});
+
 test('un arreglo viejo no toca un código que ya cambió', () => {
   const { c, pistas } = de('postgresql', 'vista', 'CREATE VIEW caso AS SELECT k.id FROM cliente c');
   const otro = {

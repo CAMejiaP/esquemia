@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 import { tr } from '@esquemia/nucleo';
 import { sacarListaVieja } from './ajustes.ts';
 import { crearApp } from './app.ts';
@@ -5,6 +7,7 @@ import { abrirBase, borrarVencidos } from './base.ts';
 import { leerConfig } from './config.ts';
 import { crearEnvio } from './correo.ts';
 import { repasarCuentas } from './cuentas-directorio.ts';
+import { Cupos } from './cupos.ts';
 import { crearDirectorio } from './directorio.ts';
 import { idiomaDelProceso } from './idioma.ts';
 import { Llavero } from './llavero.ts';
@@ -16,7 +19,9 @@ import { Servicios } from './servicios.ts';
 process.umask(0o077);
 idiomaDelProceso(process.env.IDIOMA);
 const config = leerConfig(process.env);
+const { puertoAdministracion } = config;
 const base = abrirBase(config.carpetaDatos);
+const cupos = new Cupos(base, config.publica);
 const llavero = new Llavero(config.carpetaDatos);
 const servicios = new Servicios({
   base,
@@ -31,6 +36,10 @@ const app = crearApp({
   servicios,
   urlPublica: config.urlPublica,
   servidoresPermitidos: config.servidoresPermitidos,
+  publica: config.publica,
+  ...(puertoAdministracion !== null && {
+    esPublica: (peticion) => peticion.raw.socket.localPort !== puertoAdministracion,
+  }),
   laboratorio: new Laboratorio(config.pruebas, {
     alFallar: (error) => app.log.warn(error, tr('Falló un motor de pruebas')),
   }),
@@ -52,9 +61,13 @@ if (listaVieja.length && !config.servidoresPermitidos.length) {
     ),
   );
 }
-await borrarVencidos(base);
+const limpiar = async () => {
+  await borrarVencidos(base);
+  if (await servicios.seVerifica()) await cupos.borrarSinConfirmar();
+};
+await limpiar();
 const limpieza = setInterval(() => {
-  borrarVencidos(base).catch((error) => app.log.error(error, tr('No se pudo limpiar la base')));
+  limpiar().catch((error) => app.log.error(error, tr('No se pudo limpiar la base')));
 }, DIA);
 const repaso = setInterval(() => {
   const { directorio } = servicios;
@@ -64,13 +77,24 @@ const repaso = setInterval(() => {
   );
 }, HORA);
 
+// Las conexiones las atiende el mismo servidor: solo cambia por dónde entraron.
+const aparte =
+  puertoAdministracion === null
+    ? null
+    : createServer({ noDelay: true }, (socket) => app.server.emit('connection', socket));
+
 for (const senal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(senal, async () => {
     clearInterval(limpieza);
     clearInterval(repaso);
+    aparte?.close();
     await app.close();
     await base.destroy();
   });
 }
 
 await app.listen({ port: config.puerto, host: '0.0.0.0' });
+if (aparte && puertoAdministracion !== null) {
+  aparte.listen(puertoAdministracion, '0.0.0.0');
+  await once(aparte, 'listening');
+}

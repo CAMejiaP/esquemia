@@ -93,7 +93,12 @@ function sinDeclarar(
       const nombre = o.sql.slice(p.desde, p.hasta);
       const [antes, sigue] = [piezas[i - 1], piezas[i + 1]];
       if (vistos.has(clave(nombre)) || conocida(motor, clave(nombre))) continue;
-      if (signo(antes, '.') || signo(sigue, '.') || signo(sigue, '(') || sigue?.clase === 'texto')
+      if (
+        signo(antes, '.') ||
+        signo(sigue, '.') ||
+        (signo(sigue, '(') && !nombre.startsWith('@')) ||
+        sigue?.clase === 'texto'
+      )
         continue;
       if (signo(antes, ':') || signo(antes, '%') || signo(antes, '@') || palabra(antes) === 'AS')
         continue;
@@ -126,7 +131,12 @@ function sinDeclarar(
           continue;
       }
       const e = escenaDe(p.desde);
-      if (!e.s) continue;
+      if (!e.s || e.patron) continue;
+      // En `INSERT ALL WHEN total > 1 …` se usan los nombres que da su SELECT, que va después.
+      const siguen = piezas.slice(i, s.hasta).some((y) => palabra(y) === 'SELECT');
+      if (s.primera === 'INSERT' && /^(ALL|FIRST)$/.test(palabra(piezas[s.desde + 1])) && siguen) {
+        continue;
+      }
       const nombres = nombresDe(e);
       if (!nombres && !deVariable) continue;
       if (deVariable) {
@@ -216,7 +226,7 @@ function sinTabla(
         continue;
       }
       const e = escenaDe(p.desde);
-      if (!e.s || !e.fuentes.length) continue;
+      if (!e.s || e.patron || !e.fuentes.length) continue;
       const hay = [
         ...e.fuentes.flatMap((f) => [f.alias, f.nombre]),
         ...e.filas.map((f) => f.alias),

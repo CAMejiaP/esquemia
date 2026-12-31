@@ -1,5 +1,5 @@
 import { type Proyecto, type ResumenDiagrama, sinAcentos, tr } from '@esquemia/nucleo';
-import { Pencil, Plus, ShieldCheck, Table2, Trash2, UserPlus, Users } from 'lucide-react';
+import { FileDown, Pencil, Plus, ShieldCheck, Table2, Trash2, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EN_DEMO, pedir } from '../api.ts';
@@ -16,16 +16,18 @@ import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
 import { Vacio } from '../componentes/Vacio.tsx';
 import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
+import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 import { Bases } from './Bases.tsx';
 import { CambiarProyecto } from './CambiarProyecto.tsx';
 import { Compartir } from './Compartir.tsx';
 import { cuantosDiagramas, DialogoProyecto, OpcionesProyecto } from './DialogoProyecto.tsx';
+import { ImportarDiagrama } from './ImportarDiagrama.tsx';
 import { NuevoDiagrama } from './NuevoDiagrama.tsx';
 import { Propuestas } from './Propuestas.tsx';
 
 type Abierto =
-  | { tipo: 'editar' | 'borrar' | 'compartir' | 'salir' }
+  | { tipo: 'editar' | 'borrar' | 'compartir' | 'salir' | 'importar' }
   | { tipo: 'crear'; conexion?: number }
   | { tipo: 'renombrar' | 'quitar'; diagrama: ResumenDiagrama };
 
@@ -48,7 +50,9 @@ function Contenido({ id }: { id: number }) {
   const [abierto, setAbierto] = useState<Abierto | null>(null);
   const navegar = useNavigate();
   const [parametros] = useSearchParams();
-  const ver = EN_DEMO ? null : parametros.get('ver');
+  const { conexiones } = useSesion();
+  const pedida = parametros.get('ver');
+  const ver = EN_DEMO || (pedida === 'bases' && !conexiones) ? null : pedida;
   const [texto, setTexto] = useState('');
   const [pagina, setPagina] = useState(0);
   const cerrar = () => setAbierto(null);
@@ -77,13 +81,15 @@ function Contenido({ id }: { id: number }) {
       >
         {tr('Diagramas')} <small>{proyecto.diagramas.length}</small>
       </Link>
-      <Link
-        to={`/proyectos/${id}?ver=bases`}
-        replace
-        aria-current={ver === 'bases' ? 'page' : undefined}
-      >
-        {tr('Bases')} <small>{proyecto.bases.length}</small>
-      </Link>
+      {conexiones && (
+        <Link
+          to={`/proyectos/${id}?ver=bases`}
+          replace
+          aria-current={ver === 'bases' ? 'page' : undefined}
+        >
+          {tr('Bases')} <small>{proyecto.bases.length}</small>
+        </Link>
+      )}
       <Link
         to={`/proyectos/${id}?ver=propuestas`}
         replace
@@ -100,14 +106,20 @@ function Contenido({ id }: { id: number }) {
   );
 
   const crear = puedeEditar && (
-    <button
-      type="button"
-      className="boton boton-principal"
-      onClick={() => setAbierto({ tipo: 'crear' })}
-    >
-      <Plus />
-      {tr('Nuevo diagrama')}
-    </button>
+    <>
+      <button type="button" className="boton" onClick={() => setAbierto({ tipo: 'importar' })}>
+        <FileDown />
+        {tr('Importar')}
+      </button>
+      <button
+        type="button"
+        className="boton boton-principal"
+        onClick={() => setAbierto({ tipo: 'crear' })}
+      >
+        <Plus />
+        {tr('Nuevo diagrama')}
+      </button>
+    </>
   );
 
   return (
@@ -182,9 +194,7 @@ function Contenido({ id }: { id: number }) {
           {proyecto.diagramas.length === 0 && (
             <Vacio icono={Table2} titulo={tr('Este proyecto no tiene diagramas')}>
               {puedeEditar
-                ? tr(
-                    'Empieza en blanco, con un ejemplo, desde una base que ya existe o desde un archivo.',
-                  )
+                ? tr('Crea uno nuevo, o importa el script de una base que ya tienes.')
                 : tr('Cuando alguien agregue uno, lo verás aquí.')}
             </Vacio>
           )}
@@ -259,6 +269,7 @@ function Contenido({ id }: { id: number }) {
       {abierto?.tipo === 'crear' && (
         <NuevoDiagrama proyecto={proyecto} conexion={abierto.conexion} cerrar={cerrar} />
       )}
+      {abierto?.tipo === 'importar' && <ImportarDiagrama proyecto={proyecto.id} cerrar={cerrar} />}
       {abierto?.tipo === 'compartir' && <Compartir proyecto={proyecto} cerrar={terminar} />}
       {(abierto?.tipo === 'salir' || abierto?.tipo === 'editar' || abierto?.tipo === 'borrar') && (
         <DialogoProyecto

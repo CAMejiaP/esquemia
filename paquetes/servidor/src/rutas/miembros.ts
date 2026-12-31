@@ -1,7 +1,6 @@
 import { cambioMiembro, invitacion, type Miembro, tr } from '@esquemia/nucleo';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { exigirProyecto } from '../acceso.ts';
-import { leerAjustes } from '../ajustes.ts';
 import { type Contexto, idDe } from '../app.ts';
 import { ErrorApi, leer, noEncontrado } from '../errores.ts';
 import { HORA, Limitador } from '../seguridad.ts';
@@ -47,8 +46,7 @@ export function rutasMiembros(app: FastifyInstance, { base, sesiones, servicios 
       .executeTakeFirst();
     // Quien no ha confirmado el correo puede no ser su dueño.
     const { enviar, direccion } = servicios;
-    const seVerifica = enviar !== null && (await leerAjustes(base)).verificarCorreo;
-    if (!cuenta || (seVerifica && !cuenta.correo_verificado)) {
+    if (!cuenta || ((await servicios.seVerifica()) && !cuenta.correo_verificado)) {
       throw new ErrorApi(
         404,
         tr('Nadie tiene cuenta aquí con ese correo. Pídele que cree una y vuelve a intentarlo.'),

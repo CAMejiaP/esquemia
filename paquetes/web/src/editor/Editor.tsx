@@ -70,6 +70,7 @@ import { Menu } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { olvidarLectura, verLectura } from '../conexiones/lectura.ts';
 import { useCambiosPropuesta } from '../propuestas/useCambiosPropuesta.ts';
+import { useSesion } from '../sesion.tsx';
 import type { Aprobada } from '../useAbierto.ts';
 import { BaseReal } from './BaseReal.tsx';
 import { Comienzo } from './Comienzo.tsx';
@@ -571,6 +572,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
   const enLienzo = verOriginal || !marcado ? editor : conMarcado(editor, marcado);
 
   const esDueno = deQuien.rol === 'dueno';
+  const { conexiones } = useSesion();
   const proponeAMano = !EN_DEMO && !soloVer && !propuesta && !diagrama.protegido;
   const { revision } = enRevision;
   const deBase = revision && (revision.conexion || revision.diaria) ? revision : null;
@@ -903,7 +905,7 @@ function Contenido({ diagrama, recargar, seguirEn, aprobada, olvidarAprobada }: 
                 <Comienzo
                   crear={crearTablaAlCentro}
                   importar={seImporta(motor) ? () => setImportando(true) : undefined}
-                  leer={EN_DEMO && motor !== 'sqlite' ? undefined : () => setLeyendo({})}
+                  leer={!conexiones && motor !== 'sqlite' ? undefined : () => setLeyendo({})}
                   alUsar={() => trasPintar(() => fitView(ENTERO))}
                 />
               )}

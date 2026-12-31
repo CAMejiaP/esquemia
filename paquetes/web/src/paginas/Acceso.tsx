@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { pedir } from '../api.ts';
 import { Campo, Formulario } from '../componentes/Formulario.tsx';
+import { PruebaRobot } from '../componentes/PruebaRobot.tsx';
 import { trNodos } from '../idioma.tsx';
 import { useSesion } from '../sesion.tsx';
 
@@ -60,7 +61,7 @@ export function Entrar() {
 }
 
 export function Registro() {
-  const { actualizar, hayCuentas, registroAbierto } = useSesion();
+  const { actualizar, hayCuentas, registroAbierto, sinLugar, privacidad } = useSesion();
   const [porConfirmar, setPorConfirmar] = useState('');
 
   if (porConfirmar) {
@@ -71,6 +72,16 @@ export function Registro() {
             'Enviamos un enlace a {destacado}. Ábrelo para terminar de crear tu cuenta. Si no llega, mira en el correo no deseado.',
             { destacado: <strong>{porConfirmar}</strong> },
           )}
+        </p>
+      </Mensaje>
+    );
+  }
+  if (sinLugar) {
+    return (
+      <Mensaje titulo={tr('Por ahora no caben más cuentas')}>
+        <p>{tr('Vuelve a intentarlo otro día: se abre un lugar cuando alguien borra la suya.')}</p>
+        <p className="pie">
+          <Link to="/entrar">{tr('Ya tengo cuenta')}</Link>
         </p>
       </Mensaje>
     );
@@ -110,7 +121,15 @@ export function Registro() {
           autoComplete="new-password"
           ayuda={ayudaContrasena()}
         />
+        <PruebaRobot />
       </Formulario>
+      {privacidad && (
+        <p className="tenue">
+          {trNodos('Qué guardamos de ti y cómo borrarlo: {enlace}.', {
+            enlace: <Link to="/privacidad">{tr('Privacidad')}</Link>,
+          })}
+        </p>
+      )}
       {hayCuentas && (
         <p className="pie">
           <Link to="/entrar">{tr('Ya tengo cuenta')}</Link>
@@ -169,6 +188,7 @@ export function Recuperar() {
           autoComplete="username"
           autoFocus
         />
+        <PruebaRobot />
       </Formulario>
       <p className="pie">
         <Link to="/entrar">{tr('Volver a entrar')}</Link>

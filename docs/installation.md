@@ -12,6 +12,7 @@ Run every command in the folder where you cloned Esquemia. If your user cannot u
 - [Approve changes before they go in](#approve-changes-before-they-go-in)
 - [Testing on other engines](#testing-on-other-engines)
 - [Open it to other machines over HTTPS](#open-it-to-other-machines-over-https)
+- [Open it to anyone](#open-it-to-anyone)
 - [Update](#update)
 - [Backups](#backups)
 - [Restore a backup](#restore-a-backup)
@@ -179,7 +180,7 @@ In **Script**, with **Only the changes**, the **Rehearse** button runs the scrip
 
 After that, **Undo them** has the script that puts the database back as it was, already tested in that rehearsal. You can also rehearse inside a proposal: its reviewers see who did it, when and how it went. It is there to inform them, and is not required to approve.
 
-- **Where it runs:** PostgreSQL and SQLite, in the browser. The others, on the [test engines](#testing-on-other-engines). Your real database is not touched, and its connections are not used.
+- **Where it runs:** PostgreSQL, SQLite, MySQL and MariaDB, in the browser. The others, on the [test engines](#testing-on-other-engines). Your real database is not touched, and its connections are not used.
 - **Who can rehearse:** the owner and the editors. On PostgreSQL and SQLite, viewers can too, from the editor.
 - **Undoing does not bring data back.** If a change deleted a column, the script creates it again, empty. And removing what is new deletes anything already saved in it, so that part is commented out.
 - **What a rehearsal cannot see:** how long it will take with your data, whether some of it does not fit the new type, or what your database has that Esquemia does not draw. It does not rehearse what is commented out at the end of the script either. You still need the backup.
@@ -208,7 +209,11 @@ The script of a proposal that is not approved says so on its first line.
 
 ## Testing on other engines
 
-Views, functions, procedures and triggers can be tried from the editor, on a throwaway database with made-up data. PostgreSQL and SQLite run in the browser and need nothing. The others run in separate containers, which you turn on only if you want them:
+Views, functions, procedures and triggers can be tried from the editor, on a throwaway database with made-up data. PostgreSQL and SQLite run in the browser and need nothing. So do MySQL and MariaDB, if Esquemia is opened over HTTPS or from the same computer with `localhost`.
+
+SQL Server, Oracle and MongoDB do not run in a browser. Without a test engine, Esquemia **checks** their code without running it: it finds syntax errors and, in SQL Server and Oracle, wrong names and types too. Checking is not running: the screen says what is left to verify.
+
+To really run any of those five there are separate containers, which you turn on only if you want them. If you turn on the MySQL or the MariaDB one, that one is used instead of the browser's:
 
 | Engine     | Name        | Memory, roughly | Limit  |
 | ---------- | ----------- | --------------- | ------ |
@@ -228,7 +233,7 @@ CLAVE_DE_PRUEBAS=the password you got
 Then run `docker compose up -d`. The first time, they take a moment to be ready. To turn one off, take it out of the list, run `docker compose up -d` again and then `docker compose rm -sf pruebas-mysql`, with its name.
 
 - **If something fails,** you see the line, what happened and how to fix it, next to the engine's original message. When the fix is known, a button writes it.
-- **They are also used to rehearse** the change scripts of those engines.
+- **They are also used to rehearse** the scripts of those engines: the one that creates everything and the one with the changes.
 - **Who can test:** the project owner and its editors. Viewers see the code but cannot run it.
 - **Each test** has its own database and its own account, which cannot reach any other, and both are deleted when it finishes. Anything that takes more than 10 seconds is stopped.
 - **Your databases are never used.** The connections of your projects cannot be used for testing, and the test containers are on a network with no way out and no published ports. If Esquemia finds a database there that it did not create, it does not test there.
@@ -267,6 +272,33 @@ proxy_set_header Connection "upgrade";
 If the proxy does not allow it you can still work, but cursors are not shown and other people's changes take a few seconds.
 
 If anyone can reach the address, create your account first and leave sign-up closed in **Administration**.
+
+## Open it to anyone
+
+All of this is off by default. It’s for when anyone will be able to create an account on your Esquemia:
+
+| Variable                               | What it is for                                                                                                                                                             |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MB_POR_CUENTA`                        | How many MB each account’s projects can take up, history included. When full, the oldest unnamed versions are deleted first                                                |
+| `MAXIMO_CUENTAS`                       | How many accounts fit. If emails are confirmed, only confirmed ones count, and the rest are deleted automatically                                                          |
+| `TURNSTILE_SITIO`, `TURNSTILE_SECRETA` | The site key and secret key of [Turnstile](https://developers.cloudflare.com/turnstile/), free on Cloudflare, so a program can’t create accounts or request password links |
+| `PUERTO_ADMINISTRACION`                | Another port, like `3001`; administration works only through it                                                                                                            |
+| `SIN_CONEXIONES`                       | `yes` so nobody can connect to a real database from here                                                                                                                   |
+| `CONTACTO_PRIVACIDAD`                  | Who to write to. Setting it turns on the privacy page                                                                                                                      |
+| `DIAS_DE_COPIAS`                       | How many days you keep backups. The privacy page states it                                                                                                                 |
+| `PASA_POR_CLOUDFLARE`                  | `yes` when visits arrive through Cloudflare. The privacy page states it                                                                                                    |
+
+Also set up email and leave **Ask people to confirm their email** on.
+
+With `PUERTO_ADMINISTRACION`, on the public address the administrator’s account is like any other: it sees its projects, but not Administration. The first account can’t be created there either. Don’t publish that port to the internet. With Docker, publish it only to the server itself in a `compose.override.yaml`:
+
+```yaml
+services:
+  esquemia:
+    ports: ["127.0.0.1:3001:3001"]
+```
+
+The proxy or tunnel must point only to port 3000.
 
 ## Update
 

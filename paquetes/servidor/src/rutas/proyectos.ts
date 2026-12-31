@@ -30,6 +30,7 @@ import {
   vieneDeBase,
 } from '../acceso.ts';
 import { type Contexto, idDe } from '../app.ts';
+import type { Base } from '../base.ts';
 import { leer, noEncontrado } from '../errores.ts';
 import { contarPropuestas, enPropuesta, miAbierta, SIN_PROPUESTAS } from '../propuestas.ts';
 import { anotarVersion } from '../versiones.ts';
@@ -37,7 +38,7 @@ import { anotarVersion } from '../versiones.ts';
 /** Al importar un archivo llega con todo lo que lleva. */
 const MAXIMO_DIAGRAMA = MAXIMO_ARCHIVO_MB * 1024 * 1024;
 
-export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }: Contexto) {
+export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor, cupos }: Contexto) {
   const tocarProyecto = (id: number, fecha: string) => marcarModificado(base, id, fecha);
 
   app.get('/api/proyectos', async (peticion): Promise<ResumenProyecto[]> => {
@@ -90,17 +91,21 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
     const usuario = await sesiones.exigir(peticion);
     const datos = leer(datosProyecto, peticion.body);
     const ahora = new Date().toISOString();
-    const { id } = await base
-      .insertInto('proyecto')
-      .values({
-        usuario_id: usuario.id,
-        nombre: datos.nombre,
-        descripcion: datos.descripcion || null,
-        fecha_creacion: ahora,
-        fecha_modificacion: ahora,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
+    const { id } = await base.transaction().execute((tx) =>
+      cupos.cuidarCuenta(tx, usuario.id, () =>
+        tx
+          .insertInto('proyecto')
+          .values({
+            usuario_id: usuario.id,
+            nombre: datos.nombre,
+            descripcion: datos.descripcion || null,
+            fecha_creacion: ahora,
+            fecha_modificacion: ahora,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow(),
+      ),
+    );
     return respuesta.code(201).send({ id });
   });
 
@@ -190,20 +195,26 @@ export function rutasProyectos(app: FastifyInstance, { base, sesiones, revisor }
       // Al ponerlo en orden puede crecer, con lo que se hereda.
       const contenido = datos.contenido ? leer(contenidoDiagrama, inicial) : inicial;
       const ahora = new Date().toISOString();
-      const { id } = await base
-        .insertInto('diagrama')
-        .values({
-          proyecto_id: proyecto.id,
-          nombre: datos.nombre,
-          motor: datos.motor,
-          contenido: JSON.stringify(contenido),
-          version_formato: VERSION_FORMATO,
-          fecha_modificacion: ahora,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      if (!esVacio(contenido)) await anotarVersion(base, id, contenido, ahora);
-      await tocarProyecto(proyecto.id, ahora);
+      const crear = async (tx: Base) => {
+        const { id } = await tx
+          .insertInto('diagrama')
+          .values({
+            proyecto_id: proyecto.id,
+            nombre: datos.nombre,
+            motor: datos.motor,
+            contenido: JSON.stringify(contenido),
+            version_formato: VERSION_FORMATO,
+            fecha_modificacion: ahora,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        if (!esVacio(contenido)) await anotarVersion(tx, id, contenido, ahora);
+        await marcarModificado(tx, proyecto.id, ahora);
+        return id;
+      };
+      const id = await base
+        .transaction()
+        .execute((tx) => cupos.cuidar(tx, proyecto.id, () => crear(tx)));
       return respuesta.code(201).send({ id });
     },
   );

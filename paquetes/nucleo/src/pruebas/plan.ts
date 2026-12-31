@@ -103,7 +103,7 @@ export function partirScript(motor: MotorSql, script: string): Trozo[] {
 }
 
 /** Lo que se ejecuta. En T-SQL y PL/SQL va entero, porque sus variables viven en un solo envío. */
-function partirLlamada(motor: MotorSql, texto: string): Trozo[] {
+export function partirLlamada(motor: MotorSql, texto: string): Trozo[] {
   if (motor === 'sqlserver') {
     let linea = 1;
     return texto.split(/^[ \t]*GO[ \t]*;?[ \t]*$/im).flatMap((sql) => {

@@ -7,33 +7,41 @@ import { fotoDe } from '../cambios/leer.ts';
 import { SIN_VALIDADOR } from '../cambios/leer-mongo.ts';
 import { type Advertencia, resumir } from '../cambios/plan.ts';
 import type { Lectura } from '../conexion.ts';
-import { type Campo, type ContenidoDiagrama, contenidoDiagrama, type Tabla } from '../diagrama.ts';
+import {
+  type Campo,
+  type ContenidoDiagrama,
+  contenidoDiagrama,
+  type Objeto,
+  type Tabla,
+} from '../diagrama.ts';
 import { tr } from '../idioma.ts';
 import { ErrorLectura } from '../importar/lexico.ts';
 import { indicesMongo, validadorMongo } from '../mongo.ts';
 import { MOTORES, type Motor } from '../motor.ts';
 import { generarScript } from '../motores.ts';
-import { ordenarObjetos, vistaLeida } from '../objetos.ts';
+import { cabeceraDe, ordenarObjetos, partesDe, vistaLeida } from '../objetos.ts';
 import { nombrePostgres } from '../postgres.ts';
 import { NOMBRAR } from '../renombrar.ts';
 import type { MotorSql } from '../tipos.ts';
 import { heredar, madresDe } from '../tipos-propios.ts';
 import { aJson, type OrdenMongo, ordenesMongo } from '../tuberia.ts';
 import { FalloSql } from './correr.ts';
-import { doblesDe } from './dobles.ts';
+import { type Dobles, doblesDe } from './dobles.ts';
 import { Documentos } from './documentos.ts';
 import { porForaneas } from './ejemplos.ts';
-import { filasDe, objetosDe, partir, partirScript, soloCon } from './plan.ts';
+import { llamadaInicial } from './llamada.ts';
+import { filasDe, objetosDe, partir, partirLlamada, partirScript, soloCon } from './plan.ts';
 
 /**
- * Ejecuta un script de cambios en una copia de la estructura, con filas inventadas, y después lo
+ * Ejecuta el script que crea todo en una base vacía. O uno de cambios, en una copia de la estructura, con filas inventadas, y después lo
  * deshace. La copia se hace con la última lectura de la base: a la base real no se llega nunca.
  */
 
 export const pedidoEnsayo = z.object({
   motor: z.enum(MOTORES.map((m) => m.id) as [Motor, ...Motor[]]),
-  /** Lo que tenía la base la última vez que se leyó, y cómo está el diagrama. */
-  foto: fotoBase,
+  /** Lo que tenía la base la última vez que se leyó. Sin ella se ensaya el script que crea todo. */
+  foto: fotoBase.optional(),
+  /** Cómo está el diagrama. */
   despues: contenidoDiagrama,
 });
 export type PedidoEnsayo = z.infer<typeof pedidoEnsayo>;
@@ -46,21 +54,34 @@ export interface MesaEnsayo {
 }
 
 export const PASOS_ENSAYO = ['copiar', 'cambiar', 'comparar', 'deshacer'] as const;
-export type PasoEnsayo = (typeof PASOS_ENSAYO)[number];
+/** Los del script que crea todo. */
+export const PASOS_COMPLETO = ['crear', 'comparar', 'usar'] as const;
+export type PasoEnsayo = (typeof PASOS_ENSAYO | typeof PASOS_COMPLETO)[number];
+
+/** Una vista, función, procedimiento o trigger que se creó, pero falló al usarlo. */
+export interface FalloAlUsar {
+  objeto: string;
+  nombre: string;
+  mensaje: string;
+}
 
 export interface ResultadoEnsayo {
   tablas: number;
   filas: number;
-  /** Cuántas sentencias tiene el script de cambios. */
+  /** Cuántas sentencias tiene el script. */
   sentencias: number;
   /** Dónde se detuvo, si no llegó al final. */
   fallo?: {
     paso: PasoEnsayo;
     mensaje: string;
-    /** En qué línea del script de cambios, o del que lo deshace. */
+    /** En qué línea del script, o del que lo deshace. */
     linea?: number;
     sentencia?: string;
+    /** El objeto que crea esa sentencia, si crea uno. */
+    objeto?: string;
   };
+  /** Solo al ensayar el script que crea todo: cuántos objetos se usaron, y cuáles fallaron. */
+  completo?: { usados: number; alUsar: FalloAlUsar[] };
   /** Lo que el script no dejó como en el diagrama. */
   distintas: string[];
   /** Lo que ya no está en el diagrama y sigue en la base, porque borrarlo va comentado. */
@@ -85,8 +106,8 @@ interface Trozo {
 const ELIGE_BASE: Partial<Record<Motor, RegExp>> = {
   mysql: /^\s*USE\s/i,
   mariadb: /^\s*USE\s/i,
-  sqlserver: /^\s*USE\s/i,
-  postgresql: /^\s*SET\s+search_path\b/i,
+  sqlserver: /^\s*(USE|CREATE\s+DATABASE)\s/i,
+  postgresql: /^\s*(SET\s+search_path|CREATE\s+SCHEMA)\b/i,
   oracle: /^\s*ALTER\s+SESSION\b/i,
 };
 /** Lo de antes de la primera sentencia: en SQL Server va en el mismo lote. */
@@ -150,7 +171,7 @@ function copiaSql(motor: MotorSql, foto: FotoBase): Copia {
       ...sueltos,
       ...Object.values(reales.otros).flat(),
     ],
-    filas: filas.map((x) => ({ tabla: x.tabla, numero: x.numero, orden: x.sql })),
+    filas: filas.map(comoOrden),
     objetos: objetosDe(motor, foto.contenido, ordenarObjetos(motor, foto.contenido)).map((x) => ({
       nombre: x.nombre,
       orden: x.sql,
@@ -159,9 +180,25 @@ function copiaSql(motor: MotorSql, foto: FotoBase): Copia {
   };
 }
 
+const comoOrden = (x: { tabla: string; numero: number; sql: string }) => ({
+  tabla: x.tabla,
+  numero: x.numero,
+  orden: x.sql,
+});
+
+function documentosDe(c: ContenidoDiagrama): Copia['filas'] {
+  const inventar = new Documentos(c);
+  return c.tablas.flatMap((t) =>
+    inventar.inventados(t).map((x, i) => ({
+      tabla: t.nombre,
+      numero: i + 1,
+      orden: { coleccion: t.nombre, orden: 'insertOne', datos: [aJson(x)] },
+    })),
+  );
+}
+
 function copiaMongo(foto: FotoBase): Copia {
   const { contenido: c, reales } = foto;
-  const inventar = new Documentos(c);
   return {
     estructura: c.tablas.flatMap((t): OrdenMongo[] => [
       {
@@ -178,13 +215,7 @@ function copiaMongo(foto: FotoBase): Copia {
         ],
       })),
     ]),
-    filas: c.tablas.flatMap((t) =>
-      inventar.inventados(t).map((x, i) => ({
-        tabla: t.nombre,
-        numero: i + 1,
-        orden: { coleccion: t.nombre, orden: 'insertOne', datos: [aJson(x)] },
-      })),
-    ),
+    filas: documentosDe(c),
     objetos: ordenarObjetos('mongodb', c).flatMap((o) => {
       const leida = vistaLeida(c, o);
       if (!leida) return [];
@@ -301,41 +332,8 @@ function comoEnLaBase(copia: FotoBase, base: FotoBase): FotoBase {
 const sinCrear = (c: ContenidoDiagrama): ContenidoDiagrama =>
   c.base ? { ...c, base: { ...c.base, crear: false } } : c;
 
-const aTexto = (x: string) => JSON.stringify(x);
-
-const decir = (d: Diferencia) => (d.de ? `${d.de}.${d.nombre}` : d.nombre);
-
-export async function ensayar(
-  { motor, foto: leida, despues: final }: PedidoEnsayo,
-  mesa: MesaEnsayo,
-): Promise<ResultadoEnsayo> {
-  const inicio = performance.now();
-  const dobles = doblesDe(leida.contenido, final);
-  const deVerdad = leida.contenido;
-  const antes = sinCrear(dobles.poner(deVerdad));
-  const despues = sinCrear(dobles.poner(final));
-  // En SQL Server el esquema va delante de cada nombre, y la copia está en el de siempre.
-  const foto = { ...leida, contenido: antes };
-  const alEjecutar = (f: FotoBase) => (motor === 'sqlserver' ? { ...f, esquema: '' } : f);
-  const resultado: ResultadoEnsayo = {
-    tablas: antes.tablas.length,
-    filas: 0,
-    sentencias: 0,
-    distintas: [],
-    quedan: [],
-    sinVolver: [],
-    deshacer: '',
-    advertencias: [],
-    alDeshacer: [],
-    avisos: [],
-    milisegundos: 0,
-  };
-  const terminar = (fallo?: ResultadoEnsayo['fallo']): ResultadoEnsayo => ({
-    ...resultado,
-    avisos: resultado.avisos.slice(0, 200),
-    ...(fallo && { fallo }),
-    milisegundos: Math.round(performance.now() - inicio),
-  });
+/** Cómo se ejecuta en una mesa, y qué se dice de lo que falla. */
+function enMesa(mesa: MesaEnsayo, dobles: Dobles) {
   const intentar = async (orden: Trozo['orden']): Promise<FalloSql | null> => {
     try {
       await mesa.ejecutar(orden);
@@ -353,8 +351,10 @@ export async function ensayar(
       const e = await intentar(orden);
       if (!e) continue;
       const texto = typeof orden === 'string' ? orden : '';
-      const dentro = e.donde
-        ? 1
+      // Si falla dentro de un objeto que ya estaba, la línea es de ese y no del script.
+      const deOtro = !!e.donde && !texto.toLowerCase().includes(e.donde.toLowerCase());
+      const dentro = deOtro
+        ? (/^\s*/.exec(texto)?.[0].split('\n').length ?? 1)
         : (e.linea ??
           (e.posicion === undefined ? 1 : texto.slice(0, e.posicion).split('\n').length));
       return {
@@ -366,18 +366,180 @@ export async function ensayar(
     }
     return undefined;
   };
+  return { intentar, correrTodo };
+}
+
+const aTexto = (x: string) => JSON.stringify(x);
+
+const decir = (d: Diferencia) => (d.de ? `${d.de}.${d.nombre}` : d.nombre);
+
+export const ensayar = (
+  { motor, foto, despues }: PedidoEnsayo,
+  mesa: MesaEnsayo,
+): Promise<ResultadoEnsayo> =>
+  foto ? ensayarCambios(motor, foto, despues, mesa) : ensayarTodo(motor, despues, mesa);
+
+const resultadoVacio = (tablas: number): ResultadoEnsayo => ({
+  tablas,
+  filas: 0,
+  sentencias: 0,
+  distintas: [],
+  quedan: [],
+  sinVolver: [],
+  deshacer: '',
+  advertencias: [],
+  alDeshacer: [],
+  avisos: [],
+  milisegundos: 0,
+});
+
+const avisoDeDobles = (dobles: Dobles) =>
+  dobles.nombres.length
+    ? [
+        tr('La base de prueba no tiene {tipos}: en su lugar se usó un texto.', {
+          tipos: resumir(dobles.nombres),
+        }),
+      ]
+    : [];
+
+const avisoSinFilas = (tablas: Set<string>) =>
+  tablas.size
+    ? [
+        tr('Algunas filas inventadas no cumplen las reglas de {tablas}, y no se pusieron.', {
+          tablas: resumir([...tablas]),
+        }),
+      ]
+    : [];
+
+/** De qué objeto del diagrama es una sentencia que lo crea. */
+function objetoDe(motor: Motor, c: ContenidoDiagrama, sql: string): Objeto | undefined {
+  if (motor === 'mongodb' || !sql) return undefined;
+  try {
+    for (const piezas of partesDe(motor, sql)) {
+      const nombre = cabeceraDe(piezas)?.nombre.toLowerCase();
+      const suyo = c.objetos?.find((o) => o.nombre.toLowerCase() === nombre);
+      if (suyo) return suyo;
+    }
+  } catch (e) {
+    if (!(e instanceof ErrorLectura)) throw e;
+  }
+  return undefined;
+}
+
+/**
+ * Ejecuta el script que crea todo en una base vacía, comprueba que quede como el diagrama, y usa una
+ * vez cada objeto: varios motores aceptan un código que falla al usarlo.
+ */
+async function ensayarTodo(
+  motor: Motor,
+  final: ContenidoDiagrama,
+  mesa: MesaEnsayo,
+): Promise<ResultadoEnsayo> {
+  const inicio = performance.now();
+  const dobles = doblesDe(final);
+  const c = dobles.poner(final);
+  const { intentar, correrTodo } = enMesa(mesa, dobles);
+  const resultado = resultadoVacio(c.tablas.length);
+  const completo = { usados: 0, alUsar: [] as FalloAlUsar[] };
+  resultado.completo = completo;
+  const terminar = (fallo?: ResultadoEnsayo['fallo']): ResultadoEnsayo => ({
+    ...resultado,
+    avisos: resultado.avisos.slice(0, 200),
+    ...(fallo && { fallo }),
+    milisegundos: Math.round(performance.now() - inicio),
+  });
+  resultado.avisos.push(...avisoDeDobles(dobles));
+
+  let trozos: Trozo[];
+  try {
+    const script = generarScript(motor, c);
+    // Los dobles se crean al principio, y en el script que ve la persona no están.
+    const deMas = script.split('\n').length - generarScript(motor, final).split('\n').length;
+    trozos = trozosDe(motor, script).map((x) => ({ ...x, linea: Math.max(x.linea - deMas, 0) }));
+  } catch (e) {
+    if (!(e instanceof ErrorLectura)) throw e;
+    return terminar({ paso: 'crear', mensaje: e.message });
+  }
+  resultado.sentencias = contar(motor, trozos);
+  if (motor === 'mysql' || motor === 'mariadb') {
+    // La base de prueba ya existe: se le pone cómo comparar los textos, que es lo que hace falta.
+    for (const x of trozos) {
+      if (typeof x.orden !== 'string') continue;
+      x.orden = x.orden.replace(
+        /^CREATE DATABASE IF NOT EXISTS\s+`(?:[^`]|``)*`/,
+        'ALTER DATABASE',
+      );
+    }
+  }
+  const fallo = await correrTodo(trozos, 'crear');
+  if (fallo) {
+    const suyo = objetoDe(motor, c, fallo.sentencia ?? '');
+    return terminar({ ...fallo, ...(suyo && { objeto: suyo.id }) });
+  }
+  const queda = fotoDe(motor, await mesa.leer(), '', sinCrear(c));
+  resultado.distintas = diferencias(motor, queda, sinCrear(c)).map(decir);
+
+  const tablas = porForaneas(c, c.tablas);
+  const filas =
+    motor === 'mongodb' ? documentosDe(c) : filasDe(motor, c, tablas).filas.map(comoOrden);
+  const sinFilas = new Set<string>();
+  for (const { tabla, orden } of filas) {
+    if (await intentar(orden)) sinFilas.add(tabla);
+    else resultado.filas++;
+  }
+  resultado.avisos.push(...avisoSinFilas(sinFilas));
+  for (const o of ordenarObjetos(motor, c)) {
+    completo.usados++;
+    for (const orden of comoSeUsa(motor, c, o)) {
+      const e = await intentar(orden);
+      if (!e) continue;
+      completo.alUsar.push({
+        objeto: o.id,
+        nombre: o.nombre,
+        mensaje: dobles.quitar(e.message).slice(0, 5000),
+      });
+      if (motor !== 'mongodb') await intentar('ROLLBACK');
+      break;
+    }
+  }
+  return terminar();
+}
+
+/** Lo que se ejecuta para usar un objeto una vez. */
+function comoSeUsa(motor: Motor, c: ContenidoDiagrama, o: Objeto): Trozo['orden'][] {
+  if (motor === 'mongodb') return [{ coleccion: o.nombre, orden: 'find', datos: [{}] }];
+  // Lo que escribió la persona puede contar con sus propias filas, que aquí no están.
+  const suya = o.prueba?.datos.length ? '' : o.prueba?.llamada;
+  return partirLlamada(motor, suya || llamadaInicial(motor, c, o)).map((x) => x.sql);
+}
+
+async function ensayarCambios(
+  motor: Motor,
+  leida: FotoBase,
+  final: ContenidoDiagrama,
+  mesa: MesaEnsayo,
+): Promise<ResultadoEnsayo> {
+  const inicio = performance.now();
+  const dobles = doblesDe(leida.contenido, final);
+  const deVerdad = leida.contenido;
+  const antes = sinCrear(dobles.poner(deVerdad));
+  const despues = sinCrear(dobles.poner(final));
+  // En SQL Server el esquema va delante de cada nombre, y la copia está en el de siempre.
+  const foto = { ...leida, contenido: antes };
+  const alEjecutar = (f: FotoBase) => (motor === 'sqlserver' ? { ...f, esquema: '' } : f);
+  const resultado = resultadoVacio(antes.tablas.length);
+  const terminar = (fallo?: ResultadoEnsayo['fallo']): ResultadoEnsayo => ({
+    ...resultado,
+    avisos: resultado.avisos.slice(0, 200),
+    ...(fallo && { fallo }),
+    milisegundos: Math.round(performance.now() - inicio),
+  });
+  const { intentar, correrTodo } = enMesa(mesa, dobles);
   const leer = async (diagrama: ContenidoDiagrama) =>
     fotoDe(motor, await mesa.leer(), foto.origen, diagrama);
 
   const copia = motor === 'mongodb' ? copiaMongo(foto) : copiaSql(motor, foto);
-  resultado.avisos.push(...copia.avisos);
-  if (dobles.nombres.length) {
-    resultado.avisos.push(
-      tr('La base de prueba no tiene {tipos}: en su lugar se usó un texto.', {
-        tipos: resumir(dobles.nombres),
-      }),
-    );
-  }
+  resultado.avisos.push(...copia.avisos, ...avisoDeDobles(dobles));
   for (const orden of copia.estructura) {
     const e = await intentar(orden);
     if (e) return terminar({ paso: 'copiar', mensaje: e.message.slice(0, 5000) });
@@ -397,13 +559,7 @@ export async function ensayar(
     if (await intentar(orden)) sinFilas.add(tabla);
     else resultado.filas++;
   }
-  if (sinFilas.size) {
-    resultado.avisos.push(
-      tr('Algunas filas inventadas no cumplen las reglas de {tablas}, y no se pusieron.', {
-        tablas: resumir([...sinFilas]),
-      }),
-    );
-  }
+  resultado.avisos.push(...avisoSinFilas(sinFilas));
   for (const { nombre, orden } of copia.objetos) {
     const e = await intentar(orden);
     if (!e) continue;

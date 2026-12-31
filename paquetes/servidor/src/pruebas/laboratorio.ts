@@ -93,13 +93,19 @@ export class Laboratorio {
     });
   }
 
-  /** Ejecuta un script de cambios en una copia de la estructura, y lo deshace. */
+  /** Ejecuta el script que crea todo, o el de cambios en una copia de la estructura, y lo deshace. */
   ensayar(pedido: PedidoEnsayo, señal: AbortSignal): Promise<ResultadoEnsayo> {
     return this.#usar(pedido.motor, señal, SEGUNDOS_DE_ENSAYO, async (puesto, limpiar) => {
       const r = await ensayar(pedido, puesto.mesa);
       return {
         ...r,
         avisos: r.avisos.map(limpiar),
+        ...(r.completo && {
+          completo: {
+            ...r.completo,
+            alUsar: r.completo.alUsar.map((x) => ({ ...x, mensaje: limpiar(x.mensaje) })),
+          },
+        }),
         ...(r.fallo && { fallo: { ...r.fallo, mensaje: limpiar(r.fallo.mensaje) } }),
       };
     });
@@ -196,6 +202,8 @@ export class Laboratorio {
         ),
       );
     }
+    // Compartido, las que empiezan igual pueden ser de otro laboratorio que las está usando.
+    if (this.#opciones.compartido) return;
     // Las que quedaron si el servidor se apagó a media prueba.
     for (const x of bases) {
       if (!x.startsWith(PREFIJO) || this.#vivas.has(x)) continue;

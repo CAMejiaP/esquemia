@@ -29,6 +29,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useDescartados } from '../revisar/descartados.ts';
+import { EstadoRevision } from '../revisar/EstadoRevision.tsx';
+import { useRevisar } from '../revisar/useRevisar.ts';
+import { useSesion } from '../sesion.tsx';
 import { CamposArmados } from './ArmarVista.tsx';
 import { useEditor } from './contexto.ts';
 import type { ManejoCodigo, MarcaCodigo } from './EditorCodigo.tsx';
@@ -56,6 +60,10 @@ interface Aviso {
   ayuda?: string;
   linea?: number | undefined;
   arreglo?: Problema['arreglo'];
+  /** Con las palabras del analizador. */
+  dijo?: string | undefined;
+  /** De lo revisado sin ejecutar, que puede equivocarse. */
+  descartar?: () => void;
 }
 
 /** Cuánto tiene que pasar sin escribir para decir qué está mal. */
@@ -93,9 +101,10 @@ export function EditorObjeto({
   conDetalles,
   verDetalles,
 }: Props) {
-  const { motor, contenido, soloVer, aplicar, terminarFusion } = useEditor();
+  const { id: diagrama, motor, contenido, soloVer, aplicar, terminarFusion } = useEditor();
   const { armado } = o;
   const clase = nombreClase(o.clase);
+  const conMotor = useSesion().motoresDePrueba.includes(motor);
   const [probando, setProbando] = useState(false);
   const [todos, setTodos] = useState(false);
   const [posicion, setPosicion] = useState<number | null>(null);
@@ -118,8 +127,29 @@ export function EditorObjeto({
   );
   const alDia = quieto.objeto.sql === o.sql;
   const errores = problemas.some((p) => p.nivel === 'error');
+  const revision = useRevisar(motor, quieto.contenido, quieto.objeto);
+  const { descartado, descartar, recuperar } = useDescartados(diagrama, o.id, o.sql);
+  const revisados = alDia && revision.tipo === 'listo' ? revision.revision.errores : [];
+  const leido = revision.tipo !== 'listo' || revision.revision.sintaxis !== 'mal';
+  const quedan = revisados.filter((x) => !descartado(x));
+  const deProblemas = problemas.map((p) => ({ ...p, mensaje: sinRepetir(p, o.nombre) }));
+  const yaDichos = new Set([...deProblemas, ...pistas].map((x) => `${x.linea}:${x.mensaje}`));
   const avisos: Aviso[] = [
-    ...problemas.map((p) => ({ ...p, mensaje: sinRepetir(p, o.nombre) })),
+    ...deProblemas,
+    ...quedan
+      // Lo que no se puede leer ya lo dijo el revisor, con sus palabras.
+      .filter(
+        (x) => !yaDichos.has(`${x.linea}:${x.que}`) && !(motor === 'mongodb' && errores && !leido),
+      )
+      .map((x) => ({
+        nivel: 'error' as const,
+        mensaje: x.que,
+        ayuda: x.como,
+        linea: x.linea,
+        dijo: x.dijo,
+        ...(x.arreglo && { arreglo: x.arreglo }),
+        descartar: () => descartar(x),
+      })),
     ...pistas
       // El revisor ya dijo lo mismo de esa línea.
       .filter((p) => !problemas.some((x) => x.linea === p.linea && x.arreglo && p.arreglo))
@@ -130,8 +160,9 @@ export function EditorObjeto({
     () => [
       ...(alDia && !o.sql.includes('\r') ? pistas : []),
       ...(falla && falla.sql === texto ? [falla.marca] : []),
+      ...quedan.map((x) => ({ linea: x.linea, mensaje: x.que })),
     ],
-    [alDia, pistas, falla, texto, o.sql],
+    [alDia, pistas, falla, texto, o.sql, quedan.map((x) => `${x.linea}:${x.que}`).join('\n')],
   );
 
   const diferida = useDeferredValue(posicion);
@@ -251,6 +282,11 @@ export function EditorObjeto({
                   {p.linea ? `${tr('Línea {n}', { n: p.linea })}: ` : ''}
                   {p.mensaje}
                   {p.ayuda && <small>{p.ayuda}</small>}
+                  {p.dijo && (
+                    <small>
+                      {tr('El analizador dijo:')} <code>{p.dijo}</code>
+                    </small>
+                  )}
                 </span>
                 {p.linea && (
                   <button
@@ -259,6 +295,11 @@ export function EditorObjeto({
                     onClick={() => p.linea && codigo.current?.irA(p.linea)}
                   >
                     {tr('Ir')}
+                  </button>
+                )}
+                {p.descartar && (
+                  <button type="button" className="enlace" onClick={p.descartar}>
+                    {tr('No es un error')}
                   </button>
                 )}
                 {p.arreglo && !soloVer && (
@@ -298,10 +339,19 @@ export function EditorObjeto({
           </button>
         )}
       </div>
+      <EstadoRevision
+        motor={motor}
+        estado={revision.tipo === 'listo' && !alDia ? { tipo: 'cargando' } : revision}
+        quedan={quedan.length}
+        descartados={revisados.length - quedan.length}
+        recuperar={recuperar}
+        verPendiente={soloVer || conMotor ? undefined : () => setProbando(true)}
+      />
       {probando && !soloVer && (
         <Probar
           objeto={o}
           errores={errores}
+          revision={revision}
           irA={(linea) => codigo.current?.irA(linea)}
           alFallar={(marca) => setFalla(marca && { sql: texto, marca })}
         />

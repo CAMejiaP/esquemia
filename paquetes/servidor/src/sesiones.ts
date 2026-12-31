@@ -8,13 +8,21 @@ import { crearToken, DIA, dentroDe, hashToken } from './seguridad.ts';
 const COOKIE = 'esquemia_sesion';
 const DURACION = 30 * DIA;
 
+export interface Reglas {
+  /** Si llegó por la dirección pública de una instalación con la administración aparte. */
+  esPublica: (peticion: FastifyRequest) => boolean;
+  conexiones: boolean;
+}
+
 export class Sesiones {
   readonly #base: Base;
   readonly #segura: boolean;
+  readonly #reglas: Reglas;
 
-  constructor(base: Base, segura: boolean) {
+  constructor(base: Base, segura: boolean, reglas: Partial<Reglas> = {}) {
     this.#base = base;
     this.#segura = segura;
+    this.#reglas = { esPublica: () => false, conexiones: true, ...reglas };
   }
 
   async usuario(peticion: FastifyRequest): Promise<Usuario | null> {
@@ -35,7 +43,14 @@ export class Sesiones {
       .where('sesion.hash_token', '=', hashToken(token))
       .where('sesion.fecha_expiracion', '>', new Date().toISOString())
       .executeTakeFirst();
-    return fila ? aUsuario(fila) : null;
+    return fila ? this.aUsuario(peticion, fila) : null;
+  }
+
+  /** Con la administración aparte, por la dirección pública la cuenta que administra es una más. */
+  aUsuario(peticion: FastifyRequest, fila: Parameters<typeof aUsuario>[0]): Usuario {
+    const publica = this.#reglas.esPublica(peticion);
+    const usuario = aUsuario(publica ? { ...fila, es_administrador: 0 } : fila);
+    return { ...usuario, conectaBases: this.#reglas.conexiones && usuario.conectaBases };
   }
 
   async exigir(peticion: FastifyRequest): Promise<Usuario> {

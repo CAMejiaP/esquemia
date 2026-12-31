@@ -246,6 +246,33 @@ textarea {
   }
 }
 
+/* --- Cuentas en línea --- */
+
+.ocupado {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.ocupado meter {
+  width: 100%;
+  height: 0.6rem;
+}
+
+.privacidad {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.privacidad section {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.privacidad h2 {
+  font-size: 1rem;
+}
+
 .selector-idioma {
   display: inline-flex;
   gap: 0.4rem;
@@ -1795,36 +1822,124 @@ a.boton {
   text-align: center;
 }
 
-.abrir-archivo {
+/* --- Importar un diagrama --- */
+
+.traer {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-rows: minmax(13rem, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+/* Miden lo mismo tengan lo que tengan: lo que no cabe se desplaza dentro. */
+.traer > section {
+  position: relative;
+  min-width: 0;
+}
+
+.traer-lado {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: center;
-  padding: 0.8rem 1rem;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.traer textarea,
+.traer-archivo {
+  flex: 1;
+  min-height: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px dashed var(--borde-control);
+  border-radius: 7px;
+}
+
+.traer textarea {
+  font-family: var(--codigo);
+  font-size: 0.85rem;
+  white-space: pre;
+  resize: none;
+}
+
+.traer textarea::placeholder {
+  font-family: "IBM Plex Sans Variable", system-ui, sans-serif;
+  font-size: 1rem;
+  white-space: pre-wrap;
+}
+
+.traer[data-encima] textarea,
+.traer[data-encima] .traer-archivo {
+  background: var(--acento-suave);
+  border-color: var(--acento);
+}
+
+.traer-archivo {
+  display: grid;
+  gap: 0.5rem;
+  align-content: center;
+  justify-items: center;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.traer-vista {
+  padding: 0.8rem;
+  overflow-y: auto;
+  background: var(--fondo);
   border: 1px solid var(--borde);
   border-radius: 7px;
 }
 
-.abrir-archivo p {
-  flex: 1 1 12rem;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
+.traer-vista > .miniatura {
+  flex: 1 0 6rem;
+  width: 100%;
+  height: auto;
+  min-height: 6rem;
+  max-height: 13rem;
+  border-radius: 6px;
 }
 
-.abrir-archivo small {
-  display: block;
+.traer-vista > p {
+  margin: 0;
+}
+
+.traer-vista > .traer-vacia {
+  margin: auto;
+  color: var(--tenue);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.traer-motor {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.traer-motor select {
+  flex: 1;
+  min-width: 0;
+}
+
+.traer-avisos {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  list-style: none;
+}
+
+.traer-avisos small {
   color: var(--tenue);
 }
 
-.abrir-archivo .miniatura {
-  flex: none;
-  width: 7rem;
-  height: 4rem;
-}
-
-.abrir-archivo .error {
-  flex-basis: 100%;
+@media (width < 40rem) {
+  .traer {
+    grid-template-rows: repeat(2, minmax(13rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* --- Elegir motor y plantilla --- */
@@ -1876,9 +1991,9 @@ a.boton {
 }
 
 .motores label {
-  gap: 0.55rem;
+  gap: 0.45rem;
   align-items: center;
-  padding: 0.55rem;
+  padding: 0.4rem 0.45rem;
 }
 
 /* Son siete: el último ocupa el lugar que sobra, con cuatro columnas o con dos. */
@@ -1893,6 +2008,15 @@ a.boton {
 :is(.motores, .plantillas) input {
   position: absolute;
   opacity: 0;
+}
+
+.motores label > span {
+  display: grid;
+  line-height: 1.25;
+}
+
+.motores label small {
+  font-size: 0.8rem;
 }
 
 .plantillas {
@@ -1987,26 +2111,8 @@ dialog {
 .dialogo-fijo .plantillas .miniatura {
   height: auto;
   min-height: 3.4rem;
-}
-
-.dialogo-fijo .abrir-archivo {
-  flex: 1 0 auto;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  justify-content: center;
-  text-align: center;
-  border-style: dashed;
-  border-color: var(--borde-control);
-}
-
-.dialogo-fijo .abrir-archivo > * {
-  flex: none;
-}
-
-.dialogo-fijo .abrir-archivo .miniatura {
-  width: 14rem;
-  max-width: 100%;
-  height: 8rem;
+  /* El dibujo se ajusta al lugar que quede, y no al revés. */
+  contain: size;
 }
 
 .dialogo-maximo {

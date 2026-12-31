@@ -2,7 +2,7 @@ import { MOTORES, type Motor, type ResumenProyecto, tr } from '@esquemia/nucleo'
 import { ArrowDown, Folder, LayoutGrid, List, Plus, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { pedir } from '../api.ts';
+import { EN_DEMO, pedir } from '../api.ts';
 import { Busqueda } from '../componentes/Busqueda.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
@@ -11,6 +11,7 @@ import { Ilustracion } from '../componentes/Ilustracion.tsx';
 import { MenuDe } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
+import { SubirCopia } from '../componentes/SubirCopia.tsx';
 import { fecha, haceCuanto } from '../fecha.ts';
 import { useUsuario } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
@@ -178,7 +179,10 @@ export function Proyectos() {
           <p>
             {tr('Un proyecto junta los diagramas de una misma idea, como tu tienda o tu escuela.')}
           </p>
-          {crear}
+          <div className="acciones">
+            {crear}
+            {!EN_DEMO && <SubirCopia alTerminar={recargar} />}
+          </div>
         </div>
       )}
       {!!datos?.length &&

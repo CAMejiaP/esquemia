@@ -16,16 +16,26 @@ import {
 /** Una base recién creada, de la que también se puede leer la estructura. */
 export type BaseAqui = Sesion & { leer(): Promise<Lectura>; cerrar(): unknown };
 
-export type Encargo = { idioma: Idioma } & ({ plan: PlanPrueba } | { ensayo: PedidoEnsayo });
+/** Lo que hace falta para abrir una base. */
+export interface ParaAbrir {
+  /** Los valores como los escribe el motor. */
+  valoresTalCual: boolean;
+  extensiones: string[];
+  /** Dónde están los archivos del motor, si no van con lo demás. */
+  carpeta: string;
+}
+
+export type Encargo = { idioma: Idioma; carpeta: string } & (
+  | { plan: PlanPrueba }
+  | { ensayo: PedidoEnsayo }
+);
 export type Respuesta =
   | { tipo: 'listo' }
   | { tipo: 'resultado'; resultado: Resultado | ResultadoEnsayo }
   | { tipo: 'error'; mensaje: string };
 
 /** Lo que hace cada Worker: abre una base, prueba una vez y avisa. */
-export function trabajar(
-  abrir: (valoresTalCual: boolean, extensiones: string[]) => Promise<BaseAqui>,
-) {
+export function trabajar(abrir: (x: ParaAbrir) => Promise<BaseAqui>) {
   const responder = (x: Respuesta) => postMessage(x);
   // Si el .wasm no carga, PGlite no lo dice en su promesa.
   addEventListener('unhandledrejection', ({ reason }) => {
@@ -42,8 +52,14 @@ export function trabajar(
       const extensiones =
         'plan' in data
           ? (data.plan.extensiones ?? [])
-          : [data.ensayo.foto.contenido, data.ensayo.despues].flatMap(extensionesDe);
-      const sesion = await abrir('plan' in data, extensiones);
+          : [data.ensayo.foto?.contenido, data.ensayo.despues].flatMap((c) =>
+              c ? extensionesDe(c) : [],
+            );
+      const sesion = await abrir({
+        valoresTalCual: 'plan' in data,
+        extensiones,
+        carpeta: data.carpeta,
+      });
       responder({ tipo: 'listo' });
       const resultado =
         'plan' in data

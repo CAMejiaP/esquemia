@@ -3086,6 +3086,89 @@ dialog:has(.exportar) {
   color: var(--peligro);
 }
 
+.objeto-revision {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  align-items: center;
+  padding: 5px 14px;
+  font-size: 0.93rem;
+  color: var(--tenue);
+  border-top: 1px solid var(--borde);
+}
+
+.objeto-revision > [data-como] {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.objeto-revision > [data-como="bien"]::before,
+.objeto-revision > [data-como="mal"]::before,
+.objeto-revision > [data-como="espera"]:not(:has(.lucide))::before {
+  width: 8px;
+  height: 8px;
+  content: "";
+  background: var(--borde-control);
+  border-radius: 50%;
+}
+
+.objeto-revision > [data-como="bien"]::before {
+  background: var(--acento);
+}
+
+.objeto-revision > [data-como="mal"] {
+  color: var(--peligro);
+}
+
+.objeto-revision > [data-como="mal"]::before {
+  background: var(--peligro);
+}
+
+.objeto-revision .lucide {
+  width: 14px;
+  height: 14px;
+  animation: girar 1s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .objeto-revision .lucide {
+    animation: none;
+  }
+}
+
+.solo-al-ejecutar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-content: start;
+  overflow-y: auto;
+}
+
+.solo-al-ejecutar p,
+.solo-al-ejecutar ul {
+  margin: 0 0 0.5rem;
+}
+
+.solo-al-ejecutar ul {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.1rem;
+}
+
+@media (max-width: 700px) {
+  .solo-al-ejecutar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .editor-codigo {
   min-width: 0;
   margin: 0;

@@ -8,6 +8,7 @@ import {
 import type { Transaction } from 'kysely';
 import { marcarModificado } from './acceso.ts';
 import type { Base, Tablas } from './base.ts';
+import type { Cupos } from './cupos.ts';
 import { noEncontrado } from './errores.ts';
 import { Salas } from './salas.ts';
 import { anotarVersion } from './versiones.ts';
@@ -31,9 +32,11 @@ interface Opciones {
 export class Documentos {
   readonly salas = new Salas();
   readonly #base: Base;
+  readonly #cupos: Cupos;
 
-  constructor(base: Base) {
+  constructor(base: Base, cupos: Cupos) {
     this.#base = base;
+    this.#cupos = cupos;
   }
 
   async leer(id: number): Promise<Guardado> {
@@ -65,7 +68,7 @@ export class Documentos {
     };
     if (estaVacio(cambio.parche)) return null;
     const ahora = new Date().toISOString();
-    await this.#base.transaction().execute(async (tx) => {
+    const escribir = async (tx: Transaction<Tablas>) => {
       await tx
         .updateTable('diagrama')
         .set({
@@ -79,7 +82,10 @@ export class Documentos {
       await anotarVersion(tx, id, contenido, ahora, aparte, nombre);
       await marcarModificado(tx, proyecto, ahora);
       await ademas?.(tx, ahora);
-    });
+    };
+    await this.#base
+      .transaction()
+      .execute((tx) => this.#cupos.cuidar(tx, proyecto, () => escribir(tx)));
     this.salas.anotar(id, cambio, contenido);
     return cambio;
   }

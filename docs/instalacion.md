@@ -12,6 +12,7 @@ Todos los comandos se ejecutan en la carpeta donde clonaste Esquemia. Si tu usua
 - [Aprobar los cambios antes de que lleguen](#aprobar-los-cambios-antes-de-que-lleguen)
 - [Probar en otros motores](#probar-en-otros-motores)
 - [Abrirla a otros equipos con HTTPS](#abrirla-a-otros-equipos-con-https)
+- [Abrirla a cualquiera](#abrirla-a-cualquiera)
 - [Actualizar](#actualizar)
 - [Copias de seguridad](#copias-de-seguridad)
 - [Restaurar una copia](#restaurar-una-copia)
@@ -179,7 +180,7 @@ En **Script**, con **Solo los cambios**, el botón **Ensayar** ejecuta el script
 
 Después, **Deshacerlos** tiene el script que deja la base como estaba, ya probado en ese ensayo. También se puede ensayar dentro de una propuesta: quienes la revisan ven quién lo hizo, cuándo y cómo salió. Es un aviso para ellos, y no hace falta para aprobar.
 
-- **Dónde corre:** PostgreSQL y SQLite, en el navegador. Los demás, en los [motores de prueba](#probar-en-otros-motores). Tu base real no se toca, ni se usan sus conexiones.
+- **Dónde corre:** PostgreSQL, SQLite, MySQL y MariaDB, en el navegador. Los demás, en los [motores de prueba](#probar-en-otros-motores). Tu base real no se toca, ni se usan sus conexiones.
 - **Quién ensaya:** el dueño y los editores. En PostgreSQL y SQLite, también los lectores desde el editor.
 - **Deshacer no recupera datos.** Si un cambio borró una columna, el script la vuelve a crear vacía. Y quitar lo nuevo borra lo que ya se haya guardado ahí, así que esa parte va comentada.
 - **Lo que un ensayo no puede ver:** cuánto tardará con tus datos, si alguno no cabe en el tipo nuevo, ni lo que tu base tiene y Esquemia no dibuja. Tampoco ensaya lo que va comentado al final del script. La copia de seguridad sigue haciendo falta.
@@ -208,7 +209,11 @@ El script de una propuesta sin aprobar lo dice en su primera línea.
 
 ## Probar en otros motores
 
-Las vistas, funciones, procedimientos y triggers se pueden probar desde el editor, en una base de usar y tirar con datos inventados. PostgreSQL y SQLite corren en el navegador y no necesitan nada. Los demás corren en contenedores aparte, que enciendes solo si los vas a usar:
+Las vistas, funciones, procedimientos y triggers se pueden probar desde el editor, en una base de usar y tirar con datos inventados. PostgreSQL y SQLite corren en el navegador y no necesitan nada. MySQL y MariaDB también, si Esquemia se abre con HTTPS o desde el mismo equipo con `localhost`.
+
+SQL Server, Oracle y MongoDB no corren en un navegador. Sin un motor de prueba, Esquemia **revisa** su código sin ejecutarlo: encuentra errores de sintaxis y, en SQL Server y Oracle, también nombres y tipos equivocados. Revisar no es ejecutar: la pantalla dice qué queda por comprobar.
+
+Para ejecutar de verdad en cualquiera de esos cinco hay contenedores aparte, que enciendes solo si los vas a usar. Si enciendes el de MySQL o el de MariaDB, se usa ese y no el del navegador:
 
 | Motor      | Nombre      | Memoria, más o menos | Límite |
 | ---------- | ----------- | -------------------- | ------ |
@@ -228,7 +233,7 @@ CLAVE_DE_PRUEBAS=la clave que salió
 Después ejecuta `docker compose up -d`. La primera vez tardan un momento en estar listos. Para apagar uno, quítalo de la lista, ejecuta otra vez `docker compose up -d` y después `docker compose rm -sf pruebas-mysql`, con su nombre.
 
 - **Si algo falla,** se ve en qué línea, qué pasó y cómo se arregla, junto al mensaje original del motor. Cuando se sabe la corrección, un botón la escribe.
-- **También sirven para ensayar** los scripts de cambios de esos motores.
+- **También sirven para ensayar** los scripts de esos motores: el que crea todo y el de cambios.
 - **Prueban** el dueño del proyecto y los editores. Los lectores ven el código, pero no lo ejecutan.
 - **Cada prueba** tiene su propia base y su propia cuenta, que no llega a ninguna otra, y las dos se borran al terminar. Lo que tarde más de 10 segundos se corta.
 - **Nunca se usan tus bases.** Las conexiones de tus proyectos no sirven para probar, y los contenedores de prueba están en una red sin salida y sin puertos publicados. Si Esquemia encuentra en ellos una base que no creó, no prueba ahí.
@@ -267,6 +272,33 @@ proxy_set_header Connection "upgrade";
 Si el proxy no lo permite se puede seguir trabajando, pero no se ven los cursores y los cambios de los demás tardan unos segundos.
 
 Si cualquiera puede llegar a la dirección, crea tu cuenta antes y deja cerrado el registro en **Administración**.
+
+## Abrirla a cualquiera
+
+Todo esto viene apagado. Sirve si cualquiera va a poder crear una cuenta en tu Esquemia:
+
+| Variable                               | Para qué sirve                                                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MB_POR_CUENTA`                        | Lo que pueden ocupar los proyectos de cada cuenta, con su historial. Al llenarse, primero se borran las versiones más viejas sin nombre                               |
+| `MAXIMO_CUENTAS`                       | Cuántas cuentas caben. Si se confirma el correo, solo cuentan las confirmadas, y las demás se borran solas                                                            |
+| `TURNSTILE_SITIO`, `TURNSTILE_SECRETA` | Las dos claves de [Turnstile](https://developers.cloudflare.com/turnstile/), gratis en Cloudflare, para que un programa no cree cuentas ni pida enlaces de contraseña |
+| `PUERTO_ADMINISTRACION`                | Otro puerto, como `3001`, y solo por él se administra                                                                                                                 |
+| `SIN_CONEXIONES`                       | `si` para que nadie pueda conectarse a una base real desde aquí                                                                                                       |
+| `CONTACTO_PRIVACIDAD`                  | A quién escribir. Con él aparece la página de privacidad                                                                                                              |
+| `DIAS_DE_COPIAS`                       | Cuántos días guardas las copias de seguridad. Lo dice la página de privacidad                                                                                         |
+| `PASA_POR_CLOUDFLARE`                  | `si` cuando las visitas llegan por Cloudflare. Lo dice la página de privacidad                                                                                        |
+
+Además, configura el correo y deja encendido **Pedir que confirmen su correo**.
+
+Con `PUERTO_ADMINISTRACION`, por la dirección pública la cuenta que administra es una más: ve sus proyectos, pero no Administración. Tampoco se puede crear por ahí la primera cuenta. No publiques ese puerto en internet. Con Docker, publícalo solo para el propio servidor en un `compose.override.yaml`:
+
+```yaml
+services:
+  esquemia:
+    ports: ["127.0.0.1:3001:3001"]
+```
+
+El proxy o el túnel debe apuntar solo al puerto 3000.
 
 ## Actualizar
 

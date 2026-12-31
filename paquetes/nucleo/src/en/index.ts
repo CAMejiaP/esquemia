@@ -1,6 +1,7 @@
 import { baseReal } from './base-real.ts';
 import { codigo } from './codigo.ts';
 import { consejos } from './consejos.ts';
+import { cuentas } from './cuentas.ts';
 import { demo } from './demo.ts';
 import { documentar } from './documentar.ts';
 import { ensayo } from './ensayo.ts';
@@ -11,6 +12,7 @@ import { objetos } from './objetos.ts';
 import { preparar } from './preparar.ts';
 import { propuestas } from './propuestas.ts';
 import { pruebas } from './pruebas.ts';
+import { revisar } from './revisar.ts';
 import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
 import { tiposPropios } from './tipos-propios.ts';
@@ -24,6 +26,7 @@ export const en = {
   ...errores,
   ...exportar,
   ...consejos,
+  ...cuentas,
   ...demo,
   ...documentar,
   ...nucleo,
@@ -31,6 +34,7 @@ export const en = {
   ...preparar,
   ...propuestas,
   ...pruebas,
+  ...revisar,
   ...revision,
   ...servidor,
   ...tiposPropios,

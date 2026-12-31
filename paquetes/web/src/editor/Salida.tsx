@@ -21,6 +21,7 @@ import { trNodos } from '../idioma.tsx';
 import { BotonEnsayar, Ensayo, LineaMala, salioBien } from '../probar/Ensayo.tsx';
 import { enNavegador } from '../probar/probar.ts';
 import { useEnsayo } from '../probar/useEnsayo.ts';
+import { seRevisa } from '../revisar/leer.ts';
 import { palabras, useEditor } from './contexto.ts';
 import { Casilla, Texto } from './controles.tsx';
 import { archivoDe, copiar } from './copiar.ts';
@@ -74,7 +75,7 @@ interface Props {
 
 /** El script, debajo de lo que se está viendo. */
 export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, elegirModo }: Props) {
-  const { id, motor, contenido, soloVer, aplicar, sinAprobar } = useEditor();
+  const { id, motor, contenido, soloVer, aplicar, sinAprobar, abrirObjeto } = useEditor();
   const { extension, tipo } = archivoDe(motor);
   const crear = CREAR[motor];
   const diferido = useDeferredValue<ContenidoDiagrama>(contenido);
@@ -93,12 +94,17 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
     () => generar(diferido),
     [motor, diferido, foto, deCambios],
   );
-  const { estado, ensayar, detener } = useEnsayo(id, motor);
+  // Cada script tiene su ensayo: al pasar de uno a otro, los dos siguen ahí.
+  const deLosCambios = useEnsayo(id, motor);
+  const delCompleto = useEnsayo(id, motor);
+  const { estado, ensayar, revisar, detener, version } = deCambios ? deLosCambios : delCompleto;
   // El mismo script, con otra lectura de la base, puede no deshacerse igual.
   const vigente =
-    estado.tipo === 'listo' && estado.script === script && estado.de === (foto?.fecha ?? '');
-  const ensayado = vigente ? estado.resultado : null;
-  const falla = !!ensayado?.fallo && ensayado.fallo.paso !== 'deshacer';
+    estado.tipo === 'listo'
+      ? estado.script === script && (!deCambios || estado.de === foto?.fecha)
+      : estado.tipo === 'revisado' && estado.script === script;
+  const ensayado = vigente && estado.tipo === 'listo' ? estado.resultado : null;
+  const falla = deCambios && !!ensayado?.fallo && ensayado.fallo.paso !== 'deshacer';
   // Si dejó de funcionar mientras se veía, se vuelve al script de cambios.
   const alReves = modo === 'deshacer' && deCambios && !falla;
   const vuelta = ensayado?.deshacer ?? '';
@@ -108,7 +114,9 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
   const marca = useRef<HTMLSpanElement>(null);
   const lineasAntes = sinAprobar ? 1 : 0;
   const mala =
-    !alReves && ensayado?.fallo?.paso === 'cambiar' && ensayado.fallo.linea
+    !alReves &&
+    (ensayado?.fallo?.paso === 'cambiar' || ensayado?.fallo?.paso === 'crear') &&
+    ensayado.fallo.linea
       ? ensayado.fallo.linea + lineasAntes
       : 0;
   const irAMala = () => marca.current?.scrollIntoView({ block: 'center' });
@@ -116,9 +124,12 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
     if (mala) irAMala();
   }, [mala]);
   // Quien solo mira no puede usar el servidor, pero sí su navegador.
-  const seEnsaya = deCambios && !!script && (!soloVer || enNavegador(motor));
+  const conAlgo = deCambios || diferido.tablas.length > 0 || !!diferido.objetos?.length;
+  const revisa = !deCambios && seRevisa(motor) && (soloVer || delCompleto.soloRevisa);
+  const seEnsaya = conAlgo && !!script && (revisa || !soloVer || enNavegador(motor));
   const alEnsayar = async () => {
-    if (!foto) return;
+    if (revisa) return revisar(diferido, script);
+    if (!deCambios) return ensayar(undefined, diferido, script);
     const r = await ensayar(foto, diferido, script, foto.fecha);
     if (r && !salioBien(r)) elegirModo('cambios');
   };
@@ -132,7 +143,7 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
     <section
       className="salida"
       aria-label={titulo(motor)}
-      data-ensayo={(deCambios && estado.tipo !== 'quieto') || undefined}
+      data-ensayo={estado.tipo !== 'quieto' || undefined}
     >
       <header>
         <h2>{titulo(motor)}</h2>
@@ -168,6 +179,7 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
             <BotonEnsayar
               estado={estado}
               principal
+              hace={revisa ? 'revisar' : deCambios ? 'cambios' : 'todo'}
               bloqueado={errores > 0 || diferido !== contenido}
               ensayar={alEnsayar}
               detener={detener}
@@ -371,15 +383,14 @@ export function Salida({ nombre, problemas, cerrar, verAvisos, lectura, modo, el
                     )}
             </p>
           )}
-          {deCambios && (
-            <Ensayo
-              motor={motor}
-              estado={estado}
-              vigente={!!ensayado}
-              antes={lineasAntes}
-              irA={irAMala}
-            />
-          )}
+          <Ensayo
+            motor={motor}
+            estado={estado}
+            vigente={vigente}
+            antes={lineasAntes}
+            irA={irAMala}
+            {...(!deCambios && { contenido: diferido, revisa, version, abrir: abrirObjeto })}
+          />
         </div>
       ) : deCambios ? (
         !errores && (

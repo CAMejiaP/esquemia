@@ -14,6 +14,11 @@ import {
 } from '@esquemia/nucleo';
 import { describe, expect, test } from 'vitest';
 import type { Cambio } from '../../nucleo/test/casos-cambios.ts';
+import {
+  probarCompletos,
+  probarCompletosMalos,
+  probarCompletosQueFallanAlUsar,
+} from '../../nucleo/test/probar-completo.ts';
 import type { MotorDePrueba } from '../src/pruebas/comun.ts';
 import {
   type BaseDePaso,
@@ -23,7 +28,7 @@ import {
   sinCrearBase,
 } from './bases-reales.ts';
 import { resumir } from './probar-base-real.ts';
-import { abrirLaboratorio, nadie } from './probar-laboratorio.ts';
+import { abrirLaboratorio, direccionesDe, nadie } from './probar-laboratorio.ts';
 
 /** Una base de paso como la que usa un ensayo. */
 export const mesaDe = (base: BaseDePaso): MesaEnsayo => ({
@@ -50,6 +55,25 @@ export const enLaboratorio =
     await vacio();
     return r;
   };
+
+/** El script que crea todo, en la base de prueba de una instalación. */
+export function probarScriptCompleto(motor: MotorDePrueba) {
+  describe.each(direccionesDe(motor))(`ensayar el script completo en ${motor}: %s`, (direccion) => {
+    const { laboratorio, vacio } = abrirLaboratorio(motor, direccion, 60);
+    const ensayar = (despues: ContenidoDiagrama) =>
+      laboratorio.ensayar({ motor, despues }, nadie());
+    test('se crea, queda igual y se puede usar', { timeout: 600_000 }, async () => {
+      await probarCompletos(motor, ensayar);
+      await vacio();
+    });
+    test.skipIf(motor === 'mongodb')('dice qué falla', { timeout: 120_000 }, async () => {
+      if (motor === 'mongodb') return;
+      await probarCompletosMalos(motor, ensayar);
+      if (motor !== 'oracle') await probarCompletosQueFallanAlUsar(motor, ensayar);
+      await vacio();
+    });
+  });
+}
 
 /** Lo que no se puede hacer en un campo que ya existe, y el script lo avisa. */
 const AVISADO = /empieza a numerarse solo|no mueve sus valores|no lo cambia: hazlo a mano/;

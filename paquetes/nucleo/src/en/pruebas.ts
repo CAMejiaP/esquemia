@@ -43,8 +43,6 @@ export const pruebas = {
     'It runs on an empty {motor} database created in your browser and deleted when it finishes, with made-up rows. It never touches your real database.',
   'Se prueba en una base vacía de {motor} que se crea en el servidor de Esquemia y se borra al terminar, con datos inventados. Nunca toca tu base real.':
     'It runs on an empty {motor} database created on the Esquemia server and deleted when it finishes, with made-up data. It never touches your real database.',
-  'Aquí se prueban PostgreSQL y SQLite, que corren en tu navegador. Con {motor} se prueba en tu propia instalación de Esquemia.':
-    'Here you can try PostgreSQL and SQLite, which run in your browser. With {motor}, you can try things on your own Esquemia installation.',
   'Para probar aquí hace falta un {motor} aparte, que solo sirve para eso. Quien administra Esquemia puede encenderlo.':
     'Trying things here needs a separate {motor} that is only for that. Whoever manages Esquemia can turn it on.',
   'Cómo encenderlo': 'How to turn it on',

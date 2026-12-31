@@ -34,13 +34,7 @@ function esPatron(cuerpo: string, opciones: string): boolean {
   }
 }
 
-export function leerValorMongo(texto: string): Valor {
-  const { valor, saltar, lugar, fallar } = lectorMongo(texto);
-  const leido = valor();
-  saltar();
-  if (lugar() < texto.length) fallar(tr('Sobra algo al final'));
-  return leido;
-}
+export const leerValorMongo = (texto: string): Valor => leerConLugares(texto).valor;
 
 /** Una orden de mongosh, leída como datos. */
 export interface OrdenMongo {
@@ -84,8 +78,111 @@ export function ordenesMongo(texto: string): { orden: OrdenMongo; linea: number 
   }
 }
 
-function lectorMongo(texto: string) {
-  let i = 0;
+interface Lugar {
+  desde: number;
+  hasta: number;
+}
+/** De cada objeto, dónde está el nombre de cada dato. De cada lista, dónde está cada uno. */
+export type Lugares = WeakMap<object, Map<string, Lugar>>;
+
+/** Los pasos de una vista, con el lugar de cada cosa. */
+export function leerConLugares(texto: string): { valor: Valor; lugares: Lugares } {
+  const { valor, saltar, lugar, fallar, lugares } = lectorMongo(texto);
+  const leido = valor();
+  saltar();
+  if (lugar() < texto.length) fallar(tr('Sobra algo al final'));
+  return { valor: leido, lugares };
+}
+
+const ESTRUCTURA = /^(?:createCollection|createView|createIndex|createIndexes)$/;
+const CORCHETES = /db\s*\[\s*("[^"\n]*"|'[^'\n]*')\s*\]/y;
+const SUELTA = /db((?:\s*\.\s*[A-Za-z_$][\w$]*)+)\s*(?=\()/y;
+const ORDEN = /\s*\.\s*([a-zA-Z]+)\s*(?=\()/y;
+
+/** Lo que hay entre una orden y otra: comentarios, textos, palabras y lo demás. */
+const TROZO =
+  /\s+|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\[\s\S])*"?|'(?:[^'\\\n]|\\[\s\S])*'?|`(?:[^`\\]|\\[\s\S])*`?|[\w$]+|[\s\S]/y;
+
+/** Dónde empieza cada `db` que abre una sentencia. */
+function* ordenesSueltas(texto: string, seguir: () => number) {
+  let previo = ';';
+  let salto = false;
+  for (let i = 0; i < texto.length; ) {
+    TROZO.lastIndex = i;
+    const trozo = TROZO.exec(texto)?.[0] ?? '';
+    if (/^(?:\s|\/\/|\/\*)/.test(trozo)) {
+      salto ||= trozo.includes('\n');
+      i += trozo.length;
+      continue;
+    }
+    // `const x = db…` o `f(db…)` son parte de otra cosa. Sin punto y coma, basta otra línea.
+    const abre = /[;{}]/.test(previo) || (salto && /[\w)$\]"'`]/.test(previo));
+    if (trozo === 'db' && abre) yield i;
+    i = Math.max(i + trozo.length, seguir());
+    previo = texto[i - 1] ?? '';
+    salto = false;
+  }
+}
+
+/**
+ * Las órdenes que crean algo en un script de mongosh escrito por cualquiera. Lo que no entiende de
+ * ellas se avisa; el resto, como llenar una colección, se salta.
+ */
+export function ordenesDeEstructura(texto: string): {
+  ordenes: { orden: OrdenMongo; linea: number }[];
+  avisos: { mensaje: string; linea: number }[];
+} {
+  const ordenes: { orden: OrdenMongo; linea: number }[] = [];
+  const avisos: { mensaje: string; linea: number }[] = [];
+  let linea = 1;
+  let contado = 0;
+  let hasta = 0;
+  for (const inicio of ordenesSueltas(texto, () => hasta)) {
+    for (; contado < inicio; contado++) if (texto[contado] === '\n') linea++;
+    const lector = lectorMongo(texto, inicio);
+    try {
+      let coleccion = '';
+      let orden = '';
+      if (lector.coincidir(/db\s*\.\s*getCollection\s*(?=\()/y)) {
+        const [nombre] = lector.lista(')');
+        coleccion = typeof nombre === 'string' ? nombre : '';
+        orden = lector.coincidir(ORDEN)?.[1] ?? '';
+      } else {
+        const [, citada] = lector.coincidir(CORCHETES) ?? [];
+        if (citada) {
+          coleccion = citada.slice(1, -1);
+          orden = lector.coincidir(ORDEN)?.[1] ?? '';
+        } else {
+          // `db.ventas.pedido.createIndex`: lo último es la orden, y lo de antes la colección.
+          const partes =
+            lector
+              .coincidir(SUELTA)?.[1]
+              ?.split('.')
+              .map((x) => x.trim()) ?? [];
+          orden = partes.pop() ?? '';
+          coleccion = partes.slice(1).join('.');
+        }
+      }
+      if (!ESTRUCTURA.test(orden)) continue;
+      const datos = lector.lista(')').map(aJson);
+      ordenes.push({ orden: { coleccion, orden, datos }, linea });
+      hasta = lector.lugar();
+    } catch (e) {
+      if (!(e instanceof ErrorLectura)) throw e;
+      avisos.push({
+        linea,
+        mensaje: tr('{mensaje}{resto}. Esa parte no se importa.', {
+          mensaje: e.message,
+          resto: '',
+        }),
+      });
+    }
+  }
+  return { ordenes, avisos };
+}
+
+function lectorMongo(texto: string, desde = 0) {
+  let i = desde;
   const fallar = (mensaje: string): never => {
     throw new ErrorLectura(mensaje, i);
   };
@@ -136,6 +233,9 @@ function lectorMongo(texto: string) {
     }
   };
 
+  /** Dónde está cada dato de lo que se leyó, para señalarlo. */
+  const lugares: Lugares = new WeakMap();
+
   const valor = (nivel: number): Valor => {
     saltar();
     const letra = texto[i];
@@ -144,23 +244,34 @@ function lectorMongo(texto: string) {
     if (letra === '"' || letra === "'") return cadena();
     if (letra === '[') {
       const lista: Valor[] = [];
-      separados(']', () => lista.push(valor(nivel + 1)));
+      const donde: Lugar[] = [];
+      separados(']', () => {
+        const desde = i;
+        lista.push(valor(nivel + 1));
+        donde.push({ desde, hasta: i });
+      });
+      lugares.set(lista, new Map(donde.map((x, n) => [String(n), x])));
       return lista;
     }
     if (letra === '{') {
       const datos: [string, Valor][] = [];
+      const donde = new Map<string, Lugar>();
       separados('}', () => {
+        const desde = i;
         const clave =
           texto[i] === '"' || texto[i] === "'"
             ? cadena()
             : (coincidir(PALABRA)?.[0] ?? coincidir(/\d+/y)?.[0]);
         if (clave === undefined) return fallar(tr('Falta el nombre de un dato'));
+        donde.set(clave, { desde, hasta: i });
         saltar();
         if (texto[i] !== ':') fallar(tr('Faltan dos puntos después de {clave}', { clave }));
         i++;
         datos.push([clave, valor(nivel + 1)]);
       });
-      return Object.fromEntries(datos);
+      const leido = Object.fromEntries(datos);
+      lugares.set(leido, donde);
+      return leido;
     }
     const numero = coincidir(NUMERO)?.[0];
     if (numero) return new Codigo(numero);
@@ -187,6 +298,7 @@ function lectorMongo(texto: string) {
   };
 
   return {
+    lugares,
     valor: () => valor(0),
     /** Los valores entre `(` y el cierre. */
     lista(cierre: string): Valor[] {
