@@ -161,7 +161,7 @@ export const revisar = {
   '{motor} corre en tu navegador solo si Esquemia se abre con https, o en este mismo equipo con localhost. También sirve un {motor} de prueba, que puede encender quien administra Esquemia.':
     '{motor} runs in your browser only if Esquemia is opened with https, or on this same computer with localhost. A test {motor} also works, which whoever runs Esquemia can turn on.',
   '{motor} no corre en un navegador. En tu propia instalación de Esquemia se puede encender uno de prueba, y «Probar» lo usa con filas de ejemplo.':
-    '{motor} does not run in a browser. In your own Esquemia installation a test one can be turned on, and “Test” uses it with sample rows.',
+    '{motor} does not run in a browser. In your own Esquemia installation a test one can be turned on, and “Try it” uses it with sample rows.',
   'Dos campos se llaman {nombre}, y aquí se ve el mismo valor en los dos. Ponles un alias.':
     'Two fields are named {nombre}, and the same value is shown for both here. Give them an alias.',
   'Lo ejecuta entero en una base vacía que se borra al terminar':
@@ -180,9 +180,9 @@ export const revisar = {
   'El script se crea, pero algo falla al usarlo': 'The script runs, but something fails when used',
   'El script funciona': 'The script works',
   'Puede ser por las filas inventadas: pruébalo con las tuyas en «Probar».':
-    'It may be because of the made-up rows: try it with your own under “Test”.',
+    'It may be because of the made-up rows: try it with your own under “Try it”.',
   'Se ejecutó entero en una base vacía de {motor} que ya se borró. Que funcione no dice que haga lo que esperas: mira el resultado de cada objeto en «Probar».':
-    'All of it ran in an empty {motor} database that is already deleted. Working does not mean it does what you expect: look at the result of each object under “Test”.',
+    'All of it ran in an empty {motor} database that is already deleted. Working does not mean it does what you expect: look at the result of each object under “Try it”.',
   'Abrir {nombre}': 'Open {nombre}',
   'Hay un error por corregir': 'There is one error to fix',
   'Hay {n} errores por corregir': 'There are {n} errors to fix',
@@ -200,7 +200,7 @@ export const revisar = {
   'Si tu versión de {motor} acepta todo lo que lleva.':
     'Whether your version of {motor} accepts everything in it.',
   'Se cortó a los {n} segundos: algún código puede tener un ciclo que nunca termina. Prueba cada uno por separado con «Probar».':
-    'Stopped after {n} seconds: some code may have a loop that never ends. Test each one separately with “Test”.',
+    'Stopped after {n} seconds: some code may have a loop that never ends. Test each one separately with “Try it”.',
   'Se ejecuta': 'Runs here',
   'Solo se revisa': 'Checked only',
   'No se ejecuta aquí': 'Does not run here',

@@ -1876,9 +1876,9 @@ a.boton {
 }
 
 .motores label {
-  gap: 0.55rem;
+  gap: 0.45rem;
   align-items: center;
-  padding: 0.55rem;
+  padding: 0.4rem 0.45rem;
 }
 
 /* Son siete: el último ocupa el lugar que sobra, con cuatro columnas o con dos. */
@@ -1897,7 +1897,11 @@ a.boton {
 
 .motores label > span {
   display: grid;
-  line-height: 1.35;
+  line-height: 1.25;
+}
+
+.motores label small {
+  font-size: 0.8rem;
 }
 
 .plantillas {
@@ -1992,6 +1996,8 @@ dialog {
 .dialogo-fijo .plantillas .miniatura {
   height: auto;
   min-height: 3.4rem;
+  /* El dibujo se ajusta al lugar que quede, y no al revés. */
+  contain: size;
 }
 
 .dialogo-fijo .abrir-archivo {

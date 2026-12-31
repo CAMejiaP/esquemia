@@ -26,7 +26,7 @@ async function objetosEnIngles(page: Page, motor: string) {
     await enIngles(page);
     await page.getByRole('button', { name: 'Try it', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Try it', exact: true });
-    if (motor === 'PostgreSQL' || motor === 'SQLite') {
+    if (!['SQL Server', 'Oracle', 'MongoDB'].includes(motor)) {
       await panel.getByRole('button', { name: 'Run' }).click();
       await expect(panel).toContainText('It worked', { timeout: 30_000 });
     } else await expect(panel).toContainText('How to turn it on');

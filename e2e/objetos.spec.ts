@@ -329,11 +329,11 @@ test('SQLite se prueba en el navegador', async ({ page }) => {
 });
 
 test('sin un motor de pruebas encendido, dice qué falta', async ({ page }) => {
-  await abrir(page, 'probar-mysql@x.com', 'MySQL');
+  await abrir(page, 'probar-oracle@x.com', 'Oracle');
   await importar(page, 'CREATE VIEW caros AS SELECT nombre FROM producto;');
   await estructura(page).getByRole('button', { name: 'caros', exact: true }).click();
   const panel = await probar(page);
-  await expect(panel).toContainText('hace falta un MySQL aparte');
+  await expect(panel).toContainText('hace falta un Oracle aparte');
   await expect(panel.getByRole('link', { name: 'Cómo encenderlo' })).toHaveAttribute(
     'href',
     /instalacion\.md#probar-en-otros-motores$/,
