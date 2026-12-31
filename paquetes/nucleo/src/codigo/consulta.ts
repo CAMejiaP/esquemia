@@ -42,6 +42,8 @@ export interface Grupo {
   piezas: number[];
   /** No ve las tablas de afuera: es una subconsulta de un FROM. */
   aislado: boolean;
+  /** Es lo de adentro de un MATCH_RECOGNIZE: `a.x` ahí nombra a un patrón, y no a una tabla. */
+  patron?: boolean;
 }
 
 /** Una sentencia, partida por sus paréntesis. */
@@ -64,6 +66,9 @@ const INICIA =
 const SIGUE =
   /^(OR|ON|FOR|AFTER|BEFORE|OF|KEY|DO|UNION|ALL|EXCEPT|INTERSECT|MINUS|IS|IN|EXISTS|NOT|QUERY|AND|FROM|RETURN|EXPLAIN|WITH|INTO|SELECT|DISTINCT|BY|WHERE|HAVING|ANY|SOME|LIKE|BETWEEN|SET)$/;
 
+/** Marca al `INSERT ALL … SELECT` de Oracle, que guarda en varias tablas. */
+const VARIAS = 'INSERT ALL';
+
 /** La palabra de una pieza, si no es una función que se llama igual que una orden. */
 const verboEn = (piezas: readonly Pieza[], i: number | undefined): string => {
   const w = i === undefined ? '' : palabra(piezas[i]);
@@ -85,7 +90,9 @@ function empieza(w: string, primera: string, antes: Pieza | undefined, vistas: S
   const sinVerbo = primera === 'WITH' && ![...vistas].some((x) => VERBO.test(x));
   if (w === 'SELECT') {
     const deInsertar =
-      /^(INSERT|REPLACE)$/.test(primera) && !vistas.has('SELECT') && !vistas.has('VALUES');
+      /^(INSERT|REPLACE)$/.test(primera) &&
+      !vistas.has('SELECT') &&
+      (!vistas.has('VALUES') || vistas.has(VARIAS));
     return !deInsertar && !sinVerbo && !/^(FOR|OPEN|CURSOR|DECLARE)$/.test(primera);
   }
   if (w === 'SET') return !/^(UPDATE|ALTER|INSERT)$/.test(primera) || vistas.has('SET');
@@ -146,6 +153,14 @@ export function sentenciasDe(
     suya.hasta = i;
     suya.tras.push(grupo);
     vistas.add(w);
+    if (
+      motor === 'oracle' &&
+      primera === 'INSERT' &&
+      i === suya.desde + 1 &&
+      /^(ALL|FIRST)$/.test(w)
+    ) {
+      vistas.add(VARIAS);
+    }
     if (finDeCaso) casos--;
     else if (w === 'CASE' && i > suya.desde && palabra(antes) !== 'END') casos++;
     const deRutina = primera === 'CREATE' && !vistas.has('VIEW');
@@ -155,7 +170,7 @@ export function sentenciasDe(
       (!abiertos.length &&
         (/^(BEGIN|LOOP|DECLARE|REPEAT)$/.test(w) ||
           (w === 'DO' && primera === 'WHILE') ||
-          (/^(THEN|ELSE)$/.test(w) && !casos && primera !== 'MERGE') ||
+          (/^(THEN|ELSE)$/.test(w) && !casos && primera !== 'MERGE' && !vistas.has(VARIAS)) ||
           (/^(IS|AS)$/.test(w) && (deRutina || primera === 'CURSOR')) ||
           (w === 'ROW' &&
             deRutina &&
@@ -369,8 +384,20 @@ function fuentesDe(x: Contexto, grupo: number): Fuente[] {
         const nombre = piezas[ultima]?.valor ?? '';
         const funcion = signo(piezas[suyas[m + 1] ?? -1], '(') && verbo !== 'INSERT';
         if (funcion) m += 2;
+        // `FROM t MATCH_RECOGNIZE (…) m` da las columnas que él mismo define.
+        const patron = palabra(piezas[suyas[m + 1] ?? -1]) === 'MATCH_RECOGNIZE';
+        if (patron) {
+          const abre = suyas[m + 2];
+          const dentro = s.grupos[abre === undefined ? -1 : grupoDe(s, abre)];
+          if (dentro) dentro.patron = true;
+          m += 3;
+        }
         const alias = aliasEn(m + 1);
-        const suya = funcion ? { columnas: null } : buscarNombre(x, nombre, nombradas);
+        const suya = patron
+          ? { columnas: null }
+          : funcion
+            ? { columnas: null }
+            : buscarNombre(x, nombre, nombradas);
         fuentes.push({
           alias: alias?.valor ?? nombre,
           nombre,
@@ -481,6 +508,19 @@ export function variablesDe(
     const { desde, hasta, primera } = s;
     const x: Contexto = { motor, c, sql, piezas, s, variables, hondo: 0 };
     if (primera === 'CREATE') deRutina = motor === 'oracle';
+    if (primera === 'CREATE' && motor === 'sqlserver') {
+      // `RETURNS @t TABLE (…)`: la función la llena como si fuera una variable.
+      const i = piezas.findIndex((p, n) => n > desde && n < hasta && palabra(p) === 'RETURNS');
+      const p = piezas[i + 1];
+      if (i > 0 && p?.valor.startsWith('@') && signo(piezas[i + 3], '(')) {
+        variables.push({
+          nombre: p.valor,
+          tipo: 'TABLE',
+          columnas: nombresDeLista(x, i + 3),
+        });
+      }
+      return;
+    }
     if (primera === 'DECLARE' && desde === hasta) {
       seccion = true;
       return;
@@ -611,6 +651,8 @@ export interface Escena {
   variables: Variable[];
   /** Las consultas con nombre que hay en la sentencia. */
   nombradas: string[];
+  /** Está dentro de un MATCH_RECOGNIZE. */
+  patron?: boolean;
 }
 
 export const escenaEn = (motor: MotorSql, c: ContenidoDiagrama, o: Objeto, pos: number): Escena =>
@@ -678,9 +720,11 @@ export function escenasDe(
     leidas.set(s, leida);
     const { nombradas, deCada } = leida;
     const fuentes: Fuente[] = [];
+    let patron = false;
     for (let g: number | null = grupo; g !== null; ) {
       fuentes.push(...(deCada[g] ?? []));
       const suyo: Grupo | undefined = s.grupos[g];
+      if (suyo?.patron) patron = true;
       g = !suyo || suyo.aislado ? null : suyo.padre;
     }
     const insertada = deCada[0]?.find((f) => f.destino);
@@ -694,6 +738,7 @@ export function escenasDe(
       antes: (s.grupos[grupo]?.piezas ?? []).filter((i) => i <= ultima),
       fuentes,
       nombradas,
+      patron,
     };
   };
 }
