@@ -50,6 +50,19 @@ const CABECERAS = {
   'x-content-type-options': 'nosniff',
 };
 
+/**
+ * Lo que corre aparte para probar o revisar código: el de otra persona, si el proyecto es compartido,
+ * y programas que Esquemia no escribió. Solo puede pedir sus propios archivos: ni la API, con la
+ * sesión de quien lo ejecuta, ni nada de internet.
+ */
+const APARTE = /^\/(motores\/|assets\/[\w.-]*\.worker-)/;
+const soloSusArchivos = (servidores: string[]) => {
+  const suyos = servidores
+    .filter((x) => /^[\w.:[\]-]+$/.test(x))
+    .flatMap((x) => [`${x}/motores/`, `${x}/assets/`]);
+  return `${CABECERAS['content-security-policy']}; connect-src ${suyos.join(' ') || "'none'"}`;
+};
+
 export interface Contexto {
   base: Base;
   sesiones: Sesiones;
@@ -145,6 +158,10 @@ export function crearApp({
 
   app.addHook('onSend', async (peticion, respuesta) => {
     respuesta.headers(CABECERAS);
+    if (APARTE.test(peticion.url)) {
+      const servidores = [peticion.host, urlPublica ? new URL(urlPublica).host : ''];
+      respuesta.header('content-security-policy', soloSusArchivos(servidores));
+    }
     // Los datos de una cuenta no se quedan en el navegador al salir de ella.
     if (peticion.url.startsWith('/api/')) respuesta.header('cache-control', 'no-store');
   });

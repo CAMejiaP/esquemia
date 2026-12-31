@@ -15,6 +15,14 @@ self.addEventListener('fetch', (e) => {
       headers.set('cross-origin-opener-policy', 'same-origin');
       headers.set('cross-origin-embedder-policy', 'require-corp');
       headers.set('cross-origin-resource-policy', 'same-origin');
+      if (request.destination === 'worker') {
+        // Lo que corre aparte para probar código solo puede pedir sus propios archivos.
+        const { scope } = self.registration;
+        headers.set(
+          'content-security-policy',
+          `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src ${scope}motores/ ${scope}assets/`,
+        );
+      }
       return new Response(x.body, { status: x.status, statusText: x.statusText, headers });
     }),
   );

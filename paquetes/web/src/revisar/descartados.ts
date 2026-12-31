@@ -18,6 +18,12 @@ const leer = (): string[] => {
 const marca = (diagrama: number, objeto: string, sql: string, x: Revisado) =>
   [diagrama, objeto, x.que, sql.split('\n')[x.linea - 1]?.trim() ?? ''].join('\u0000');
 
+/** Los que ya se quitaron de un objeto. */
+export function leerDescartados(diagrama: number, objeto: string, sql: string) {
+  const lista = leer();
+  return (x: Revisado) => lista.includes(marca(diagrama, objeto, sql, x));
+}
+
 export function useDescartados(diagrama: number, objeto: string, sql: string) {
   const [lista, setLista] = useState(leer);
   const cambiar = useCallback((hacer: (antes: string[]) => string[]) => {

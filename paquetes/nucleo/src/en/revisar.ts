@@ -164,4 +164,52 @@ export const revisar = {
     '{motor} does not run in a browser. In your own Esquemia installation a test one can be turned on, and “Test” uses it with sample rows.',
   'Dos campos se llaman {nombre}, y aquí se ve el mismo valor en los dos. Ponles un alias.':
     'Two fields are named {nombre}, and the same value is shown for both here. Give them an alias.',
+  'Lo ejecuta entero en una base vacía que se borra al terminar':
+    'Runs all of it in an empty database that is deleted at the end',
+  'Lee todo el código y busca errores, sin ejecutarlo':
+    'Reads all the code and looks for errors, without running it',
+  Revisar: 'Check',
+  'Ejecutar el script': 'Run the script',
+  'Usar cada objeto una vez': 'Use each object once',
+  'No hay vistas, funciones, procedimientos ni triggers':
+    'There are no views, functions, procedures or triggers',
+  'Fallaron: {nombres}': 'These failed: {nombres}',
+  '{n} bien, con {filas} filas inventadas': '{n} fine, with {filas} made-up rows',
+  'El script cambió desde que se revisó. Revísalo otra vez.':
+    'The script changed since it was checked. Check it again.',
+  'El script se crea, pero algo falla al usarlo': 'The script runs, but something fails when used',
+  'El script funciona': 'The script works',
+  'Puede ser por las filas inventadas: pruébalo con las tuyas en «Probar».':
+    'It may be because of the made-up rows: try it with your own under “Test”.',
+  'Se ejecutó entero en una base vacía de {motor} que ya se borró. Que funcione no dice que haga lo que esperas: mira el resultado de cada objeto en «Probar».':
+    'All of it ran in an empty {motor} database that is already deleted. Working does not mean it does what you expect: look at the result of each object under “Test”.',
+  'Abrir {nombre}': 'Open {nombre}',
+  'Hay un error por corregir': 'There is one error to fix',
+  'Hay {n} errores por corregir': 'There are {n} errors to fix',
+  'No se encontraron errores': 'No errors found',
+  'Revisado, no ejecutado.': 'Checked, not run.',
+  '{motor} no corre aquí: se leyó el código, pero no se creó ninguna base.':
+    '{motor} does not run here: the code was read, but no database was created.',
+  '{nombre}, línea {n}': '{nombre}, line {n}',
+  'Hay algo que no se entiende en la línea {n} del script':
+    'Something cannot be understood on line {n} of the script',
+  'Tu código usa esto, que no está en el diagrama: {nombres}.':
+    'Your code uses this, which is not in the diagram: {nombres}.',
+  'Antes de usarlo, ejecútalo en un {motor} de prueba. Ahí se ve:':
+    'Before using it, run it on a test {motor}. That is where you see:',
+  'Si tu versión de {motor} acepta todo lo que lleva.':
+    'Whether your version of {motor} accepts everything in it.',
+  'Se cortó a los {n} segundos: algún código puede tener un ciclo que nunca termina. Prueba cada uno por separado con «Probar».':
+    'Stopped after {n} seconds: some code may have a loop that never ends. Test each one separately with “Test”.',
+  'Se ejecuta': 'Runs here',
+  'Solo se revisa': 'Checked only',
+  'No se ejecuta aquí': 'Does not run here',
+  'Tu código se ejecuta entero, en un {motor} de prueba de esta instalación.':
+    'Your code runs in full, on a test {motor} of this installation.',
+  'Tu código se ejecuta entero en tu navegador, en una base que se borra al terminar.':
+    'Your code runs in full in your browser, in a database that is deleted at the end.',
+  'Tu código se revisa para encontrar errores, pero no se ejecuta: antes de usarlo, pruébalo en un {motor} tuyo.':
+    'Your code is checked for errors, but it does not run: before using it, test it on a {motor} of your own.',
+  '{motor} se ejecuta en tu navegador solo si Esquemia se abre con https o con localhost.':
+    '{motor} runs in your browser only if Esquemia is opened with https or localhost.',
 };

@@ -119,3 +119,25 @@ test('antes de actualizar una base con datos guarda una copia', async () => {
   expect(copia.prepare('SELECT correo FROM usuario').pluck().get()).toBe('ana@x.com');
   copia.close();
 });
+
+test('lo que ejecuta código en el navegador solo puede pedir sus archivos', async () => {
+  const base = abrirBase(carpeta);
+  const app = crearApp({
+    base,
+    llavero: new Llavero(carpeta),
+    urlPublica: 'https://esquemia.ejemplo.com',
+  });
+  const permisos = async (url: string, host = 'localhost:3000') => {
+    const { headers } = await app.inject({ url, headers: { host } });
+    return String(headers['content-security-policy']);
+  };
+  for (const url of ['/motores/mysql-wasm-0.4.0/src/browser.mjs', '/assets/mysql.worker-Ab_1.js']) {
+    expect(await permisos(url)).toContain(
+      'connect-src localhost:3000/motores/ localhost:3000/assets/ esquemia.ejemplo.com/motores/ esquemia.ejemplo.com/assets/',
+    );
+  }
+  expect(await permisos('/motores/x.js', 'a; script-src *')).not.toContain('script-src *');
+  expect(await permisos('/assets/index-Ab_1.js')).not.toContain('connect-src');
+  expect(await permisos('/')).toContain("default-src 'self'");
+  await app.close();
+});

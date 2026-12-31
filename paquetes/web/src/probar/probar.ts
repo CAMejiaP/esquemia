@@ -1,6 +1,7 @@
 import {
   idiomaActual,
   type Motor,
+  nombreMotor,
   type PedidoEnsayo,
   type PlanPrueba,
   type Resultado,
@@ -25,6 +26,14 @@ const ABRIR: Partial<Record<Motor, () => Worker>> = {
   mariadb: () => new Worker(new URL('./mariadb.worker.ts', import.meta.url), { type: 'module' }),
 };
 
+const VERSION: Partial<Record<Motor, string>> = {
+  postgresql: 'PostgreSQL 19',
+  mysql: 'MySQL 9.7',
+  mariadb: 'MariaDB 11.8',
+};
+/** El que corre en la página, con su versión: la de la persona puede ser otra. */
+export const versionAqui = (motor: Motor) => VERSION[motor] ?? nombreMotor(motor);
+
 /** Los motores que corren en un navegador, si la página lo permite. */
 export const correEnNavegador = (motor: Motor) => motor in ABRIR;
 
@@ -40,12 +49,17 @@ export const probarAqui = (plan: PlanPrueba, señal: AbortSignal) =>
     tr('Se cortó a los {n} segundos: puede tener un ciclo que nunca termina.', { n: SEGUNDOS }),
   );
 
-/** Ejecuta los cambios en una copia de la estructura, y los deshace. */
+/** Ejecuta el script que crea todo, o los cambios en una copia de la estructura. */
 export const ensayarAqui = (ensayo: PedidoEnsayo, señal: AbortSignal) =>
   encargar<ResultadoEnsayo>(ensayo.motor, { ensayo }, señal, SEGUNDOS_DE_ENSAYO, () =>
-    tr('Se cortó a los {n} segundos: es demasiado para ensayarlo de una vez.', {
-      n: SEGUNDOS_DE_ENSAYO,
-    }),
+    ensayo.foto
+      ? tr('Se cortó a los {n} segundos: es demasiado para ensayarlo de una vez.', {
+          n: SEGUNDOS_DE_ENSAYO,
+        })
+      : tr(
+          'Se cortó a los {n} segundos: algún código puede tener un ciclo que nunca termina. Prueba cada uno por separado con «Probar».',
+          { n: SEGUNDOS_DE_ENSAYO },
+        ),
   );
 
 type SinIdioma = { plan: PlanPrueba } | { ensayo: PedidoEnsayo };

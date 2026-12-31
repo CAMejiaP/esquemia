@@ -9,7 +9,6 @@ import {
   type FalloExplicado,
   type Fila,
   llamadaInicial,
-  type Motor,
   necesarios,
   nombreDeTipo,
   nombreMotor,
@@ -33,7 +32,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { pedir } from '../api.ts';
-import { enNavegador, probarAqui } from '../probar/probar.ts';
+import { enNavegador, probarAqui, versionAqui } from '../probar/probar.ts';
 import { SinMotor } from '../probar/SinMotor.tsx';
 import { seRevisa } from '../revisar/leer.ts';
 import { SoloAlEjecutar } from '../revisar/SoloAlEjecutar.tsx';
@@ -47,13 +46,6 @@ type Estado =
   | { tipo: 'corriendo'; cancelar: AbortController }
   | { tipo: 'listo'; resultado: Resultado; explicado: FalloExplicado | null; sql: string }
   | { tipo: 'error'; mensaje: string };
-
-/** Un motor en el que se prueba sin salir de la página. */
-const VERSION: Partial<Record<Motor, string>> = {
-  postgresql: 'PostgreSQL 19',
-  mysql: 'MySQL 9.7',
-  mariadb: 'MariaDB 11.8',
-};
 
 interface Props {
   objeto: Objeto;
@@ -222,7 +214,7 @@ export function Probar({ objeto: o, errores, revision, irA, alFallar }: Props) {
             aqui
               ? 'Se prueba en una base vacía de {motor} que se crea en tu navegador y se borra al terminar, con filas inventadas. Nunca toca tu base real.'
               : 'Se prueba en una base vacía de {motor} que se crea en el servidor de Esquemia y se borra al terminar, con datos inventados. Nunca toca tu base real.',
-            { motor: (aqui && VERSION[motor]) || nombreMotor(motor) },
+            { motor: aqui ? versionAqui(motor) : nombreMotor(motor) },
           )}
         </p>
       </div>

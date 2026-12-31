@@ -23,6 +23,8 @@ import { Miniatura } from '../componentes/Miniatura.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { ElegirConexion } from '../conexiones/ElegirConexion.tsx';
 import { pasarLectura } from '../conexiones/lectura.ts';
+import { type ComoSePrueba, comoSePrueba } from '../probar/comoSePrueba.ts';
+import { useSesion } from '../sesion.tsx';
 import { useDatos } from '../useDatos.ts';
 
 const DESCRIPCION: Record<Motor, Frase> = {
@@ -34,6 +36,21 @@ const DESCRIPCION: Record<Motor, Frase> = {
   sqlite: 'Una base en un solo archivo, y script .sql',
   mongodb: 'Colecciones, validaciones y script para mongosh',
 };
+
+/** Si el código de un motor se ejecuta aquí, o solo se lee. */
+const EN_CORTO: Record<ComoSePrueba, Frase> = {
+  servidor: 'Se ejecuta',
+  navegador: 'Se ejecuta',
+  revisa: 'Solo se revisa',
+  falta: 'No se ejecuta aquí',
+};
+const QUE_SE_HACE = {
+  servidor: 'Tu código se ejecuta entero, en un {motor} de prueba de esta instalación.',
+  navegador: 'Tu código se ejecuta entero en tu navegador, en una base que se borra al terminar.',
+  revisa:
+    'Tu código se revisa para encontrar errores, pero no se ejecuta: antes de usarlo, pruébalo en un {motor} tuyo.',
+  falta: '{motor} se ejecuta en tu navegador solo si Esquemia se abre con https o con localhost.',
+} satisfies Record<ComoSePrueba, Frase>;
 
 /** De dónde sale un diagrama nuevo. */
 type Comienzo = 'blanco' | 'base' | 'archivo';
@@ -51,6 +68,8 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
   const [origen, setOrigen] = useState<Comienzo>(conexion === undefined ? 'blanco' : 'base');
   const [archivo, setArchivo] = useState<ArchivoEsquemia | null>(null);
   const navegar = useNavigate();
+  const { motoresDePrueba } = useSesion();
+  const como = (m: Motor) => comoSePrueba(m, motoresDePrueba);
   const crear = async (campos: object) => {
     const { id } = await pedir<{ id: number }>(
       'POST',
@@ -136,10 +155,15 @@ export function NuevoDiagrama({ proyecto, conexion, cerrar }: Props) {
                   onChange={() => setMotor(m.id)}
                 />
                 <IconoMotor motor={m.id} />
-                <strong>{marcaMotor(m.id)}</strong>
+                <span>
+                  <strong>{marcaMotor(m.id)}</strong>
+                  <small>{tr(EN_CORTO[como(m.id)])}</small>
+                </span>
               </label>
             ))}
-            <small aria-live="polite">{tr(DESCRIPCION[motor])}</small>
+            <small aria-live="polite">
+              {tr(DESCRIPCION[motor])}. {tr(QUE_SE_HACE[como(motor)], { motor: marcaMotor(motor) })}
+            </small>
           </fieldset>
           <Plantillas key={motor} motor={motor} />
         </Formulario>

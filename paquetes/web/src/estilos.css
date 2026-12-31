@@ -1895,6 +1895,11 @@ a.boton {
   opacity: 0;
 }
 
+.motores label > span {
+  display: grid;
+  line-height: 1.35;
+}
+
 .plantillas {
   grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr));
 }
