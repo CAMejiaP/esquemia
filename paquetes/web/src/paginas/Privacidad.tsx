@@ -43,7 +43,7 @@ export function PaginaPrivacidad() {
         <p>
           {sinCuenta
             ? tr(
-                'No hay publicidad ni herramientas de análisis. Se usan dos cookies: una para que sigas dentro, y otra que solo dice que entraste, para que la versión sin cuenta te muestre «Mi cuenta».',
+                'No hay publicidad ni herramientas de análisis. Las cookies solo sirven para que sigas dentro y para unir esta página con la versión sin cuenta: dicen que entraste, cuántos diagramas hay en este navegador y cuáles ya trajiste.',
               )
             : tr(
                 'No hay publicidad ni herramientas de análisis. Solo se usa una cookie, para que sigas dentro.',

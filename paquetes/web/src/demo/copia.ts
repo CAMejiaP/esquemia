@@ -2,7 +2,16 @@ import { iguales, VERSION_COPIA } from '@esquemia/nucleo';
 import { useEffect, useState } from 'react';
 import { type Copia, nombreLibre } from '../leerCopia.ts';
 import { borrarDiagrama, enTransaccion, type Operaciones } from './base.ts';
-import { CLAVE_COPIA, estaEnCuenta, MARGEN_EJEMPLO, reunirDe } from './llevar.ts';
+import { CUENTAS } from './cuentas.ts';
+import {
+  avisarLoDeAqui,
+  CLAVE_COPIA,
+  estaEnCuenta,
+  listarLocales,
+  MARGEN_EJEMPLO,
+  recogerLlevados,
+  reunirDe,
+} from './llevar.ts';
 
 /** Una copia de todo lo que hay en este navegador, en un solo archivo. */
 
@@ -52,7 +61,9 @@ export interface EstadoCopia {
 }
 
 export async function estadoCopia(): Promise<EstadoCopia> {
+  await recogerLlevados();
   const diagramas = await enTransaccion('readonly', undefined, async (op) => {
+    if (CUENTAS) avisarLoDeAqui(await listarLocales(op));
     // Lo que ya está en una cuenta no se pierde con el navegador.
     const aSalvo = new Set((await op.todas('proyecto')).filter(estaEnCuenta).map((p) => p.id));
     return (await op.todas('diagrama')).map((d) => ({ ...d, aSalvo: aSalvo.has(d.proyecto) }));

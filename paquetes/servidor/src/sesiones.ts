@@ -1,5 +1,5 @@
 import type { Usuario } from '@esquemia/nucleo';
-import { COOKIE_AVISO, tr } from '@esquemia/nucleo';
+import { COOKIE_AVISO, dominioComun, tr } from '@esquemia/nucleo';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Base } from './base.ts';
 import { ErrorApi } from './errores.ts';
@@ -16,12 +16,10 @@ export interface Reglas {
   aviso: { domain?: string } | null;
 }
 
-/** La versión sin cuenta solo puede ver la cookie si está en la misma dirección o en una de más arriba. */
+/** Nulo si la versión sin cuenta está en otro dominio: el navegador no deja unirlas. */
 export function dondeAvisar(urlPublica: string | null, sinCuenta: string | null): Reglas['aviso'] {
   if (!urlPublica || !sinCuenta) return null;
-  const [aqui, alla] = [new URL(urlPublica).hostname, new URL(sinCuenta).hostname];
-  if (aqui === alla) return {};
-  return aqui.endsWith(`.${alla}`) ? { domain: alla } : null;
+  return dominioComun(new URL(urlPublica).hostname, new URL(sinCuenta).hostname);
 }
 
 export class Sesiones {

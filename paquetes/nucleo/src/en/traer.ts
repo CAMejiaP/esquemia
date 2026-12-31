@@ -39,8 +39,8 @@ export const traer = {
   'Aquí no se borra nada. Si este equipo no es tuyo, deja sin marcar lo de otra persona.':
     'Nothing is deleted here. If this computer isn’t yours, leave other people’s work unchecked.',
   'Traer {proyectos}': 'Bring in {proyectos}',
-  'No hay publicidad ni herramientas de análisis. Se usan dos cookies: una para que sigas dentro, y otra que solo dice que entraste, para que la versión sin cuenta te muestre «Mi cuenta».':
-    'There are no ads or analytics tools. Two cookies are used: one to keep you signed in, and one that only says you signed in, so the version without an account shows you “My account”.',
+  'No hay publicidad ni herramientas de análisis. Las cookies solo sirven para que sigas dentro y para unir esta página con la versión sin cuenta: dicen que entraste, cuántos diagramas hay en este navegador y cuáles ya trajiste.':
+    'There are no ads or analytics tools. Cookies are only used to keep you signed in and to join this page with the version without an account: they say that you signed in, how many diagrams are in this browser and which ones you already brought in.',
   'Lo que haces sin cuenta se queda en tu navegador, y solo llega aquí si eliges traerlo.':
     'What you make without an account stays in your browser, and only gets here if you choose to bring it in.',
 };

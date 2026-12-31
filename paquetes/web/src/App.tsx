@@ -1,4 +1,4 @@
-import { conPruebaRobot, conPuente } from '@esquemia/nucleo';
+import { conPruebaRobot } from '@esquemia/nucleo';
 import { lazy, Suspense, useEffect } from 'react';
 import {
   BrowserRouter,
@@ -29,15 +29,13 @@ const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
 const PaginaDiagrama = lazy(() => import('./paginas/Diagrama.tsx'));
 const PaginaPropuesta = lazy(() => import('./paginas/Propuesta.tsx'));
 
-const abierta = location.pathname;
+const abiertaConPrueba = conPruebaRobot(location.pathname);
 
 /** Lo que una página puede cargar se decide al abrirla: al entrar o salir de esas, se abre de nuevo. */
 function AbrirEntera() {
-  const { turnstile, sinCuenta } = useSesion();
+  const { turnstile } = useSesion();
   const { pathname } = useLocation();
-  const cambia =
-    (turnstile !== null && conPruebaRobot(pathname) !== conPruebaRobot(abierta)) ||
-    (sinCuenta !== null && conPuente(pathname) !== conPuente(abierta));
+  const cambia = turnstile !== null && conPruebaRobot(pathname) !== abiertaConPrueba;
   useEffect(() => {
     if (cambia) location.reload();
   }, [cambia]);

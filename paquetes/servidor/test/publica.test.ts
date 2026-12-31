@@ -361,28 +361,56 @@ describe('unida a la versión sin cuenta', () => {
     }
   });
 
-  test('solo se abre su puente, y solo donde hace falta', async () => {
-    e = crearEntorno({ publica: { sinCuenta, turnstile: { sitio: 'a', secreta: 'b' } } });
-    const politica = async (ruta: string) =>
-      String((await cabeceras(ruta))['content-security-policy']);
-    for (const ruta of ['/entrar', '/traer?x=1']) {
-      expect(await politica(ruta)).toMatch(
-        /; frame-src https:\/\/esquemia\.test\/app\/puente\.html$/,
-      );
-      expect(await politica(ruta)).not.toContain('cloudflare');
-      expect((await cabeceras(ruta))['cross-origin-embedder-policy']).toBeUndefined();
-      expect((await cabeceras(ruta))['cross-origin-opener-policy']).toBe('same-origin');
+  test('unirlas no abre la página a nada de afuera', async () => {
+    e = crearEntorno({ publica: { sinCuenta } });
+    for (const ruta of ['/', '/entrar', '/traer']) {
+      expect((await cabeceras(ruta))['cross-origin-embedder-policy']).toBe('require-corp');
+      expect(String((await cabeceras(ruta))['content-security-policy'])).not.toContain('frame-src');
     }
-    expect(await politica('/registro')).toContain(
-      'frame-src https://challenges.cloudflare.com https://esquemia.test/app/puente.html',
-    );
-    for (const ruta of ['/', '/recuperar', '/diagramas/1', '/traer/x', '/api/sesion?/traer']) {
-      expect(await politica(ruta), ruta).not.toContain('esquemia.test');
+  });
+
+  test('en otro dominio no se unen', async () => {
+    e = crearEntorno({ publica: { sinCuenta: 'https://otra.test/app/' } });
+    expect((await e.navegador()('GET', '/api/sesion')).datos.sinCuenta).toBeNull();
+    expect((await cabeceras('/api/salud'))['access-control-allow-origin']).toBeUndefined();
+  });
+
+  test('solo la versión sin cuenta manda algo a /traer, y solo a quien ya entró', async () => {
+    e = crearEntorno({ publica: { sinCuenta } });
+    const ana = await e.registrar('Ana', 'ana@x.com');
+    const cookie = ana.registro.respuesta.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+    const mandar = (headers: Record<string, string>, payload = 'x={"a":"</script><b>$&"}\r\n') =>
+      e.app.inject({
+        ...{ method: 'POST', url: '/traer', payload },
+        headers: { host: 'esquemia.test', 'content-type': 'text/plain', ...headers },
+      });
+    const origin = 'https://esquemia.test';
+    for (const otro of ['https://malo.test', 'null', 'http://esquemia.test']) {
+      expect((await mandar({ cookie, origin: otro })).statusCode, otro).toBe(403);
     }
-    expect((await cabeceras('/'))['cross-origin-embedder-policy']).toBe('require-corp');
+    expect((await mandar({ cookie })).statusCode).toBe(403);
+    const sinSesion = await mandar({ origin });
+    expect(sinSesion.statusCode).toBe(303);
+    expect(sinSesion.headers.location).toBe('/entrar');
+
+    const llego = await mandar({ cookie, origin });
+    expect(llego.statusCode).toBe(200);
+    expect(llego.headers['cache-control']).toBe('no-store');
+    expect(llego.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(llego.body).not.toContain('</script><b>');
+    const datos = /id="traido">(.*?)<\/script>/.exec(llego.body)?.[1] ?? '';
+    expect(JSON.parse(datos)).toBe('x={"a":"</script><b>$&"}\r\n');
+    expect((await mandar({ cookie, origin }, 'x'.repeat(21 * 1024 * 1024))).statusCode).toBe(413);
+    // Eso no abre ninguna otra ruta.
+    const otra = { method: 'POST' as const, url: '/api/proyectos', payload: { nombre: 'X' } };
+    const respuesta = await e.app.inject({
+      ...otra,
+      headers: { cookie, origin, host: 'cuenta.esquemia.test' },
+    });
+    expect(respuesta.statusCode).toBe(403);
     await e.cerrar();
     e = crearEntorno();
-    expect((await cabeceras('/entrar'))['cross-origin-embedder-policy']).toBe('require-corp');
+    expect((await mandar({ origin: 'http://esquemia.test' })).statusCode).toBe(404);
   });
 
   test('desde allá solo se puede preguntar si esto contesta', async () => {

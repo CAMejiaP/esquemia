@@ -1,7 +1,9 @@
-import { contenidoDiagrama, VERSION_COPIA } from '@esquemia/nucleo';
+import { COOKIE_AQUI, COOKIE_LLEVADOS, contenidoDiagrama, VERSION_COPIA } from '@esquemia/nucleo';
+import { leerGalleta, ponerGalleta } from '../galletas.ts';
 import { conFoto, type ProyectoCopia } from '../leerCopia.ts';
-import type { Llevado, ProyectoLocal, ProyectoParaTraer } from '../puente.ts';
-import type { FilaDiagrama, FilaProyecto, Operaciones } from './base.ts';
+import { leerLlevados, type ProyectoLocal, type ProyectoParaTraer } from '../puente.ts';
+import { enTransaccion, type FilaDiagrama, type FilaProyecto, type Operaciones } from './base.ts';
+import { CUENTAS } from './cuentas.ts';
 
 /** Lo que se copia de este navegador, a un archivo o a una cuenta. */
 
@@ -69,9 +71,26 @@ export async function paraTraer(op: Operaciones, ids: number[]): Promise<Proyect
   });
 }
 
-export async function anotarLlevados(op: Operaciones, llevados: Llevado[]) {
-  for (const { id, fecha, cuenta } of llevados) {
-    const fila = await op.leer('proyecto', id);
-    if (fila) await op.guardar('proyecto', { ...fila, enCuenta: { id: cuenta, fecha } });
-  }
+/** Marca los que la cuenta dice que ya tiene. */
+export async function recogerLlevados(): Promise<void> {
+  const texto = CUENTAS && leerGalleta(COOKIE_LLEVADOS);
+  if (!CUENTAS || !texto) return;
+  await enTransaccion('readwrite', undefined, async (op) => {
+    for (const { id, fecha, cuenta } of leerLlevados(texto)) {
+      const fila = await op.leer('proyecto', id);
+      if (fila) await op.guardar('proyecto', { ...fila, enCuenta: { id: cuenta, fecha } });
+    }
+  });
+  ponerGalleta(COOKIE_LLEVADOS, '', CUENTAS);
+}
+
+/** Le dice a la cuenta cuántos diagramas propios hay aquí, para ofrecer traerlos al entrar. */
+export function avisarLoDeAqui(locales: ProyectoLocal[]) {
+  const suyos = locales.filter((p) => !p.ejemplo);
+  const fecha = suyos
+    .map((p) => p.fecha)
+    .sort()
+    .at(-1);
+  const diagramas = suyos.reduce((n, p) => n + p.diagramas, 0);
+  ponerGalleta(COOKIE_AQUI, fecha ? `${diagramas}_${fecha}` : '', CUENTAS as string);
 }

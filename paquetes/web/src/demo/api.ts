@@ -34,7 +34,7 @@ import {
 } from './base.ts';
 import { CAMBIO, empezarMarca } from './copia.ts';
 import { CUENTAS } from './cuentas.ts';
-import { estaEnCuenta } from './llevar.ts';
+import { estaEnCuenta, recogerLlevados } from './llevar.ts';
 
 /** Versiones sin nombre que se conservan de cada diagrama. */
 const VERSIONES = 50;
@@ -331,6 +331,7 @@ export async function responder(metodo: Metodo, ruta: string, datos?: unknown): 
     return '/:id';
   });
   const accion = existe(RUTAS[`${metodo} ${patron}`]);
+  await recogerLlevados();
   const resultado = await enTransaccion(
     metodo === 'GET' ? 'readonly' : 'readwrite',
     crearEjemplo,

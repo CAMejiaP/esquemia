@@ -140,7 +140,7 @@ test('se empieza sin cuenta, se entra y el trabajo va detrás', async ({ page })
   await dialogo(page).getByRole('button', { name: 'Traer 1 proyecto' }).click();
   await expect(page.getByText('Listo: 1 proyecto en tu cuenta.')).toBeVisible();
   await page.getByRole('link', { name: 'Clínica', exact: true }).click();
-  // Al salir de ahí, la página vuelve a estar aislada: MySQL lo necesita.
+  // Sigue aislada: MySQL lo necesita.
   await expect.poll(() => page.evaluate('crossOriginIsolated')).toBe(true);
   const enCuenta = page.url();
   await page.getByRole('link', { name: 'Ventas' }).click();
@@ -208,34 +208,26 @@ test('en un navegador donde no se diseñó nada, no se ofrece ni se crea nada', 
   await page.goto(`${CUENTAS}/traer`);
   await expect(page.getByText('no hay proyectos hechos sin cuenta')).toBeVisible();
   await page.goto(`${CUENTAS}/privacidad`);
-  await expect(page.getByText('Se usan dos cookies')).toBeVisible();
+  await expect(page.getByText('Las cookies solo sirven')).toBeVisible();
   // La primera visita sin cuenta sigue trayendo sus ejemplos.
   await page.goto(`${SITIO}/app/`);
   await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
 });
 
-test('el puente no le contesta a otra página', async ({ page }) => {
+test('un enlace de otra página no trae nada a la cuenta', async ({ page }) => {
   await disenar(page, 'Privado');
-  await page.route('http://127.0.0.1:3199/', (r) =>
-    r.fulfill({ contentType: 'text/html', body: '<title>otra</title>' }),
-  );
-  // Y tampoco a la suya si no es la de las cuentas.
-  for (const donde of ['http://127.0.0.1:3199/', `${SITIO}/pagina/pagina.css`]) {
-    await page.goto(donde);
-    const oido = await page.evaluate(async (puente) => {
-      const oidos: unknown[] = [];
-      addEventListener('message', (e) => oidos.push(e.data));
-      const marco = document.createElement('iframe');
-      marco.src = puente;
-      document.documentElement.append(marco);
-      await new Promise((listo) => marco.addEventListener('load', listo));
-      for (const que of ['lista', 'proyectos', 'llevados']) {
-        marco.contentWindow?.postMessage({ esquemia: 1, que, datos: [1, 2] }, '*');
-      }
-      await new Promise((listo) => setTimeout(listo, 1500));
-      return oidos;
-    }, `${SITIO}/app/puente.html`);
-    expect(oido).toEqual([]);
+  await page.goto(`${CUENTAS}/entrar`);
+  await escribirCuenta(page, 'Caro');
+  await dialogo(page).getByRole('button', { name: 'Ahora no' }).click();
+  await expect(proyectos(page)).toBeVisible();
+  // Lo que se pide sin haberlo elegido en esa pestaña vuelve, y no se guarda.
+  for (const pedido of [{ pase: 'x', ids: [1, 2, 3] }, { pase: 'x' }]) {
+    const datos = encodeURIComponent(JSON.stringify(pedido));
+    await page.goto(`${SITIO}/app/puente.html#${datos}`);
+    await expect(page.getByText('Este navegador no deja traer')).toBeVisible();
+    await expect(page).toHaveURL(`${CUENTAS}/traer`);
+    await page.getByRole('dialog').locator('.acciones').getByText('Cerrar').click();
+    await expect(page.getByText('Todavía no tienes proyectos')).toBeVisible();
   }
 });
 

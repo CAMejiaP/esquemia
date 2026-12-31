@@ -2588,6 +2588,6 @@
   "Ejemplo, sin cambios": "サンプル、変更なし",
   "Aquí no se borra nada. Si este equipo no es tuyo, deja sin marcar lo de otra persona.": "ここでは何も削除されません。自分のコンピューターでない場合は、ほかの人のものを選択しないでください。",
   "Traer {proyectos}": "{proyectos}を取り込む",
-  "No hay publicidad ni herramientas de análisis. Se usan dos cookies: una para que sigas dentro, y otra que solo dice que entraste, para que la versión sin cuenta te muestre «Mi cuenta».": "広告や解析ツールはありません。Cookie を 2 つ使います。1 つはログイン状態を保つため、もう 1 つはログインしたことだけを示し、アカウントなしの版に「マイアカウント」を表示するためのものです。",
+  "No hay publicidad ni herramientas de análisis. Las cookies solo sirven para que sigas dentro y para unir esta página con la versión sin cuenta: dicen que entraste, cuántos diagramas hay en este navegador y cuáles ya trajiste.": "広告や解析ツールはありません。Cookie は、ログイン状態を保つためと、このページをアカウントなしの版とつなぐためだけに使います。ログインしたこと、このブラウザーにあるダイアグラムの数、すでに取り込んだものを示します。",
   "Lo que haces sin cuenta se queda en tu navegador, y solo llega aquí si eliges traerlo.": "アカウントなしで作成したものはブラウザーに残り、取り込むことを選んだ場合にだけここに届きます。"
 }

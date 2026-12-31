@@ -1,12 +1,12 @@
-import type { Pedido } from '../puente.ts';
-import { PUENTE_LISTO } from '../puente.ts';
+import { MAXIMO_TRAER } from '@esquemia/nucleo';
+import { deDireccion, enDireccion, type Respuesta } from '../puente.ts';
 import { enTransaccion } from './base.ts';
 import { CUENTAS } from './cuentas.ts';
-import { anotarLlevados, CLAVE_COPIA, listarLocales, paraTraer } from './llevar.ts';
+import { CLAVE_COPIA, listarLocales, paraTraer } from './llevar.ts';
 
 /**
- * La versión con cuentas abre este archivo dentro de su página para traer lo que se diseñó sin
- * cuenta: lo guardado en el navegador solo lo puede leer esta dirección. No le contesta a nadie más.
+ * La versión con cuentas manda aquí a la persona, y de aquí vuelve con lo que pidió. Siempre vuelve a
+ * la misma dirección, y allá no se guarda nada que no haya pedido esa pestaña.
  */
 
 /** Sin haber diseñado nada, abrir la base la dejaría creada y sin los ejemplos. */
@@ -16,28 +16,48 @@ async function hayBase(): Promise<boolean> {
   return (await indexedDB.databases()).some((x) => x.name === 'esquemia-demo');
 }
 
-async function contestar({ que, datos }: Pedido): Promise<unknown> {
-  if (!(await hayBase())) return que === 'llevados' ? null : [];
-  if (que === 'lista') return enTransaccion('readonly', undefined, listarLocales);
-  if (que === 'proyectos') {
-    return enTransaccion('readonly', undefined, (op) => paraTraer(op, datos));
-  }
-  return enTransaccion('readwrite', undefined, async (op) => {
-    await anotarLlevados(op, datos);
-    return null;
-  });
+/** Un formulario de texto llega tal cual: `x=` y los datos en un renglón. */
+function mandar(texto: string) {
+  const formulario = document.createElement('form');
+  formulario.method = 'post';
+  formulario.enctype = 'text/plain';
+  formulario.action = `${CUENTAS}/traer`;
+  const campo = document.createElement('input');
+  campo.type = 'hidden';
+  campo.name = 'x';
+  campo.value = texto;
+  formulario.append(campo);
+  document.body.append(formulario);
+  formulario.submit();
 }
 
-if (CUENTAS && parent !== window) {
-  addEventListener('message', async (e: MessageEvent<Pedido>) => {
-    if (e.origin !== CUENTAS || e.source !== parent) return;
-    const { esquemia } = e.data;
-    const responder = (x: object) => parent.postMessage({ esquemia, ...x }, CUENTAS as string);
-    try {
-      responder({ respuesta: await contestar(e.data) });
-    } catch {
-      responder({ error: true });
+async function contestar() {
+  const pedido = deDireccion(location.hash);
+  if (!CUENTAS || !pedido || parent !== window) {
+    location.replace('./');
+    return;
+  }
+  const pase = String(pedido.pase);
+  const { ids } = pedido;
+  const volver = (r: Respuesta) => location.replace(`${CUENTAS}/traer${enDireccion(r)}`);
+  try {
+    const hay = await hayBase();
+    if (!Array.isArray(ids)) {
+      volver({
+        pase,
+        lista: hay ? await enTransaccion('readonly', undefined, listarLocales) : [],
+      });
+      return;
     }
-  });
-  parent.postMessage(PUENTE_LISTO, CUENTAS);
+    const proyectos = hay
+      ? await enTransaccion('readonly', undefined, (op) => paraTraer(op, ids))
+      : [];
+    const texto = JSON.stringify({ pase, proyectos } satisfies Respuesta);
+    if (new Blob([texto]).size > MAXIMO_TRAER - 100) volver({ pase, error: true });
+    else mandar(texto);
+  } catch {
+    volver({ pase, error: true });
+  }
 }
+
+contestar();
