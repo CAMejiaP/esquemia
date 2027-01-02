@@ -2193,6 +2193,7 @@
   "usa {otro}: en su regla, el valor se llama VALUE": "{otro} を使っています。ルールの中では値を VALUE と書きます",
   "Los tipos vector, halfvec y sparsevec son de pgvector, que tiene que estar instalado en tu servidor.": "vector、halfvec、sparsevec は pgvector の型です。サーバーに pgvector をインストールしておく必要があります。",
   "{tabla} hereda dos campos llamados {nombre} con tipos distintos, y PostgreSQL no lo admite.": "{tabla} は型の異なる {nombre} というフィールドを 2 つ継承しています。PostgreSQL では使えません。",
+  "{tabla} tiene una condición llamada {nombre}, igual que otra distinta que hereda de {madre}, y PostgreSQL no lo admite.": "{tabla} の条件 {nombre} は、{madre} から継承した別の条件と同じ名前です。PostgreSQL では使えません。",
   "{tabla} hereda los campos de {madre}, pero no su relación con {destino}: PostgreSQL no hereda las claves foráneas.": "{tabla} は {madre} のフィールドを継承しますが、{destino} とのリレーションは継承しません。PostgreSQL では外部キーは継承されません。",
   "Repetir la relación aquí": "リレーションをここにも追加する",
   "{origen} apunta a {destino}, pero PostgreSQL solo acepta las filas de {destino}, y no las de las tablas que heredan de ella.": "{origen} は {destino} を指していますが、PostgreSQL で使えるのは {destino} の行だけで、それを継承するテーブルの行は使えません。",
@@ -2610,5 +2611,6 @@
   "Siguen en este navegador.": "このブラウザーに残っています。",
   "Verlos sin cuenta": "アカウントなしで見る",
   "Traer": "取り込む",
-  "Abrir la versión sin cuenta": "アカウントなしの版を開く"
+  "Abrir la versión sin cuenta": "アカウントなしの版を開く",
+  "{tabla}.{nombre}: MariaDB no deja cambiar después una tabla con filas y un campo {tipo} que no se repite. Si tienes que cambiarla, quita antes esa regla.": "{tabla}.{nombre}: 行があり、一意の {tipo} フィールドを持つテーブルは、MariaDB では後から変更できません。変更が必要な場合は、先にこの制約を外してください。"
 }

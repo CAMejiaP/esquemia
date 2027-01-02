@@ -2193,6 +2193,7 @@
   "usa {otro}: en su regla, el valor se llama VALUE": "usa {otro}: nella sua regola, il valore si chiama VALUE",
   "Los tipos vector, halfvec y sparsevec son de pgvector, que tiene que estar instalado en tu servidor.": "I tipi vector, halfvec e sparsevec sono di pgvector, che deve essere installato sul tuo server.",
   "{tabla} hereda dos campos llamados {nombre} con tipos distintos, y PostgreSQL no lo admite.": "{tabla} eredita due campi chiamati {nombre} con tipi diversi, e PostgreSQL non lo ammette.",
+  "{tabla} tiene una condición llamada {nombre}, igual que otra distinta que hereda de {madre}, y PostgreSQL no lo admite.": "{tabla} ha una condizione chiamata {nombre}, come un’altra diversa che eredita da {madre}, e PostgreSQL non lo ammette.",
   "{tabla} hereda los campos de {madre}, pero no su relación con {destino}: PostgreSQL no hereda las claves foráneas.": "{tabla} eredita i campi di {madre}, ma non la sua relazione con {destino}: PostgreSQL non eredita le chiavi esterne.",
   "Repetir la relación aquí": "Ripeti la relazione qui",
   "{origen} apunta a {destino}, pero PostgreSQL solo acepta las filas de {destino}, y no las de las tablas que heredan de ella.": "{origen} punta a {destino}, ma PostgreSQL accetta solo le righe di {destino}, non quelle delle tabelle che ne ereditano.",
@@ -2610,5 +2611,6 @@
   "Siguen en este navegador.": "Sono ancora in questo browser.",
   "Verlos sin cuenta": "Vedi senza account",
   "Traer": "Porta qui",
-  "Abrir la versión sin cuenta": "Apri la versione senza account"
+  "Abrir la versión sin cuenta": "Apri la versione senza account",
+  "{tabla}.{nombre}: MariaDB no deja cambiar después una tabla con filas y un campo {tipo} que no se repite. Si tienes que cambiarla, quita antes esa regla.": "{tabla}.{nombre}: MariaDB non permette di modificare in seguito una tabella con righe e un campo {tipo} univoco. Se devi modificarla, togli prima questa regola."
 }

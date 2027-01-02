@@ -449,9 +449,19 @@ export function probarCambiosDesde(
   casos: Record<string, [script: string, cambiar: (c: ContenidoDiagrama) => ContenidoDiagrama]>,
 ) {
   describe.each(direcciones)(`cambiar una base ajena de ${motor}: %s`, (direccion) => {
-    test.each(Object.entries(casos))('%s', { timeout: 60_000 }, async (_, [script, cambiar]) => {
-      await comprobarCambios(motor, direccion, (b) => b.ejecutar(script), null, cambiar);
-    });
+    test.for(Object.entries(casos))(
+      '%s',
+      { timeout: 60_000 },
+      async ([, [script, cambiar]], { skip }) => {
+        const crear = (b: BaseDePaso) =>
+          b.ejecutar(script).catch((e: Error) => {
+            // Una versión que todavía no tiene ese tipo, como MariaDB 10.6 con UUID.
+            if (/^Unknown data type/.test(e.message)) skip(e.message);
+            throw e;
+          });
+        await comprobarCambios(motor, direccion, crear, null, cambiar);
+      },
+    );
   });
 }
 

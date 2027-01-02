@@ -10,7 +10,12 @@ import type { MotorSql } from '../tipos.ts';
  * distintos: lo peor que pasa entonces es que el script lo vuelva a crear igual.
  */
 
-type Ficha = { clase: 'nombre' | 'texto' | 'otro'; partes: string[] };
+type Ficha = {
+  clase: 'nombre' | 'texto' | 'otro';
+  partes: string[];
+  /** Iba entre comillas: es un nombre aunque se escriba como una palabra de SQL. */
+  citado?: boolean;
+};
 
 const CRUDAS = new Set(['MATERIALIZED', 'RECURSIVE', 'CONSTRAINT', 'TEMP', 'TEMPORARY']);
 /** Palabras que pueden ir antes de un paréntesis sin que sea la llamada a una función. */
@@ -47,9 +52,11 @@ const COMPARAN = new Set(['=', '<', '>', 'is', 'like', 'ilike', 'in', 'between',
 
 const otra = (valor: string): Ficha => ({ clase: 'otro', partes: [valor] });
 const es = (f: Ficha | undefined, valor: string) =>
-  f?.clase !== 'texto' && f?.partes.join('.') === valor;
-const suelta = (f: Ficha | undefined) =>
+  f?.clase !== 'texto' && !f?.citado && f?.partes.join('.') === valor;
+const suelto = (f: Ficha | undefined) =>
   f?.clase === 'nombre' && f.partes.length === 1 ? (f.partes[0] ?? '') : '';
+/** Una palabra que no iba entre comillas. */
+const suelta = (f: Ficha | undefined) => (f?.citado ? '' : suelto(f));
 
 /** Junta `esquema.tabla.campo` en una sola ficha. */
 function fichas(motor: MotorSql, piezas: Pieza[]): Ficha[] {
@@ -77,7 +84,7 @@ function fichas(motor: MotorSql, piezas: Pieza[]): Ficha[] {
       i += 2;
     }
     if (partes.length === 1) partes[0] = IGUALES[partes[0] ?? ''] ?? partes[0] ?? '';
-    lista.push({ clase: 'nombre', partes });
+    lista.push({ clase: 'nombre', partes, ...(p.clase === 'nombre' && { citado: true }) });
   }
   return lista;
 }
@@ -93,7 +100,7 @@ function cierre(lista: Ficha[], i: number): number {
 }
 
 function prioridad(f: Ficha | undefined): number {
-  if (!f || f.clase === 'texto') return 0;
+  if (!f || f.clase === 'texto' || f.citado) return 0;
   const valor = f.partes.join('.');
   if (Object.hasOwn(PRIORIDAD, valor)) return PRIORIDAD[valor] ?? 0;
   if (COMPARAN.has(valor)) return 5;
@@ -182,7 +189,7 @@ function comunes(lista: Ficha[], nivel = 0): Ficha[] {
     const palabra = suelta(f);
     // `id AS id` es lo mismo que `id`.
     if (palabra === 'as') {
-      const [antes, alias] = [queda.at(-1), suelta(lista[i + 1])];
+      const [antes, alias] = [queda.at(-1), suelto(lista[i + 1])];
       if (alias && antes?.clase === 'nombre' && antes.partes.at(-1) === alias) i++;
       continue;
     }

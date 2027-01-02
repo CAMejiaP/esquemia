@@ -151,6 +151,21 @@ export function tablasEnOrden(tablas: Tabla[]): Tabla[] {
   return [...orden];
 }
 
+/** Las tablas de las que hereda, directamente o por otra. */
+export function todasSusMadres(tablas: Map<string, Tabla>, t: Tabla): Tabla[] {
+  const suyas = new Set<Tabla>();
+  const agregar = (x: Tabla) => {
+    for (const id of madresDe(x)) {
+      const madre = tablas.get(id);
+      if (madre && madre.id !== t.id) suyas.add(madre);
+    }
+  };
+  agregar(t);
+  // La lista crece mientras se recorre: así entran también las madres de sus madres.
+  for (const madre of suyas) agregar(madre);
+  return [...suyas];
+}
+
 /** La tabla y todas las que heredan de ella, directamente o por otra. */
 export function descendientes(tablas: Tabla[], id: string): Set<string> {
   const suyas = new Set([id]);
@@ -186,6 +201,7 @@ export function heredar(tablas: Tabla[], enPostgres: boolean): Tabla[] {
     // Una madre que todavía no está hecha hereda de esta: sería un círculo.
     const madres = enPostgres ? pide.flatMap((id) => hechas.get(id) ?? []) : [];
     const heredados: Campo[] = [];
+    const deMadres = new Set(madres.flatMap((x) => x.campos.map((c) => c.id)));
     const usados = new Set<string>();
     const nombres = new Set<string>();
     for (const m of madres.flatMap((x) => x.campos)) {
@@ -193,7 +209,14 @@ export function heredar(tablas: Tabla[], enPostgres: boolean): Tabla[] {
       nombres.add(m.nombre);
       const suyo =
         t.campos.find((c) => c.postgres?.heredado === m.id && !usados.has(c.id)) ??
-        t.campos.find((c) => c.nombre === m.nombre && m.nombre && !esHeredado(c));
+        t.campos.find(
+          // También el que venía de otra madre que ya no lo tiene: la base no lo quita.
+          (c) =>
+            c.nombre === m.nombre &&
+            m.nombre &&
+            !usados.has(c.id) &&
+            (!esHeredado(c) || !deMadres.has(c.postgres?.heredado ?? '')),
+        );
       const id = suyo?.id ?? idHeredado(t.id, m.id, ids);
       ids.add(id);
       usados.add(id);

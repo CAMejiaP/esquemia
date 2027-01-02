@@ -1,4 +1,5 @@
-import { ensayar } from '@esquemia/nucleo';
+import { diagramaVacio, ensayar, fotoDe } from '@esquemia/nucleo';
+import { expect, test } from 'vitest';
 import { cadena, cambiando, cambiosDe } from '../../nucleo/test/casos-cambios.ts';
 import { VALIDOS } from '../../nucleo/test/casos-sqlite.ts';
 import { plantillasDe } from '../../nucleo/test/plantillas-prueba.ts';
@@ -40,3 +41,14 @@ probarEnsayosDesde(
   },
   enMemoria,
 );
+
+test('deshacer devuelve los índices que no se dibujan con el nombre que tenían', async () => {
+  const script = `CREATE TABLE a (id INTEGER PRIMARY KEY);
+CREATE TABLE b (x INT NOT NULL, a INT NOT NULL REFERENCES a (id), PRIMARY KEY (a, x));
+CREATE INDEX el_mio ON b (a);`;
+  const leida = { script, base: '', esquema: '' };
+  const foto = fotoDe('sqlite', leida, 'Ajena', diagramaVacio('sqlite'));
+  const r = await enMemoria()(foto, { ...foto.contenido, relaciones: [] });
+  expect(r.fallo).toBeUndefined();
+  expect(r.deshacer).toContain('CREATE INDEX el_mio ON b (a);');
+});

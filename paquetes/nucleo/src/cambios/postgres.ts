@@ -21,7 +21,7 @@ import {
 } from '../postgres.ts';
 import { tiposDe } from '../tipos.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
-import { esHeredado, madresDe, tablasEnOrden } from '../tipos-propios.ts';
+import { descendientes, esHeredado, madresDe, tablasEnOrden } from '../tipos-propios.ts';
 import type { CambioCampo, Comparacion } from './comparar.ts';
 import type { Pieza } from './piezas.ts';
 import { Plan, type Poner, type Quitar, type ScriptCambios } from './plan.ts';
@@ -47,7 +47,9 @@ export function cambiosPostgres(comparacion: Comparacion): ScriptCambios {
     renombres: () => [],
     advertir: () => {},
   }).rehechos;
-  const cmp = rehechos.size ? conRehechos(comparacion, rehechos) : comparacion;
+  const conTipos = rehechos.size ? conRehechos(comparacion, rehechos) : comparacion;
+  const sueltas = porSeparar(conTipos);
+  const cmp = sueltas.size ? conSueltas(conTipos, sueltas) : conTipos;
   const { reales } = foto;
   const plan = new Plan(cmp, {
     nombrar: nombrePostgres,
@@ -72,7 +74,7 @@ export function cambiosPostgres(comparacion: Comparacion): ScriptCambios {
     return cmp.foto.contenido.tablas.find((t) => t.id === p.tabla);
   }
   const pendientes = new Map(plan.tablas.map((p) => [p.cambio.antes.id, p.cambio.quitados]));
-  const { deMadre, borrarEnHijas } = sinLoHeredado(plan);
+  const { deMadre, borrarEnHijas } = sinLoHeredado(plan, sueltas);
   plan.revisar();
   plan.revisarBorrados();
 
@@ -88,7 +90,15 @@ export function cambiosPostgres(comparacion: Comparacion): ScriptCambios {
     const suyo = nombrePostgres(nombre);
     if (pieza.clase === 'disparador') return `DROP TRIGGER ${suyo} ON ${nombrePostgres(t.nombre)};`;
     const deTabla = restriccion || /^(pk|check|fk)$/.test(pieza.clase);
-    return deTabla ? `${enTabla(t)} DROP CONSTRAINT ${suyo};` : `DROP INDEX ${suyo};`;
+    if (!deTabla) return `DROP INDEX ${suyo};`;
+    // Una hija que también la tenía como suya la conserva al quitarla de la madre.
+    const hijas = pieza.clase === 'check' ? descendientes(plan.antes.tablas, t.id) : new Set();
+    return [
+      `${enTabla(t)} DROP CONSTRAINT ${suyo};`,
+      ...tablasEnOrden(plan.antes.tablas)
+        .filter((h) => h.id !== t.id && hijas.has(h.id))
+        .map((h) => `${enTabla(h)} DROP CONSTRAINT IF EXISTS ${suyo};`),
+    ].join('\n');
   };
   const antesDe = (id: string) => plan.tablaAntes(id) as Tabla;
 
@@ -388,10 +398,61 @@ function conRehechos(cmp: Comparacion, rehechos: Set<string>): Comparacion {
 }
 
 /**
+ * Las tablas que dejan de heredar mientras se hace el cambio. PostgreSQL no cambia el nombre ni el
+ * tipo de un campo que llega de dos madres a la vez, y el 18 tampoco el tipo de uno obligatorio si
+ * la hija también dice que lo es, como cuando es su clave.
+ */
+function porSeparar({ foto, despues, comunes }: Comparacion): Set<string> {
+  const sueltas = new Set<string>();
+  const viejas = new Map(foto.contenido.tablas.map((t) => [t.id, t]));
+  const nuevas = new Map(despues.tablas.map((t) => [t.id, t]));
+  const cambios = new Map(comunes.flatMap((t) => t.campos.map((c) => [c.antes.id, c] as const)));
+  const campos = new Map([...viejas.values()].flatMap((t) => t.campos.map((c) => [c.id, c])));
+  const raices = new Map<Campo, string>();
+  const raiz = (c: Campo): string => {
+    const cadena = new Set([c]);
+    for (const x of cadena) {
+      const madre = raices.has(x) ? undefined : campos.get(x.postgres?.heredado ?? '');
+      if (madre) cadena.add(madre);
+    }
+    const ultimo = [...cadena].at(-1) ?? c;
+    const suya = raices.get(ultimo) ?? ultimo.id;
+    for (const x of cadena) raices.set(x, suya);
+    return suya;
+  };
+  for (const { antes: t } of comunes) {
+    const madres = madresDe(t).flatMap((id) => viejas.get(id) ?? []);
+    const siguen = madresDe(nuevas.get(t.id) ?? t).filter((id) => madres.some((m) => m.id === id));
+    if (!siguen.length) continue;
+    const heredados = madres.filter((m) => siguen.includes(m.id)).flatMap((m) => m.campos);
+    const deDos = [...Map.groupBy(heredados, (c) => c.nombre).values()].some(
+      (xs) =>
+        new Set(xs.map(raiz)).size > 1 &&
+        xs.some((c) => cambios.get(c.id)?.nombre || cambios.get(c.id)?.tipo),
+    );
+    if (deDos || heredados.some((c) => !c.nulo && cambios.get(c.id)?.tipo)) sueltas.add(t.id);
+  }
+  return sueltas;
+}
+
+/** Cada tabla suelta hace sus propios cambios, y al final vuelve a heredar. */
+const conSueltas = (cmp: Comparacion, sueltas: Set<string>): Comparacion => ({
+  ...cmp,
+  comunes: cmp.comunes.map((t) =>
+    sueltas.has(t.antes.id)
+      ? { ...t, madres: { quitar: madresDe(t.antes), poner: madresDe(t.despues) } }
+      : t,
+  ),
+});
+
+/**
  * Lo que cambia en una tabla madre le llega solo a sus hijas: repetirlo daría un error. Numerarse solo
  * y los comentarios no se heredan, y sí hay que decirlos.
  */
-function sinLoHeredado(plan: Plan): { deMadre: string[]; borrarEnHijas: string[] } {
+function sinLoHeredado(
+  plan: Plan,
+  sueltas: Set<string>,
+): { deMadre: string[]; borrarEnHijas: string[] } {
   const llega = llegaDeMadre(plan.antes, plan.despues);
   const deMadre: string[] = [];
   const borrarEnHijas: string[] = [];
@@ -421,12 +482,12 @@ function sinLoHeredado(plan: Plan): { deMadre: string[]; borrarEnHijas: string[]
     const { cambio } = p;
     const { id } = cambio.antes;
     const propios = cambio.campos.flatMap((c) => {
-      if (!llega(id, c.antes, c.despues)) return [c];
+      if (sueltas.has(id) || !llega(id, c.antes, c.despues)) return [c];
       return c.autoincremento || c.comentario
         ? [{ ...c, nombre: false, tipo: false, nulo: false, defecto: false }]
         : [];
     });
-    const recibidos = cambio.agregados.filter((c) => llega(id, undefined, c));
+    const recibidos = cambio.agregados.filter((c) => !sueltas.has(id) && llega(id, undefined, c));
     const idos = cambio.quitados.filter((c) => llega(id, c, undefined));
     if (recibidos.length) {
       for (const c of recibidos) {
@@ -437,9 +498,12 @@ function sinLoHeredado(plan: Plan): { deMadre: string[]; borrarEnHijas: string[]
     }
     // Si la hija también lo tenía como suyo, quitarlo de la madre no se lo quita a ella.
     for (const c of idos) {
-      borrarEnHijas.push(
-        `ALTER TABLE ${nombrePostgres(cambio.despues.nombre)} DROP COLUMN IF EXISTS ${nombrePostgres(nombreFinal(c))};`,
-      );
+      const nombres = new Set([nombreFinal(c), ...(sueltas.has(id) ? [plan.nombreDe(c)] : [])]);
+      for (const nombre of nombres) {
+        borrarEnHijas.push(
+          `ALTER TABLE ${nombrePostgres(cambio.despues.nombre)} DROP COLUMN IF EXISTS ${nombrePostgres(nombre)};`,
+        );
+      }
     }
     p.cambio = {
       ...cambio,

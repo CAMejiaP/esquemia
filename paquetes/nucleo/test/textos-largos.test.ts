@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest';
 import { expresionCanonica } from '../src/cambios/expresion.ts';
-import { type ContenidoDiagrama, cambiosEntre, crearTabla, diagramaVacio } from '../src/index.ts';
+import {
+  type ContenidoDiagrama,
+  cambiosEntre,
+  crearTabla,
+  diagramaVacio,
+  fotoVacia,
+  generarCambios,
+  type Tabla,
+} from '../src/index.ts';
 
 const vista = (sql: string): ContenidoDiagrama => ({
   ...crearTabla(diagramaVacio(), 0, 0, 't'),
@@ -36,4 +44,43 @@ test('comparar objetos con miles de paréntesis termina pronto', () => {
 test('lo que se escribe normal se sigue comparando igual', () => {
   expect(expresionCanonica('((a > 3) and (b < 2))')).toBe(expresionCanonica('a > 3 AND b < 2'));
   expect(expresionCanonica('a between 1 and 2')).not.toBe(expresionCanonica('a between 1 and 3'));
+});
+
+test('comparar cientos de tablas que heredan una de otra termina pronto', () => {
+  const [t] = crearTabla(diagramaVacio('postgresql'), 0, 0, 't0').tablas as [Tabla];
+  const cadena = (valor: number): ContenidoDiagrama => ({
+    ...diagramaVacio('postgresql'),
+    tablas: Array.from({ length: 600 }, (_, i) => ({
+      ...t,
+      id: `t${i}`,
+      nombre: `t${i}`,
+      campos: [],
+      restricciones: Array.from({ length: 5 }, (_, j) => ({
+        id: `r${i}_${j}`,
+        nombre: `r${i}_${j}`,
+        expresion: `a > ${valor} AND (b < ${j} OR c IN ('a', 'b'))`,
+      })),
+      postgres: { hereda: i ? [`t${i - 1}`] : [] },
+    })),
+  });
+  const antes = performance.now();
+  cambiosEntre('postgresql', cadena(1), cadena(2));
+  expect(performance.now() - antes).toBeLessThan(5000);
+});
+
+test('cientos de funciones con el mismo nombre no traban el script', () => {
+  const con = (tipo: string): ContenidoDiagrama => ({
+    ...diagramaVacio('postgresql'),
+    objetos: Array.from({ length: 400 }, (_, i) => ({
+      id: `${tipo}${i}`,
+      clase: 'funcion',
+      nombre: 'f',
+      sql: `CREATE FUNCTION f(a ${tipo}${i}) RETURNS integer LANGUAGE sql AS $$ SELECT ${'1 + '.repeat(50)}1 $$;`,
+      x: 0,
+      y: 0,
+    })),
+  });
+  const antes = performance.now();
+  generarCambios('postgresql', fotoVacia(con('t')), con('u'));
+  expect(performance.now() - antes).toBeLessThan(8000);
 });

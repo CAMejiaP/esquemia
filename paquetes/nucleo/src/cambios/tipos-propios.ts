@@ -442,7 +442,7 @@ END
 export function condicionesDeMadre(hija: string, madre: string, poner: boolean): string {
   const [h, m] = [hija, madre].map((x) => `${textoPostgres(nombrePostgres(x))}::regclass`);
   const suyas = poner
-    ? `SELECT conname, pg_get_constraintdef(oid) AS regla FROM pg_constraint
+    ? `SELECT conname, coninhcount, pg_get_constraintdef(oid) AS regla FROM pg_constraint
     WHERE conrelid = ${m} AND contype = 'c' AND NOT connoinherit
       AND conname NOT IN (SELECT conname FROM pg_constraint WHERE conrelid = ${h})`
     : `SELECT c.conname FROM pg_constraint c
@@ -457,8 +457,19 @@ DECLARE
 BEGIN
   FOR r IN ${suyas}
   LOOP
-    EXECUTE ${orden};
+    EXECUTE ${orden};${poner ? igualar(h as string, m as string) : ''}
   END LOOP;
 END
 `;
 }
+
+/**
+ * PostgreSQL compara el texto de las dos condiciones, y una escrita de nuevo a partir de su texto puede
+ * quedar distinta (pasa con `IN` en un `varchar`). Entonces se escribe también la de la madre, que así
+ * queda igual. Si ella la tiene de otra no se puede: PostgreSQL lo dice al heredar.
+ */
+const igualar = (h: string, m: string) => `
+    IF r.coninhcount = 0 AND r.regla <> (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+        WHERE conrelid = ${h} AND conname = r.conname) THEN
+      EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I, ADD CONSTRAINT %I %s', ${m}, r.conname, r.conname, r.regla);
+    END IF;`;

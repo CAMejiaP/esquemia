@@ -44,7 +44,7 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
     `${esquema === 'dbo' ? '' : `${nombreSqlserver(esquema)}.`}${nombreSqlserver(nombre)}`;
   const otroNombre = new Set(cmp.comunes.filter((c) => c.nombre).map((c) => c.antes.id));
   const copia = (c: CambioCampo) =>
-    !c.despues.autoincremento && (c.autoincremento || !directo(c.antes, c.despues));
+    (c.autoincremento && !c.despues.autoincremento) || !directo(c.antes, c.despues);
   const tablaDe = (id: string) => foto.contenido.tablas.find((t) => t.id === id);
 
   /** Un único que admite filas sin valor es un índice aunque en el diagrama sea del campo. */
@@ -94,9 +94,9 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
   });
   plan.revisar();
   plan.revisarBorrados();
-  for (const { cambian, cambio } of plan.tablas) {
-    for (const c of cambian) {
-      if (!c.autoincremento) continue;
+  for (const { cambian, copian, cambio } of plan.tablas) {
+    for (const c of [...cambian, ...copian]) {
+      if (!c.autoincremento || !c.despues.autoincremento) continue;
       plan.advertir(
         tr(
           '{campo} empieza a numerarse solo, y {motor} no lo permite en un campo que ya existe: el script no lo cambia.',
@@ -219,7 +219,7 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
       const valor =
         directo(antes, c) || /char/.test(antes.tipo) ? viejo : `CONVERT(nvarchar(max), ${viejo})`;
       return [
-        `ALTER TABLE ${tabla} ADD ${definicionSqlserver({ ...c, nulo: true })};`,
+        `ALTER TABLE ${tabla} ADD ${definicionSqlserver({ ...c, nulo: true, autoincremento: false })};`,
         aparte(`UPDATE ${tabla} SET ${nombre} = CONVERT(${tipo}, ${valor});`),
         ...(c.nulo ? [] : [`ALTER TABLE ${tabla} ALTER COLUMN ${nombre} ${tipo} NOT NULL;`]),
         ...(antes.nulo || antes.autoincremento

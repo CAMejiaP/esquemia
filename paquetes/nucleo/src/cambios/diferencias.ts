@@ -485,6 +485,32 @@ export function traer(
   diagrama: ContenidoDiagrama,
   elegidas: Iterable<string>,
 ): { contenido: ContenidoDiagrama; nuevas: string[] } {
+  const elegidos = new Set(elegidas);
+  const todo = hallar(motor, foto, diagrama).every(
+    (h) => h.deMadre !== undefined || elegidos.has(idDe(h)),
+  );
+  const resultado = traerElegidas(motor, foto, diagrama, elegidos);
+  if (!todo) return resultado;
+  // Un índice puede pasar por el de una relación que se va con este cambio: solo se ve después.
+  for (let vueltas = 0; vueltas < 3; vueltas++) {
+    const faltan = hallar(motor, foto, resultado.contenido).filter((h) => h.clase === 'indice');
+    if (!faltan.length) break;
+    resultado.contenido = traerElegidas(
+      motor,
+      foto,
+      resultado.contenido,
+      faltan.map(idDe),
+    ).contenido;
+  }
+  return resultado;
+}
+
+function traerElegidas(
+  motor: Motor,
+  foto: FotoBase,
+  diagrama: ContenidoDiagrama,
+  elegidas: Iterable<string>,
+): { contenido: ContenidoDiagrama; nuevas: string[] } {
   const base = foto.contenido;
   const elegidos = new Set(elegidas);
   const hallazgos = hallar(motor, foto, diagrama);

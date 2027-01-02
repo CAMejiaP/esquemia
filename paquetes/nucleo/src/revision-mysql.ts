@@ -582,6 +582,19 @@ function revisarIndices(
     } else if (campos.length > 16) {
       error(tr('{tabla}: {nombre} tiene más de 16 campos.', { tabla, nombre }));
     }
+    // Al rehacer la tabla, MariaDB compara solo el principio de estos valores: le parecen repetidos.
+    const figura = suyos.find((c) => /^(GEOMETRY|LINESTRING|POLYGON)$/.test(c.tipo));
+    if (adaptado && figura && (id === null || t.indices.some((i) => i.id === id && i.unico))) {
+      agregar({
+        nivel: 'aviso',
+        mensaje: tr(
+          '{tabla}.{nombre}: MariaDB no deja cambiar después una tabla con filas y un campo {tipo} que no se repite. Si tienes que cambiarla, quita antes esa regla.',
+          { tabla, nombre: figura.nombre, tipo: figura.tipo },
+        ),
+        tabla: t.id,
+        campo: figura.id,
+      });
+    }
     const repetido = claves.find(
       (x) => x.campos.length > 0 && x.id !== id && x.campos.join() === campos.join(),
     );

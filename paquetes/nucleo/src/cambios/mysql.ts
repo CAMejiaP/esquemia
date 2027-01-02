@@ -11,6 +11,7 @@ import {
 } from '../mysql.ts';
 import { sinAcentos } from '../operaciones.ts';
 import { seResume } from '../revision-mysql.ts';
+import { timestampObligatorio } from '../version-minima.ts';
 import type { CambioCampo, Comparacion } from './comparar.ts';
 import { piezasDe } from './piezas.ts';
 import { Plan, type PlanTabla, type ScriptCambios } from './plan.ts';
@@ -19,6 +20,22 @@ const TEXTO = /char|text|enum|set/i;
 /** Con una condición sobre uno de estos, MySQL copia la tabla para cambiar cualquier nombre. */
 const COPIA_AL_RENOMBRAR =
   /^(date|time|datetime|timestamp|enum|set|(tiny|medium|long)(text|blob))$/i;
+/**
+ * MariaDB no convierte directamente entre una figura, un UUID, una dirección IPv6 y un número o una
+ * fecha: hay que pasar por un texto. Los demás tipos son texto, o se convierten.
+ */
+const familiaMaria = (tipo: string) =>
+  /^(geometry|point|linestring|polygon)$/i.test(tipo)
+    ? 'figura'
+    : /^(uuid|inet6)$/i.test(tipo)
+      ? tipo
+      : /char|text|blob|binary|enum|set|json/i.test(tipo)
+        ? ''
+        : 'numero';
+const pasaPorTexto = (a: Campo, b: Campo) => {
+  const [de, hacia] = [familiaMaria(a.tipo), familiaMaria(b.tipo)];
+  return !!de && !!hacia && de !== hacia;
+};
 /** MySQL no llena un campo nuevo con algo que daría un valor distinto en cada réplica. */
 const CAMBIANTE =
   /\b(uuid|uuid_short|uuid_to_bin|rand|random_bytes|sysdate|user|current_user|session_user|system_user|connection_id)\b/i;
@@ -99,6 +116,17 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
           : null,
   });
   plan.revisar();
+  for (const { cambio: c } of plan.tablas) {
+    const cambian = new Set([
+      ...c.agregados.map((x) => x.id),
+      ...c.campos.filter((x) => x.tipo || x.nulo || x.defecto).map((x) => x.despues.id),
+    ]);
+    if (!c.despues.campos.some((x) => x.tipo === 'TIMESTAMP' && cambian.has(x.id))) continue;
+    const soloEsta = { ...cmp.despues, tablas: [c.despues] };
+    for (const x of timestampObligatorio(soloEsta, esMaria ? '10.10' : '8.0')) {
+      if (!x.enSilencio) plan.advertir(x.mensaje);
+    }
+  }
   plan.revisarBorrados();
 
   const [deBase, deDiagrama] = [plan.antes, plan.despues].map((c) => opcionesBase(c).intercalacion);
@@ -143,6 +171,15 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
       if (pieza.clase === 'pk') lineas.push('DROP PRIMARY KEY');
       else if (pieza.clase !== 'check') lineas.push(`DROP INDEX ${nombreMysql(nombre)}`);
     }
+    const porTexto = campos
+      .filter((c) => esMaria && c.tipo && !reales.calculados.includes(c.antes.id))
+      .filter((c) => pasaPorTexto(c.antes, c.despues))
+      .map(({ antes: a }) => {
+        // Una figura puede ser muy larga. Los demás pueden estar en un índice, que pide una medida.
+        const medio = familiaMaria(a.tipo) === 'figura' ? 'LONGTEXT' : 'VARCHAR(100)';
+        const nombre = nombreMysql(a.nombre);
+        return `CHANGE COLUMN ${nombre} ${nombre} ${medio} ${a.nulo ? 'NULL' : 'NOT NULL'}`;
+      });
     for (const c of campos) {
       const [viejo, nuevo] = [nombreMysql(c.antes.nombre), nombreMysql(c.despues.nombre)];
       if (reales.calculados.includes(c.antes.id)) {
@@ -204,6 +241,7 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     }
     if (cambio.comentario) lineas.push(`COMMENT = ${textoMysql(despues.comentario)}`);
     const partes = [
+      porTexto.length ? enUna(despues, porTexto) : '',
       nombresAparte.length ? enUna(despues, nombresAparte) : '',
       lineas.length ? enUna(despues, lineas) : '',
     ];
