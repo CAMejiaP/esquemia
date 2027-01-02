@@ -21,6 +21,8 @@ export const tiposPropios = {
     'The types vector, halfvec and sparsevec belong to pgvector, which must be installed on your server.',
   '{tabla} hereda dos campos llamados {nombre} con tipos distintos, y PostgreSQL no lo admite.':
     '{tabla} inherits two fields named {nombre} with different types, and PostgreSQL does not allow it.',
+  '{tabla} tiene una condición llamada {nombre}, igual que otra distinta que hereda de {madre}, y PostgreSQL no lo admite.':
+    '{tabla} has a condition named {nombre}, the same as a different one it inherits from {madre}, and PostgreSQL does not allow it.',
   '{tabla} hereda los campos de {madre}, pero no su relación con {destino}: PostgreSQL no hereda las claves foráneas.':
     '{tabla} inherits the fields of {madre}, but not its relationship with {destino}: PostgreSQL does not inherit foreign keys.',
   'Repetir la relación aquí': 'Repeat the relationship here',

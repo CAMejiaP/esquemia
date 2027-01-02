@@ -816,6 +816,7 @@ class Importador implements Mesa {
     const avisar = (mensaje: string) =>
       this.avisar(`${t.nombre}.${actual.nombre}: ${mensaje}.`, posicion);
     let restriccion = '';
+    let intercalacion = '';
     let desde = l.posicion;
     const anotar = () => {
       this.anotarAtributo(actual, this.script.slice(desde, l.anterior));
@@ -846,7 +847,7 @@ class Importador implements Mesa {
       } else if (l.palabra() === 'REFERENCES') {
         this.foranea(l, t, [actual.id], restriccion);
         restriccion = '';
-      } else if (l.tomar('COLLATE')) this.anotarIntercalacion(l.avanzar().valor);
+      } else if (l.tomar('COLLATE')) intercalacion = l.avanzar().valor;
       else if (l.tomar('CHARSET') || l.tomar('CHARACTER', 'SET')) {
         const { valor } = l.avanzar();
         if (!/^utf8mb4$/i.test(valor) && l.palabra() !== 'COLLATE') this.anotarIntercalacion(valor);
@@ -867,6 +868,8 @@ class Importador implements Mesa {
       }
     }
     if (l.anterior > desde) anotar();
+    // MariaDB la escribe siempre en un campo JSON: no es de la persona.
+    if (intercalacion && actual.tipo !== 'JSON') this.anotarIntercalacion(intercalacion);
     actual.comentario = actual.comentario.slice(0, 2000);
   }
 

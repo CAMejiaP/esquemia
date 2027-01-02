@@ -1,3 +1,5 @@
+import { opcionesDe } from './cambios/campos.ts';
+import { expresionCanonica } from './cambios/expresion.ts';
 import type { Campo, ContenidoDiagrama, TipoPropio } from './diagrama.ts';
 import { tr } from './idioma.ts';
 import { crearId, nombreLibre, normalizar } from './operaciones.ts';
@@ -17,6 +19,7 @@ import {
   extensionesDe,
   madresDe,
   nombresDeTipos,
+  todasSusMadres,
 } from './tipos-propios.ts';
 
 /** Otras formas de escribir los tipos de PostgreSQL. */
@@ -146,6 +149,24 @@ function revisarHerencia(c: ContenidoDiagrama, agregar: (p: Problema) => void): 
         });
       }
       vistos.set(m.nombre, m);
+    }
+    const regla = (x: string) => expresionCanonica(x, opcionesDe('postgresql'));
+    for (const r of t.restricciones) {
+      if (!r.nombre) continue;
+      const madre = todasSusMadres(c.tablas, t).find((m) =>
+        m.restricciones.some(
+          (x) => x.nombre === r.nombre && regla(x.expresion) !== regla(r.expresion),
+        ),
+      );
+      if (!madre) continue;
+      agregar({
+        nivel: 'error',
+        mensaje: tr(
+          '{tabla} tiene una condición llamada {nombre}, igual que otra distinta que hereda de {madre}, y PostgreSQL no lo admite.',
+          { tabla: t.nombre, nombre: r.nombre, madre: madre.nombre },
+        ),
+        tabla: t.id,
+      });
     }
     const suyos = new Map(
       t.campos.flatMap((x) => (esHeredado(x) ? [[x.postgres?.heredado ?? '', x.id]] : [])),

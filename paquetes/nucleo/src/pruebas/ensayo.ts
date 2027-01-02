@@ -19,6 +19,7 @@ import { ErrorLectura } from '../importar/lexico.ts';
 import { indicesMongo, validadorMongo } from '../mongo.ts';
 import { MOTORES, type Motor } from '../motor.ts';
 import { generarScript } from '../motores.ts';
+import { paresOrdenados } from '../mysql.ts';
 import { cabeceraDe, ordenarObjetos, partesDe, vistaLeida } from '../objetos.ts';
 import { nombrePostgres } from '../postgres.ts';
 import { NOMBRAR } from '../renombrar.ts';
@@ -328,6 +329,47 @@ function comoEnLaBase(copia: FotoBase, base: FotoBase): FotoBase {
   };
 }
 
+/**
+ * El índice de una relación o de un campo que no se repite no se dibuja: lo pone Esquemia, con su nombre
+ * y solo si hace falta. Para deshacer hay que poner el que tenía la base: aquí va como uno dibujado.
+ */
+function conSusIndices(
+  motor: Motor,
+  c: ContenidoDiagrama,
+  base: FotoBase,
+  ahora: FotoBase,
+): ContenidoDiagrama {
+  const deMysql = motor === 'mysql' || motor === 'mariadb';
+  const falta = (llave: string) => {
+    const nombre = base.reales.nombres[llave];
+    return nombre && ahora.reales.nombres[llave] !== nombre ? nombre : '';
+  };
+  const porTabla = new Map(c.tablas.map((t) => [t.id, t]));
+  return {
+    ...c,
+    tablas: c.tablas.map((t) => {
+      const nuevos = c.relaciones.flatMap((r) => {
+        const nombre = r.origen === t.id && falta(`ix:${r.id}`);
+        if (!nombre) return [];
+        const destino = porTabla.get(r.destino);
+        const pares = deMysql && destino ? paresOrdenados(r, destino) : r.pares;
+        const campos = [...new Set(pares.map((p) => p.origen))];
+        return [{ id: `ix${r.id}`, nombre, campos, unico: false }];
+      });
+      const campos = t.campos.map((x) => {
+        const llave = `uq:${x.id}`;
+        // Una restricción no es lo mismo que un índice, salvo en MySQL y MariaDB.
+        const esIndice = deMysql || !base.reales.restricciones.includes(llave);
+        const nombre = x.unico && esIndice && falta(llave);
+        if (!nombre || /^sqlite_/i.test(nombre)) return x;
+        nuevos.push({ id: `uq${x.id}`, nombre, campos: [x.id], unico: true });
+        return { ...x, unico: false };
+      });
+      return nuevos.length ? { ...t, campos, indices: [...t.indices, ...nuevos] } : t;
+    }),
+  };
+}
+
 /** La base de la copia ya existe. Cómo ordena los textos sí importa: el script cambia con eso. */
 const sinCrear = (c: ContenidoDiagrama): ContenidoDiagrama =>
   c.base ? { ...c, base: { ...c.base, crear: false } } : c;
@@ -622,8 +664,9 @@ async function ensayarCambios(
   }
 
   const conocida = comoEnLaBase(nueva, foto);
-  const vuelta = generarCambios(motor, alEjecutar(conocida), antes);
-  const conBase = deVerdad.base ? { ...antes, base: deVerdad.base } : antes;
+  const meta = motor === 'mongodb' ? antes : conSusIndices(motor, antes, foto, conocida);
+  const vuelta = generarCambios(motor, alEjecutar(conocida), meta);
+  const conBase = deVerdad.base ? { ...meta, base: deVerdad.base } : meta;
   const escrito = generarCambios(motor, conocida, conBase);
   resultado.deshacer = dobles.quitar(escrito.script);
   resultado.alDeshacer = escrito.advertencias;

@@ -334,7 +334,16 @@ export function dialectoPostgres(base: ContenidoDiagrama): Dialecto {
   return {
     tipos: () => [...nuevos],
     lexico: LEXICOS.postgresql,
-    restricciones: ['CONSTRAINT', 'PRIMARY', 'UNIQUE', 'FOREIGN', 'CHECK', 'EXCLUDE', 'LIKE'],
+    restricciones: [
+      'CONSTRAINT',
+      'PRIMARY',
+      'UNIQUE',
+      'FOREIGN',
+      'CHECK',
+      'NOT',
+      'EXCLUDE',
+      'LIKE',
+    ],
     sinAccion: 'NO ACTION',
     indicesConLargo: false,
     clave: (nombre) => nombre,

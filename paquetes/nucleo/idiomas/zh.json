@@ -2193,6 +2193,7 @@
   "usa {otro}: en su regla, el valor se llama VALUE": "使用了 {otro}：在规则中，值写作 VALUE",
   "Los tipos vector, halfvec y sparsevec son de pgvector, que tiene que estar instalado en tu servidor.": "类型 vector、halfvec 和 sparsevec 属于 pgvector，您的服务器上必须已安装它。",
   "{tabla} hereda dos campos llamados {nombre} con tipos distintos, y PostgreSQL no lo admite.": "{tabla} 继承了两个名为 {nombre} 但类型不同的字段，PostgreSQL 不允许这样。",
+  "{tabla} tiene una condición llamada {nombre}, igual que otra distinta que hereda de {madre}, y PostgreSQL no lo admite.": "{tabla} 有一个名为 {nombre} 的条件，与从 {madre} 继承的另一个不同条件同名，PostgreSQL 不允许这样。",
   "{tabla} hereda los campos de {madre}, pero no su relación con {destino}: PostgreSQL no hereda las claves foráneas.": "{tabla} 继承了 {madre} 的字段，但没有继承它与 {destino} 的关系：PostgreSQL 不继承外键。",
   "Repetir la relación aquí": "在此重复该关系",
   "{origen} apunta a {destino}, pero PostgreSQL solo acepta las filas de {destino}, y no las de las tablas que heredan de ella.": "{origen} 指向 {destino}，但 PostgreSQL 只接受 {destino} 的行，不接受继承它的表的行。",
@@ -2610,5 +2611,6 @@
   "Siguen en este navegador.": "它们仍保存在此浏览器中。",
   "Verlos sin cuenta": "不使用账户查看",
   "Traer": "导入",
-  "Abrir la versión sin cuenta": "打开无账户版本"
+  "Abrir la versión sin cuenta": "打开无账户版本",
+  "{tabla}.{nombre}: MariaDB no deja cambiar después una tabla con filas y un campo {tipo} que no se repite. Si tienes que cambiarla, quita antes esa regla.": "{tabla}.{nombre}：表中已有行且 {tipo} 字段唯一时，MariaDB 之后不允许修改该表。如果需要修改，请先去掉这条规则。"
 }

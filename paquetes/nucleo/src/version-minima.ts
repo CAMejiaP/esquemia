@@ -28,7 +28,7 @@ function camposCon(c: ContenidoDiagrama, cumple: (campo: Campo, tabla: Tabla) =>
 }
 
 /** Antes, una fecha obligatoria sin valor se llenaba sola con la de ese momento. */
-function timestampObligatorio(c: ContenidoDiagrama, version: string): VersionMinima[] {
+export function timestampObligatorio(c: ContenidoDiagrama, version: string): VersionMinima[] {
   const sinValor = (x: Campo) =>
     x.tipo === 'TIMESTAMP' && !x.nulo && /^\s*(on\s+update\b.*)?$/i.test(x.porDefecto ?? '');
   // Eso solo pasaba con el primer TIMESTAMP de la tabla: los demás hacen fallar el script.

@@ -150,7 +150,43 @@ function soltar(motor: MotorSql, sql: string, o: Objeto): string[] {
 
 const listar = (objetos: Objeto[]) => [...new Set(objetos.map((o) => o.nombre))].join(', ');
 
-export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
+/** Si los dos no caben a la vez en la base, porque se llaman igual. */
+function ocupa(
+  motor: Motor,
+  [enBase, o]: [ContenidoDiagrama, Objeto],
+  [enDiagrama, x]: [ContenidoDiagrama, Objeto],
+): boolean {
+  if (o.clase !== x.clase || o.nombre.toLowerCase() !== x.nombre.toLowerCase()) return false;
+  if (motor !== 'postgresql' || o.clase === 'vista') return true;
+  // En PostgreSQL, dos tablas pueden tener cada una un trigger con el mismo nombre, y dos
+  // funciones, si reciben cosas distintas.
+  const cual = (c: ContenidoDiagrama, y: Objeto) => {
+    const sql = sqlDe(motor, c, y);
+    const suyo = o.clase === 'trigger' ? tablaDe(motor, sql)?.nombre : parametrosPostgres(sql);
+    return (suyo ?? '').toLowerCase();
+  };
+  return cual(enBase, o) === cual(enDiagrama, x);
+}
+
+/** Uno que se borró del diagrama y se volvió a dibujar con el mismo nombre es uno que cambió. */
+function emparejados(cmp: Comparacion): Comparacion {
+  const { motor, foto, despues, objetos } = cmp;
+  if (!objetos.sobran.length || !objetos.nuevos.length) return cmp;
+  const sobran = new Set(objetos.sobran);
+  const nuevos: Objeto[] = [];
+  const cambian = [...objetos.cambian];
+  for (const o of objetos.nuevos) {
+    const antes = [...sobran].find((x) => ocupa(motor, [foto.contenido, x], [despues, o]));
+    if (antes) {
+      sobran.delete(antes);
+      cambian.push({ antes, despues: o });
+    } else nuevos.push(o);
+  }
+  return { ...cmp, objetos: { ...objetos, nuevos, cambian, sobran: [...sobran] } };
+}
+
+export function cambiosObjetos(leida: Comparacion): CambiosObjetos {
+  const cmp = emparejados(leida);
   const { motor, foto, despues, objetos } = cmp;
   const { nuevos, sobran, cambian, iguales, ilegibles } = objetos;
   const avisos: string[] = [];
@@ -182,9 +218,15 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
     [...cambian, ...iguales].map((x) => [x.antes.id, x.despues]),
   );
 
+  const conSuNombre = [...nuevos, ...alFinal.values()];
+  const sobrantes = new Set(sobran.map((o) => o.id));
+  /** Ya no está en el diagrama, y otro se queda con su nombre: hay que quitarlo antes. */
+  const reemplazado = (o: Objeto) =>
+    sobrantes.has(o.id) && conSuNombre.some((x) => ocupa(motor, [antes, o], [despues, x]));
+
   // Los que se quitan primero: los que usan a otros.
   const seQuita = (o: Objeto): boolean => {
-    if (vuelven.has(o.id)) return true;
+    if (vuelven.has(o.id) || reemplazado(o)) return true;
     if (!cambiados.has(o.id)) return false;
     const nuevo = alFinal.get(o.id);
     const [viejo, sql] = [sqlAntes(o), nuevo ? sqlDe(motor, despues, nuevo) : ''];
@@ -200,14 +242,6 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
   // La función que venía con un trigger se queda: al volver se reemplaza.
   const quitar = quitados.flatMap((o) => soltar(motor, sqlAntes(o), o).slice(0, 1));
 
-  const ocupados = new Set(
-    [...nuevos, ...alFinal.values()].map((o) => `${o.clase} ${o.nombre.toLowerCase()}`),
-  );
-  const reemplazado = (o: Objeto) =>
-    vuelven.has(o.id) &&
-    // En PostgreSQL, dos tablas pueden tener cada una un trigger con el mismo nombre.
-    motor !== 'postgresql' &&
-    ocupados.has(`${o.clase} ${o.nombre.toLowerCase()}`);
   const vistas = new Map(
     cambian
       .filter((x) => x.antes.clase === 'vista' && x.antes.nombre !== x.despues.nombre)

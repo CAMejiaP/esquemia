@@ -389,6 +389,8 @@ export const nucleo = {
   '{tabla}: {nombre} es demasiado largo. {motor} admite 3072 bytes, y {largoNombre} usa {bytes}.':
     '{tabla}: {nombre} is too long. {motor} accepts 3072 bytes, and {largoNombre} uses {bytes}.',
   '{tabla}: {nombre} tiene más de 16 campos.': '{tabla}: {nombre} has more than 16 fields.',
+  '{tabla}.{nombre}: MariaDB no deja cambiar después una tabla con filas y un campo {tipo} que no se repite. Si tienes que cambiarla, quita antes esa regla.':
+    '{tabla}.{nombre}: MariaDB does not let you change a table later if it has rows and a unique {tipo} field. If you need to change it, remove that rule first.',
   '{tabla}: {nombre} sobra, porque {repetidoNombre} ya cubre los mismos campos.':
     '{tabla}: {nombre} is not needed, because {repetidoNombre} already covers the same fields.',
   '{nombre}.{campoNombre} apunta a campos de tipos distintos, y solo puede tener uno.':

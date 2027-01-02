@@ -103,8 +103,44 @@ export function cambiosSqlite(cmp: Comparacion): ScriptCambios {
     return (sql: string) => (nombres.length ? conOtrosNombres('sqlite', sql, nombres) : sql);
   };
 
+  /**
+   * Los índices de relaciones y de campos que no se repiten que ya tenía la tabla, con sus nombres:
+   * al crearla otra vez se irían los que Esquemia no necesita, y los demás cambiarían de nombre.
+   */
+  const conSusIndices = (antes: Tabla, t: Tabla): Tabla => {
+    const ocupados = new Set(t.indices.map((i) => i.nombre.toLowerCase()));
+    const nombresDe = (llave: string) =>
+      nombresReales(reales, llave).filter((n) => {
+        const libre = !/^sqlite_/i.test(n) && !ocupados.has(n.toLowerCase());
+        if (libre) ocupados.add(n.toLowerCase());
+        return libre;
+      });
+    const deRelacion = plan.despues.relaciones.flatMap((r) => {
+      const previa = foto.contenido.relaciones.find((x) => x.id === r.id);
+      const campos = r.pares.map((x) => x.origen);
+      const igual =
+        r.origen === t.id && previa?.pares.map((x) => x.origen).join() === campos.join();
+      return igual
+        ? nombresDe(`ix:${r.id}`).map((nombre) => ({ id: '', nombre, campos, unico: false }))
+        : [];
+    });
+    const unicos: Tabla['indices'] = [];
+    const campos = t.campos.map((c) => {
+      if (!c.unico || !antes.campos.some((x) => x.id === c.id && x.unico)) return c;
+      const llave = `uq:${c.id}`;
+      const suyos = nombresDe(llave);
+      unicos.push(...suyos.map((nombre) => ({ id: '', nombre, campos: [c.id], unico: true })));
+      // Si además era de la propia tabla, sigue ahí.
+      return nombresReales(reales, llave).length === suyos.length && suyos.length
+        ? { ...c, unico: false }
+        : c;
+    });
+    return { ...t, campos, indices: [...t.indices, ...unicos, ...deRelacion] };
+  };
+
   const rehacer = (p: PlanTabla, vieja: string): string[] => {
-    const { antes, despues, quitados } = p.cambio;
+    const { antes, quitados } = p.cambio;
+    const despues = conSusIndices(antes, p.cambio.despues);
     const con = adaptar(p);
     const deTabla = (llave: string, ids: string[]) => ids.some((id) => llave.endsWith(`:${id}`));
     const ids = [...antes.campos, ...antes.indices].map((x) => x.id);

@@ -4,14 +4,17 @@ import { reglasCampo } from '../mongo.ts';
 import type { Motor } from '../motor.ts';
 import { opcionesColeccion } from '../operaciones-mongo.ts';
 import { guardadoOracle } from '../oracle.ts';
+import { madresDe, todasSusMadres } from '../tipos-propios.ts';
 import {
   clavesDe,
   comentarioCanonico,
   defectoCanonico,
   defectoDe,
   guardaComentarios,
+  opcionesDe,
   tipoCanonico,
 } from './campos.ts';
+import { expresionCanonica } from './expresion.ts';
 import { type FotoBase, nombresReales } from './foto.ts';
 import { mismoObjeto } from './huella.ts';
 import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
@@ -241,6 +244,20 @@ export function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
   };
 }
 
+/** Una condición igual a la de una madre, y con su mismo nombre, es una sola en la base. */
+function sinCondicionesDeMadre(c: ContenidoDiagrama, t: Tabla): Tabla {
+  if (!t.restricciones.length || !madresDe(t).length) return t;
+  const suyas = todasSusMadres(c.tablas, t);
+  const deMadre = new Set(
+    suyas.flatMap((m) => m.restricciones.flatMap((r) => (r.nombre ? [mismaRegla(r)] : []))),
+  );
+  const restricciones = t.restricciones.filter((r) => !deMadre.has(mismaRegla(r)));
+  return restricciones.length === t.restricciones.length ? t : { ...t, restricciones };
+}
+
+const mismaRegla = (r: Tabla['restricciones'][number]) =>
+  JSON.stringify([r.nombre, expresionCanonica(r.expresion, opcionesDe('postgresql'))]);
+
 /**
  * Mover los campos en el diagrama no cambia el orden de la clave primaria en la base, y de él depende
  * qué índices hacen falta: aquí los de la clave quedan en el orden que ya tienen.
@@ -272,7 +289,9 @@ export function comparar(
   const estan = new Set(fotoLeida.contenido.tablas.map((t) => t.id));
   const leer = (c: ContenidoDiagrama): ContenidoDiagrama => ({
     ...c,
-    tablas: c.tablas.map((t) => (estan.has(t.id) ? comoSeLee(motor, c, t) : t)),
+    tablas: c.tablas.map((t) =>
+      estan.has(t.id) ? sinCondicionesDeMadre(c, comoSeLee(motor, c, t)) : t,
+    ),
   });
   const foto = { ...fotoLeida, contenido: leer(fotoLeida.contenido) };
   const despues = conSuClave(motor, foto.contenido, leer(diagrama));
@@ -298,11 +317,16 @@ export function comparar(
     const campos = new Map(nueva.campos.map((c) => [c.id, c]));
     const antesDe = new Set(vieja.campos.map((c) => c.id));
     const { hay, faltan } = piezasReales(piezasDe(motor, antes, vieja, { renombrar }), reales);
+    const nuevasPiezas = guardadas(piezasDe(motor, despues, nueva));
     const deRelacion = new Set(despues.relaciones.map((r) => r.id));
-    // El índice de una relación que ya no está, aunque otro también la cubriera.
+    const pedidos = new Set(nuevasPiezas.flatMap((p) => (p.nombre ? p.nombre.toLowerCase() : [])));
+    // El índice de una relación que ya no está, aunque otro también la cubriera. Y el que no hace falta
+    // y tiene el nombre que ahora lleva otro.
     for (const r of antes.relaciones) {
       const llave = `ix:${r.id}`;
-      if (r.origen !== vieja.id || deRelacion.has(r.id) || !reales.nombres[llave]) continue;
+      const real = reales.nombres[llave];
+      if (r.origen !== vieja.id || !real) continue;
+      if (deRelacion.has(r.id) && !pedidos.has(real.toLowerCase())) continue;
       if (hay.some((p) => p.llave === llave)) continue;
       const ids = r.pares.map((p) => p.origen);
       hay.push({
@@ -335,14 +359,7 @@ export function comparar(
         const suyo = otro && compararCampo(motor, c, otro, [vieja, nueva], foto.fechasSolas);
         return suyo ? [suyo] : [];
       }),
-      ...compararPiezas(
-        motor,
-        hay,
-        guardadas(piezasDe(motor, despues, nueva)),
-        faltan,
-        foto,
-        leidos,
-      ),
+      ...compararPiezas(motor, hay, nuevasPiezas, faltan, foto, leidos),
     };
     return [cambio];
   });
