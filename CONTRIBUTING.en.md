@@ -28,7 +28,7 @@ npm run dev:web        # interface at http://localhost:5173
 | `paquetes/servidor` | API, accounts, commands and storage in SQLite                        |
 | `paquetes/web`      | Interface                                                            |
 
-The [online version](https://esquemia.com/app/) is the same interface without a server: `paquetes/web/src/demo` answers instead of the API and saves in the browser. If the interface uses a new API route, add it there too. Build it with `npm run build:demo`.
+The [online version](https://esquemia.com/app/) is the same interface without a server: `paquetes/web/src/demo` answers instead of the API and saves in the browser. If the interface uses a new API route, add it there too. Build it with `npm run build:demo`. To offer signing in to an Esquemia with accounts and taking the work along, build it with `CUENTAS_EN=https://account.example.com`; on the published page it is a GitHub Actions variable with that name, and without it nothing shows. What only appears with it is in `docs/index.html` between `con-cuentas` marks, and what it removes, between `sin-cuentas` marks. The other side needs `VERSION_SIN_CUENTA`.
 
 ## Before sending a change
 

@@ -16,6 +16,7 @@ import { revisar } from './revisar.ts';
 import { revision } from './revision.ts';
 import { servidor } from './servidor.ts';
 import { tiposPropios } from './tipos-propios.ts';
+import { traer } from './traer.ts';
 import { web } from './web.ts';
 
 /** Cada frase en español, tal como está en el código, con su traducción. Si falta una, no compila. */
@@ -38,6 +39,7 @@ export const en = {
   ...revision,
   ...servidor,
   ...tiposPropios,
+  ...traer,
   ...web,
 };
 

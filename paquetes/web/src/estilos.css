@@ -231,8 +231,64 @@ textarea {
   justify-content: flex-end;
 }
 
+.ofrecer-cuenta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 1rem;
+  align-items: center;
+  padding: 0.8rem 0.85rem;
+  background: var(--acento-suave);
+  border-radius: 7px;
+}
+
+.ofrecer-cuenta p {
+  display: grid;
+  flex: 1 1 14rem;
+}
+
+.lo-de-aqui {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  background: var(--acento-suave);
+  border-radius: 7px;
+}
+
+.sin-cuenta {
+  padding-top: 1rem;
+  border-top: 1px solid var(--borde);
+}
+
+.en-tu-cuenta {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--acento);
+  font-size: 0.93rem;
+}
+
+.traer-lista li {
+  align-items: center;
+}
+
+.traer-lista label {
+  display: flex;
+  flex: 1;
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+  min-height: 2rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.traer-lista small {
+  flex: none;
+}
+
 @media (width < 36rem) {
-  .barra-en-linea > .boton > span {
+  .barra-en-linea > .boton:not(.boton-entrar) > span {
     position: absolute;
     width: 1px;
     height: 1px;

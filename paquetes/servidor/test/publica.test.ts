@@ -340,6 +340,116 @@ describe('robots', () => {
   });
 });
 
+describe('unida a la versión sin cuenta', () => {
+  const sinCuenta = 'https://esquemia.test/app/';
+  const cabeceras = async (ruta: string) => (await e.navegador()('GET', ruta)).respuesta.headers;
+
+  test('la dirección se lee de VERSION_SIN_CUENTA, y una mala no arranca', () => {
+    const leer = (VERSION_SIN_CUENTA: string) =>
+      leerConfig({ VERSION_SIN_CUENTA }).publica.sinCuenta;
+    expect(leer('')).toBeNull();
+    expect(leer('https://esquemia.test/app')).toBe(sinCuenta);
+    expect(leer(sinCuenta)).toBe(sinCuenta);
+    expect(leer('https://esquemia.test')).toBe('https://esquemia.test/');
+    for (const mala of [
+      'esquemia.test',
+      'javascript:alert(1)',
+      'https://esquemia.test/a;b/',
+      "https://esquemia.test/'x'/",
+    ]) {
+      expect(() => leer(mala), mala).toThrow('VERSION_SIN_CUENTA');
+    }
+  });
+
+  test('unirlas no abre la página a nada de afuera', async () => {
+    e = crearEntorno({ publica: { sinCuenta } });
+    for (const ruta of ['/', '/entrar', '/traer']) {
+      expect((await cabeceras(ruta))['cross-origin-embedder-policy']).toBe('require-corp');
+      expect(String((await cabeceras(ruta))['content-security-policy'])).not.toContain('frame-src');
+    }
+  });
+
+  test('en otro dominio no se unen', async () => {
+    e = crearEntorno({ publica: { sinCuenta: 'https://otra.test/app/' } });
+    expect((await e.navegador()('GET', '/api/sesion')).datos.sinCuenta).toBeNull();
+    expect((await cabeceras('/api/salud'))['access-control-allow-origin']).toBeUndefined();
+  });
+
+  test('solo la versión sin cuenta manda algo a /traer, y solo a quien ya entró', async () => {
+    e = crearEntorno({ publica: { sinCuenta } });
+    const ana = await e.registrar('Ana', 'ana@x.com');
+    const cookie = ana.registro.respuesta.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+    const mandar = (headers: Record<string, string>, payload = 'x={"a":"</script><b>$&"}\r\n') =>
+      e.app.inject({
+        ...{ method: 'POST', url: '/traer', payload },
+        headers: { host: 'esquemia.test', 'content-type': 'text/plain', ...headers },
+      });
+    const origin = 'https://esquemia.test';
+    for (const otro of ['https://malo.test', 'null', 'http://esquemia.test']) {
+      expect((await mandar({ cookie, origin: otro })).statusCode, otro).toBe(403);
+    }
+    expect((await mandar({ cookie })).statusCode).toBe(403);
+    const sinSesion = await mandar({ origin });
+    expect(sinSesion.statusCode).toBe(303);
+    expect(sinSesion.headers.location).toBe('/entrar');
+
+    const llego = await mandar({ cookie, origin });
+    expect(llego.statusCode).toBe(200);
+    expect(llego.headers['cache-control']).toBe('no-store');
+    expect(llego.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(llego.body).not.toContain('</script><b>');
+    const datos = /id="traido">(.*?)<\/script>/.exec(llego.body)?.[1] ?? '';
+    expect(JSON.parse(datos)).toBe('x={"a":"</script><b>$&"}\r\n');
+    expect((await mandar({ cookie, origin }, 'x'.repeat(21 * 1024 * 1024))).statusCode).toBe(413);
+    // Eso no abre ninguna otra ruta.
+    const otra = { method: 'POST' as const, url: '/api/proyectos', payload: { nombre: 'X' } };
+    const respuesta = await e.app.inject({
+      ...otra,
+      headers: { cookie, origin, host: 'cuenta.esquemia.test' },
+    });
+    expect(respuesta.statusCode).toBe(403);
+    await e.cerrar();
+    e = crearEntorno();
+    expect((await mandar({ origin: 'http://esquemia.test' })).statusCode).toBe(404);
+  });
+
+  test('desde allá solo se puede preguntar si esto contesta', async () => {
+    e = crearEntorno({ publica: { sinCuenta } });
+    const permiso = async (ruta: string) => (await cabeceras(ruta))['access-control-allow-origin'];
+    expect(await permiso('/api/salud')).toBe('https://esquemia.test');
+    expect((await cabeceras('/api/salud'))['access-control-allow-credentials']).toBeUndefined();
+    for (const ruta of ['/api/sesion', '/api/proyectos', '/api/cuenta/copia', '/']) {
+      expect(await permiso(ruta)).toBeUndefined();
+    }
+    await e.cerrar();
+    e = crearEntorno();
+    expect(await permiso('/api/salud')).toBeUndefined();
+  });
+
+  test('al entrar se avisa sin decir de quién, y al salir se quita', async () => {
+    const galletas = async (urlPublica: string, alla: string | null = sinCuenta) => {
+      e = crearEntorno({ urlPublica, publica: { sinCuenta: alla } });
+      const ana = await e.registrar('Ana', 'ana@x.com');
+      const alEntrar = ana.registro.respuesta.cookies;
+      const alSalir = (await ana('DELETE', '/api/sesion')).respuesta.cookies;
+      await e.cerrar();
+      const aviso = (lista: typeof alEntrar) => lista.find((c) => c.name === 'esquemia_cuenta');
+      // La de la sesión nunca sale de su dirección.
+      expect(alEntrar.find((c) => c.name === 'esquemia_sesion')).toMatchObject({ httpOnly: true });
+      expect(alEntrar.find((c) => c.name === 'esquemia_sesion')?.domain).toBeUndefined();
+      return [aviso(alEntrar), aviso(alSalir)];
+    };
+    const [puesta, quitada] = await galletas('https://cuenta.esquemia.test');
+    expect(puesta).toMatchObject({ value: '1', domain: 'esquemia.test', secure: true });
+    expect(quitada).toMatchObject({ value: '', domain: 'esquemia.test' });
+    // En otro dominio el navegador no la aceptaría, y sin unir no hay a quién avisar.
+    expect(await galletas('https://cuenta.otra.test')).toEqual([undefined, undefined]);
+    expect(await galletas('https://malaesquemia.test')).toEqual([undefined, undefined]);
+    expect(await galletas('https://cuenta.esquemia.test', null)).toEqual([undefined, undefined]);
+    e = crearEntorno();
+  });
+});
+
 describe('administración aparte', () => {
   const entrar = (quien: Navegador, correo: string) =>
     quien('POST', '/api/sesion', { correo, contrasena: CLAVE });
@@ -586,6 +696,7 @@ describe('configuración', () => {
       turnstile: null,
       conexiones: true,
       privacidad: null,
+      sinCuenta: null,
     });
     expect(puertoAdministracion).toBeNull();
   });
@@ -601,6 +712,7 @@ describe('configuración', () => {
       DIAS_DE_COPIAS: '30',
       PASA_POR_CLOUDFLARE: 'si',
       PUERTO_ADMINISTRACION: '3001',
+      VERSION_SIN_CUENTA: 'https://esquemia.ejemplo.com/app/',
     });
     expect(publica).toEqual({
       espacioPorCuenta: 50 * 1024 * 1024,
@@ -608,6 +720,7 @@ describe('configuración', () => {
       turnstile: { sitio: 'a', secreta: 'b' },
       conexiones: false,
       privacidad: { contacto: 'hola@ejemplo.com', diasDeCopias: 30, cloudflare: true },
+      sinCuenta: 'https://esquemia.ejemplo.com/app/',
     });
     expect(puertoAdministracion).toBe(3001);
   });

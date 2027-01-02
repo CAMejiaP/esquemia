@@ -28,7 +28,7 @@ npm run dev:web        # interfaz en http://localhost:5173
 | `paquetes/servidor` | API, cuentas, comandos y guardado en SQLite                              |
 | `paquetes/web`      | Interfaz                                                                 |
 
-La [versión en línea](https://esquemia.com/app/) es la misma interfaz sin servidor: `paquetes/web/src/demo` contesta en lugar de la API y guarda en el navegador. Si la interfaz usa una ruta nueva de la API, agrégala también ahí. Se compila con `npm run build:demo`.
+La [versión en línea](https://esquemia.com/app/) es la misma interfaz sin servidor: `paquetes/web/src/demo` contesta en lugar de la API y guarda en el navegador. Si la interfaz usa una ruta nueva de la API, agrégala también ahí. Se compila con `npm run build:demo`. Para que ofrezca entrar a una Esquemia con cuentas y llevarse lo hecho, se compila con `CUENTAS_EN=https://cuenta.ejemplo.com`; en la página publicada es una variable de GitHub Actions con ese nombre, y sin ella no se ve nada. Lo que solo sale con ella está en `docs/index.html` entre marcas `con-cuentas`, y lo que quita, entre marcas `sin-cuentas`. Del otro lado hace falta `VERSION_SIN_CUENTA`.
 
 ## Antes de enviar un cambio
 

@@ -6,6 +6,8 @@ import { Campo, Formulario } from '../componentes/Formulario.tsx';
 import { PruebaRobot } from '../componentes/PruebaRobot.tsx';
 import { trNodos } from '../idioma.tsx';
 import { useSesion } from '../sesion.tsx';
+import { alEntrar } from '../traer.ts';
+import { LoDeAqui, SeguirSinCuenta } from './Traer.tsx';
 
 const ayudaContrasena = () =>
   tr('Al menos {minimo} caracteres. Una frase corta funciona bien.', { minimo: CONTRASENA_MINIMA });
@@ -30,6 +32,7 @@ export function Entrar() {
       {hayDirectorio && (
         <p className="tenue">{tr('Usa el usuario de tu organización o tu cuenta de Esquemia.')}</p>
       )}
+      <LoDeAqui />
       <Formulario
         boton={tr('Entrar')}
         enviar={async (datos) => {
@@ -56,6 +59,7 @@ export function Entrar() {
         <Link to="/recuperar">{tr('Olvidé mi contraseña')}</Link>
         {registroAbierto && <Link to="/registro">{tr('Crear una cuenta')}</Link>}
       </p>
+      <SeguirSinCuenta />
     </>
   );
 }
@@ -104,6 +108,7 @@ export function Registro() {
           {tr('Es la primera de esta instalación, así que será la administradora.')}
         </p>
       )}
+      <LoDeAqui />
       <Formulario
         boton={tr('Crear cuenta')}
         enviar={async (datos) => {
@@ -239,7 +244,7 @@ export function Restablecer() {
 /** Pide un clic porque algunos filtros de correo abren los enlaces antes que la persona. */
 export function Confirmar() {
   const token = useToken();
-  const { usuario, actualizar } = useSesion();
+  const { usuario, sinCuenta, actualizar } = useSesion();
   const [listo, setListo] = useState(false);
 
   if (listo) {
@@ -247,7 +252,7 @@ export function Confirmar() {
       <Mensaje titulo={tr('Correo confirmado')}>
         <p className="pie">
           {usuario ? (
-            <Link to="/">{tr('Ir a mis proyectos')}</Link>
+            <Link to={alEntrar(sinCuenta)}>{tr('Ir a mis proyectos')}</Link>
           ) : (
             <Link to="/entrar">{tr('Entrar')}</Link>
           )}

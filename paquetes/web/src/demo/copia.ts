@@ -1,16 +1,23 @@
-import { contenidoDiagrama, iguales, VERSION_COPIA } from '@esquemia/nucleo';
+import { iguales, VERSION_COPIA } from '@esquemia/nucleo';
 import { useEffect, useState } from 'react';
-import { type Copia, conFoto, nombreLibre, type ProyectoCopia } from '../leerCopia.ts';
+import { type Copia, nombreLibre } from '../leerCopia.ts';
 import { borrarDiagrama, enTransaccion, type Operaciones } from './base.ts';
+import { CUENTAS } from './cuentas.ts';
+import {
+  avisarLoDeAqui,
+  CLAVE_COPIA,
+  estaEnCuenta,
+  listarLocales,
+  MARGEN_EJEMPLO,
+  recogerLlevados,
+  reunirDe,
+} from './llevar.ts';
 
 /** Una copia de todo lo que hay en este navegador, en un solo archivo. */
 
-const CLAVE = 'esquemia-copia';
 export const CAMBIO = 'esquemia-cambio';
 const DIAS_PARA_RECORDAR = 7;
 const DIA = 24 * 60 * 60_000;
-/** Las visitas de antes no tienen marca: esto es lo que tardaron, como mucho, en crear los ejemplos. */
-const MARGEN_EJEMPLO = 5000;
 
 interface Marca {
   /** Desde cuándo cuentan los cambios: la última copia o la primera visita. */
@@ -22,7 +29,7 @@ interface Marca {
 
 const leerMarca = (): Marca => {
   try {
-    const m = JSON.parse(localStorage.getItem(CLAVE) ?? '');
+    const m = JSON.parse(localStorage.getItem(CLAVE_COPIA) ?? '');
     if (typeof m?.desde === 'string') return m;
   } catch {
     // Primera visita, o un navegador sin almacenamiento.
@@ -32,7 +39,7 @@ const leerMarca = (): Marca => {
 
 const guardarMarca = (marca: Marca) => {
   try {
-    localStorage.setItem(CLAVE, JSON.stringify(marca));
+    localStorage.setItem(CLAVE_COPIA, JSON.stringify(marca));
   } catch {
     // Sin permiso para guardar, se calcula otra vez en la próxima visita.
   }
@@ -54,15 +61,22 @@ export interface EstadoCopia {
 }
 
 export async function estadoCopia(): Promise<EstadoCopia> {
-  const diagramas = await enTransaccion('readonly', undefined, (op) => op.todas('diagrama'));
+  await recogerLlevados();
+  const diagramas = await enTransaccion('readonly', undefined, async (op) => {
+    if (CUENTAS) avisarLoDeAqui(await listarLocales(op));
+    // Lo que ya está en una cuenta no se pierde con el navegador.
+    const aSalvo = new Set((await op.todas('proyecto')).filter(estaEnCuenta).map((p) => p.id));
+    return (await op.todas('diagrama')).map((d) => ({ ...d, aSalvo: aSalvo.has(d.proyecto) }));
+  });
   // Después de abrir la base: en la primera visita, la marca se pone al crear los ejemplos.
   const marca = leerMarca();
   if (!marca.desde) {
+    // Las visitas de antes no tienen marca.
     const primero = Math.min(Date.now(), ...diagramas.map((d) => Date.parse(d.fecha)));
     marca.desde = new Date(primero + MARGEN_EJEMPLO).toISOString();
     guardarMarca(marca);
   }
-  const cambiados = diagramas.filter((d) => d.fecha > marca.desde);
+  const cambiados = diagramas.filter((d) => !d.aSalvo && d.fecha > marca.desde);
   return {
     sinCopia: cambiados.length,
     ultima: marca.hecha ? marca.desde : null,
@@ -100,30 +114,14 @@ export function useCopia(): EstadoCopia | null {
   return estado;
 }
 
-async function reunirDe(op: Operaciones): Promise<ProyectoCopia[]> {
-  const diagramas = await op.todas('diagrama');
-  const fotos = new Map((await op.todas('foto')).map((f) => [f.id, f.foto]));
-  return (await op.todas('proyecto')).map(({ id, nombre, descripcion }) => ({
-    nombre,
-    descripcion,
-    diagramas: diagramas
-      .filter((d) => d.proyecto === id)
-      .map((d) => ({
-        nombre: d.nombre,
-        motor: d.motor,
-        // Lo guardado por una versión vieja se escribe como lo espera la de hoy.
-        contenido: contenidoDiagrama.safeParse(d.contenido).data ?? d.contenido,
-        ...conFoto(fotos.get(d.id)),
-      })),
-  }));
-}
+const todos = async (op: Operaciones) => reunirDe(op, await op.todas('proyecto'));
 
 export async function hacerCopia(): Promise<Blob> {
   const fecha = new Date().toISOString();
   const texto = JSON.stringify({
     esquemiaCopia: VERSION_COPIA,
     fecha,
-    proyectos: await enTransaccion('readonly', undefined, reunirDe),
+    proyectos: await enTransaccion('readonly', undefined, todos),
   });
   anotar({ desde: fecha, hecha: true });
   // Con esto el navegador procura no borrar lo guardado cuando le falta espacio.
@@ -149,7 +147,7 @@ export async function abrirCopia({ proyectos }: Copia): Promise<number> {
   const fecha = new Date().toISOString();
   // Todo en una transacción: o entra la copia completa, o no cambia nada.
   const nuevos = await enTransaccion('readwrite', undefined, async (op) => {
-    const antes = await reunirDe(op);
+    const antes = await todos(op);
     const faltan = proyectos.filter((p) => !antes.some((a) => iguales(a, p)));
     if (!hecha) await quitarEjemplos(op, desde, new Set(faltan.map((p) => p.nombre)));
     const nombres = new Set((await op.todas('proyecto')).map((p) => p.nombre));

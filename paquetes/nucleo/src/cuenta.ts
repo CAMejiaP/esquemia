@@ -60,6 +60,27 @@ export const soloCorreo = z.object({ correo });
  */
 export const conPruebaRobot = (ruta: string) => /^\/(registro|recuperar)\/?$/.test(ruta);
 
+/** El archivo de la versión sin cuenta que lee lo guardado en el navegador y lo manda a la cuenta. */
+export const PUENTE = 'puente.html';
+/** Lo más que se puede traer de una vez. */
+export const MAXIMO_TRAER = 20 * 1024 * 1024;
+/** Dónde queda, en la página, lo que mandó la versión sin cuenta. */
+export const TRAIDO = 'traido';
+
+/**
+ * Las dos versiones se avisan con cookies que leen ambas, y ninguna dice de quién es nada: que aquí
+ * hay una sesión, cuántos diagramas hay en este navegador, y cuáles ya se llevaron a la cuenta.
+ */
+export const COOKIE_AVISO = 'esquemia_cuenta';
+export const COOKIE_AQUI = 'esquemia_aqui';
+export const COOKIE_LLEVADOS = 'esquemia_llevados';
+
+/** Con qué dominio poner una cookie que también vea `alla`, que es esta dirección o una de más arriba. */
+export function dominioComun(aqui: string, alla: string): { domain?: string } | null {
+  if (aqui === alla) return {};
+  return aqui.endsWith(`.${alla}`) ? { domain: alla } : null;
+}
+
 export const pruebaRobot = z.object({
   robot: z
     .string(mensaje('Confirma que eres una persona.'))
@@ -122,6 +143,8 @@ export interface EstadoSesion {
   conexiones: boolean;
   /** La clave pública de Turnstile, si hay que demostrar que se es una persona. */
   turnstile: string | null;
+  /** Dónde se diseña sin cuenta, con su barra final. Lo hecho ahí se puede traer. Nula si no hay dónde. */
+  sinCuenta: string | null;
   /** Nula si la instalación no publica su página de privacidad. */
   privacidad: Privacidad | null;
 }

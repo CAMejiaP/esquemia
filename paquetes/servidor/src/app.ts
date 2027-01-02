@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { conPruebaRobot, tr } from '@esquemia/nucleo';
+import { conPruebaRobot, MAXIMO_TRAER, TRAIDO, tr } from '@esquemia/nucleo';
 import cookies from '@fastify/cookie';
 import estaticos from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -27,8 +27,10 @@ import { rutasPropuestas } from './rutas/propuestas.ts';
 import { rutasProyectos } from './rutas/proyectos.ts';
 import { rutasPruebas } from './rutas/pruebas.ts';
 import { Servicios } from './servicios.ts';
-import { Sesiones } from './sesiones.ts';
+import { dondeAvisar, Sesiones } from './sesiones.ts';
 
+/** Aquí se elige qué traer de la versión sin cuenta, y aquí lo manda ella. */
+const TRAER = '/traer';
 const WEB = join(import.meta.dirname, '..', '..', 'web', 'dist');
 
 const CABECERAS = {
@@ -151,6 +153,9 @@ export function crearApp({
   const app = Fastify(fastify);
   const publica = { ...SIN_LIMITES, ...opcionesPublica };
   const { turnstile } = publica;
+  const aviso = dondeAvisar(urlPublica, publica.sinCuenta);
+  if (!aviso) publica.sinCuenta = null;
+  const origenSinCuenta = publica.sinCuenta && new URL(publica.sinCuenta).origin;
   const lecturas = new Lecturas(llavero, servidoresPermitidos, publica.conexiones);
   const cupos = new Cupos(base, publica);
   const llegaDeFuera = esPublica ?? (() => false);
@@ -166,6 +171,7 @@ export function crearApp({
     sesiones: new Sesiones(base, urlPublica?.startsWith('https:') ?? false, {
       esPublica: llegaDeFuera,
       conexiones: publica.conexiones,
+      aviso,
     }),
     cupos,
     publica,
@@ -214,6 +220,11 @@ export function crearApp({
   app.addHook('onRequest', async (peticion) => {
     const { origin, host } = peticion.headers;
     // Un WebSocket empieza con un GET, y el navegador deja abrirlo desde cualquier página.
+    // Traer lo hecho sin cuenta es lo único que manda otra página, y no guarda nada.
+    if (origenSinCuenta && peticion.routeOptions.url === TRAER && peticion.method === 'POST') {
+      if (origin !== origenSinCuenta) throw new ErrorApi(403, tr('Petición no válida.'));
+      return;
+    }
     const soloLee = /^(GET|HEAD)$/.test(peticion.method) && !peticion.ws;
     if (!soloLee && origin) comprobarOrigen(origin, host, urlPublica);
   });
@@ -248,7 +259,9 @@ export function crearApp({
     }),
   );
 
-  app.get('/api/salud', async () => {
+  app.get('/api/salud', async (_, respuesta) => {
+    // Desde la versión sin cuenta se pregunta si esto contesta, antes de mandar a nadie aquí.
+    if (origenSinCuenta) respuesta.header('access-control-allow-origin', origenSinCuenta);
     const { version, instalada } = await base
       .selectFrom('migracion')
       .select((e) => [
@@ -271,6 +284,31 @@ export function crearApp({
 
   const hayWeb = existsSync(WEB);
   if (hayWeb) app.register(estaticos, { root: WEB, preCompressed: true });
+
+  if (origenSinCuenta) {
+    app.post<{ Body: unknown }>(
+      TRAER,
+      {
+        bodyLimit: MAXIMO_TRAER,
+        // Antes de leer lo que manda. Sin sesión no hay a dónde traerlo.
+        onRequest: async (peticion, respuesta) => {
+          if (!(await contexto.sesiones.usuario(peticion)))
+            return respuesta.redirect('/entrar', 303);
+        },
+      },
+      async ({ body }, respuesta) => {
+        if (typeof body !== 'string') throw new ErrorApi(400, tr('Petición no válida.'));
+        // Va en la página como datos, no como código: la persona ya eligió, y la interfaz lo guarda.
+        const datos = JSON.stringify(body).replaceAll('<', '\\u003c');
+        const interfaz = hayWeb ? readFileSync(join(WEB, 'index.html'), 'utf8') : '</body>';
+        const pagina = interfaz.replace(
+          '</body>',
+          () => `<script type="application/json" id="${TRAIDO}">${datos}</script></body>`,
+        );
+        return respuesta.type('text/html').header('cache-control', 'no-store').send(pagina);
+      },
+    );
+  }
 
   app.setNotFoundHandler((peticion, respuesta) => {
     // Las rutas de la interfaz las resuelve el navegador, así que reciben index.html.

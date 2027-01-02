@@ -287,6 +287,7 @@ Todo esto viene apagado. Sirve si cualquiera va a poder crear una cuenta en tu E
 | `CONTACTO_PRIVACIDAD`                  | A quién escribir. Con él aparece la página de privacidad                                                                                                              |
 | `DIAS_DE_COPIAS`                       | Cuántos días guardas las copias de seguridad. Lo dice la página de privacidad                                                                                         |
 | `PASA_POR_CLOUDFLARE`                  | `si` cuando las visitas llegan por Cloudflare. Lo dice la página de privacidad                                                                                        |
+| `VERSION_SIN_CUENTA`                   | La dirección de una versión en línea sin cuentas, para unirla a esta: al entrar se trae lo hecho ahí. Van en el mismo dominio                                         |
 
 Además, configura el correo y deja encendido **Pedir que confirmen su correo**.
 

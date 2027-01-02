@@ -27,7 +27,7 @@ export default defineConfig({
     ...(process.env.CI
       ? (['Desktop Firefox', 'Desktop Safari'] as const).map((nombre) => ({
           name: nombre,
-          testMatch: ['demo.spec.ts', 'revisar.spec.ts'],
+          testMatch: ['demo.spec.ts', 'revisar.spec.ts', 'unir.spec.ts'],
           use: { ...devices[nombre], launchOptions: {} },
         }))
       : []),

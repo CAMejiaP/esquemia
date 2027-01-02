@@ -28,12 +28,14 @@
     <a class="codigo" href="https://github.com/CAMejiaP/esquemia">GitHub</a>
     <a href="#donar">Donate</a>
     <a class="idioma" href="../" lang="es" hreflang="es" data-idioma="es">Español</a>
+    <!--con-cuentas <a class="entrar" href="%CUENTAS%/" data-dentro="My account">Sign in</a> /con-cuentas-->
   </header>
+  <!--con-cuentas <p class="cuentas-caidas" id="cuentas-caidas" role="status" data-texto="Accounts aren’t responding right now. You can start without an account."></p> /con-cuentas-->
   <main>
     <div class="lema">
       <h1>Draw your database, in the engine you already use</h1>
       <div>
-        <p>For MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB. Create tables or collections, drag to connect them and download the script that creates them. Free, with no account and nothing to install. It is open source.</p>
+        <p>For MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, SQLite and MongoDB. Create tables or collections, drag to connect them and download the script that creates them. <!--sin-cuentas-->Free, with no account and nothing to install. It is open source.<!--/sin-cuentas--><!--con-cuentas Free, with nothing to install. You start without an account, and create one if you want to save online. It is open source. /con-cuentas--></p>
         <div class="botones">
           <a class="boton lleno" href="../app/">Start designing</a>
           <a class="boton" href="#instalar">Install on your server</a>
@@ -138,25 +140,36 @@
 </section>
 
 <section class="franja" id="donde">
-  <h2>Use it online or on your server</h2>
-  <p class="entrada"><span>It is the same editor in both places, and a diagram moves from one to the other in a file.</span></p>
+  <h2><!--sin-cuentas-->Use it online or on your server<!--/sin-cuentas--><!--con-cuentas Without an account, with one or on your server /con-cuentas--></h2>
+  <p class="entrada"><span><!--sin-cuentas-->It is the same editor in both places, and a diagram moves from one to the other in a file.<!--/sin-cuentas--><!--con-cuentas It is the same editor in all three. What you make without an account comes with you when you sign in. /con-cuentas--></span></p>
   <div class="lados donde">
     <article>
-      <h3>Online</h3>
+      <h3><!--sin-cuentas-->Online<!--/sin-cuentas--><!--con-cuentas Without an account /con-cuentas--></h3>
       <p>To design on your own, right now.</p>
       <ul>
         <li>All seven engines, importing your SQL script and exporting</li>
         <li>Your diagrams stay in your browser: they are not sent to any server</li>
-        <li>Save everything to a file and open it on another computer</li>
+        <li><!--sin-cuentas-->Save everything to a file and open it on another computer<!--/sin-cuentas--><!--con-cuentas They come with you when you create an account, and you can also save them to a file /con-cuentas--></li>
         <li>Test views and functions on MySQL, MariaDB, PostgreSQL and SQLite; on the others, they are checked</li>
       </ul>
       <a class="boton lleno" href="../app/">Start designing</a>
     </article>
+    <!--con-cuentas <article>
+      <h3>With a free account</h3>
+      <p>To continue on another computer or work with other people.</p>
+      <ul>
+        <li>Everything you get without an account, saved online</li>
+        <li>Open it from any computer with your email</li>
+        <li>Share a project to view it or edit it together</li>
+        <li>Download everything or delete the account whenever you want</li>
+      </ul>
+      <a class="boton" href="%CUENTAS%/registro">Create an account</a>
+    </article> /con-cuentas-->
     <article>
       <h3>On your server</h3>
       <p>For a team, or to work with databases that already exist.</p>
       <ul>
-        <li>Everything in the online version, with diagrams stored on your server</li>
+        <li><!--sin-cuentas-->Everything in the online version, with diagrams stored on your server<!--/sin-cuentas--><!--con-cuentas Everything above, with diagrams stored on your server /con-cuentas--></li>
         <li>Its own accounts or those in Active Directory and OpenLDAP</li>
         <li>Share, edit together and approve changes</li>
         <li>Read your real databases and get notified when they change</li>
@@ -225,5 +238,6 @@ for (const enlace of document.querySelectorAll('[data-idioma]')) {
   });
 }
 </script>
+<!--con-cuentas <script src="../pagina/cuentas.js"></script> /con-cuentas-->
 </body>
 </html>

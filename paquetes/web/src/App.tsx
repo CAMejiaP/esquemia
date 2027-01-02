@@ -19,7 +19,9 @@ import { Preparar } from './paginas/Preparar.tsx';
 import { PaginaPrivacidad } from './paginas/Privacidad.tsx';
 import { PaginaProyecto } from './paginas/Proyecto.tsx';
 import { Proyectos } from './paginas/Proyectos.tsx';
+import { PaginaTraer } from './paginas/Traer.tsx';
 import { ProveedorSesion, useSesion } from './sesion.tsx';
+import { alEntrar } from './traer.ts';
 
 /** La página de la demo es un archivo suelto: no hay servidor que conozca otras direcciones. */
 const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
@@ -48,7 +50,8 @@ function ConSesion() {
 }
 
 function SinSesion() {
-  return useSesion().usuario ? <Navigate to="/" replace /> : <Outlet />;
+  const { usuario, sinCuenta } = useSesion();
+  return usuario ? <Navigate to={alEntrar(sinCuenta)} replace /> : <Outlet />;
 }
 
 export function App() {
@@ -65,6 +68,7 @@ export function App() {
                   <>
                     <Route path="perfil" element={<Perfil />} />
                     <Route path="administracion" element={<Administracion />} />
+                    <Route path="traer" element={<PaginaTraer />} />
                   </>
                 )}
               </Route>
