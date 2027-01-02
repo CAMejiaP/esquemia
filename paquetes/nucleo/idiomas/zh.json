@@ -2339,7 +2339,7 @@
   "{n} diagramas con cambios sin copia.": "{n} 个图有尚未备份的更改。",
   "Solo están en este navegador.": "它们只在此浏览器中。",
   "Ese archivo no es una copia de Esquemia.": "该文件不是 Esquemia 的副本。",
-  "Ese archivo es de un solo diagrama. Ábrelo desde Nuevo diagrama, en un proyecto.": "该文件只包含一个图。请在项目中通过“新建图”打开它。",
+  "Ese archivo es de un solo diagrama. Ábrelo desde Importar, en un proyecto.": "该文件只包含一个图。请在项目中通过“导入”打开它。",
   "{nombre} (de la copia)": "{nombre}（来自副本）",
   "Abrir esta copia": "打开此副本",
   "Se agrega a lo que ya tienes. No se borra ni se cambia nada.": "会添加到您已有的内容中，不会删除或更改任何内容。",

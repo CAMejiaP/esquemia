@@ -67,6 +67,10 @@ function bytes(c: Campo): number {
   return BYTES[c.tipo] ?? 8;
 }
 
+/** Si un único de estos campos no cabe entero, y MariaDB guarda solo un resumen. */
+export const seResume = (campos: Campo[]) =>
+  campos.some(sinIndice) || campos.reduce((n, c) => n + bytes(c), 0) > BYTES_INDICE;
+
 /** Palabras que pueden aparecer en una condición sin ser el nombre de un campo. */
 const PALABRAS = new Set(
   `and or not xor in is null like between true false unknown div mod regexp rlike escape case when

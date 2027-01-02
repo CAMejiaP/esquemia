@@ -126,6 +126,12 @@ export const OpcionesSinCuenta = () => {
 
 /** Los proyectos de siempre, con la pregunta encima. */
 export function PaginaTraer() {
+  // Pedirlo otra vez desde el menú, ya en esta página, empieza de nuevo.
+  const { key } = useLocation();
+  return <TraerUnaVez key={key} />;
+}
+
+function TraerUnaVez() {
   const { sinCuenta } = useSesion();
   const navegar = useNavigate();
   const [hecho, setHecho] = useState('');

@@ -127,7 +127,8 @@ function normalizarCampo(campo: Campo, motor: MotorSql | undefined, unicaClave =
   const tipo = tipoSqlDe(motor, campo.tipo);
   if (!tipo) return campo;
   const { lista, actualizar, propio, heredado } = campoPostgres(campo);
-  const autoincremento = campo.autoincremento && !!tipo.entero && !lista;
+  // PostgreSQL no numera solo un campo con un tipo propio, aunque parta de un entero.
+  const autoincremento = campo.autoincremento && !!tipo.entero && !lista && propio === undefined;
   return {
     ...campo,
     parametros:

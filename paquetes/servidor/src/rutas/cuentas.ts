@@ -104,10 +104,11 @@ export function rutasCuentas(
       await tx.deleteFrom('sesion').where('usuario_id', '=', usuarioId).execute();
     });
 
-  app.get('/api/sesion', async (peticion): Promise<EstadoSesion> => {
+  app.get('/api/sesion', async (peticion, respuesta): Promise<EstadoSesion> => {
     const alguna = await base.selectFrom('usuario').select('id').limit(1).executeTakeFirst();
     const { registroAbierto } = await leerAjustes(base);
     const usuario = await sesiones.usuario(peticion);
+    sesiones.ajustarAviso(peticion, respuesta, usuario !== null);
     const lleno = !(await cupos.hayLugar(await seVerifica()));
     return {
       usuario,

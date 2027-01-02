@@ -2339,7 +2339,7 @@
   "{n} diagramas con cambios sin copia.": "{n} 件のダイアグラムにコピーのない変更があります。",
   "Solo están en este navegador.": "このブラウザーにしかありません。",
   "Ese archivo no es una copia de Esquemia.": "このファイルは Esquemia のコピーではありません。",
-  "Ese archivo es de un solo diagrama. Ábrelo desde Nuevo diagrama, en un proyecto.": "このファイルにはダイアグラムが 1 件だけ入っています。プロジェクトの「新しいダイアグラム」から開いてください。",
+  "Ese archivo es de un solo diagrama. Ábrelo desde Importar, en un proyecto.": "このファイルにはダイアグラムが 1 件だけ入っています。プロジェクトの「インポート」から開いてください。",
   "{nombre} (de la copia)": "{nombre}（コピーから）",
   "Abrir esta copia": "このコピーを開く",
   "Se agrega a lo que ya tienes. No se borra ni se cambia nada.": "今あるものに追加されます。削除や変更はされません。",

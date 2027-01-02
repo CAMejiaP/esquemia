@@ -24,8 +24,8 @@ export const demo = {
   '{n} diagramas con cambios sin copia.': '{n} diagrams have changes with no copy.',
   'Solo están en este navegador.': 'They exist only in this browser.',
   'Ese archivo no es una copia de Esquemia.': 'That file is not an Esquemia copy.',
-  'Ese archivo es de un solo diagrama. Ábrelo desde Nuevo diagrama, en un proyecto.':
-    'That file holds a single diagram. Open it from New diagram, inside a project.',
+  'Ese archivo es de un solo diagrama. Ábrelo desde Importar, en un proyecto.':
+    'That file holds a single diagram. Open it from Import, inside a project.',
   '{nombre} (de la copia)': '{nombre} (from the copy)',
   'Abrir esta copia': 'Open this copy',
   'Se agrega a lo que ya tienes. No se borra ni se cambia nada.':

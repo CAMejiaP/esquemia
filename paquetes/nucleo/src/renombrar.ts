@@ -76,14 +76,14 @@ export function renombrarEnTabla(
   // Si otro campo tiene uno de los dos nombres, no se sabe a cuál se refiere cada condición.
   const otros = t.campos.filter((x) => x.id !== campo).map((x) => x.nombre.toLowerCase());
   if (otros.includes(viejo.toLowerCase()) || otros.includes(nuevo.toLowerCase())) return t;
-  const cambiar = (x: string) => conOtrosNombres(motor, x, [[viejo, nuevo]]);
-  return {
-    ...t,
-    restricciones: t.restricciones.map((r) => ({ ...r, expresion: cambiar(r.expresion) })),
-    indices: t.indices.map((i) =>
-      i.postgres?.donde
-        ? { ...i, postgres: { ...i.postgres, donde: cambiar(i.postgres.donde) } }
-        : i,
-    ),
-  };
+  return conExpresiones(t, (x) => conOtrosNombres(motor, x, [[viejo, nuevo]]));
 }
+
+/** Cambia lo que dicen las condiciones de una tabla y las de sus índices. */
+export const conExpresiones = (t: Tabla, cambiar: (expresion: string) => string): Tabla => ({
+  ...t,
+  restricciones: t.restricciones.map((r) => ({ ...r, expresion: cambiar(r.expresion) })),
+  indices: t.indices.map((i) =>
+    i.postgres?.donde ? { ...i, postgres: { ...i.postgres, donde: cambiar(i.postgres.donde) } } : i,
+  ),
+});

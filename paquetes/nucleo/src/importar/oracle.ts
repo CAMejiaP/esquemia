@@ -168,7 +168,8 @@ export const dialectoOracle = (): Dialecto => ({
       obligatorio.nulo = false;
       return true;
     }
-    const json = buscar(String.raw`IS\s+JSON`);
+    // Al cambiarle el nombre al campo, Oracle la guarda como `IS JSON  FORMAT JSON (LAX)`.
+    const json = buscar(String.raw`IS\s+JSON(?:\s+FORMAT\s+JSON)?(?:\s*\(\s*LAX\s*\))?`);
     if (json && json.tipo === 'CLOB') {
       json.tipo = 'JSON';
       return true;

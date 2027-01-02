@@ -27,6 +27,7 @@ const FALLAN = [
   'todo a la vez',
   'un campo que pasa a un tipo propio',
   'un tipo nuevo con el nombre de otro que se va',
+  'otros valores en un tipo que usa un grupo sin usar que se va',
 ];
 probarEnsayosDesde(
   'postgresql',

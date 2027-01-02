@@ -348,7 +348,13 @@ export function planearTipos(
 
   const deAhora = new Map(despues.tablas.map((t) => [t.id, new Set(t.campos.map((c) => c.id))]));
   const seQuedan = usaA(
-    enCampos(antes.tablas.flatMap((t) => t.campos.filter((c) => !deAhora.get(t.id)?.has(c.id)))),
+    new Set([
+      ...enCampos(
+        antes.tablas.flatMap((t) => t.campos.filter((c) => !deAhora.get(t.id)?.has(c.id))),
+      ),
+      // Uno que nadie guardaba lo borra la persona: mientras, sigue usando los que lleva dentro.
+      ...sobran.filter((t) => !seGuarda(t)).map((t) => t.id),
+    ]),
   );
   /** Los tipos que hay dentro de esos. */
   function usaA(ids: Set<string>) {

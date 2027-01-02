@@ -2,7 +2,7 @@ import { MAXIMO_TRAER } from '@esquemia/nucleo';
 import { deDireccion, enDireccion, type Respuesta } from '../puente.ts';
 import { enTransaccion } from './base.ts';
 import { CUENTAS } from './cuentas.ts';
-import { hayBase, listarLocales, paraTraer } from './llevar.ts';
+import { hayBase, listarLocales, paraTraer, recogerLlevados } from './llevar.ts';
 
 /**
  * La versión con cuentas manda aquí a la persona, y de aquí vuelve con lo que pidió. Siempre vuelve a
@@ -37,6 +37,8 @@ async function contestar() {
   const volver = (r: Respuesta) => location.replace(`${CUENTAS}/traer${enDireccion(r)}`);
   try {
     const hay = await hayBase();
+    // Lo que la cuenta ya tiene no se ofrece otra vez, aunque aquí no se haya vuelto a entrar.
+    if (hay) await recogerLlevados();
     if (!Array.isArray(ids)) {
       volver({
         pase,

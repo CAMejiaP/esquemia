@@ -55,7 +55,10 @@ export interface OpcionesIndices {
   condicion?(expresion: string): string;
 }
 
-/** Recorta un nombre generado, y le deja sitio al número que evita repetirlo. */
+/**
+ * Recorta un nombre generado, y le deja sitio al número que evita repetirlo. Sin espacios al final, que
+ * MySQL no admite.
+ */
 export function nombreGenerado(
   base: string,
   usados: string[],
@@ -65,7 +68,7 @@ export function nombreGenerado(
 ): string {
   const letras = [...base];
   while (medir(letras.join('')) > maximo - 5) letras.pop();
-  return nombreLibre(letras.join(''), usados, clave);
+  return nombreLibre(letras.join('').trimEnd(), usados, clave);
 }
 
 /**

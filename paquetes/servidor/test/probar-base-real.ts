@@ -301,8 +301,10 @@ async function filasDe(motor: MotorSql, base: BaseDePaso, t: Tabla) {
     // Una tabla de PostgreSQL también enseña las filas de las que heredan de ella.
     `SELECT * FROM ${motor === 'postgresql' ? 'ONLY ' : ''}${NOMBRAR[motor](t.nombre)}`,
   );
+  // Solo PostgreSQL devuelve los nombres como son; lo demás llega en minúsculas.
+  const clave = (nombre: string) => (motor === 'postgresql' ? nombre : nombre.toLowerCase());
   return filas.map((f) =>
-    Object.fromEntries(t.campos.map((c) => [c.id, JSON.stringify(f[c.nombre.toLowerCase()])])),
+    Object.fromEntries(t.campos.map((c) => [c.id, JSON.stringify(f[clave(c.nombre)])])),
   );
 }
 

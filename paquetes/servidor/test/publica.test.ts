@@ -448,6 +448,22 @@ describe('unida a la versión sin cuenta', () => {
     expect(await galletas('https://cuenta.esquemia.test', null)).toEqual([undefined, undefined]);
     e = crearEntorno();
   });
+
+  test('al preguntar por la sesión, el aviso queda como está de verdad', async () => {
+    e = crearEntorno({ urlPublica: 'https://cuenta.esquemia.test', publica: { sinCuenta } });
+    const { respuesta } = (await e.registrar('Ana', 'ana@x.com')).registro;
+    const sesion = respuesta.cookies.find((c) => c.name === 'esquemia_sesion')?.value ?? '';
+    const aviso = async (cookies: Record<string, string>) =>
+      (await e.app.inject({ url: '/api/sesion', cookies })).cookies.find(
+        (c) => c.name === 'esquemia_cuenta',
+      )?.value;
+    // Una sesión de antes de unir las dos versiones todavía no lo tiene.
+    expect(await aviso({ esquemia_sesion: sesion })).toBe('1');
+    expect(await aviso({ esquemia_sesion: sesion, esquemia_cuenta: '1' })).toBeUndefined();
+    // La que se cerró desde otro equipo lo deja puesto, y /app seguiría llevando a la cuenta.
+    expect(await aviso({ esquemia_sesion: 'otra', esquemia_cuenta: '1' })).toBe('');
+    expect(await aviso({})).toBeUndefined();
+  });
 });
 
 describe('administración aparte', () => {

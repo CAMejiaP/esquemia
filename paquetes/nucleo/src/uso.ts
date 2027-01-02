@@ -508,3 +508,30 @@ export function renombrarEnObjetos(
   });
   return cambio ? { ...c, objetos } : c;
 }
+
+/**
+ * Un objeto como estaba en la base, con los nombres que sus tablas y campos tienen ahora. `nombres`
+ * lleva los que cambiaron, por su id.
+ */
+export function conNombresDeAhora(
+  motor: MotorSql,
+  antes: ContenidoDiagrama,
+  o: Objeto,
+  nombres: Map<string, string>,
+): Objeto {
+  const porLugar = Map.groupBy(
+    analizar(motor, antes, o).usos.filter((u) => u.hasta > u.desde),
+    (u) => u.desde,
+  );
+  let { sql } = o;
+  for (const usos of [...porLugar.values()].sort(
+    (a, b) => (b[0]?.desde ?? 0) - (a[0]?.desde ?? 0),
+  )) {
+    const [uno] = usos;
+    const [nuevo, ...otros] = new Set(usos.map((u) => nombres.get(u.campo ?? u.tabla)));
+    // Si puede ser de varias tablas, solo cuando en todas se llama ahora igual.
+    if (!uno || !nuevo || otros.length || (usos.length === 1 && !uno.seguro)) continue;
+    sql = sql.slice(0, uno.desde) + NOMBRAR[motor](nuevo) + sql.slice(uno.hasta);
+  }
+  return sql === o.sql ? o : { ...o, sql };
+}

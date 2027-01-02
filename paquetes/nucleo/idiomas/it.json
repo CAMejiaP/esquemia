@@ -2339,7 +2339,7 @@
   "{n} diagramas con cambios sin copia.": "{n} diagrammi hanno modifiche senza copia.",
   "Solo están en este navegador.": "Sono solo in questo browser.",
   "Ese archivo no es una copia de Esquemia.": "Quel file non è una copia di Esquemia.",
-  "Ese archivo es de un solo diagrama. Ábrelo desde Nuevo diagrama, en un proyecto.": "Quel file contiene un solo diagramma. Aprilo da Nuovo diagramma, dentro un progetto.",
+  "Ese archivo es de un solo diagrama. Ábrelo desde Importar, en un proyecto.": "Quel file contiene un solo diagramma. Aprilo da Importa, dentro un progetto.",
   "{nombre} (de la copia)": "{nombre} (dalla copia)",
   "Abrir esta copia": "Apri questa copia",
   "Se agrega a lo que ya tienes. No se borra ni se cambia nada.": "Si aggiunge a quello che hai già. Non si elimina né si modifica nulla.",

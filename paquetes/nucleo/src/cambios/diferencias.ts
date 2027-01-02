@@ -15,6 +15,7 @@ import type { Motor } from '../motor.ts';
 import { pasosEscritos, sqlDe } from '../objetos.ts';
 import { normalizar } from '../operaciones.ts';
 import { conParametros } from '../postgres.ts';
+import { conExpresiones, conOtrosNombres } from '../renombrar.ts';
 import { rutaCampo } from '../tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
 import { madresDe, nombreDeTipo } from '../tipos-propios.ts';
@@ -404,6 +405,17 @@ function insertar<T extends { id: string }>(lista: T[], x: T, orden: T[]): T[] {
   return lista.toSpliced(donde, 0, x);
 }
 
+/** Las condiciones de una tabla, con los nombres que sus campos tienen en otra lista. */
+function conNombresDe(motor: Motor, t: Tabla, campos: Campo[]): Tabla {
+  if (motor === 'mongodb') return t;
+  const otros = t.campos.flatMap((c): [string, string][] => {
+    const { nombre = c.nombre } = buscar(campos, c.id) ?? {};
+    return nombre === c.nombre ? [] : [[c.nombre, nombre]];
+  });
+  if (!otros.length) return t;
+  return conExpresiones(t, (x) => conOtrosNombres(motor, x, otros));
+}
+
 /** Deja en el diagrama lo elegido tal como está en la base. Dice qué tablas y qué vistas o rutinas son nuevas. */
 export function traer(
   motor: Motor,
@@ -496,6 +508,22 @@ export function traer(
       entera &&
       suClave.length > 0 &&
       suClave.every((c) => buscar(t.campos, c.id) || pedido('campo', c.id, 'base'));
+    const campos = cambiar('campo', t.campos, suya.campos, (propio, otro) => ({
+      ...otro,
+      pk: propio.pk,
+      // Lo que la base no guarda sigue como estaba en el diagrama.
+      ...(!guardaComentarios(motor) && { comentario: propio.comentario }),
+      ...(motor === 'mongodb' && { porDefecto: propio.porDefecto }),
+    })).map((c) => {
+      const otro = entera && buscar(suya.campos, c.id);
+      if (otro) return { ...c, pk: otro.pk, nulo: otro.pk ? false : c.nulo };
+      return conSuClave ? { ...c, pk: false } : c;
+    });
+    // Cada condición sigue a sus campos: la del diagrama, si llega otro nombre, y la que llega, si no.
+    const [propias, llegadas] = [t, suya].map((x) => conNombresDe(motor, x, campos)) as [
+      Tabla,
+      Tabla,
+    ];
     return {
       ...t,
       ...(entera && {
@@ -503,19 +531,14 @@ export function traer(
         ...(guardaComentarios(motor) && { comentario: suya.comentario }),
         ...(suya.mongo && { mongo: suya.mongo }),
       }),
-      campos: cambiar('campo', t.campos, suya.campos, (propio, otro) => ({
-        ...otro,
-        pk: propio.pk,
-        // Lo que la base no guarda sigue como estaba en el diagrama.
-        ...(!guardaComentarios(motor) && { comentario: propio.comentario }),
-        ...(motor === 'mongodb' && { porDefecto: propio.porDefecto }),
-      })).map((c) => {
-        const otro = entera && buscar(suya.campos, c.id);
-        if (otro) return { ...c, pk: otro.pk, nulo: otro.pk ? false : c.nulo };
-        return conSuClave ? { ...c, pk: false } : c;
-      }),
-      indices: cambiar('indice', t.indices, suya.indices, (_, otro) => otro),
-      restricciones: cambiar('condicion', t.restricciones, suya.restricciones, (_, otra) => otra),
+      campos,
+      indices: cambiar('indice', propias.indices, llegadas.indices, (_, otro) => otro),
+      restricciones: cambiar(
+        'condicion',
+        propias.restricciones,
+        llegadas.restricciones,
+        (_, otra) => otra,
+      ),
     };
   }
 

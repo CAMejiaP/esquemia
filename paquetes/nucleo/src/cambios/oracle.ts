@@ -88,14 +88,16 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
       const defecto = clausulaDefectoOracle(c.despues);
       // Con `CHECK (x IS NOT NULL)`, sigue siendo obligatorio hasta quitar la condición.
       const condiciones = c.nulo && c.despues.nulo ? nombresReales(reales, `nn:${c.antes.id}`) : [];
+      // Al dejar de numerarse ya pudo perder lo de obligatorio, y repetirlo falla.
+      const suelto = c.nulo && c.despues.nulo && c.autoincremento && !condiciones.length;
       const partes = [
         c.tipo && tipoOracle(c.despues),
         c.defecto && (defecto || 'DEFAULT NULL'),
-        c.nulo && !condiciones.length && (c.despues.nulo ? 'NULL' : 'NOT NULL'),
+        c.nulo && !condiciones.length && !suelto && (c.despues.nulo ? 'NULL' : 'NOT NULL'),
       ].filter(Boolean);
       return [
-        ...(c.autoincremento ? [modificar(p.cambio.despues, nombre, 'DROP IDENTITY')] : []),
         ...(partes.length ? [modificar(p.cambio.despues, nombre, partes.join(' '))] : []),
+        ...(suelto ? [siHaceFalta(modificar(p.cambio.despues, nombre, 'NULL'), 1451)] : []),
         ...(condiciones.length
           ? [
               ...condiciones.map(
@@ -108,12 +110,18 @@ export function cambiosOracle(cmp: Comparacion): ScriptCambios {
     });
 
   /** Solo se numera un campo por tabla: el que se fue tiene que dejar de hacerlo antes. */
-  const soltarNumerado = ({ cambio, copian }: PlanTabla): string[] => {
-    const nuevos = [...cambio.agregados, ...copian.map((c) => c.despues)];
-    if (!nuevos.some((c) => c.autoincremento)) return [];
-    return [...cambio.quitados, ...copian.map((c) => c.antes)]
-      .filter((c) => c.autoincremento)
-      .map((c) => modificar(cambio.despues, plan.nombreDe(c), 'DROP IDENTITY'));
+  const soltarNumerado = (p: PlanTabla): string[] => {
+    const { agregados, despues } = p.cambio;
+    const nuevos = [...agregados, ...p.copian.map((c) => c.despues)];
+    const sobran = nuevos.some((c) => c.autoincremento)
+      ? plan.sobrantes(p).filter((c) => c.autoincremento)
+      : [];
+    const dejan = p.cambian.filter(
+      (c) => c.autoincremento && !reales.calculados.includes(c.antes.id),
+    );
+    return [...sobran.map(plan.nombreDe), ...dejan.map((c) => c.despues.nombre)].map((x) =>
+      modificar(despues, x, 'DROP IDENTITY'),
+    );
   };
 
   /** Al dejar de numerarse o de ser clave, un campo puede perder también lo de obligatorio. */

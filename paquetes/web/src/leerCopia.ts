@@ -46,7 +46,7 @@ export function leerCopia(texto: string): Copia | { error: string } {
   }
   if (typeof datos.esquemia === 'number') {
     return {
-      error: tr('Ese archivo es de un solo diagrama. Ábrelo desde Nuevo diagrama, en un proyecto.'),
+      error: tr('Ese archivo es de un solo diagrama. Ábrelo desde Importar, en un proyecto.'),
     };
   }
   if (datos.esquemiaCopia !== VERSION_COPIA || !Array.isArray(datos.proyectos))

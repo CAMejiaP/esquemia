@@ -215,6 +215,18 @@ test('pregunta una vez, y después queda en el menú', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeVisible();
 });
 
+test('recién traído, pedirlo otra vez empieza de nuevo y no ofrece lo mismo', async ({ page }) => {
+  await disenar(page, 'Museo');
+  await page.goto(`${CUENTAS}/entrar`);
+  await escribirCuenta(page, 'Eva');
+  await dialogo(page).getByRole('button', { name: 'Traer 1 proyecto' }).click();
+  await expect(page.getByText('Listo: 1 proyecto en tu cuenta.')).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Eva' }).click();
+  await page.getByRole('link', { name: 'Traer de este navegador' }).click();
+  await expect(dialogo(page).getByRole('checkbox', { name: 'Proyecto de ejemplo' })).toBeVisible();
+  await expect(dialogo(page).getByRole('checkbox', { name: 'Museo' })).toHaveCount(0);
+});
+
 test('quien pide guardar en su cuenta llega a traer, aunque ya se le hubiera preguntado', async ({
   page,
 }) => {
