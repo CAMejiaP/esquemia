@@ -277,6 +277,14 @@ header .entrar:not(.marca):hover {
   background: #fff;
   text-decoration: none;
 }
+header .iniciar,
+header .entrar {
+  white-space: nowrap;
+}
+/* En la barra ya está; en un teléfono no cabe y pasa junto a «Empezar a diseñar». */
+.botones .crear {
+  display: none;
+}
 .cuentas-caidas:not(:empty) {
   margin-top: 14px;
   padding: 12px 18px;
@@ -423,12 +431,24 @@ footer span {
   header .guia {
     display: none;
   }
-  /* Con el botón de entrar no cabe todo, y las donaciones también están al final. */
+  /* Con el de iniciar sesión no cabe todo, y las donaciones también están al final. */
   header:has(.entrar) {
     gap: 12px;
   }
   header:has(.entrar) :is(.codigo, [href="#donar"]) {
     display: none;
+  }
+  header:has(.iniciar) .entrar {
+    display: none;
+  }
+  header .iniciar:not(.marca) {
+    padding: 8px 14px;
+    border: 1.5px solid rgb(255 255 255 / 70%);
+    border-radius: 9px;
+    font-weight: 600;
+  }
+  .botones .crear {
+    display: inline-flex;
   }
   dl {
     grid-template-columns: 1fr;
@@ -443,6 +463,12 @@ footer span {
 }
 /* El botón de la portada lleva al mismo sitio. */
 @media (max-width: 400px) {
+  header:has(.iniciar) {
+    gap: 10px;
+  }
+  header .iniciar:not(.marca) {
+    padding-inline: 10px;
+  }
   header .codigo {
     display: none;
   }

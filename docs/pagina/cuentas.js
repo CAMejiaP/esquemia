@@ -2,11 +2,13 @@
 {
   const avisar = document.getElementById('cuentas-caidas');
   const entrar = document.querySelector('header .entrar');
+  const { origin } = new URL(entrar.href);
   // La pone la versión con cuentas al entrar. No dice de quién es la sesión.
   if (document.cookie.split('; ').some((x) => x.startsWith('esquemia_cuenta='))) {
     entrar.textContent = entrar.dataset.dentro;
+    entrar.href = `${origin}/`;
+    for (const sobra of document.querySelectorAll('.iniciar, .crear')) sobra.remove();
   }
-  const { origin } = new URL(entrar.href);
   for (const enlace of document.querySelectorAll(`a[href^="${origin}/"]`)) {
     enlace.addEventListener('click', async (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;

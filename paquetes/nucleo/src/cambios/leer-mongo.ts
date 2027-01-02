@@ -224,7 +224,9 @@ export function leerMongo(
         extra.push(i.sparse === true ? 'sparse' : 'sparse: false');
       }
       let llave: string;
-      if (solo && !mas.length && unico && !texto && !caduca && i.key[0]?.[1] === 1 && !solo.pk) {
+      // Un objeto no puede ser único por sí mismo en el diagrama, pero sí con su índice.
+      const suyo = solo && !mas.length && !solo.pk && solo.tipo !== 'object';
+      if (suyo && unico && !texto && !caduca && i.key[0]?.[1] === 1) {
         solo.unico = true;
         llave = `uq:${solo.id}`;
       } else {

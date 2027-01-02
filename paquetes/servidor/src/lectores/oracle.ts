@@ -262,9 +262,10 @@ export async function leerOracle(
       const apagada = r.estado === 'DISABLED' ? ' DISABLE' : '';
       if (r.clase === 'P' || r.clase === 'U') {
         if (apagada) continue;
-        // Puede usar uno que ya estaba y que tiene más campos: ese no es solo suyo.
+        // Puede usar uno que ya estaba, con más campos o en otro orden: ese no es solo suyo.
         const indice = r.indice ?? '';
-        if (deIndice.get(indice)?.length === suyas.length) conRestriccion.add(indice);
+        const enIndice = deIndice.get(indice)?.map((x) => x.columna);
+        if (enIndice?.join('\0') === suyas.join('\0')) conRestriccion.add(indice);
         redactor.poner(`${agregar} ${r.clase === 'P' ? 'PRIMARY KEY' : 'UNIQUE'} ${lista(suyas)};`);
       } else if (r.clase === 'C') {
         // Un campo obligatorio también es una condición, y casi siempre ya quedó dicho.

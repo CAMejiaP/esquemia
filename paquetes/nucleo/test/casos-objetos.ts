@@ -7,6 +7,7 @@ import {
   buscarTabla,
   type ClaseObjeto,
   type ContenidoDiagrama,
+  cambiarCampo,
   cambiarTabla,
   clasesDe,
   crearColeccion,
@@ -22,6 +23,7 @@ import {
   type Objeto,
   type Resumen,
   relacionar,
+  terminarNombre,
   tipoDeParametro,
 } from '../src/index.ts';
 
@@ -270,6 +272,27 @@ export function enCadena(motor: Exclude<Motor, 'mongodb'>): ContenidoDiagrama {
     : c;
 }
 
+/** Con un trigger sobre la vista de la que lee otra. */
+function enVista(motor: Exclude<Motor, 'mongodb'>, c: ContenidoDiagrama): ContenidoDiagrama {
+  const SQL: Partial<Record<Motor, string>> = {
+    postgresql: `CREATE FUNCTION no_entra() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER en_vista INSTEAD OF INSERT ON abajo
+  FOR EACH ROW EXECUTE FUNCTION no_entra();`,
+    sqlite: 'CREATE TRIGGER en_vista INSTEAD OF INSERT ON abajo BEGIN SELECT 1; END;',
+    sqlserver: 'CREATE TRIGGER en_vista ON abajo INSTEAD OF INSERT AS\nBEGIN\n  SELECT 1;\nEND',
+    oracle: 'CREATE TRIGGER en_vista INSTEAD OF INSERT ON abajo\nBEGIN\n  NULL;\nEND;',
+  };
+  const sql = SQL[motor];
+  if (!sql) return c;
+  const aviso = { id: 'en_vista', clase: 'trigger' as const, nombre: 'en_vista', sql, x: 0, y: 0 };
+  return { ...c, objetos: [...(c.objetos ?? []), aviso] };
+}
+
 /** Cambios de vistas y rutinas, solos y junto con los de sus tablas. */
 export function cambiosDeObjetos(
   motor: Exclude<Motor, 'mongodb'>,
@@ -330,7 +353,25 @@ export function cambiosDeObjetos(
         : o,
     ),
   };
+  // Los nombres cortos se repiten en todas las tablas: cambiar uno no toca los de las demás.
+  const clave = mano.tablas.find((t) => t.id === 'cli')?.campos.find((x) => x.pk);
+  const otraClave = terminarNombre(
+    cambiarCampo(conTipo(mano), 'cli', clave?.id ?? '', { nombre: 'nro' }),
+    'cli',
+    clave?.id ?? '',
+    clave?.nombre ?? '',
+  );
+  const conAviso = enVista(motor, cadena);
+  const abajoYTabla = agregarCampo(
+    cambiarTabla(reemplazar(conAviso, 'abajo', 'AS monto', 'AS monto, saldo'), 'cli', {
+      restricciones: [{ id: 'nueva', nombre: 'ck_nueva', expresion: 'id > 0' }],
+    }),
+    'cli',
+    { tipo: LARGO[motor] ?? 'BIGINT', nombre: 'nuevo', nulo: true },
+  );
   return {
+    'cambiar el nombre de una clave y el tipo de otro campo': [mano, otraClave],
+    'cambiar una vista con trigger y su tabla': [conAviso, abajoYTabla],
     'cambiar una vista que usa otra': [
       cadena,
       reemplazar(cadena, 'abajo', 'AS monto', 'AS monto, saldo'),

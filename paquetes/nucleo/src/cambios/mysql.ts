@@ -10,6 +10,7 @@ import {
   tipoSql,
 } from '../mysql.ts';
 import { sinAcentos } from '../operaciones.ts';
+import { seResume } from '../revision-mysql.ts';
 import type { CambioCampo, Comparacion } from './comparar.ts';
 import { piezasDe } from './piezas.ts';
 import { Plan, type PlanTabla, type ScriptCambios } from './plan.ts';
@@ -32,7 +33,8 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
   const esMaria = cmp.motor === 'mariadb';
   /**
    * Con una condición sobre una fecha, un ENUM o un MEDIUMTEXT, MySQL copia la tabla solo para cambiar un
-   * nombre, y no lo hace si el campo es de una clave foránea: hay que quitarla antes.
+   * nombre, y no lo hace si el campo es de una clave foránea: hay que quitarla antes. A MariaDB le pasa
+   * con un único de un texto largo, que guarda resumido.
    */
   const copiaAlRenombrar = (relacion: string, tocados: Map<string, CambioCampo>) => {
     const r = cmp.foto.contenido.relaciones.find((x) => x.id === relacion);
@@ -41,11 +43,12 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
       return (
         !!t &&
         campos.some((c) => tocados.get(c)?.nombre) &&
-        piezasDe(cmp.motor, cmp.foto.contenido, t).some(
-          (p) =>
-            p.clase === 'check' &&
-            t.campos.some((c) => p.campos.includes(c.id) && COPIA_AL_RENOMBRAR.test(c.tipo)),
-        )
+        piezasDe(cmp.motor, cmp.foto.contenido, t).some((p) => {
+          const suyos = t.campos.filter((c) => p.campos.includes(c.id));
+          return esMaria
+            ? p.clase === 'unico' && seResume(suyos)
+            : p.clase === 'check' && suyos.some((c) => COPIA_AL_RENOMBRAR.test(c.tipo));
+        })
       );
     };
     return (
@@ -59,6 +62,22 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
       )
     );
   };
+  // Si además cambia un tipo o la clave, MySQL copia la tabla entera.
+  const seCopian = new Set(
+    cmp.comunes
+      .filter((c) => c.campos.some((x) => x.tipo) || c.quitar.some((p) => p.clase === 'pk'))
+      .flatMap((c) => c.campos.filter((x) => x.nulo).map((x) => x.antes.id)),
+  );
+  /**
+   * MySQL no pone ni quita el AUTO_INCREMENT de un campo que una clave foránea use, de ningún lado. Y al
+   * copiar la tabla, tampoco lo vuelve obligatorio.
+   */
+  const atado = (relacion: string, tocados: Map<string, CambioCampo>) =>
+    !!cmp.foto.contenido.relaciones
+      .find((x) => x.id === relacion)
+      ?.pares.some((x) =>
+        [x.origen, x.destino].some((id) => tocados.get(id)?.autoincremento || seCopian.has(id)),
+      );
   const plan = new Plan(cmp, {
     nombrar: nombreMysql,
     maximo: LARGO_NOMBRE,
@@ -70,7 +89,8 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
     estorba: (p, tocados) =>
       p.clase === 'check'
         ? p.campos.some((id) => tocados.get(id)?.nombre || tocados.get(id)?.tipo)
-        : p.clase === 'fk' && !esMaria && copiaAlRenombrar(p.elemento.id, tocados),
+        : p.clase === 'fk' &&
+          ((!esMaria && atado(p.elemento.id, tocados)) || copiaAlRenombrar(p.elemento.id, tocados)),
     adivinar: (p, t) =>
       p.clase === 'pk'
         ? 'PRIMARY'
@@ -86,7 +106,8 @@ export function cambiosMysql(cmp: Comparacion): ScriptCambios {
 
   /** Como estaba en la base, si no cambia de tipo: así conserva lo que el diagrama no dice. */
   const definicion = (c: Campo, antes?: Campo): string => {
-    const crudo = reales.tipos[c.id];
+    // MariaDB guarda un JSON como un LONGTEXT que se revisa: escrito así perdería la revisión.
+    const crudo = esMaria && c.tipo === 'JSON' ? undefined : reales.tipos[c.id];
     const cambia = plan.tocados.get(c.id)?.tipo;
     const tipo = antes && crudo && !cambia ? crudo : tipoSql(c);
     const suya = antes && TEXTO.test(antes.tipo) ? reales.colaciones[c.id] : undefined;

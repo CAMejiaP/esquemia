@@ -209,6 +209,20 @@ function tocadas(cambios: Diferencia[], ...en: ContenidoDiagrama[]): Set<string>
 const quitadas = (cambios: Diferencia[], cuales: Set<string>) =>
   cambios.filter((d) => d.clase === 'tabla' && d.estado === 'base' && cuales.has(d.tabla));
 
+/** Si un índice o una relación sigue usando los mismos campos. */
+function llegaEntero(de: ContenidoDiagrama, a: ContenidoDiagrama, { clase, id }: Diferencia) {
+  const suyos = (c: ContenidoDiagrama) => {
+    if (clase === 'indice') {
+      const i = c.tablas.flatMap((t) => t.indices).find((x) => `indice:${x.id}` === id);
+      return i?.campos.join();
+    }
+    const r = clase === 'relacion' && c.relaciones.find((x) => `relacion:${x.id}` === id);
+    return r ? r.pares.map((p) => `${p.origen}>${p.destino}`).join() : undefined;
+  };
+  const campos = suyos(de);
+  return campos === undefined || campos === suyos(a);
+}
+
 /**
  * Lleva al diagrama lo que se cambió en una copia que salió de `partida`. Un choque es algo que
  * los dos lados cambiaron, o que uno cambió y el otro quitó: lo resuelve una persona.
@@ -243,6 +257,15 @@ export function juntar(
   // La mezcla cambiaría algo que la propuesta no tocó, y que el diagrama estrenó mientras tanto.
   for (const d of llegan) {
     if (!deCopia.has(d.id)) anotar(d);
+  }
+  // Si un lado quitó un campo que el otro acaba de usar, el índice o la relación llegarían cojos.
+  for (const [lado, cambios, otros] of [
+    [copia, enCopia, enDiagrama],
+    [actual, suyos, deCopia],
+  ] as const) {
+    for (const d of cambios) {
+      if (!otros.has(d.id) && !llegaEntero(lado, contenido, d)) anotar(d);
+    }
   }
   // Quitar una tabla también quita lo que el otro lado le hizo mientras tanto.
   for (const d of [

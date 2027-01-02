@@ -5,6 +5,7 @@ import type { Motor } from '../motor.ts';
 import { opcionesColeccion } from '../operaciones-mongo.ts';
 import { guardadoOracle } from '../oracle.ts';
 import {
+  clavesDe,
   comentarioCanonico,
   defectoCanonico,
   defectoDe,
@@ -78,12 +79,17 @@ export function mismoNombre(motor: Motor, a: string, b: string): boolean {
   return motor === 'oracle' ? guardadoOracle(a) === guardadoOracle(b) : a === b;
 }
 
-/** Un MySQL viejo le puso la fecha actual sin que el diagrama la pidiera, y no se le puede quitar. */
+/**
+ * Un MySQL viejo le puso la fecha actual, o una en ceros a la segunda, sin que el diagrama la pidiera, y
+ * no se le puede quitar.
+ */
 const fechaSola = (antes: Campo, despues: Campo) =>
   despues.tipo === 'TIMESTAMP' &&
   !despues.nulo &&
   !despues.porDefecto?.trim() &&
-  /^CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP$/i.test(antes.porDefecto ?? '');
+  /^(CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP|0000-00-00 00:00:00(\.0+)?)$/i.test(
+    antes.porDefecto ?? '',
+  );
 
 function compararCampo(
   motor: Motor,
@@ -214,7 +220,7 @@ function compararPiezas(
  * Algunas condiciones son lo mismo que un tipo o que NOT NULL, y al leer la base no se distinguen:
  * `CHECK (x IN ('a', 'b'))` y una lista de valores, por ejemplo.
  */
-function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
+export function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
   if (motor === 'mongodb' || !t.restricciones.length) return t;
   const leida = sinCondicionesDeTipo(motor, t);
   if (motor !== 'oracle') return leida;
@@ -235,6 +241,28 @@ function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
   };
 }
 
+/**
+ * Mover los campos en el diagrama no cambia el orden de la clave primaria en la base, y de él depende
+ * qué índices hacen falta: aquí los de la clave quedan en el orden que ya tienen.
+ */
+function conSuClave(
+  motor: Motor,
+  antes: ContenidoDiagrama,
+  c: ContenidoDiagrama,
+): ContenidoDiagrama {
+  if (motor === 'mongodb') return c;
+  const viejas = new Map(antes.tablas.map((t) => [t.id, clavesDe(t)]));
+  const ordenar = (t: Tabla): Tabla => {
+    const [orden, suyas] = [viejas.get(t.id) ?? [], clavesDe(t)];
+    const mismas = orden.length === suyas.length && orden.every((id) => suyas.includes(id));
+    if (!mismas || orden.every((id, i) => id === suyas[i])) return t;
+    const deId = new Map(t.campos.map((x) => [x.id, x]));
+    let i = 0;
+    return { ...t, campos: t.campos.map((x) => (x.pk && deId.get(orden[i++] ?? '')) || x) };
+  };
+  return { ...c, tablas: c.tablas.map(ordenar) };
+}
+
 export function comparar(
   motor: Motor,
   fotoLeida: FotoBase,
@@ -247,7 +275,7 @@ export function comparar(
     tablas: c.tablas.map((t) => (estan.has(t.id) ? comoSeLee(motor, c, t) : t)),
   });
   const foto = { ...fotoLeida, contenido: leer(fotoLeida.contenido) };
-  const despues = leer(diagrama);
+  const despues = conSuClave(motor, foto.contenido, leer(diagrama));
   const { contenido: antes, reales } = foto;
   const viejas = new Map(antes.tablas.map((t) => [t.id, t]));
   const nuevas = new Map(despues.tablas.map((t) => [t.id, t]));

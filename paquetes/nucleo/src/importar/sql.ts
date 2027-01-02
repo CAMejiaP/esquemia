@@ -979,10 +979,12 @@ class Importador implements Mesa {
     // `nombre(20)` indexa solo las primeras 20 letras.
     const recortados = campos.filter((_, i) => partes[i]?.esSigno('('));
     // MariaDB recorta él solo el índice de un campo largo, y así lo muestra: 3072 bytes son 768 letras.
+    // Un TINYTEXT entero son 255.
+    const corto = /^TINY/.test(t.campos.find((c) => c.id === campos[0])?.tipo ?? '');
     const alTope =
       this.c.motor === 'mariadb' &&
       partes.length === 1 &&
-      /^(768|3072)$/.test(partes[0]?.ver(1)?.valor ?? '');
+      (corto ? /^255$/ : /^(768|3072)$/).test(partes[0]?.ver(1)?.valor ?? '');
     let alReves = false;
     partes.forEach((p, i) => {
       while (!p.fin) {

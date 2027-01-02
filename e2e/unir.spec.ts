@@ -76,7 +76,7 @@ test.beforeAll(async ({ request }) => {
   }).listen(PUERTO_SITIO);
   encender();
   await contesta();
-  for (const nombre of ['Luis', 'Ana', 'Beto', 'Caro']) {
+  for (const nombre of ['Luis', 'Ana', 'Beto', 'Caro', 'Dani', 'Eva']) {
     const data = { nombre, correo: `${nombre.toLowerCase()}@x.com`, contrasena: CLAVE };
     expect((await request.post(`${CUENTAS}/api/cuenta`, { data })).status()).toBe(201);
     if (nombre !== 'Luis') continue;
@@ -95,7 +95,7 @@ const proyectos = (page: Page) => page.getByRole('heading', { name: 'Proyectos',
 async function escribirCuenta(page: Page, nombre: string) {
   await page.getByLabel('Correo').fill(`${nombre.toLowerCase()}@x.com`);
   await page.getByLabel('Contraseña').fill(CLAVE);
-  await page.getByRole('main').getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Iniciar sesión' }).click();
 }
 /** Diseña algo sin cuenta: un proyecto con una tienda. */
 async function disenar(page: Page, proyecto: string) {
@@ -111,6 +111,8 @@ async function disenar(page: Page, proyecto: string) {
   await expect(page.locator('.react-flow__node')).toHaveCount(8);
   await page.goto(`${SITIO}/app/`);
 }
+/** Con la sesión iniciada, la dirección sola lleva a la cuenta. */
+const sinCuenta = (page: Page) => page.goto(`${SITIO}/app/#/?aqui`);
 const dialogo = (page: Page) =>
   page.getByRole('dialog', { name: '¿Traer lo que hiciste sin cuenta?' });
 
@@ -123,18 +125,18 @@ test('se empieza sin cuenta, se entra y el trabajo va detrás', async ({ page })
       errores.push(`${page.url()} ${e.message}`);
   });
   await page.goto(SITIO);
-  await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Empezar a diseñar' }).first().click();
   await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
   await disenar(page, 'Clínica');
   await expect(page.getByRole('contentinfo').getByText('Instalar en tu servidor')).toBeVisible();
 
-  await page.getByRole('banner').getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(`${CUENTAS}/entrar`);
   await expect(page.getByText('El diagrama que hiciste sin cuenta')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Seguir sin cuenta' })).toHaveAttribute(
     'href',
-    `${SITIO}/app/`,
+    `${SITIO}/app/#/?aqui`,
   );
   await escribirCuenta(page, 'Ana');
 
@@ -155,7 +157,7 @@ test('se empieza sin cuenta, se entra y el trabajo va detrás', async ({ page })
   // Allá queda marcado, y lleva a la cuenta.
   await page.goto(SITIO);
   await expect(page.getByRole('link', { name: 'Mi cuenta' })).toBeVisible();
-  await page.goto(`${SITIO}/app/`);
+  await sinCuenta(page);
   await expect(page.getByRole('button', { name: 'Mi cuenta' })).toBeVisible();
   await expect(page.getByText('En tu cuenta: ábrelo allá')).toHaveCount(1);
   await expect(page.locator('.punto-pendiente')).toHaveCount(0);
@@ -207,8 +209,22 @@ test('pregunta una vez, y después queda en el menú', async ({ page }) => {
   // Al salir, la página deja de decir «Mi cuenta».
   await cuenta.click();
   await page.getByRole('button', { name: 'Salir' }).click();
+  // Irse antes de que conteste dejaría la sesión abierta.
+  await expect(page).toHaveURL(`${CUENTAS}/entrar`);
   await page.goto(SITIO);
-  await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeVisible();
+});
+
+test('recién traído, pedirlo otra vez empieza de nuevo y no ofrece lo mismo', async ({ page }) => {
+  await disenar(page, 'Museo');
+  await page.goto(`${CUENTAS}/entrar`);
+  await escribirCuenta(page, 'Eva');
+  await dialogo(page).getByRole('button', { name: 'Traer 1 proyecto' }).click();
+  await expect(page.getByText('Listo: 1 proyecto en tu cuenta.')).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Eva' }).click();
+  await page.getByRole('link', { name: 'Traer de este navegador' }).click();
+  await expect(dialogo(page).getByRole('checkbox', { name: 'Proyecto de ejemplo' })).toBeVisible();
+  await expect(dialogo(page).getByRole('checkbox', { name: 'Museo' })).toHaveCount(0);
 });
 
 test('quien pide guardar en su cuenta llega a traer, aunque ya se le hubiera preguntado', async ({
@@ -226,13 +242,13 @@ test('quien pide guardar en su cuenta llega a traer, aunque ya se le hubiera pre
   await page.getByRole('button', { name: 'Guardar copia' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Guardar en mi cuenta' }).click();
   await page.getByRole('link', { name: 'Ya tengo cuenta' }).click();
-  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   await escribirCuenta(page, 'Caro');
   await expect(dialogo(page).getByRole('checkbox', { name: 'Taller' })).toBeChecked();
 
   // Por otra dirección de la misma instalación no se ofrece: la otra versión solo vuelve a una.
   await page.goto(`http://127.0.0.1:${PUERTO}/entrar`);
-  await expect(page.getByRole('link', { name: 'Crear una cuenta' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Crear cuenta' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Seguir sin cuenta' })).toHaveCount(0);
 });
 
@@ -245,7 +261,7 @@ test('en un navegador donde no se diseñó nada, no se ofrece ni se crea nada', 
   await page.goto(`${CUENTAS}/privacidad`);
   await expect(page.getByText('Las cookies solo sirven')).toBeVisible();
   // La primera visita sin cuenta sigue trayendo sus ejemplos.
-  await page.goto(`${SITIO}/app/`);
+  await sinCuenta(page);
   await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
 });
 
@@ -270,11 +286,11 @@ test('si las cuentas no contestan, se dice y se sigue diseñando', async ({ page
   await apagar();
   try {
     await page.goto(SITIO);
-    await page.getByRole('link', { name: 'Entrar', exact: true }).click();
+    await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
     await expect(page.getByText('Las cuentas no responden ahora.')).toBeVisible();
     await expect(page).toHaveURL(`${SITIO}/`);
     await page.goto(`${SITIO}/app/`);
-    await page.getByRole('banner').getByRole('button', { name: 'Entrar' }).click();
+    await page.getByRole('banner').getByRole('button', { name: 'Iniciar sesión' }).click();
     const caida = page.getByRole('dialog', { name: 'Las cuentas no responden ahora' });
     await expect(caida).toBeVisible();
     encender();
@@ -284,4 +300,140 @@ test('si las cuentas no contestan, se dice y se sigue diseñando', async ({ page
   } finally {
     if (servidor.exitCode !== null || servidor.signalCode) encender();
   }
+});
+
+test('con la sesión iniciada, la versión sin cuenta lleva a la cuenta', async ({ page }) => {
+  await page.goto(`${CUENTAS}/entrar`);
+  await escribirCuenta(page, 'Dani');
+  await expect(proyectos(page)).toBeVisible();
+  await page.goto(SITIO);
+  await page.getByRole('link', { name: 'Empezar a diseñar' }).first().click();
+  await expect(page).toHaveURL(`${CUENTAS}/#sin-cuenta`);
+  await expect(proyectos(page)).toBeVisible();
+  await expect(page.getByText('que no está en tu cuenta')).toHaveCount(0);
+  // Volver atrás no trae otra vez a la cuenta.
+  await page.goBack();
+  await expect(page).toHaveURL(`${SITIO}/`);
+
+  await page.goto(CUENTAS);
+  await page.getByRole('banner').getByRole('button', { name: 'Dani' }).click();
+  await page.getByRole('link', { name: 'Abrir la versión sin cuenta' }).click();
+  await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
+  // En esa pestaña se queda, aunque se recargue.
+  await disenar(page, 'Aparte');
+  await expect(page.getByRole('link', { name: 'Aparte' })).toBeVisible();
+  // En otra, avisa de lo que no se ha llevado.
+  const otra = await page.context().newPage();
+  await otra.goto(`${SITIO}/app/`);
+  await expect(otra.getByText('Hay 1 diagrama que no está en tu cuenta.')).toBeVisible();
+  await otra.getByRole('link', { name: 'Ahora no' }).click();
+  await expect(otra.getByText('que no está en tu cuenta')).toHaveCount(0);
+  await expect(otra).toHaveURL(`${CUENTAS}/`);
+  await otra.goto(`${SITIO}/app/`);
+  await otra.getByRole('link', { name: 'Traer', exact: true }).click();
+  await expect(dialogo(otra).getByRole('checkbox', { name: 'Aparte' })).toBeChecked();
+});
+
+test('un enlace abierto sin sesión se abre después de entrar', async ({ page, request }) => {
+  const entrar = (nombre: string) =>
+    request.post(`${CUENTAS}/api/sesion`, {
+      data: { correo: `${nombre}@x.com`, contrasena: CLAVE },
+    });
+  await entrar('luis');
+  const crear = await request.post(`${CUENTAS}/api/proyectos`, { data: { nombre: 'Ferretería' } });
+  const { id } = await crear.json();
+  await request.post(`${CUENTAS}/api/proyectos/${id}/miembros`, {
+    data: { correo: 'eva@x.com', rol: 'lector' },
+  });
+  const enlace = `${CUENTAS}/proyectos/${id}`;
+
+  await page.goto(enlace);
+  await expect(page.getByText('Después se abre el proyecto de tu enlace.')).toBeVisible();
+  // Con una cuenta nueva no hay acceso todavía: se dice, y se puede usar otra.
+  await page.getByRole('link', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText('Después se abre el proyecto de tu enlace.')).toBeVisible();
+  await page.getByLabel('Nombre').fill('Fede');
+  await page.getByLabel('Correo').fill(`fede-${Date.now()}@x.com`);
+  await page.getByLabel('Contraseña').fill(CLAVE);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page).toHaveURL(enlace);
+  const aviso = page.getByRole('heading', { name: 'Este enlace no se puede abrir con tu cuenta' });
+  await expect(aviso).toBeVisible();
+  for (const ruta of ['diagramas', 'propuestas']) {
+    await page.goto(`${CUENTAS}/${ruta}/99999`);
+    await expect(aviso).toBeVisible();
+  }
+  await page.goto(enlace);
+  await page.getByRole('button', { name: 'Usar otra cuenta' }).click();
+  await escribirCuenta(page, 'Eva');
+  await expect(page).toHaveURL(enlace);
+  await expect(page.getByRole('heading', { name: 'Ferretería' })).toBeVisible();
+
+  // Quien sale no deja su página a la siguiente persona.
+  await page.getByRole('banner').getByRole('button', { name: 'Eva' }).click();
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(page.getByText('de tu enlace')).toHaveCount(0);
+  await escribirCuenta(page, 'Dani');
+  await expect(proyectos(page)).toBeVisible();
+  await expect(page).toHaveURL(`${CUENTAS}/`);
+});
+
+test('con la sesión iniciada y sin respuesta, se sigue diseñando aquí', async ({ page }) => {
+  await page.goto(`${CUENTAS}/entrar`);
+  await escribirCuenta(page, 'Dani');
+  await expect(proyectos(page)).toBeVisible();
+  await apagar();
+  try {
+    await page.goto(`${SITIO}/app/`);
+    await expect(page.getByText('Tu cuenta no responde ahora.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Proyecto de ejemplo' })).toBeVisible();
+    encender();
+    await contesta();
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(page).toHaveURL(`${CUENTAS}/#sin-cuenta`);
+  } finally {
+    if (servidor.exitCode !== null || servidor.signalCode) encender();
+  }
+});
+
+test('el enlace espera mientras se confirma el correo en otra pestaña', async ({ page }) => {
+  await page.goto(`${CUENTAS}/diagramas/99999`);
+  await page.getByRole('link', { name: 'Crear cuenta' }).click();
+  await page.route('**/api/cuenta', (r) =>
+    r.fulfill({ status: 201, json: { porConfirmar: true } }),
+  );
+  await page.getByLabel('Nombre').fill('Gabi');
+  await page.getByLabel('Correo').fill('gabi@x.com');
+  await page.getByLabel('Contraseña').fill(CLAVE);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible();
+
+  const correo = await page.context().newPage();
+  await correo.route('**/api/cuenta/confirmar', (r) => r.fulfill({ status: 200, json: {} }));
+  await correo.goto(`${CUENTAS}/confirmar#token=abc`);
+  await correo.getByRole('button', { name: 'Confirmar correo' }).click();
+  await correo.getByRole('link', { name: 'Iniciar sesión' }).click();
+  await escribirCuenta(correo, 'Dani');
+  await expect(correo).toHaveURL(`${CUENTAS}/diagramas/99999`);
+  // Ya se usó: otra pestaña no lo repite.
+  const otra = await page.context().newPage();
+  await otra.goto(`${CUENTAS}/confirmar#token=abc`);
+  expect(await otra.evaluate('sessionStorage.getItem("esquemia-volver")')).toBeNull();
+});
+
+test('si la cuenta se intentó crear con dos contraseñas, se elige al confirmar', async ({
+  page,
+}) => {
+  await page.route('**/api/cuenta/confirmar', (r) =>
+    r.fulfill({ status: 200, json: { elegir: 'otro-token' } }),
+  );
+  await page.route('**/api/cuenta/restablecer', (r) => r.fulfill({ status: 204 }));
+  await page.goto(`${CUENTAS}/confirmar#token=abc`);
+  await page.getByRole('button', { name: 'Confirmar correo' }).click();
+  await expect(page.getByText('Elige la que vas a usar')).toBeVisible();
+  await page.getByLabel('Contraseña nueva').fill(CLAVE);
+  const pedido = page.waitForRequest('**/api/cuenta/restablecer');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  expect((await pedido).postDataJSON()).toEqual({ token: 'otro-token', contrasena: CLAVE });
+  await expect(page.getByRole('heading', { name: 'Contraseña cambiada' })).toBeVisible();
 });

@@ -111,7 +111,18 @@ export function copiarNombres(motor: MotorSql, copia: FotoBase, base: FotoBase):
       lista.map((x) => x.de),
     )) {
       const x = pedidos.get(id);
-      if (x) sentencias.push(...renombrar(motor, x, esClave(copia, x), de, a));
+      if (!x) continue;
+      if (motor !== 'sqlite') sentencias.push(...renombrar(motor, x, esClave(copia, x), de, a));
+      else if (x.prefijo === 'ix') {
+        // No le cambia el nombre a un índice. Los demás ya se crearon con el suyo.
+        const campos = (relacion(x.id)?.pares ?? []).map(
+          (p) => x.tabla.campos.find((y) => y.id === p.origen)?.nombre ?? '',
+        );
+        sentencias.push(
+          `DROP INDEX ${nombrar(de)}`,
+          `CREATE INDEX ${nombrar(a)} ON ${nombrar(x.tabla.nombre)} ${listaDe(nombrar, campos)}`,
+        );
+      }
     }
   }
 
@@ -131,7 +142,7 @@ export function copiarNombres(motor: MotorSql, copia: FotoBase, base: FotoBase):
   return sentencias;
 }
 
-/** Lo que en la base está dos veces, como un único y un índice de lo mismo, y el diagrama junta. */
+/** Lo que en la base está de más, como un único y un índice de lo mismo, y el diagrama no dibuja. */
 function repetidas(
   motor: MotorSql,
   { contenido: c, reales }: FotoBase,
@@ -140,7 +151,9 @@ function repetidas(
 ): string[] {
   const nombrar = NOMBRAR[motor];
   return Object.entries(base.reales.nombres).flatMap(([llave, nombre]) => {
-    const [, prefijo = '', id = ''] = /^(uq|in|ix|fk|ck):(.*)#\d+$/.exec(llave) ?? [];
+    // El índice de una relación puede sobrar, si la clave ya empieza con sus campos: en la base está.
+    const [, prefijo = '', id = ''] =
+      /^(uq|in|ix|fk|ck):(.*)#\d+$/.exec(llave) ?? /^(ix):([^#]*)$/.exec(llave) ?? [];
     if (!prefijo || reales.nombres[llave] !== undefined || /^sqlite_/i.test(nombre)) return [];
     const t = tablaDe(prefijo, id);
     if (!t) return [];
@@ -199,8 +212,6 @@ function renombrar(
       const clase = esClave || prefijo === 'tr' ? 'OBJECT' : 'INDEX';
       return [`EXEC sp_rename N${texto(suyo)}, N${texto(a)}, N'${clase}'`];
     }
-    case 'sqlite':
-      return [];
     default: {
       if (/^(uq|in|ix)$/.test(prefijo)) return [`${enTabla} RENAME INDEX ${viejo} TO ${nuevo}`];
       return [];

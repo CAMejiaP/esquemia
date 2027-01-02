@@ -288,8 +288,15 @@ export function tablaMysql(contenido: ContenidoDiagrama, t: Tabla): string {
 }
 
 const nombreGenerado = (base: string, usados: string[], clave?: (n: string) => string) =>
-  // Deja sitio para el número que evita repetirlo.
-  nombreLibre([...base].slice(0, LARGO_NOMBRE - 5).join(''), usados, clave);
+  // Deja sitio para el número que evita repetirlo, y no termina con un espacio, que MySQL no admite.
+  nombreLibre(
+    [...base]
+      .slice(0, LARGO_NOMBRE - 5)
+      .join('')
+      .trimEnd(),
+    usados,
+    clave,
+  );
 
 /** Script completo. Solo es ejecutable si `revisarMysql` no encuentra errores. */
 export function generarMysql(contenido: ContenidoDiagrama): string {

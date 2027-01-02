@@ -56,6 +56,11 @@ async function preparar(page: Page) {
   await continuar();
   // Lo que falta se dice en su campo, y se puede seguir sin conectar nada.
   await expect(page.getByLabel('Servidor')).toHaveAttribute('aria-invalid', 'true');
+  // Pasando a otro por la lista también se guarda: si no se puede, vuelve a donde falta algo.
+  await page.locator('.preparar-pasos button').nth(3).click();
+  await page.getByRole('button', { name: 'Terminar y entrar' }).click();
+  await expect(paso('Usuarios de tu organización')).toBeVisible();
+  await expect(page.getByLabel('Servidor')).toHaveAttribute('aria-invalid', 'true');
   await page.getByRole('radio', { name: 'No usar' }).check();
   await continuar();
   await expect(paso('Correo de Esquemia')).toBeVisible();
@@ -172,7 +177,9 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await expect(ana.getByRole('link', { name: 'Tu cuenta' })).toBeVisible();
   await expect(ana.getByRole('link', { name: 'Administración' })).toHaveCount(0);
   await ana.goto(direccion);
-  await expect(ana.getByRole('alert')).toContainText('No encontrado');
+  await expect(
+    ana.getByRole('heading', { name: 'Este enlace no se puede abrir con tu cuenta' }),
+  ).toBeVisible();
 
   // Con más cuentas, la única administradora no puede irse: lo dice antes de pedir la contraseña.
   await page.goto('/perfil');
@@ -192,10 +199,10 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await ana.getByRole('link', { name: 'Entrar con la nueva' }).click();
   await ana.getByLabel('Correo').fill('ana@x.com');
   await ana.getByLabel('Contraseña').fill(CLAVE);
-  await ana.getByRole('button', { name: 'Entrar' }).click();
+  await ana.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(ana.getByRole('alert')).toContainText('no son correctos');
   await ana.getByLabel('Contraseña').fill('otra clave larga');
-  await ana.getByRole('button', { name: 'Entrar' }).click();
+  await ana.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(ana.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 
   // Borrar la cuenta la deja fuera.
@@ -203,7 +210,7 @@ test('de instalar a tener un diagrama, y recuperar la contraseña', async ({ pag
   await ana.getByRole('button', { name: 'Borrar mi cuenta' }).click();
   await ana.getByRole('dialog').getByLabel('Tu contraseña').fill('otra clave larga');
   await ana.getByRole('dialog').getByRole('button', { name: 'Borrar mi cuenta' }).click();
-  await expect(ana.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  await expect(ana.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   await otro.close();
 });
 
@@ -278,7 +285,7 @@ test('compartir un proyecto para verlo o para editarlo', async ({ page, browser 
   await expect(dialogo.getByLabel('Escuela')).toContainText('Beto (beto@x.com)');
   await dialogo.getByLabel('Tu contraseña').fill(CLAVE);
   await dialogo.getByRole('button', { name: 'Borrar mi cuenta' }).click();
-  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   await beto.reload();
   await expect(beto.getByRole('button', { name: 'Compartir' })).toBeVisible();
   await expect(beto.getByRole('link', { name: 'Notas' })).toBeVisible();

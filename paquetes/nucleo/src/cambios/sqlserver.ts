@@ -232,9 +232,10 @@ export function cambiosSqlserver(cmp: Comparacion): ScriptCambios {
   };
 
   /** Solo se numera un campo por tabla: el que se fue guarda sus valores en uno común. */
-  const soltarNumerado = ({ cambio }: PlanTabla): string[] => {
-    const { despues, agregados, quitados } = cambio;
-    const viejo = agregados.some((c) => c.autoincremento) && quitados.find((c) => c.autoincremento);
+  const soltarNumerado = (p: PlanTabla): string[] => {
+    const { despues, agregados } = p.cambio;
+    const viejo =
+      agregados.some((c) => c.autoincremento) && plan.sobrantes(p).find((c) => c.autoincremento);
     if (!viejo) return [];
     const nombre = plan.nombreDe(viejo);
     const paso = plan.nombreNuevo(nombre, 'valores');

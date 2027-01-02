@@ -24,7 +24,7 @@ export const DEFECTOS: Record<MotorSql, (c: Campo) => Defecto> = {
 export function defectoDe(motor: MotorSql, c: Campo): string {
   const defecto = DEFECTOS[motor](c);
   // El revisor ya marca los que no sirven; aquí se ven tal como se escribieron.
-  const sql = 'sql' in defecto ? defecto.sql : (c.porDefecto ?? '');
+  const sql = 'sql' in defecto ? defecto.sql : c.porDefecto === '' ? "''" : (c.porDefecto ?? '');
   return sql.replace(/^DEFAULT /, '');
 }
 
@@ -128,7 +128,8 @@ export function defectoCanonico(motor: MotorSql, c: Campo): string {
     if (logico) return logico === 'true' ? '1' : '0';
     if (/^[+-]?[\d.]+(e[+-]?\d+)?$/i.test(valor)) {
       const aproximado = /float|double|real/i.test(c.tipo);
-      return aproximado ? String(Number(valor)) : numeroCanonico(valor);
+      if (aproximado) return String(Number(valor));
+      return numeroCanonico(c.tipo === 'DECIMAL' ? redondeado(valor, c.parametros) : valor);
     }
   }
   // `2026-01-31` en un campo con hora vuelve como `2026-01-31 00:00:00`.
@@ -149,7 +150,8 @@ export function defectoCanonico(motor: MotorSql, c: Campo): string {
       .replace(/ 00:00:00$/, '');
   }
   if (sinCitar !== undefined && /^\d\d:\d\d(:\d\d)?/.test(sinCitar) && /time/i.test(c.tipo)) {
-    return sinCitar
+    // PostgreSQL le pone la zona a una hora que la lleva: como al escribirla sin ella, en UTC.
+    return (c.tipo === 'timetz' ? sinCitar.replace(/\+00(:00)?$|Z$/i, '') : sinCitar)
       .replace(/^(\d\d:\d\d)$/, '$1:00')
       .replace(/(\.\d*?)0+$/, '$1')
       .replace(/\.$/, '');
@@ -159,6 +161,21 @@ export function defectoCanonico(motor: MotorSql, c: Campo): string {
   const limpio = (x: string) => x.replace(/\(\s*\d+\s*\)/g, '()');
   const momento = /timestamp|datetime|date|time/i.test(c.tipo) ? limpio(valor) : valor;
   return `${momento && expresionCanonica(momento, opcionesDe(motor))}${alCambiar && ' y al cambiar'}`;
+}
+
+/** MySQL y MariaDB guardan el valor por defecto de un DECIMAL con los decimales del campo. */
+function redondeado(valor: string, parametros: string): string {
+  const [, signo = '', enteros = '', decimales = ''] =
+    /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(valor) ?? [];
+  const escala = Number(parametros.split(',')[1] ?? 0);
+  if (!enteros || decimales.length <= escala) return valor;
+  const sube = Number(decimales[escala]) >= 5 ? 1n : 0n;
+  const cifras = String(BigInt(enteros + decimales.slice(0, escala)) + sube).padStart(
+    escala + 1,
+    '0',
+  );
+  const corte = cifras.length - escala;
+  return `${signo}${cifras.slice(0, corte)}${escala ? `.${cifras.slice(corte)}` : ''}`;
 }
 
 const ESCAPES: Record<string, string> = { 0: '\0', n: '\n', r: '\r', t: '\t', b: '\b', Z: '\x1a' };

@@ -24,8 +24,10 @@ import { Formulario } from '../componentes/Formulario.tsx';
 import { IconoMotor } from '../componentes/IconoMotor.tsx';
 import { Inicial } from '../componentes/Inicial.tsx';
 import { Marca } from '../componentes/Marca.tsx';
+import { Marco } from '../componentes/Marco.tsx';
 import { Menu } from '../componentes/Menu.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
+import { esSinAcceso, SinAcceso } from '../componentes/SinAcceso.tsx';
 import { claseDe, contarClases, esCorto } from '../editor/clases.ts';
 import { ContextoEditor, NADA, type Seleccion } from '../editor/contexto.ts';
 import { EditorObjeto } from '../editor/EditorObjeto.tsx';
@@ -76,6 +78,13 @@ function Cargar({ id }: { id: number }) {
   }, [abierta, recargar]);
   // Un corte de la red no se lleva lo que se estaba escribiendo.
   const perdido = error instanceof ErrorPeticion && [401, 403, 404].includes(error.estado);
+  if (error && esSinAcceso(error)) {
+    return (
+      <Marco>
+        <SinAcceso />
+      </Marco>
+    );
+  }
   if (error && (!datos || perdido)) {
     return (
       <main className="contenido">

@@ -363,17 +363,17 @@ function revisarIndices(
         );
     } else {
       const propio = generados.find((x) => x.llave === `in:${i.id}`);
-      const igual = generados.find(
-        (x) => x !== propio && propio && forma(x.claves) === forma(propio.claves),
+      const anteriores = generados
+        .slice(0, propio ? generados.indexOf(propio) : 0)
+        .filter((x) => propio && forma(x.claves) === forma(propio.claves));
+      // MongoDB admite dos con los mismos campos solo si uno no deja repetir, o se salta los que faltan.
+      const choca = anteriores.find(
+        (x) => !!x.opciones.unique === i.unico && !!x.opciones.sparse === !!propio?.opciones.sparse,
       );
-      const anterior =
-        igual && generados.indexOf(igual) < generados.indexOf(propio as typeof igual);
-      if (igual && anterior) {
-        const chocan =
-          !!igual.opciones.unique === i.unico &&
-          !!igual.opciones.sparse === !!propio?.opciones.sparse;
+      const igual = choca ?? anteriores[0];
+      if (igual) {
         decir(
-          chocan ? 'error' : 'aviso',
+          choca ? 'error' : 'aviso',
           tr('{nombre} sobra, porque {otro} ya tiene los mismos campos', {
             nombre,
             otro: String(igual.opciones.name),

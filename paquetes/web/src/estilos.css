@@ -287,7 +287,61 @@ textarea {
   flex: none;
 }
 
+.barra-en-linea > .en-ancho {
+  white-space: nowrap;
+}
+
+.barra-en-linea > .en-angosto {
+  display: none;
+}
+
+.aviso-caida {
+  padding-inline: max(1rem, 4vw);
+  border-radius: 0;
+}
+
+/* Mientras la versión sin cuenta abre la cuenta. */
+.yendo {
+  display: grid;
+  gap: 0.6rem;
+  align-content: center;
+  justify-items: center;
+  min-height: 100dvh;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.yendo > svg {
+  width: 44px;
+  height: 44px;
+  color: var(--acento);
+}
+
+.yendo > .boton {
+  margin-top: 1rem;
+}
+
+.sin-acceso {
+  display: grid;
+  gap: 1rem;
+  max-width: 38rem;
+  padding-block: 2rem;
+}
+
+.sin-acceso > .acciones {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
 @media (width < 36rem) {
+  .barra-en-linea > .en-ancho {
+    display: none;
+  }
+
+  .barra-en-linea > .en-angosto {
+    display: block;
+  }
+
   .barra-en-linea > .boton:not(.boton-entrar) > span {
     position: absolute;
     width: 1px;

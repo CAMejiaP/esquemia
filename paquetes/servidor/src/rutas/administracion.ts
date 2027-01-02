@@ -195,11 +195,11 @@ export function rutasAdministracion(
     const id = idDe(peticion);
     const cuenta = await base
       .selectFrom('usuario')
-      .select('hash_contrasena')
+      .select(['hash_contrasena', 'ldap_id'])
       .where('id', '=', id)
       .executeTakeFirst();
     if (!cuenta) throw noEncontrado();
-    if (servicios.directorio && cuenta.hash_contrasena === null) {
+    if (servicios.directorio && cuenta.hash_contrasena === null && cuenta.ldap_id !== null) {
       throw new ErrorApi(409, tr('Esta cuenta entra con la contraseña de su organización.'));
     }
     const token = await emitirToken(base, id, 'recuperar', DIA);

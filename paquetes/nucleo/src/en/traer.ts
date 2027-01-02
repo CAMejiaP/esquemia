@@ -43,4 +43,29 @@ export const traer = {
     'There are no ads or analytics tools. Cookies are only used to keep you signed in and to join this page with the version without an account: they say that you signed in, how many diagrams are in this browser and which ones you already brought in.',
   'Lo que haces sin cuenta se queda en tu navegador, y solo llega aquí si eliges traerlo.':
     'What you make without an account stays in your browser, and only gets here if you choose to bring it in.',
+  'Iniciar sesión o crear cuenta': 'Sign in or create an account',
+  'Abriendo tu cuenta': 'Opening your account',
+  'Ya iniciaste sesión en este navegador.': 'You’re already signed in on this browser.',
+  'Quedarme sin cuenta': 'Stay without an account',
+  'Tu cuenta no responde ahora.': 'Your account isn’t responding right now.',
+  'Puedes diseñar aquí mientras tanto, y llevarlo cuando vuelva.':
+    'You can design here in the meantime and take it there when it’s back.',
+  'Después se abre el diagrama de tu enlace.': 'Then the diagram from your link opens.',
+  'Después se abre el proyecto de tu enlace.': 'Then the project from your link opens.',
+  'Después se abre la propuesta de tu enlace.': 'Then the proposal from your link opens.',
+  'Abrir mi enlace': 'Open my link',
+  'Este enlace no se puede abrir con tu cuenta': 'This link can’t be opened with your account',
+  'Entraste como {correo}. Puede que lo compartieran con otro correo, que aún no lo compartan contigo o que ya no exista.':
+    'You’re signed in as {correo}. It may have been shared with another email, not shared with you yet, or no longer exist.',
+  'Pide a quien te lo envió que comparta el proyecto con tu correo, y vuelve a abrir el enlace.':
+    'Ask whoever sent it to share the project with your email, then open the link again.',
+  'Copiar mi correo': 'Copy my email',
+  'Usar otra cuenta': 'Use another account',
+  'Hay 1 diagrama que no está en tu cuenta.': 'There’s 1 diagram that isn’t in your account.',
+  'Hay {n} diagramas que no están en tu cuenta.':
+    'There are {n} diagrams that aren’t in your account.',
+  'Siguen en este navegador.': 'They’re still in this browser.',
+  'Verlos sin cuenta': 'View without an account',
+  Traer: 'Bring in',
+  'Abrir la versión sin cuenta': 'Open the version without an account',
 };

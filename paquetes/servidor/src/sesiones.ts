@@ -92,17 +92,32 @@ export class Sesiones {
       secure: this.#segura,
       maxAge: DURACION / 1000,
     });
+    this.#avisar(respuesta);
+  }
+
+  /** Sin nada de la sesión: la lee JavaScript en otra página. */
+  #avisar(respuesta: FastifyReply) {
     const { aviso } = this.#reglas;
-    if (aviso) {
-      // Sin nada de la sesión: la lee JavaScript en otra página.
-      respuesta.setCookie(COOKIE_AVISO, '1', {
-        path: '/',
-        sameSite: 'lax',
-        secure: this.#segura,
-        maxAge: DURACION / 1000,
-        ...aviso,
-      });
-    }
+    if (!aviso) return;
+    respuesta.setCookie(COOKIE_AVISO, '1', {
+      path: '/',
+      sameSite: 'lax',
+      secure: this.#segura,
+      maxAge: DURACION / 1000,
+      ...aviso,
+    });
+  }
+
+  #sinAviso(respuesta: FastifyReply) {
+    const { aviso } = this.#reglas;
+    if (aviso) respuesta.clearCookie(COOKIE_AVISO, { path: '/', ...aviso });
+  }
+
+  /** El aviso dice lo que hay: una sesión se puede cerrar desde otro equipo, o ser de antes de avisar. */
+  ajustarAviso(peticion: FastifyRequest, respuesta: FastifyReply, haySesion: boolean) {
+    const avisado = peticion.cookies[COOKIE_AVISO] !== undefined;
+    if (haySesion && !avisado) this.#avisar(respuesta);
+    if (!haySesion && avisado) this.#sinAviso(respuesta);
   }
 
   async cerrar(peticion: FastifyRequest, respuesta: FastifyReply) {
@@ -111,8 +126,7 @@ export class Sesiones {
       await this.#base.deleteFrom('sesion').where('hash_token', '=', hashToken(token)).execute();
     }
     respuesta.clearCookie(COOKIE, { path: '/' });
-    const { aviso } = this.#reglas;
-    if (aviso) respuesta.clearCookie(COOKIE_AVISO, { path: '/', ...aviso });
+    this.#sinAviso(respuesta);
   }
 
   async cerrarTodas(usuarioId: number) {

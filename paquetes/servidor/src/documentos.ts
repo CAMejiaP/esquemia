@@ -68,11 +68,12 @@ export class Documentos {
     };
     if (estaVacio(cambio.parche)) return null;
     const ahora = new Date().toISOString();
+    const texto = JSON.stringify(contenido);
     const escribir = async (tx: Transaction<Tablas>) => {
       await tx
         .updateTable('diagrama')
         .set({
-          contenido: JSON.stringify(contenido),
+          contenido: texto,
           version_formato: VERSION_FORMATO,
           revision: cambio.revision,
           fecha_modificacion: ahora,
@@ -86,7 +87,7 @@ export class Documentos {
     await this.#base
       .transaction()
       .execute((tx) => this.#cupos.cuidar(tx, proyecto, () => escribir(tx)));
-    this.salas.anotar(id, cambio, contenido);
+    this.salas.anotar(id, cambio, contenido, texto.length);
     return cambio;
   }
 }

@@ -11,6 +11,7 @@ import {
 } from 'react-router';
 import { EN_DEMO } from './api.ts';
 import { Marco, MarcoAcceso } from './componentes/Marco.tsx';
+import { IrSolo } from './demo/IrSolo.tsx';
 import { MarcoDemo } from './demo/MarcoDemo.tsx';
 import { Confirmar, Entrar, Recuperar, Registro, Restablecer } from './paginas/Acceso.tsx';
 import { Administracion } from './paginas/Administracion.tsx';
@@ -19,9 +20,10 @@ import { Preparar } from './paginas/Preparar.tsx';
 import { PaginaPrivacidad } from './paginas/Privacidad.tsx';
 import { PaginaProyecto } from './paginas/Proyecto.tsx';
 import { Proyectos } from './paginas/Proyectos.tsx';
-import { PaginaTraer } from './paginas/Traer.tsx';
+import { FaltaTraer, PaginaTraer } from './paginas/Traer.tsx';
 import { ProveedorSesion, useSesion } from './sesion.tsx';
 import { alEntrar } from './traer.ts';
+import { anotarVolver, olvidarVolver } from './volver.ts';
 
 /** La página de la demo es un archivo suelto: no hay servidor que conozca otras direcciones. */
 const Enrutador = EN_DEMO ? HashRouter : BrowserRouter;
@@ -44,6 +46,14 @@ function AbrirEntera() {
 
 function ConSesion() {
   const { usuario, hayCuentas, porPreparar } = useSesion();
+  const { pathname, search } = useLocation();
+  const dentro = usuario !== null;
+  // Ya se llegó, aquí o a otra página: no queda a dónde volver.
+  useEffect(() => {
+    if (dentro) olvidarVolver();
+  }, [dentro]);
+  // Antes de dibujar la entrada, que dice a dónde se irá después.
+  if (!usuario) anotarVolver(pathname + search);
   if (!usuario) return <Navigate to={hayCuentas ? '/entrar' : '/registro'} replace />;
   if (porPreparar) return <Preparar />;
   return <Outlet />;
@@ -61,8 +71,26 @@ export function App() {
         <Routes>
           <Route element={<AbrirEntera />}>
             <Route element={<ConSesion />}>
-              <Route element={EN_DEMO ? <MarcoDemo /> : <Marco />}>
-                <Route index element={<Proyectos />} />
+              <Route
+                element={
+                  EN_DEMO ? (
+                    <IrSolo>
+                      <MarcoDemo />
+                    </IrSolo>
+                  ) : (
+                    <Marco />
+                  )
+                }
+              >
+                <Route
+                  index
+                  element={
+                    <>
+                      {!EN_DEMO && <FaltaTraer />}
+                      <Proyectos />
+                    </>
+                  }
+                />
                 <Route path="proyectos/:id" element={<PaginaProyecto />} />
                 {!EN_DEMO && (
                   <>

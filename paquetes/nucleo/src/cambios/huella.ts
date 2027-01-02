@@ -102,39 +102,50 @@ function prioridad(f: Ficha | undefined): number {
   return /^([*/%]|div|mod)$/.test(valor) ? 8 : 0;
 }
 
-/** Quita los paréntesis que no cambian lo que dice la expresión. */
+/** Lo que hay directamente entre un paréntesis y el que lo cierra. */
+interface Grupo {
+  abre: number;
+  /** La prioridad más baja de sus operadores. */
+  minima: number;
+  entre: boolean;
+  /** Es una lista o una consulta. */
+  aparte: boolean;
+}
+
+/** Quita los paréntesis que no cambian lo que dice la expresión. De una pasada: pueden ser miles. */
 function sinParentesis(lista: Ficha[]): Ficha[] {
   const quitar = new Set<number>();
-  for (let i = 0; i < lista.length; i++) {
-    if (!es(lista[i], '(')) continue;
-    const antes = lista[i - 1];
-    const nombre = suelta(antes) || (antes?.clase === 'nombre' ? 'x' : '');
-    if (nombre && !NO_FUNCION.has(nombre) && !prioridad(antes)) continue;
-    if (/^(in|join|values|over|using|any|all)$/.test(nombre)) continue;
-    const fin = cierre(lista, i);
-    let minima = 9;
-    let nivel = 0;
-    let entre = false;
-    let aparte = false;
-    for (let j = i + 1; j < fin; j++) {
-      const f = lista[j];
-      if (es(f, '(')) nivel++;
-      else if (es(f, ')')) nivel--;
-      else if (!nivel) {
-        if (es(f, ',') || /^(select|with)$/.test(suelta(f))) aparte = true;
-        const suya = es(f, 'and') && entre ? 5 : prioridad(f);
-        if (es(f, 'between')) entre = true;
-        else if (es(f, 'and')) entre = false;
-        if (suya) minima = Math.min(minima, suya);
-      }
+  const abiertos: Grupo[] = [];
+  lista.forEach((f, i) => {
+    if (es(f, '(')) {
+      abiertos.push({ abre: i, minima: 9, entre: false, aparte: false });
+      return;
     }
-    if (aparte) continue;
-    const [izquierda, derecha] = [prioridad(antes), prioridad(lista[fin + 1])];
-    // `(a AND b) AND c` y `a AND (b AND c)` dicen lo mismo; `a - (b - c)`, no.
-    const encadena = minima === izquierda && (minima === 1 || minima === 3);
-    if ((minima > izquierda || encadena) && minima >= derecha) quitar.add(i).add(fin);
-  }
+    if (es(f, ')')) {
+      const grupo = abiertos.pop();
+      if (grupo && sobran(lista, grupo, i)) quitar.add(grupo.abre).add(i);
+      return;
+    }
+    const grupo = abiertos.at(-1);
+    if (!grupo) return;
+    if (es(f, ',') || /^(select|with)$/.test(suelta(f))) grupo.aparte = true;
+    const suya = es(f, 'and') && grupo.entre ? 5 : prioridad(f);
+    if (es(f, 'between')) grupo.entre = true;
+    else if (es(f, 'and')) grupo.entre = false;
+    if (suya) grupo.minima = Math.min(grupo.minima, suya);
+  });
   return lista.filter((_, i) => !quitar.has(i));
+}
+
+function sobran(lista: Ficha[], { abre, minima, aparte }: Grupo, cierra: number): boolean {
+  const antes = lista[abre - 1];
+  const nombre = suelta(antes) || (antes?.clase === 'nombre' ? 'x' : '');
+  if (nombre && !NO_FUNCION.has(nombre) && !prioridad(antes)) return false;
+  if (/^(in|join|values|over|using|any|all)$/.test(nombre) || aparte) return false;
+  const [izquierda, derecha] = [prioridad(antes), prioridad(lista[cierra + 1])];
+  // `(a AND b) AND c` y `a AND (b AND c)` dicen lo mismo; `a - (b - c)`, no.
+  const encadena = minima === izquierda && (minima === 1 || minima === 3);
+  return (minima > izquierda || encadena) && minima >= derecha;
 }
 
 /** Las conversiones de PostgreSQL: `'x'::text`, `a::character varying(20)`. */
@@ -164,7 +175,7 @@ function sinConversiones(lista: Ficha[]): Ficha[] {
 }
 
 /** Lo que cada motor escribe a su manera. */
-function comunes(lista: Ficha[]): Ficha[] {
+function comunes(lista: Ficha[], nivel = 0): Ficha[] {
   const queda: Ficha[] = [];
   for (let i = 0; i < lista.length; i++) {
     const f = lista[i] as Ficha;
@@ -201,11 +212,14 @@ function comunes(lista: Ficha[]): Ficha[] {
       continue;
     }
     // `= ANY (ARRAY[…])` es como PostgreSQL guarda `IN (…)`.
-    if (es(f, '=') && es(lista[i + 1], 'any') && es(lista[i + 3], 'array')) {
+    if (nivel < 10 && es(f, '=') && es(lista[i + 1], 'any') && es(lista[i + 3], 'array')) {
       const fin = cierre(lista, i + 2);
       queda.push({ clase: 'nombre', partes: ['in'] }, otra('('));
       queda.push(
-        ...comunes(lista.slice(i + 5, fin).filter((x) => !es(x, ']') && !es(x, '['))),
+        ...comunes(
+          lista.slice(i + 5, fin).filter((x) => !es(x, ']') && !es(x, '[')),
+          nivel + 1,
+        ),
         otra(')'),
       );
       i = fin;

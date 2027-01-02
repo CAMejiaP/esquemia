@@ -272,7 +272,9 @@ test('dos personas editan el mismo diagrama a la vez', async ({ page, browser })
   await crearTabla(page, 'ultima', 850, 60);
   await expect(nodo(beto, 'ultima')).toBeVisible();
   await page.request.delete(`${miembros}/${id}`);
-  await expect(beto.getByRole('alert')).toContainText('No encontrado');
+  await expect(
+    beto.getByRole('heading', { name: 'Este enlace no se puede abrir con tu cuenta' }),
+  ).toBeVisible();
   await expect(page.getByRole('list', { name: 'Aquí ahora' })).toHaveCount(0);
   await otro.close();
 });

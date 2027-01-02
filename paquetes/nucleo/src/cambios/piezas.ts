@@ -88,11 +88,19 @@ export function piezasDe(
   ) => {
     piezas.push({ llave: `${prefijo}:${id}`, clase, tabla: t.id, firma, campos, elemento, nombre });
   };
-  const expresion = (texto: string) =>
-    expresionCanonica(texto, {
-      ...opcionesDe(motor),
-      ...(renombrar && { renombrar: renombrar(t.id) }),
-    });
+  const suyo = renombrar?.(t.id) ?? ((x: string) => x);
+  const conRegla = t.campos.filter(
+    (c) => campoPostgres(c).propio !== undefined && !/^(enum|compuesto|otro)$/.test(c.tipo),
+  );
+  const expresion = (texto: string) => {
+    const canonica = expresionCanonica(texto, { ...opcionesDe(motor), renombrar: suyo });
+    // PostgreSQL convierte al tipo de partida los campos cuyo tipo propio es una regla.
+    return conRegla.reduce((x, c) => {
+      const nombre = `nombre:${JSON.stringify(suyo(c.nombre))}`;
+      const tipo = { integer: 'int', 'double precision': 'double' }[c.tipo] ?? c.tipo;
+      return x.replaceAll(`(como ${tipo} ${nombre})`, nombre);
+    }, canonica);
+  };
 
   const pk = clavesDe(t);
   if (pk.length) {
@@ -162,7 +170,11 @@ export function piezasDe(
     poner('fk', 'fk', r.id, firma, campos, { clase: 'relacion', id: r.id });
   }
   for (const r of relacionesSinIndice(motor, c, t)) {
-    const campos = [...new Set(r.pares.map((p) => p.origen))];
+    const destino = c.tablas.find((x) => x.id === r.destino);
+    // MySQL y MariaDB los crean en el orden de la clave a la que apuntan, y ahí el orden importa.
+    const ordenan = destino && /^(mysql|mariadb)$/.test(motor);
+    const pares = ordenan ? paresOrdenados(r, destino) : r.pares;
+    const campos = [...new Set(pares.map((p) => p.origen))];
     const firma = juntar('indice', campos, false, '', 'btree');
     poner('ix', 'indice', r.id, firma, campos, { clase: 'relacion', id: r.id });
   }

@@ -104,10 +104,11 @@ export function rutasCuentas(
       await tx.deleteFrom('sesion').where('usuario_id', '=', usuarioId).execute();
     });
 
-  app.get('/api/sesion', async (peticion): Promise<EstadoSesion> => {
+  app.get('/api/sesion', async (peticion, respuesta): Promise<EstadoSesion> => {
     const alguna = await base.selectFrom('usuario').select('id').limit(1).executeTakeFirst();
     const { registroAbierto } = await leerAjustes(base);
     const usuario = await sesiones.usuario(peticion);
+    sesiones.ajustarAviso(peticion, respuesta, usuario !== null);
     const lleno = !(await cupos.hayLugar(await seVerifica()));
     return {
       usuario,
@@ -135,6 +136,13 @@ export function rutasCuentas(
     await frenarRobots(peticion);
     const verificar = await seVerifica();
     const hash = await crearHashContrasena(datos.contrasena);
+    // Se mira antes, y siempre: comparar es lento, y la demora diría si alguien ya lo intentó.
+    const previa = await base
+      .selectFrom('usuario')
+      .select('hash_contrasena')
+      .where('correo', '=', datos.correo)
+      .executeTakeFirst();
+    const laMisma = await contrasenaCorrecta(previa?.hash_contrasena, datos.contrasena);
 
     const resultado = await base.transaction().execute(async (tx) => {
       const primera = !(await tx.selectFrom('usuario').select('id').limit(1).executeTakeFirst());
@@ -155,13 +163,14 @@ export function rutasCuentas(
           'usuario.es_administrador',
           'usuario.conecta_bases',
           'usuario.ldap_id',
+          'usuario.hash_contrasena',
         ])
         .where('usuario.correo', '=', datos.correo)
         .executeTakeFirst();
 
       if (existente) {
-        // Un registro sin confirmar ni usar no reserva el correo: vale el último intento, para que
-        // nadie pueda dejar una contraseña suya puesta en el correo de otra persona.
+        // Un registro sin confirmar ni usar no reserva el correo. Si se repite con otra contraseña,
+        // no se sabe cuál es de la persona dueña: no vale ninguna, y la elige al confirmar.
         const enUso =
           existente.correo_verificado ||
           existente.es_administrador ||
@@ -173,7 +182,11 @@ export function rutasCuentas(
         }
         await tx
           .updateTable('usuario')
-          .set({ nombre: datos.nombre, hash_contrasena: hash })
+          .set({
+            nombre: datos.nombre,
+            hash_contrasena:
+              laMisma && existente.hash_contrasena === previa?.hash_contrasena ? hash : null,
+          })
           .where('id', '=', existente.id)
           .execute();
         await tx.deleteFrom('sesion').where('usuario_id', '=', existente.id).execute();
@@ -267,27 +280,34 @@ export function rutasCuentas(
     return respuesta.code(204).send();
   });
 
-  app.post('/api/cuenta/confirmar', async (peticion, respuesta) => {
+  app.post('/api/cuenta/confirmar', async (peticion) => {
     const { token } = leer(soloToken, peticion.body);
     const verificar = await seVerifica();
     // Si ya no hay lugar, el enlace sigue sirviendo para cuando lo haya.
-    const { usuario_id, uso, correo_nuevo } = await base.transaction().execute(async (tx) => {
-      const leido = await consumirToken(tx, token, ['verificar', 'cambiar']);
-      if (leido.uso === 'verificar') {
+    const { usuario_id, uso, correo_nuevo, sinContrasena } = await base
+      .transaction()
+      .execute(async (tx) => {
+        const leido = await consumirToken(tx, token, ['verificar', 'cambiar']);
+        if (leido.uso !== 'verificar') return { ...leido, sinContrasena: false };
         // Con la verificación apagada ya ocupaba su lugar.
         if (verificar) await cupos.exigirLugar(tx, true);
-        await tx
+        const cuenta = await tx
           .updateTable('usuario')
           .set({ correo_verificado: 1 })
           .where('id', '=', leido.usuario_id)
-          .execute();
-      }
-      return leido;
-    });
+          .returning(['hash_contrasena', 'ldap_id'])
+          .executeTakeFirstOrThrow();
+        return {
+          ...leido,
+          sinContrasena: cuenta.hash_contrasena === null && cuenta.ldap_id === null,
+        };
+      });
     if (uso === 'cambiar' && correo_nuevo) {
       await cambiarCorreo(usuario_id, correo_nuevo, true);
     }
-    return respuesta.code(204).send();
+    // Se intentó crear más de una vez, con contraseñas distintas: la elige quien abrió el correo.
+    const elegir = sinContrasena ? await emitirToken(base, usuario_id, 'recuperar', HORA) : null;
+    return { elegir };
   });
 
   app.post('/api/cuenta/recuperar', async (peticion, respuesta) => {
@@ -302,10 +322,10 @@ export function rutasCuentas(
     }
     const fila = await base
       .selectFrom('usuario')
-      .select(['id', 'hash_contrasena'])
+      .select(['id', 'hash_contrasena', 'ldap_id'])
       .where('correo', '=', correo)
       .executeTakeFirst();
-    if (fila && servicios.directorio && fila.hash_contrasena === null) {
+    if (fila && servicios.directorio && fila.hash_contrasena === null && fila.ldap_id !== null) {
       mandar(correo, tr('Tu contraseña de Esquemia es la de tu organización'), [
         tr('Alguien pidió recuperar la contraseña de tu cuenta de Esquemia.'),
         tr(DE_LA_ORGANIZACION),

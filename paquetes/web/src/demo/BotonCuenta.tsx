@@ -1,9 +1,19 @@
 import { tr } from '@esquemia/nucleo';
-import { ArrowRight, Cloud, CloudCheck, CloudUpload, LogIn, Monitor } from 'lucide-react';
+import {
+  ArrowRight,
+  Cloud,
+  CloudCheck,
+  CloudUpload,
+  LogIn,
+  Monitor,
+  UserPlus,
+  UserRound,
+} from 'lucide-react';
 import { type MouseEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { Dialogo } from '../componentes/Dialogo.tsx';
+import { Menu } from '../componentes/Menu.tsx';
 import { CUENTAS, haySesion, irACuenta } from './cuentas.ts';
 
 /** Lleva a la cuenta. Si no contesta, lo dice y deja seguir aquí. */
@@ -42,30 +52,76 @@ function useIr(ruta: string) {
   return { ir, caida, ocupado: estado === 'yendo' };
 }
 
-/** En la barra: entrar, o volver a la cuenta si ya se entró. */
+/** En la barra: iniciar sesión y crear una cuenta, o volver a ella si ya se entró. */
 export function BotonEntrar() {
-  const dentro = haySesion();
-  const { ir, caida, ocupado } = useIr('/');
+  const cuenta = useIr('/');
+  const entrar = useIr('/entrar');
+  const crear = useIr('/registro');
   if (!CUENTAS) return null;
-  const Icono = dentro ? Cloud : LogIn;
+  if (haySesion()) {
+    return (
+      <>
+        <button
+          type="button"
+          className="boton boton-principal boton-entrar"
+          title={tr('Abrir lo que guardaste en tu cuenta')}
+          onClick={cuenta.ir}
+          disabled={cuenta.ocupado}
+          aria-busy={cuenta.ocupado}
+        >
+          <Cloud />
+          <span>{tr('Mi cuenta')}</span>
+        </button>
+        {cuenta.caida}
+      </>
+    );
+  }
+  const ocupado = entrar.ocupado || crear.ocupado;
   return (
     <>
       <button
         type="button"
-        className="boton boton-principal boton-entrar"
-        title={
-          dentro
-            ? tr('Abrir lo que guardaste en tu cuenta')
-            : tr('Guarda tus diagramas en línea y ábrelos desde cualquier equipo')
-        }
-        onClick={ir}
+        className="boton boton-suave en-ancho"
+        onClick={entrar.ir}
         disabled={ocupado}
-        aria-busy={ocupado}
+        aria-busy={entrar.ocupado}
       >
-        <Icono />
-        <span>{dentro ? tr('Mi cuenta') : tr('Entrar')}</span>
+        {tr('Iniciar sesión')}
       </button>
-      {caida}
+      <button
+        type="button"
+        className="boton boton-principal en-ancho"
+        title={tr('Guarda tus diagramas en línea y ábrelos desde cualquier equipo')}
+        onClick={crear.ir}
+        disabled={ocupado}
+        aria-busy={crear.ocupado}
+      >
+        {tr('Crear cuenta')}
+      </button>
+      {/* En un teléfono no caben los dos. */}
+      <div className="en-angosto">
+        <Menu
+          etiqueta={tr('Iniciar sesión o crear cuenta')}
+          clase="boton boton-principal boton-entrar"
+          boton={
+            <>
+              <UserRound />
+              <span>{tr('Cuenta')}</span>
+            </>
+          }
+        >
+          <button type="button" onClick={entrar.ir} disabled={ocupado}>
+            <LogIn />
+            {tr('Iniciar sesión')}
+          </button>
+          <button type="button" onClick={crear.ir} disabled={ocupado}>
+            <UserPlus />
+            {tr('Crear cuenta')}
+          </button>
+        </Menu>
+      </div>
+      {entrar.caida}
+      {crear.caida}
     </>
   );
 }

@@ -4,7 +4,7 @@ import { IDIOMAS } from '../paquetes/nucleo/src/index.ts';
 test.use({ actionTimeout: 6000, locale: 'pt-BR' });
 
 const ENTRAR = {
-  es: 'Entrar',
+  es: 'Iniciar sesión',
   en: 'Sign in',
   pt: 'Entrar',
   fr: 'Se connecter',

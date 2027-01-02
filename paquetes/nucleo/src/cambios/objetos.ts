@@ -12,8 +12,9 @@ import {
   sqlDe,
   vistaMongo,
 } from '../objetos.ts';
-import { conOtrosNombres, NOMBRAR } from '../renombrar.ts';
+import { NOMBRAR } from '../renombrar.ts';
 import type { MotorSql } from '../tipos.ts';
+import { conNombresDeAhora } from '../uso.ts';
 import type { Comparacion } from './comparar.ts';
 
 /**
@@ -49,7 +50,10 @@ function piezasDe(motor: MotorSql, sql: string): Pieza[][] {
 }
 
 /** La tabla de un trigger, y cómo está escrita. */
-function tablaDe(motor: MotorSql, sql: string): { nombre: string; escrita: string } | null {
+function tablaDe(
+  motor: MotorSql,
+  sql: string,
+): { nombre: string; escrita: string; desde: number; hasta: number } | null {
   const piezas = piezasDe(motor, sql).find((p) => cabeceraDe(p)?.clase === 'trigger');
   const on = piezas?.findIndex((p) => palabra(p) === 'ON') ?? -1;
   if (!piezas || on < 0) return null;
@@ -57,7 +61,12 @@ function tablaDe(motor: MotorSql, sql: string): { nombre: string; escrita: strin
   while (piezas[i + 1]?.valor === '.') i += 2;
   const [desde, hasta] = [piezas[on + 1], piezas[i]];
   return desde && hasta
-    ? { nombre: hasta.valor, escrita: sql.slice(desde.desde, hasta.hasta) }
+    ? {
+        nombre: hasta.valor,
+        escrita: sql.slice(desde.desde, hasta.hasta),
+        desde: desde.desde,
+        hasta: hasta.hasta,
+      }
     : null;
 }
 
@@ -167,7 +176,7 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
 
   const textoAntes = new Map((antes.objetos ?? []).map((o) => [o.id, sqlDe(motor, antes, o)]));
   const sqlAntes = (o: Objeto) => textoAntes.get(o.id) ?? '';
-  const vuelven = estorban(motor, cmp, sqlAntes);
+  const vuelven = conLosQueCaen(motor, cmp, sqlAntes, estorban(motor, cmp, sqlAntes));
   const cambiados = new Set(cambian.map((x) => x.antes.id));
   const alFinal = new Map<string, Objeto>(
     [...cambian, ...iguales].map((x) => [x.antes.id, x.despues]),
@@ -191,18 +200,39 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
   // La función que venía con un trigger se queda: al volver se reemplaza.
   const quitar = quitados.flatMap((o) => soltar(motor, sqlAntes(o), o).slice(0, 1));
 
+  const ocupados = new Set(
+    [...nuevos, ...alFinal.values()].map((o) => `${o.clase} ${o.nombre.toLowerCase()}`),
+  );
+  const reemplazado = (o: Objeto) =>
+    vuelven.has(o.id) &&
+    // En PostgreSQL, dos tablas pueden tener cada una un trigger con el mismo nombre.
+    motor !== 'postgresql' &&
+    ocupados.has(`${o.clase} ${o.nombre.toLowerCase()}`);
+  const vistas = new Map(
+    cambian
+      .filter((x) => x.antes.clase === 'vista' && x.antes.nombre !== x.despues.nombre)
+      .map((x) => [x.antes.nombre.toLowerCase(), x.despues.nombre]),
+  );
+  /** Un trigger de una vista que cambia de nombre va en la nueva. */
+  const conSuVista = (o: Objeto): Objeto => {
+    const de = o.clase === 'trigger' && !o.armado ? tablaDe(motor, o.sql) : null;
+    const nueva = de && vistas.get(de.nombre.toLowerCase());
+    if (!de || !nueva) return o;
+    const sql = `${o.sql.slice(0, de.desde)}${NOMBRAR[motor](nueva)}${o.sql.slice(de.hasta)}`;
+    return { ...o, sql };
+  };
+
   // Los que no cambian vuelven como estaban, con los nombres nuevos de sus tablas y campos.
   const comoEstaban = [
     ...iguales.filter((x) => vuelven.has(x.antes.id)).map((x) => x.despues),
-    ...sobran.filter((o) => vuelven.has(o.id)),
+    // Si otro se queda con su nombre, no puede volver.
+    ...sobran.filter((o) => vuelven.has(o.id) && !reemplazado(o)).map(conSuVista),
   ];
-  const nombres = cmp.comunes
-    .filter((t) => t.nombre || t.campos.some((c) => c.nombre))
-    .flatMap((t): [string, string][] => [
-      [t.antes.nombre, t.despues.nombre],
-      ...t.campos.map((c): [string, string] => [c.antes.nombre, c.despues.nombre]),
-    ])
-    .filter(([a, b]) => a !== b);
+  const nombres = new Map(
+    cmp.comunes.flatMap((t) =>
+      [t, ...t.campos].filter((x) => x.nombre).map((x) => [x.antes.id, x.despues.nombre] as const),
+    ),
+  );
   const nuevosIds = new Set(nuevos.map((o) => o.id));
   const mezcla: ContenidoDiagrama = {
     ...despues,
@@ -210,7 +240,7 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
       ...nuevos,
       ...cambian.map((x) => x.despues),
       ...comoEstaban.map((o) =>
-        nombres.length && !o.armado ? { ...o, sql: conOtrosNombres(motor, o.sql, nombres) } : o,
+        nombres.size && !o.armado ? conNombresDeAhora(motor, antes, o, nombres) : o,
       ),
     ],
   };
@@ -248,9 +278,16 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
   return {
     quitar,
     poner,
-    borrar: enOrden(motor, antes, sobran)
+    borrar: enOrden(
+      motor,
+      antes,
+      sobran.filter((o) => !reemplazado(o)),
+    )
       .reverse()
-      .flatMap((o) => soltar(motor, sqlAntes(o), o)),
+      // Para entonces su tabla ya se llama de otra forma.
+      .flatMap((o) =>
+        soltar(motor, sqlDe(motor, antes, conNombresDeAhora(motor, antes, o, nombres)), o),
+      ),
     avisos,
   };
 }
@@ -329,4 +366,47 @@ function estorban(
     }
   }
   return vuelven;
+}
+
+/**
+ * Una vista que se quita se lleva sus triggers, y en Oracle también al reemplazarla. SQLite, además,
+ * no cambia ninguna tabla mientras algo use una vista que no está.
+ */
+function conLosQueCaen(
+  motor: MotorSql,
+  cmp: Comparacion,
+  sqlDeBase: (o: Objeto) => string,
+  vuelven: Set<string>,
+): Set<string> {
+  if (motor !== 'sqlite' && motor !== 'oracle' && motor !== 'sqlserver') return vuelven;
+  const nombre = (x: string) => x.toLowerCase();
+  const objetos = cmp.foto.contenido.objetos ?? [];
+  const caidas = new Set([
+    ...objetos.filter((o) => o.clase === 'vista' && vuelven.has(o.id)).map((o) => nombre(o.nombre)),
+    ...cmp.objetos.cambian
+      .filter(
+        ({ antes, despues }) =>
+          antes.clase === 'vista' &&
+          // SQL Server la cambia en su sitio si se llama igual.
+          (motor !== 'sqlserver' || nombre(antes.nombre) !== nombre(despues.nombre)),
+      )
+      .map((x) => nombre(x.antes.nombre)),
+  ]);
+  if (!caidas.size) return vuelven;
+  const todos = new Set(vuelven);
+  const estricto = motor === 'sqlite' && cmp.cambiadas.length > 0;
+  const suyos = objetos.map((o) => {
+    const sql = sqlDeBase(o);
+    const de = o.clase === 'trigger' ? nombre(tablaDe(motor, sql)?.nombre ?? '') : '';
+    return { o, usa: estricto ? nombresEn(sql) : new Set([de]) };
+  });
+  // La lista de vistas crece mientras se recorre: así entran las que usan a otra que también cae.
+  for (const caida of caidas) {
+    for (const { o, usa } of suyos) {
+      if (!usa.has(caida) || nombre(o.nombre) === caida) continue;
+      todos.add(o.id);
+      if (o.clase === 'vista') caidas.add(nombre(o.nombre));
+    }
+  }
+  return todos;
 }

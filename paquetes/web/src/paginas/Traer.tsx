@@ -1,11 +1,17 @@
-import { tr } from '@esquemia/nucleo';
-import { FolderInput } from 'lucide-react';
+import { type Frase, tr } from '@esquemia/nucleo';
+import { FolderInput, Link2, Monitor } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { subirProyectos } from '../copiaCuenta.ts';
 import { leerCopia, type ProyectoCopia } from '../leerCopia.ts';
-import type { Llevado, ProyectoLocal, ProyectoParaTraer } from '../puente.ts';
+import {
+  AQUI,
+  DE_AQUI,
+  type Llevado,
+  type ProyectoLocal,
+  type ProyectoParaTraer,
+} from '../puente.ts';
 import { useSesion } from '../sesion.tsx';
 import {
   avisarLlevados,
@@ -17,6 +23,7 @@ import {
   pedir,
   yaPreguntado,
 } from '../traer.ts';
+import { type Destino, destinoDe, volverA } from '../volver.ts';
 import { cuantosDiagramas } from './DialogoProyecto.tsx';
 import { Proyectos } from './Proyectos.tsx';
 
@@ -39,32 +46,92 @@ export function LoDeAqui() {
   );
 }
 
+const DESPUES: Record<Destino, Frase> = {
+  diagramas: 'Después se abre el diagrama de tu enlace.',
+  proyectos: 'Después se abre el proyecto de tu enlace.',
+  propuestas: 'Después se abre la propuesta de tu enlace.',
+};
+
+/** A quien abrió un enlace sin sesión se le dice que no lo perdió. */
+export function LoDelEnlace() {
+  const destino = destinoDe(volverA());
+  return (
+    destino && (
+      <p className="lo-de-aqui">
+        <Link2 />
+        <span>{tr(DESPUES[destino])}</span>
+      </p>
+    )
+  );
+}
+
+/** Quien llegó desde la versión sin cuenta, y dejó allá algo que no está aquí. */
+export function FaltaTraer() {
+  const { sinCuenta } = useSesion();
+  const { hash } = useLocation();
+  const diagramas = (sinCuenta && hash === DE_AQUI && loDeAqui()?.diagramas) || 0;
+  if (!sinCuenta || !diagramas) return null;
+  return (
+    <div className="aviso-copia">
+      <p>
+        <strong>
+          {diagramas === 1
+            ? tr('Hay 1 diagrama que no está en tu cuenta.')
+            : tr('Hay {n} diagramas que no están en tu cuenta.', { n: diagramas })}
+        </strong>{' '}
+        {tr('Siguen en este navegador.')}
+      </p>
+      <Link to="/" replace className="boton boton-suave">
+        {tr('Ahora no')}
+      </Link>
+      <a href={sinCuenta + AQUI} className="boton">
+        {tr('Verlos sin cuenta')}
+      </a>
+      <Link to="/traer" className="boton boton-principal">
+        {tr('Traer')}
+      </Link>
+    </div>
+  );
+}
+
 /** Quien no quiere una cuenta puede volver a diseñar sin ella. */
 export function SeguirSinCuenta() {
   const { sinCuenta } = useSesion();
   return (
     sinCuenta && (
       <p className="pie sin-cuenta">
-        <a href={sinCuenta}>{tr('Seguir sin cuenta')}</a>
+        <a href={sinCuenta + AQUI}>{tr('Seguir sin cuenta')}</a>
       </p>
     )
   );
 }
 
-export const OpcionTraer = () => {
+export const OpcionesSinCuenta = () => {
   const { sinCuenta } = useSesion();
   return (
     sinCuenta && (
-      <Link to="/traer">
-        <FolderInput />
-        {tr('Traer de este navegador')}
-      </Link>
+      <>
+        <Link to="/traer">
+          <FolderInput />
+          {tr('Traer de este navegador')}
+        </Link>
+        <a href={sinCuenta + AQUI}>
+          <Monitor />
+          {tr('Abrir la versión sin cuenta')}
+        </a>
+      </>
     )
   );
 };
 
 /** Los proyectos de siempre, con la pregunta encima. */
 export function PaginaTraer() {
+  // Pedirlo otra vez desde el menú, ya en esta página, empieza de nuevo.
+  const { key } = useLocation();
+  return <TraerUnaVez key={key} />;
+}
+
+function TraerUnaVez() {
   const { sinCuenta } = useSesion();
   const navegar = useNavigate();
   const [hecho, setHecho] = useState('');

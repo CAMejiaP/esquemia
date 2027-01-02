@@ -205,7 +205,7 @@ const REGLAS: ReglasRevision = {
   variable: /\bselect\b/i,
   // El filtro de un índice solo compara un campo, a la izquierda, con un valor fijo.
   variableIndice:
-    /\b(?:or|like|between|case|select|collate|not(?!\s+null\b))\b|(?:[=<>]|\bis\b(?=\s+distinct))\s*null\b|(?<![\p{L}\p{N}_])(?!(?:in|and|cast|convert)\s*\()[\p{L}_][\p{L}\p{N}_]*\s*\(|[+*/%]|(?:^|\band\b|\()\s*(?:[\d.]+|N?'')\s*[=<>]|[=<>]\s*(?!(?:N''|cast\b|convert\b))[\p{L}_]/iu,
+    /\b(?:or|like|between|case|select|collate|not(?!\s+null\b))\b|(?:[=<>]|\bis\b(?=\s+distinct))\s*null\b|(?<![\p{L}\p{N}_])(?!(?:in|and|cast|convert)\s*\()[\p{L}_][\p{L}\p{N}_]*\s*\(|[+*/%]|-\s*(?![\d.\s])|(?:^|\band\b|\()\s*(?:[\d.]+|N?'')\s*[=<>]|[=<>]\s*(?!(?:N''|cast\b|convert\b))[\p{L}_]/iu,
   restriccionesEnTodaLaBase: true,
   restriccionesComoTablas: true,
   conBase: true,

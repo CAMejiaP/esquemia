@@ -32,7 +32,7 @@ async function entrarComoAdministrador(page: Page) {
   await page.goto('/entrar');
   await page.getByLabel('Correo').fill('luis@x.com');
   await page.getByLabel('Contraseña').fill(CLAVE);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 }
 

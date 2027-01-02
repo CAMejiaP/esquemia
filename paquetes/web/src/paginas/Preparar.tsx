@@ -117,20 +117,38 @@ function Asistente({ ajustes, estado, recargar }: Props) {
     await pedir('DELETE', '/administracion/preparar');
     await actualizar();
   };
+  const guardarAcceso = () =>
+    pedir('PUT', '/administracion/ajustes', {
+      registroAbierto: abierto,
+      verificarCorreo: correo.verificarCorreo,
+    });
+  const guardarDirectorio = async () => {
+    await guardarServicio('directorio', estado, directorio);
+    // La contraseña ya está guardada: no hace falta tenerla aquí.
+    setDirectorio(({ datos: { clave: _, ...datos }, ...b }) => ({ ...b, datos }));
+    setHechos((h) => [...new Set([...h, DIRECTORIO])]);
+    await recargar();
+  };
+  /** Lo que se cambia después de guardarlo vuelve a estar sin guardar. */
+  const sinHacer = (n: number) => setHechos((h) => h.filter((x) => x !== n));
   const continuar = (e: FormEvent) => {
     e.preventDefault();
     return intentar(async () => {
       if (paso === ACCESO) {
-        await pedir('PUT', '/administracion/ajustes', {
-          registroAbierto: abierto,
-          verificarCorreo: correo.verificarCorreo,
-        });
+        await guardarAcceso();
       } else if (paso === DIRECTORIO) {
-        await guardarServicio('directorio', estado, directorio);
-        // La contraseña ya está guardada: no hace falta tenerla aquí.
-        setDirectorio(({ datos: { clave: _, ...datos }, ...b }) => ({ ...b, datos }));
-        await recargar();
+        await guardarDirectorio();
       } else if (paso === CORREO) {
+        // Se puede llegar por la lista de pasos: lo elegido en los otros también cuenta.
+        if (!hechos.includes(ACCESO)) await guardarAcceso();
+        if (!hechos.includes(DIRECTORIO)) {
+          try {
+            await guardarDirectorio();
+          } catch (e) {
+            setPaso(DIRECTORIO);
+            throw e;
+          }
+        }
         await guardarServicio('correo', estado, correo);
         return terminar();
       }
@@ -217,13 +235,24 @@ function Asistente({ ajustes, estado, recargar }: Props) {
                   </div>
                 </>
               )}
-              {paso === ACCESO && <ElegirAcceso abierto={abierto} elegir={setAbierto} />}
+              {paso === ACCESO && (
+                <ElegirAcceso
+                  abierto={abierto}
+                  elegir={(x) => {
+                    sinHacer(ACCESO);
+                    setAbierto(x);
+                  }}
+                />
+              )}
               {paso === DIRECTORIO && (
                 <CamposServicio
                   cual="directorio"
                   estado={estado}
                   borrador={directorio}
-                  cambiar={setDirectorio}
+                  cambiar={(b) => {
+                    sinHacer(DIRECTORIO);
+                    setDirectorio(b);
+                  }}
                   fallo={fallo}
                   setFallo={setFallo}
                 />

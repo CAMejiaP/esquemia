@@ -1,13 +1,14 @@
 import { tr } from '@esquemia/nucleo';
 import { LogOut, Settings, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import paquete from '../../package.json' with { type: 'json' };
 import { EN_DEMO, pedir } from '../api.ts';
 import { CUENTAS } from '../demo/cuentas.ts';
 import { MenuIdioma } from '../idioma.tsx';
-import { OpcionTraer } from '../paginas/Traer.tsx';
+import { OpcionesSinCuenta } from '../paginas/Traer.tsx';
 import { useSesion, useUsuario } from '../sesion.tsx';
+import { alSalir } from '../volver.ts';
 import { Ilustracion } from './Ilustracion.tsx';
 import { Inicial } from './Inicial.tsx';
 import { Marca } from './Marca.tsx';
@@ -34,7 +35,7 @@ export function PieDePagina() {
 }
 
 /** Barra superior de las páginas con sesión. */
-export function Marco() {
+export function Marco({ children }: { children?: ReactNode }) {
   const { actualizar } = useSesion();
   const usuario = useUsuario();
   const [error, setError] = useState('');
@@ -43,6 +44,7 @@ export function Marco() {
   const salir = async () => {
     try {
       await pedir('DELETE', '/sesion');
+      alSalir();
       await actualizar();
     } catch (e) {
       setError((e as Error).message);
@@ -85,7 +87,7 @@ export function Marco() {
             <UserRound />
             {tr('Tu cuenta')}
           </Link>
-          <OpcionTraer />
+          <OpcionesSinCuenta />
           {usuario.esAdministrador && (
             <Link to="/administracion">
               <Settings />
@@ -105,7 +107,7 @@ export function Marco() {
             {error}
           </p>
         )}
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
       <PieDePagina />
     </>
