@@ -57,7 +57,7 @@ async function entrar(page: Page, nombre: string, donde = FUERA) {
   await page.goto(`${donde}/entrar`);
   await page.getByLabel('Correo').fill(`${nombre.toLowerCase()}@x.com`);
   await page.getByLabel('Contraseña').fill(CLAVE);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 }
 const otra = async (browser: Browser, nombre: string) => {
@@ -245,7 +245,7 @@ test('para registrarse hay que ser una persona, y se lee antes qué se guarda', 
   });
   // Se llega desde otra página, que no puede cargar nada de Cloudflare.
   await page.goto(`${FUERA}/entrar`);
-  await page.getByRole('link', { name: 'Crear una cuenta' }).click();
+  await page.getByRole('link', { name: 'Crear cuenta' }).click();
   await expect(page.getByText('Comprobado')).toBeVisible();
   expect(await page.evaluate('window.pedidas[0].sitekey')).toBe('sitio-de-prueba');
   await page.getByRole('main').getByRole('link', { name: 'Privacidad' }).first().click();

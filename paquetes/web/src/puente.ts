@@ -41,6 +41,11 @@ export type Respuesta = { pase: string } & (
   | { error: true }
 );
 
+/** Con esto se abre la versión sin cuenta aunque haya sesión: si no, lleva a la cuenta. */
+export const AQUI = '#/?aqui';
+/** Con esto llega a la cuenta quien abrió la versión sin cuenta. */
+export const DE_AQUI = '#sin-cuenta';
+
 export const enDireccion = (datos: Pedido | Respuesta) =>
   `#${encodeURIComponent(JSON.stringify(datos))}`;
 

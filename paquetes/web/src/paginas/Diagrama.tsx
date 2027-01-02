@@ -1,6 +1,8 @@
 import { tr } from '@esquemia/nucleo';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { ErrorCarga } from '../componentes/ErrorCarga.tsx';
+import { Marco } from '../componentes/Marco.tsx';
+import { esSinAcceso, SinAcceso } from '../componentes/SinAcceso.tsx';
 import { Editor } from '../editor/Editor.tsx';
 import { useAbierto } from '../useAbierto.ts';
 
@@ -15,6 +17,13 @@ function Cargar({ id }: { id: number }) {
     useLocation().state?.aprobada ?? null,
   );
   if (!diagrama) {
+    if (error && esSinAcceso(error)) {
+      return (
+        <Marco>
+          <SinAcceso />
+        </Marco>
+      );
+    }
     return error ? (
       <main className="contenido">
         <ErrorCarga error={error} reintentar={recargar} />

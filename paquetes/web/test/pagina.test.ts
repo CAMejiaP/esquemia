@@ -9,8 +9,9 @@ test.each(['index.html', 'en/index.html'])('%s ofrece entrar solo si hay cuentas
   const html = readFileSync(join(import.meta.dirname, '../../../docs', pagina), 'utf8');
   const sin = armarPagina(html, '');
   const con = armarPagina(html, CUENTAS);
-  expect(sin).not.toMatch(/CUENTAS|-cuentas|cuentas\.js|class="entrar"/);
-  expect(con).toContain(`class="entrar" href="${CUENTAS}/"`);
+  expect(sin).not.toMatch(/CUENTAS|-cuentas|cuentas\.js|class="(iniciar|entrar|boton crear)"/);
+  expect(con).toContain(`class="iniciar" href="${CUENTAS}/entrar"`);
+  expect(con).toContain(`class="entrar" href="${CUENTAS}/registro"`);
   expect(con).toContain(`href="${CUENTAS}/registro"`);
   expect(con.match(/<article>/g)).toHaveLength((sin.match(/<article>/g)?.length ?? 0) + 1);
   for (const lista of [sin, con]) {

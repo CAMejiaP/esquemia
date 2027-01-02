@@ -25,6 +25,13 @@ function esEjemplo(p: FilaProyecto, diagramas: FilaDiagrama[]) {
   );
 }
 
+/** Sin haber diseñado nada, abrir la base la dejaría creada y sin los ejemplos. */
+export async function hayBase(): Promise<boolean> {
+  // En un navegador que no dice cuáles hay, lo dice la marca que se pone al crearla.
+  if (!indexedDB.databases) return localStorage.getItem(CLAVE_COPIA) !== null;
+  return (await indexedDB.databases()).some((x) => x.name === 'esquemia-demo');
+}
+
 export async function reunirDe(
   op: Operaciones,
   proyectos: FilaProyecto[],
@@ -93,4 +100,15 @@ export function avisarLoDeAqui(locales: ProyectoLocal[]) {
     .at(-1);
   const diagramas = suyos.reduce((n, p) => n + p.diagramas, 0);
   ponerGalleta(COOKIE_AQUI, fecha ? `${diagramas}_${fecha}` : '', CUENTAS as string);
+}
+
+/** Antes de ir sola a la cuenta: el aviso caduca, y quien se va no llega a ver sus proyectos de aquí. */
+export async function avisarAntesDeIr() {
+  try {
+    if (!(await hayBase())) return;
+    await recogerLlevados();
+    avisarLoDeAqui(await enTransaccion('readonly', undefined, listarLocales));
+  } catch {
+    // Sin poder leerlos no hay de qué avisar.
+  }
 }

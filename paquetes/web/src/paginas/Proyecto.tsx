@@ -13,6 +13,7 @@ import { Menu, MenuDe } from '../componentes/Menu.tsx';
 import { Miniatura } from '../componentes/Miniatura.tsx';
 import { marcaMotor } from '../componentes/marcaMotor.ts';
 import { type Medidas, Paginas } from '../componentes/Paginas.tsx';
+import { esSinAcceso, SinAcceso } from '../componentes/SinAcceso.tsx';
 import { Vacio } from '../componentes/Vacio.tsx';
 import { palabras } from '../editor/contexto.ts';
 import { fecha, haceCuanto } from '../fecha.ts';
@@ -61,6 +62,7 @@ function Contenido({ id }: { id: number }) {
     cerrar();
   };
 
+  if (error && esSinAcceso(error)) return <SinAcceso />;
   if (error) return <ErrorCarga error={error} reintentar={recargar} />;
   if (!proyecto) return null;
 

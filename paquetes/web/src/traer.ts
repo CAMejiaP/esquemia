@@ -8,6 +8,7 @@ import {
   type Pedido,
   type Respuesta,
 } from './puente.ts';
+import { volverA } from './volver.ts';
 
 /** Ir por lo que hay en este navegador a la versión sin cuenta, y recibirlo. Ver puente.ts. */
 
@@ -109,6 +110,9 @@ const vinoATraer = () => {
   }
 };
 
-/** A dónde se va al entrar: a traer lo que haya, si se pidió o si hay algo nuevo. */
-export const alEntrar = (sinCuenta: string | null) =>
-  sinCuenta && (vinoATraer() || (loDeAqui()?.fecha ?? '') > preguntado()) ? '/traer' : '/';
+/** A dónde se va al entrar: a traer si se pidió, a donde se iba, o a traer lo que haya de nuevo. */
+export function alEntrar(sinCuenta: string | null): string {
+  if (sinCuenta && vinoATraer()) return '/traer';
+  const hayNuevo = sinCuenta && (loDeAqui()?.fecha ?? '') > preguntado();
+  return volverA() ?? (hayNuevo ? '/traer' : '/');
+}

@@ -2,19 +2,12 @@ import { MAXIMO_TRAER } from '@esquemia/nucleo';
 import { deDireccion, enDireccion, type Respuesta } from '../puente.ts';
 import { enTransaccion } from './base.ts';
 import { CUENTAS } from './cuentas.ts';
-import { CLAVE_COPIA, listarLocales, paraTraer } from './llevar.ts';
+import { hayBase, listarLocales, paraTraer } from './llevar.ts';
 
 /**
  * La versión con cuentas manda aquí a la persona, y de aquí vuelve con lo que pidió. Siempre vuelve a
  * la misma dirección, y allá no se guarda nada que no haya pedido esa pestaña.
  */
-
-/** Sin haber diseñado nada, abrir la base la dejaría creada y sin los ejemplos. */
-async function hayBase(): Promise<boolean> {
-  // En un navegador que no dice cuáles hay, lo dice la marca que se pone al crearla.
-  if (!indexedDB.databases) return localStorage.getItem(CLAVE_COPIA) !== null;
-  return (await indexedDB.databases()).some((x) => x.name === 'esquemia-demo');
-}
 
 /** Un formulario de texto llega tal cual: `x=` y los datos en un renglón. */
 function mandar(texto: string) {

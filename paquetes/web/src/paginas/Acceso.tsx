@@ -7,7 +7,8 @@ import { PruebaRobot } from '../componentes/PruebaRobot.tsx';
 import { trNodos } from '../idioma.tsx';
 import { useSesion } from '../sesion.tsx';
 import { alEntrar } from '../traer.ts';
-import { LoDeAqui, SeguirSinCuenta } from './Traer.tsx';
+import { dejarParaElCorreo, destinoDe, volverA } from '../volver.ts';
+import { LoDeAqui, LoDelEnlace, SeguirSinCuenta } from './Traer.tsx';
 
 const ayudaContrasena = () =>
   tr('Al menos {minimo} caracteres. Una frase corta funciona bien.', { minimo: CONTRASENA_MINIMA });
@@ -28,13 +29,14 @@ export function Entrar() {
   const { actualizar, registroAbierto, hayDirectorio } = useSesion();
   return (
     <>
-      <h1>{tr('Entrar')}</h1>
+      <h1>{tr('Iniciar sesión')}</h1>
       {hayDirectorio && (
         <p className="tenue">{tr('Usa el usuario de tu organización o tu cuenta de Esquemia.')}</p>
       )}
+      <LoDelEnlace />
       <LoDeAqui />
       <Formulario
-        boton={tr('Entrar')}
+        boton={tr('Iniciar sesión')}
         enviar={async (datos) => {
           await pedir('POST', '/sesion', datos);
           await actualizar();
@@ -57,7 +59,7 @@ export function Entrar() {
       </Formulario>
       <p className="pie">
         <Link to="/recuperar">{tr('Olvidé mi contraseña')}</Link>
-        {registroAbierto && <Link to="/registro">{tr('Crear una cuenta')}</Link>}
+        {registroAbierto && <Link to="/registro">{tr('Crear cuenta')}</Link>}
       </p>
       <SeguirSinCuenta />
     </>
@@ -102,19 +104,22 @@ export function Registro() {
   }
   return (
     <>
-      <h1>{tr('Crear una cuenta')}</h1>
+      <h1>{tr('Crear cuenta')}</h1>
       {!hayCuentas && (
         <p className="tenue">
           {tr('Es la primera de esta instalación, así que será la administradora.')}
         </p>
       )}
+      <LoDelEnlace />
       <LoDeAqui />
       <Formulario
         boton={tr('Crear cuenta')}
         enviar={async (datos) => {
           const r = await pedir<{ porConfirmar: boolean }>('POST', '/cuenta', datos);
-          if (r.porConfirmar) setPorConfirmar(datos.correo ?? '');
-          else await actualizar();
+          if (r.porConfirmar) {
+            dejarParaElCorreo();
+            setPorConfirmar(datos.correo ?? '');
+          } else await actualizar();
         }}
       >
         <Campo name="nombre" etiqueta={tr('Nombre')} autoComplete="name" autoFocus />
@@ -163,7 +168,7 @@ export function Recuperar() {
         </p>
         {nota}
         <p className="pie">
-          <Link to="/entrar">{tr('Volver a entrar')}</Link>
+          <Link to="/entrar">{tr('Volver a iniciar sesión')}</Link>
         </p>
       </Mensaje>
     );
@@ -183,6 +188,7 @@ export function Recuperar() {
         boton={tr('Enviar enlace')}
         enviar={async (datos) => {
           await pedir('POST', '/cuenta/recuperar', datos);
+          dejarParaElCorreo();
           setEnviado(true);
         }}
       >
@@ -196,7 +202,7 @@ export function Recuperar() {
         <PruebaRobot />
       </Formulario>
       <p className="pie">
-        <Link to="/entrar">{tr('Volver a entrar')}</Link>
+        <Link to="/entrar">{tr('Volver a iniciar sesión')}</Link>
       </p>
     </>
   );
@@ -252,9 +258,11 @@ export function Confirmar() {
       <Mensaje titulo={tr('Correo confirmado')}>
         <p className="pie">
           {usuario ? (
-            <Link to={alEntrar(sinCuenta)}>{tr('Ir a mis proyectos')}</Link>
+            <Link to={alEntrar(sinCuenta)}>
+              {destinoDe(volverA()) ? tr('Abrir mi enlace') : tr('Ir a mis proyectos')}
+            </Link>
           ) : (
-            <Link to="/entrar">{tr('Entrar')}</Link>
+            <Link to="/entrar">{tr('Iniciar sesión')}</Link>
           )}
         </p>
       </Mensaje>

@@ -340,14 +340,13 @@ export const web = {
   Idioma: 'Language',
   'Al menos {minimo} caracteres. Una frase corta funciona bien.':
     'At least {minimo} characters. A short phrase works well.',
-  Entrar: 'Sign in',
+  'Iniciar sesión': 'Sign in',
   'Usa el usuario de tu organización o tu cuenta de Esquemia.':
     "Use your organization's user or your Esquemia account.",
   'Usuario o correo': 'User or email',
   Correo: 'Email',
   Contraseña: 'Password',
   'Olvidé mi contraseña': 'Forgot my password',
-  'Crear una cuenta': 'Create an account',
   'Revisa tu correo': 'Check your email',
   'Enviamos un enlace a {destacado}. Ábrelo para terminar de crear tu cuenta. Si no llega, mira en el correo no deseado.':
     'We sent a link to {destacado}. Open it to finish creating your account. If it does not arrive, look in your spam folder.',
@@ -362,7 +361,7 @@ export const web = {
   'Recuperar la contraseña': 'Recover your password',
   'Esta instalación no envía correos. Pide a quien administra Esquemia un enlace para elegir otra contraseña.':
     'This installation does not send emails. Ask your Esquemia admin for a link to choose another password.',
-  'Volver a entrar': 'Back to sign in',
+  'Volver a iniciar sesión': 'Back to sign in',
   'Si hay una cuenta con ese correo, recibirás un enlace que vence en una hora.':
     'If there is an account with that email, you will receive a link that expires in one hour.',
   'Enviar enlace': 'Send link',
