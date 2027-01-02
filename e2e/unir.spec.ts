@@ -209,6 +209,8 @@ test('pregunta una vez, y después queda en el menú', async ({ page }) => {
   // Al salir, la página deja de decir «Mi cuenta».
   await cuenta.click();
   await page.getByRole('button', { name: 'Salir' }).click();
+  // Irse antes de que conteste dejaría la sesión abierta.
+  await expect(page).toHaveURL(`${CUENTAS}/entrar`);
   await page.goto(SITIO);
   await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeVisible();
 });
