@@ -11,6 +11,7 @@ import {
 import { tipoMongo } from '../tipos-mongo.ts';
 import { esObjeto, leerValorMongo, type Paso } from '../tuberia.ts';
 import { FILAS_DE_EJEMPLO, textoDe } from './ejemplos.ts';
+import { comprobadorDe } from './patron.ts';
 
 /** Documentos inventados para probar una vista de MongoDB. */
 
@@ -98,12 +99,8 @@ export class Documentos {
 
   /** Con un patrón, lo primero que lo cumple: un enlace, un código, un número. */
   #conPatron(x: Campo, texto: string, n: number, minimo: number, maximo: number): string {
-    let patron: RegExp;
-    try {
-      patron = new RegExp(x.mongo?.patron ?? '', 'u');
-    } catch {
-      return texto;
-    }
+    const cumple = comprobadorDe(x.mongo?.patron ?? '');
+    if (!cumple) return texto;
     const letra = String.fromCharCode(64 + n);
     const candidatos = [
       texto,
@@ -114,7 +111,7 @@ export class Documentos {
       ...Array.from({ length: 10 }, (_, i) => letra.repeat(i + 1)),
       ...Array.from({ length: 10 }, (_, i) => letra.toLowerCase().repeat(i + 1)),
     ];
-    const sirve = (y: string) => y.length >= minimo && y.length <= maximo && patron.test(y);
+    const sirve = (y: string) => y.length >= minimo && y.length <= maximo && cumple(y);
     return candidatos.find(sirve) ?? texto;
   }
 

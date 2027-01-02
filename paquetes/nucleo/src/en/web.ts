@@ -366,6 +366,8 @@ export const web = {
     'If there is an account with that email, you will receive a link that expires in one hour.',
   'Enviar enlace': 'Send link',
   'Contraseña cambiada': 'Password changed',
+  'Esta cuenta se intentó crear con más de una contraseña. Elige la que vas a usar.':
+    'Someone tried to create this account with more than one password. Choose the one you will use.',
   'Cerramos las sesiones que tenías abiertas.': 'We closed the sessions you had open.',
   'Entrar con la nueva': 'Sign in with the new one',
   'Elegir otra contraseña': 'Choose another password',

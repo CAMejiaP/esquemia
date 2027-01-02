@@ -1900,6 +1900,7 @@
   "Si hay una cuenta con ese correo, recibirás un enlace que vence en una hora.": "如果有使用该邮箱的账户，您将收到一个一小时后过期的链接。",
   "Enviar enlace": "发送链接",
   "Contraseña cambiada": "密码已更改",
+  "Esta cuenta se intentó crear con más de una contraseña. Elige la que vas a usar.": "有人尝试用不止一个密码创建此账号。请设置您要使用的密码。",
   "Cerramos las sesiones que tenías abiertas.": "我们已关闭您打开的会话。",
   "Entrar con la nueva": "使用新密码登录",
   "Elegir otra contraseña": "选择其他密码",

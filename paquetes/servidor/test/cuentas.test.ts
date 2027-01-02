@@ -242,7 +242,7 @@ describe('con servidor de correo', () => {
     const entrar = () => ana('POST', '/api/sesion', { correo: 'ana@x.com', contrasena: CLAVE });
     expect((await entrar()).estado).toBe(403);
     const token = e.tokenPara('ana@x.com');
-    expect((await ana('POST', '/api/cuenta/confirmar', { token })).estado).toBe(204);
+    expect((await ana('POST', '/api/cuenta/confirmar', { token })).estado).toBe(200);
     expect((await ana('POST', '/api/cuenta/confirmar', { token })).estado).toBe(400);
     expect((await entrar()).estado).toBe(200);
   });
@@ -269,11 +269,29 @@ describe('con servidor de correo', () => {
     const viejo = e.tokenPara('ana@x.com');
     const ana = await e.registrar('Ana', 'ana@x.com');
     expect((await ana('POST', '/api/cuenta/confirmar', { token: viejo })).estado).toBe(400);
-    await ana('POST', '/api/cuenta/confirmar', { token: e.tokenPara('ana@x.com') });
     const entrar = (c: string) =>
       ana('POST', '/api/sesion', { correo: 'ana@x.com', contrasena: c });
+    // El último intento tampoco manda: pudo no ser de Ana. Elige quien abre el correo.
+    await intruso('POST', '/api/cuenta', { nombre: 'X', correo: 'ana@x.com', contrasena });
+    const token = e.tokenPara('ana@x.com');
+    const { elegir } = (await ana('POST', '/api/cuenta/confirmar', { token })).datos;
     expect((await entrar(contrasena)).estado).toBe(401);
-    expect((await entrar(CLAVE)).estado).toBe(200);
+    expect((await entrar(CLAVE)).estado).toBe(401);
+    const cambio = { token: elegir, contrasena: 'la que eligió Ana' };
+    expect((await ana('POST', '/api/cuenta/restablecer', cambio)).estado).toBe(204);
+    expect((await entrar(contrasena)).estado).toBe(401);
+    expect((await entrar(cambio.contrasena)).estado).toBe(200);
+  });
+
+  test('registrarse dos veces con la misma contraseña no pide elegirla', async () => {
+    e = crearEntorno({ conCorreo: true });
+    await e.registrar('Admin', 'admin@x.com');
+    await e.registrar('Ana', 'ana@x.com');
+    const ana = await e.registrar('Ana', 'ana@x.com');
+    const token = e.tokenPara('ana@x.com');
+    expect((await ana('POST', '/api/cuenta/confirmar', { token })).datos).toEqual({ elegir: null });
+    const entrada = { correo: 'ana@x.com', contrasena: CLAVE };
+    expect((await ana('POST', '/api/sesion', entrada)).estado).toBe(200);
   });
 
   test('recuperar la contraseña responde igual exista o no la cuenta', async () => {

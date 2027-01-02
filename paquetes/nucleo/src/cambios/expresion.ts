@@ -20,6 +20,12 @@ const SIN_BARRAS = piezaCon(String.raw`[Ee]'(?:[^'\\]|\\[^]|'')*'|[Nn]?'(?:[^']|
 
 class NoSeLee extends Error {}
 
+/** Una expresión corta puede pedir un trabajo enorme. Al pasarse de lo razonable, no se lee. */
+let quedan = 0;
+function gastar() {
+  if (--quedan < 0) throw new NoSeLee();
+}
+
 function partir(texto: string, { corchetes, barras, une }: OpcionesExpresion): Pieza[] {
   const piezas: Pieza[] = [];
   const pieza = barras ? CON_BARRAS : SIN_BARRAS;
@@ -293,6 +299,7 @@ class Analizador {
   }
 
   private simple(): Nodo {
+    gastar();
     if (this.signo('(')) {
       const nodo = this.disyuncion();
       if (this.signo(',')) {
@@ -413,6 +420,7 @@ const CONTRARIOS: Record<string, string> = { '<': '>=', '>=': '<', '>': '<=', '<
 
 /** MySQL y MariaDB guardan `NOT (a > 3 OR b = 1)` como `a <= 3 AND b <> 1`. */
 function negar(nodo: Nodo): Nodo {
+  gastar();
   if (!('hijos' in nodo)) return { op: 'not', hijos: [nodo] };
   if (nodo.op === 'not') return nodo.hijos[0] as Nodo;
   if (nodo.op === 'or' || nodo.op === 'and') {
@@ -460,10 +468,12 @@ function unaLista(planos: Nodo[]): Nodo | null {
   return null;
 }
 
-const escribir = (nodo: Nodo): string =>
-  'hijos' in nodo
+function escribir(nodo: Nodo): string {
+  gastar();
+  return 'hijos' in nodo
     ? `(${[nodo.op, ...nodo.hijos.map(escribir)].join(' ')})`
     : `${nodo.op}:${JSON.stringify(nodo.valor)}`;
+}
 
 export interface OpcionesExpresion {
   /** `[x]` es un nombre, como en SQL Server y SQLite. */
@@ -485,10 +495,12 @@ export function expresionCanonica(texto: string, opciones: OpcionesExpresion = {
     const nuevo = renombrar(nombre);
     return exacto ? nuevo : nuevo.toLowerCase();
   };
+  quedan = 2000 + 20 * texto.length;
   try {
     return escribir(new Analizador(partir(texto, opciones), suyo, opciones.barras).entera());
   } catch (e) {
-    if (!(e instanceof NoSeLee)) throw e;
+    // Con miles de paréntesis, uno dentro de otro, se acaba la pila.
+    if (!(e instanceof NoSeLee || e instanceof RangeError)) throw e;
     return texto.trim().replace(/\s+/g, ' ');
   }
 }

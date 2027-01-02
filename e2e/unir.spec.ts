@@ -420,3 +420,20 @@ test('el enlace espera mientras se confirma el correo en otra pestaña', async (
   await otra.goto(`${CUENTAS}/confirmar#token=abc`);
   expect(await otra.evaluate('sessionStorage.getItem("esquemia-volver")')).toBeNull();
 });
+
+test('si la cuenta se intentó crear con dos contraseñas, se elige al confirmar', async ({
+  page,
+}) => {
+  await page.route('**/api/cuenta/confirmar', (r) =>
+    r.fulfill({ status: 200, json: { elegir: 'otro-token' } }),
+  );
+  await page.route('**/api/cuenta/restablecer', (r) => r.fulfill({ status: 204 }));
+  await page.goto(`${CUENTAS}/confirmar#token=abc`);
+  await page.getByRole('button', { name: 'Confirmar correo' }).click();
+  await expect(page.getByText('Elige la que vas a usar')).toBeVisible();
+  await page.getByLabel('Contraseña nueva').fill(CLAVE);
+  const pedido = page.waitForRequest('**/api/cuenta/restablecer');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  expect((await pedido).postDataJSON()).toEqual({ token: 'otro-token', contrasena: CLAVE });
+  await expect(page.getByRole('heading', { name: 'Contraseña cambiada' })).toBeVisible();
+});

@@ -219,11 +219,11 @@ describe('tope de cuentas', () => {
     for (let i = 0; i < 5; i++) await e.registrar(`N${i}`, `n${i}@x.com`);
     const confirmar = (correo: string) =>
       e.navegador()('POST', '/api/cuenta/confirmar', { token: e.tokenPara(correo) });
-    expect((await confirmar('n3@x.com')).estado).toBe(204);
+    expect((await confirmar('n3@x.com')).estado).toBe(200);
     expect((await confirmar('n4@x.com')).estado).toBe(403);
     // Cuando se libera un lugar, el mismo enlace sirve.
     await e.base.deleteFrom('usuario').where('correo', '=', 'n3@x.com').execute();
-    expect((await confirmar('n4@x.com')).estado).toBe(204);
+    expect((await confirmar('n4@x.com')).estado).toBe(200);
   });
 
   test('se borran los registros que nadie confirmó, y nada más', async () => {

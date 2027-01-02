@@ -209,7 +209,18 @@ export function Recuperar() {
 }
 
 export function Restablecer() {
-  const token = useToken();
+  return <ElegirContrasena token={useToken()} titulo={tr('Elegir otra contraseña')} />;
+}
+
+function ElegirContrasena({
+  token,
+  titulo,
+  children,
+}: {
+  token: string;
+  titulo: string;
+  children?: ReactNode;
+}) {
   const { actualizar } = useSesion();
   const [listo, setListo] = useState(false);
 
@@ -225,7 +236,8 @@ export function Restablecer() {
   }
   return (
     <>
-      <h1>{tr('Elegir otra contraseña')}</h1>
+      <h1>{titulo}</h1>
+      {children}
       <Formulario
         boton={tr('Cambiar contraseña')}
         enviar={async ({ contrasena }) => {
@@ -252,7 +264,17 @@ export function Confirmar() {
   const token = useToken();
   const { usuario, sinCuenta, actualizar } = useSesion();
   const [listo, setListo] = useState(false);
+  const [elegir, setElegir] = useState<string | null>(null);
 
+  if (elegir) {
+    return (
+      <ElegirContrasena token={elegir} titulo={tr('Correo confirmado')}>
+        <p>
+          {tr('Esta cuenta se intentó crear con más de una contraseña. Elige la que vas a usar.')}
+        </p>
+      </ElegirContrasena>
+    );
+  }
   if (listo) {
     return (
       <Mensaje titulo={tr('Correo confirmado')}>
@@ -274,9 +296,12 @@ export function Confirmar() {
       <Formulario
         boton={tr('Confirmar correo')}
         enviar={async () => {
-          await pedir('POST', '/cuenta/confirmar', { token });
+          const { elegir } = await pedir<{ elegir: string | null }>('POST', '/cuenta/confirmar', {
+            token,
+          });
           await actualizar();
-          setListo(true);
+          if (elegir) setElegir(elegir);
+          else setListo(true);
         }}
       />
     </>

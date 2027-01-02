@@ -1900,6 +1900,7 @@
   "Si hay una cuenta con ese correo, recibirás un enlace que vence en una hora.": "そのメールアドレスのアカウントがあれば、1 時間で期限が切れるリンクが届きます。",
   "Enviar enlace": "リンクを送信",
   "Contraseña cambiada": "パスワードを変更しました",
+  "Esta cuenta se intentó crear con más de una contraseña. Elige la que vas a usar.": "このアカウントは複数のパスワードで作成が試みられました。使用するパスワードを選んでください。",
   "Cerramos las sesiones que tenías abiertas.": "開いていたセッションを終了しました。",
   "Entrar con la nueva": "新しいパスワードでログイン",
   "Elegir otra contraseña": "別のパスワードを選ぶ",
