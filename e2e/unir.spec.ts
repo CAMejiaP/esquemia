@@ -200,11 +200,40 @@ test('pregunta una vez, y después queda en el menú', async ({ page }) => {
   await page.getByRole('link', { name: 'Traer de este navegador' }).click();
   await dialogo(page).getByRole('button', { name: 'Traer 1 proyecto' }).click();
   await expect(page.getByText('Listo: 1 proyecto en tu cuenta.')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
+  await expect(page.getByText('no deja traer')).toHaveCount(0);
+  await page.goto(CUENTAS);
   // Al salir, la página deja de decir «Mi cuenta».
   await cuenta.click();
   await page.getByRole('button', { name: 'Salir' }).click();
   await page.goto(SITIO);
   await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
+});
+
+test('quien pide guardar en su cuenta llega a traer, aunque ya se le hubiera preguntado', async ({
+  page,
+}) => {
+  await disenar(page, 'Taller');
+  await page.goto(`${CUENTAS}/entrar`);
+  await escribirCuenta(page, 'Caro');
+  await dialogo(page).getByRole('button', { name: 'Ahora no' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Caro' }).click();
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(page).toHaveURL(`${CUENTAS}/entrar`);
+
+  await page.goto(`${SITIO}/app/`);
+  await page.getByRole('button', { name: 'Guardar copia' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar en mi cuenta' }).click();
+  await page.getByRole('link', { name: 'Ya tengo cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  await escribirCuenta(page, 'Caro');
+  await expect(dialogo(page).getByRole('checkbox', { name: 'Taller' })).toBeChecked();
+
+  // Por otra dirección de la misma instalación no se ofrece: la otra versión solo vuelve a una.
+  await page.goto(`http://127.0.0.1:${PUERTO}/entrar`);
+  await expect(page.getByRole('link', { name: 'Crear una cuenta' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Seguir sin cuenta' })).toHaveCount(0);
 });
 
 test('en un navegador donde no se diseñó nada, no se ofrece ni se crea nada', async ({ page }) => {

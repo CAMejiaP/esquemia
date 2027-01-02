@@ -71,7 +71,7 @@ export function BotonEntrar() {
 }
 
 export function GuardarEnCuenta() {
-  const { ir, caida, ocupado } = useIr(haySesion() ? '/traer' : '/registro');
+  const { ir, caida, ocupado } = useIr(haySesion() ? '/traer' : '/registro#traer');
   if (!CUENTAS) return null;
   return (
     <>

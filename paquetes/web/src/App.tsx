@@ -50,7 +50,8 @@ function ConSesion() {
 }
 
 function SinSesion() {
-  return useSesion().usuario ? <Navigate to={alEntrar()} replace /> : <Outlet />;
+  const { usuario, sinCuenta } = useSesion();
+  return usuario ? <Navigate to={alEntrar(sinCuenta)} replace /> : <Outlet />;
 }
 
 export function App() {

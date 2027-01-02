@@ -25,6 +25,7 @@ export function pedir(sinCuenta: string, ids?: number[]) {
   // Si no se puede guardar, al volver no coincide y se dice que no se pudo.
   try {
     sessionStorage.setItem(CLAVE_PASE, pedido.pase);
+    sessionStorage.removeItem(CLAVE_VINO);
   } catch {}
   location.replace(`${sinCuenta}${PUENTE}${enDireccion(pedido)}`);
 }
@@ -47,9 +48,18 @@ function leerLlegada(): Respuesta | null {
   try {
     pase = sessionStorage.getItem(CLAVE_PASE);
     sessionStorage.removeItem(CLAVE_PASE);
+    sessionStorage.removeItem(CLAVE_VINO);
   } catch {}
   if (!pase || datos.pase !== pase) return { pase: '', error: true };
   return datos as unknown as Respuesta;
+}
+
+const CLAVE_VINO = 'esquemia-vino-a-traer';
+/** Quien viene de «Guardar en mi cuenta» ya lo pidió: al entrar se le pregunta aunque ya se hubiera hecho. */
+if (location.pathname === '/traer' || location.hash === '#traer') {
+  try {
+    sessionStorage.setItem(CLAVE_VINO, 'si');
+  } catch {}
 }
 
 /** Con qué se abrió la página. Se lee una vez, y se olvida al terminar. */
@@ -91,5 +101,14 @@ export function yaPreguntado(fechas: string[]) {
   }
 }
 
-/** Al entrar se ofrece traer lo que haya, si hay algo nuevo. */
-export const alEntrar = () => ((loDeAqui()?.fecha ?? '') > preguntado() ? '/traer' : '/');
+const vinoATraer = () => {
+  try {
+    return sessionStorage.getItem(CLAVE_VINO) !== null;
+  } catch {
+    return false;
+  }
+};
+
+/** A dónde se va al entrar: a traer lo que haya, si se pidió o si hay algo nuevo. */
+export const alEntrar = (sinCuenta: string | null) =>
+  sinCuenta && (vinoATraer() || (loDeAqui()?.fecha ?? '') > preguntado()) ? '/traer' : '/';

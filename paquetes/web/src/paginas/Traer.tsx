@@ -1,7 +1,7 @@
 import { tr } from '@esquemia/nucleo';
 import { FolderInput } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { Dialogo } from '../componentes/Dialogo.tsx';
 import { subirProyectos } from '../copiaCuenta.ts';
 import { leerCopia, type ProyectoCopia } from '../leerCopia.ts';
@@ -68,7 +68,7 @@ export function PaginaTraer() {
   const { sinCuenta } = useSesion();
   const navegar = useNavigate();
   const [hecho, setHecho] = useState('');
-  if (!sinCuenta) return null;
+  if (!sinCuenta) return <Navigate to="/" replace />;
   return (
     <>
       {hecho && (

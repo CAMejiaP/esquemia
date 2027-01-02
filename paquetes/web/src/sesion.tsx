@@ -1,4 +1,4 @@
-import type { EstadoSesion, Usuario } from '@esquemia/nucleo';
+import { dominioComun, type EstadoSesion, type Usuario } from '@esquemia/nucleo';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { pedir } from './api.ts';
 import { ErrorCarga } from './componentes/ErrorCarga.tsx';
@@ -10,13 +10,18 @@ interface Sesion extends EstadoSesion {
 
 const Contexto = createContext<Sesion | null>(null);
 
+/** Por otra dirección de la misma instalación no se une: se volvería a la que sabe la otra versión. */
+const seUneAqui = (sinCuenta: string | null) =>
+  sinCuenta && dominioComun(location.hostname, new URL(sinCuenta).hostname) ? sinCuenta : null;
+
 export function ProveedorSesion({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<EstadoSesion | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
   const actualizar = useCallback(async () => {
     try {
-      setEstado(await pedir<EstadoSesion>('GET', '/sesion'));
+      const e = await pedir<EstadoSesion>('GET', '/sesion');
+      setEstado({ ...e, sinCuenta: seUneAqui(e.sinCuenta) });
       setError(null);
     } catch (e) {
       setError(e as Error);

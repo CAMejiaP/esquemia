@@ -37,6 +37,8 @@ async function contestar() {
     location.replace('./');
     return;
   }
+  // Al volver atrás no se pide otra vez: aquí ya no queda nada, y se va a los proyectos.
+  history.replaceState(null, '', location.pathname);
   const pase = String(pedido.pase);
   const { ids } = pedido;
   const volver = (r: Respuesta) => location.replace(`${CUENTAS}/traer${enDireccion(r)}`);
