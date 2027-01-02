@@ -116,10 +116,10 @@ export function cambiosSqlite(cmp: Comparacion): ScriptCambios {
         return libre;
       });
     const deRelacion = plan.despues.relaciones.flatMap((r) => {
+      if (r.origen !== t.id) return [];
       const previa = foto.contenido.relaciones.find((x) => x.id === r.id);
       const campos = r.pares.map((x) => x.origen);
-      const igual =
-        r.origen === t.id && previa?.pares.map((x) => x.origen).join() === campos.join();
+      const igual = previa?.pares.map((x) => x.origen).join() === campos.join();
       return igual
         ? nombresDe(`ix:${r.id}`).map((nombre) => ({ id: '', nombre, campos, unico: false }))
         : [];

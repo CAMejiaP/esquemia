@@ -49,14 +49,17 @@ CREATE TABLE o () INHERITS (m); CREATE TABLE h (w int); INSERT INTO o VALUES ('b
 };
 probarCambiosDesde('postgresql', direccionesDe('POSTGRES_URLS'), POSTGRES);
 
+// MariaDB 10.6 no tiene UUID: en todas se prueba lo mismo con INET6, y con UUID en las que lo tienen.
+const entreTipos = (tipo: string): Caso => [
+  `CREATE TABLE t (id INT NOT NULL PRIMARY KEY, u ${tipo} NOT NULL, f TIMESTAMP NULL, p POINT NULL, n INT, KEY k (u, f));`,
+  cambiando({
+    't.u': { tipo: 'BIGINT' },
+    't.f': { tipo: 'INET6', nombre: 'ff' },
+    't.p': { tipo: 'INT' },
+    't.n': { tipo: 'POINT' },
+  }),
+];
 probarCambiosDesde('mariadb', direccionesDe('MARIADB_URLS'), {
-  'entre tipos que no se convierten': [
-    `CREATE TABLE t (id INT NOT NULL PRIMARY KEY, u UUID NOT NULL, f TIMESTAMP NULL, p POINT NULL, n INT, KEY k (u, f));`,
-    cambiando({
-      't.u': { tipo: 'BIGINT' },
-      't.f': { tipo: 'INET6', nombre: 'ff' },
-      't.p': { tipo: 'INT' },
-      't.n': { tipo: 'POINT' },
-    }),
-  ],
+  'entre tipos que no se convierten, con INET6': entreTipos('INET6'),
+  'entre tipos que no se convierten, con UUID': entreTipos('UUID'),
 });

@@ -408,13 +408,17 @@ function porSeparar({ foto, despues, comunes }: Comparacion): Set<string> {
   const nuevas = new Map(despues.tablas.map((t) => [t.id, t]));
   const cambios = new Map(comunes.flatMap((t) => t.campos.map((c) => [c.antes.id, c] as const)));
   const campos = new Map([...viejas.values()].flatMap((t) => t.campos.map((c) => [c.id, c])));
+  const raices = new Map<Campo, string>();
   const raiz = (c: Campo): string => {
     const cadena = new Set([c]);
     for (const x of cadena) {
-      const madre = campos.get(x.postgres?.heredado ?? '');
+      const madre = raices.has(x) ? undefined : campos.get(x.postgres?.heredado ?? '');
       if (madre) cadena.add(madre);
     }
-    return [...cadena].at(-1)?.id ?? c.id;
+    const ultimo = [...cadena].at(-1) ?? c;
+    const suya = raices.get(ultimo) ?? ultimo.id;
+    for (const x of cadena) raices.set(x, suya);
+    return suya;
   };
   for (const { antes: t } of comunes) {
     const madres = madresDe(t).flatMap((id) => viejas.get(id) ?? []);

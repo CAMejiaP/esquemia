@@ -4,17 +4,15 @@ import { reglasCampo } from '../mongo.ts';
 import type { Motor } from '../motor.ts';
 import { opcionesColeccion } from '../operaciones-mongo.ts';
 import { guardadoOracle } from '../oracle.ts';
-import { madresDe, todasSusMadres } from '../tipos-propios.ts';
 import {
   clavesDe,
   comentarioCanonico,
   defectoCanonico,
   defectoDe,
   guardaComentarios,
-  opcionesDe,
   tipoCanonico,
 } from './campos.ts';
-import { expresionCanonica } from './expresion.ts';
+import { type CondicionRepetida, condicionesRepetidas } from './condiciones.ts';
 import { type FotoBase, nombresReales } from './foto.ts';
 import { mismoObjeto } from './huella.ts';
 import { type Pieza, piezasDe, piezasReales } from './piezas.ts';
@@ -245,18 +243,11 @@ export function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
 }
 
 /** Una condición igual a la de una madre, y con su mismo nombre, es una sola en la base. */
-function sinCondicionesDeMadre(c: ContenidoDiagrama, t: Tabla): Tabla {
-  if (!t.restricciones.length || !madresDe(t).length) return t;
-  const suyas = todasSusMadres(c.tablas, t);
-  const deMadre = new Set(
-    suyas.flatMap((m) => m.restricciones.flatMap((r) => (r.nombre ? [mismaRegla(r)] : []))),
-  );
-  const restricciones = t.restricciones.filter((r) => !deMadre.has(mismaRegla(r)));
-  return restricciones.length === t.restricciones.length ? t : { ...t, restricciones };
+function sinCondicionesDeMadre(t: Tabla, repetidas: CondicionRepetida[]): Tabla {
+  const deMadre = new Set(repetidas.flatMap((x) => (x.igual ? [x.condicion] : [])));
+  if (!deMadre.size) return t;
+  return { ...t, restricciones: t.restricciones.filter((r) => !deMadre.has(r)) };
 }
-
-const mismaRegla = (r: Tabla['restricciones'][number]) =>
-  JSON.stringify([r.nombre, expresionCanonica(r.expresion, opcionesDe('postgresql'))]);
 
 /**
  * Mover los campos en el diagrama no cambia el orden de la clave primaria en la base, y de él depende
@@ -287,12 +278,14 @@ export function comparar(
 ): Comparacion {
   // Una tabla nueva se crea como está escrita.
   const estan = new Set(fotoLeida.contenido.tablas.map((t) => t.id));
-  const leer = (c: ContenidoDiagrama): ContenidoDiagrama => ({
-    ...c,
-    tablas: c.tablas.map((t) =>
-      estan.has(t.id) ? sinCondicionesDeMadre(c, comoSeLee(motor, c, t)) : t,
-    ),
-  });
+  const leer = (c: ContenidoDiagrama): ContenidoDiagrama => {
+    const repetidas = condicionesRepetidas(c);
+    const leida = (t: Tabla) => {
+      const suya = comoSeLee(motor, c, t);
+      return sinCondicionesDeMadre(suya, repetidas(suya));
+    };
+    return { ...c, tablas: c.tablas.map((t) => (estan.has(t.id) ? leida(t) : t)) };
+  };
   const foto = { ...fotoLeida, contenido: leer(fotoLeida.contenido) };
   const despues = conSuClave(motor, foto.contenido, leer(diagrama));
   const { contenido: antes, reales } = foto;

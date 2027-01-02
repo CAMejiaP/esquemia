@@ -152,11 +152,11 @@ export function tablasEnOrden(tablas: Tabla[]): Tabla[] {
 }
 
 /** Las tablas de las que hereda, directamente o por otra. */
-export function todasSusMadres(tablas: Tabla[], t: Tabla): Tabla[] {
+export function todasSusMadres(tablas: Map<string, Tabla>, t: Tabla): Tabla[] {
   const suyas = new Set<Tabla>();
   const agregar = (x: Tabla) => {
     for (const id of madresDe(x)) {
-      const madre = tablas.find((y) => y.id === id);
+      const madre = tablas.get(id);
       if (madre && madre.id !== t.id) suyas.add(madre);
     }
   };
