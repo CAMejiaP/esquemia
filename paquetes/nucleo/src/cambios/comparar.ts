@@ -220,7 +220,7 @@ function compararPiezas(
  * Algunas condiciones son lo mismo que un tipo o que NOT NULL, y al leer la base no se distinguen:
  * `CHECK (x IN ('a', 'b'))` y una lista de valores, por ejemplo.
  */
-function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
+export function comoSeLee(motor: Motor, c: ContenidoDiagrama, t: Tabla): Tabla {
   if (motor === 'mongodb' || !t.restricciones.length) return t;
   const leida = sinCondicionesDeTipo(motor, t);
   if (motor !== 'oracle') return leida;

@@ -20,7 +20,7 @@ import { rutaCampo } from '../tipos-mongo.ts';
 import { campoPostgres, indicePostgres } from '../tipos-postgres.ts';
 import { madresDe, nombreDeTipo } from '../tipos-propios.ts';
 import { defectoDe, guardaComentarios, tipoDe } from './campos.ts';
-import { comparar } from './comparar.ts';
+import { type CambioTabla, comoSeLee, comparar } from './comparar.ts';
 import type { FotoBase } from './foto.ts';
 import { llegaDeMadre } from './tipos-propios.ts';
 
@@ -67,10 +67,59 @@ const idDe = (h: Pick<Hallazgo, 'clase' | 'id'>) => `${h.clase}:${h.id}`;
 const buscar = <T extends { id: string }>(lista: T[] | undefined, id: string) =>
   lista?.find((x) => x.id === id);
 
+const iguales = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Una condición como `x IN ('a', 'b')` se compara como si fuera el tipo de su campo. Si lo que cambió
+ * es la condición, se dice de ella, y su campo sigue igual.
+ */
+function condicionesDeTipo(
+  motor: Motor,
+  base: ContenidoDiagrama,
+  d: ContenidoDiagrama,
+  cambio: CambioTabla,
+): { campos: Set<string>; condiciones: Map<string, EstadoDiferencia> } {
+  const campos = new Set<string>();
+  const condiciones = new Map<string, EstadoDiferencia>();
+  const [antes, despues] = [
+    buscar(base.tablas, cambio.antes.id),
+    buscar(d.tablas, cambio.antes.id),
+  ];
+  if (!antes || !despues || !(antes.restricciones.length + despues.restricciones.length)) {
+    return { campos, condiciones };
+  }
+  const movidos = new Set([
+    ...cambio.campos.filter((c) => c.tipo || c.nulo).map((c) => c.despues.id),
+    ...[...cambio.quitar, ...cambio.poner]
+      .filter((p) => p.clase === 'tipo')
+      .map((p) => p.elemento.id),
+  ]);
+  if (!movidos.size) return { campos, condiciones };
+  /** De qué campo es cada condición que se lee como su tipo. */
+  const deCampo = (c: ContenidoDiagrama, t: Tabla) =>
+    t.restricciones.flatMap((r) => {
+      const leida = comoSeLee(motor, c, { ...t, restricciones: [r] });
+      const suyo =
+        !leida.restricciones.length && leida.campos.find((x, i) => !iguales(x, t.campos[i]));
+      return suyo && movidos.has(suyo.id) ? [{ ...r, campo: suyo.id }] : [];
+    });
+  const [viejas, nuevas] = [deCampo(base, antes), deCampo(d, despues)];
+  for (const r of [...viejas, ...nuevas]) {
+    const [vieja, nueva] = [buscar(antes.restricciones, r.id), buscar(despues.restricciones, r.id)];
+    if (vieja?.expresion === nueva?.expresion) continue;
+    const [uno, otro] = [buscar(antes.campos, r.campo), buscar(despues.campos, r.campo)];
+    // Con otro tipo además de otra condición, la condición sale junto al campo.
+    condiciones.set(r.id, vieja && nueva ? 'distinta' : vieja ? 'base' : 'diagrama');
+    if (iguales(uno, otro)) campos.add(r.campo);
+  }
+  return { campos, condiciones };
+}
+
 /** Junta por elemento lo que la comparación da por partes. */
 function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] {
   const { nuevas, borradas, cambiadas, objetos, tipos } = comparar(motor, foto, d);
   const llega = llegaDeMadre(foto.contenido, d);
+  const sinNombres = !Object.keys(foto.reales.nombres).length;
   const lista = new Map<string, Hallazgo>();
   const poner = (h: Hallazgo) => {
     if (!lista.has(idDe(h))) lista.set(idDe(h), h);
@@ -99,7 +148,12 @@ function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] 
     for (const c of cambio.agregados) {
       poner({ clase: 'campo', id: c.id, estado: 'diagrama', tabla, ...deMadre(undefined, c) });
     }
+    const sueltas = condicionesDeTipo(motor, foto.contenido, d, cambio);
+    for (const [id, estado] of sueltas.condiciones) {
+      poner({ clase: 'condicion', id, estado, tabla });
+    }
     for (const c of cambio.campos) {
+      if (sueltas.campos.has(c.despues.id)) continue;
       const suya = deMadre(c.antes, c.despues);
       poner({ clase: 'campo', id: c.despues.id, estado: 'distinta', tabla, ...suya });
     }
@@ -107,15 +161,23 @@ function hallar(motor: Motor, foto: FotoBase, d: ContenidoDiagrama): Hallazgo[] 
       tabla: () => true,
       campo: (t: Tabla, _: ContenidoDiagrama, id: string) => !!buscar(t.campos, id),
       indice: (t: Tabla, _: ContenidoDiagrama, id: string) => !!buscar(t.indices, id),
-      condicion: (t: Tabla, _: ContenidoDiagrama, id: string) => !!buscar(t.restricciones, id),
+      // En un lado se puede leer como el tipo de su campo, y está de todos modos.
+      condicion: (t: Tabla, c: ContenidoDiagrama, id: string) =>
+        !!buscar(buscar(c.tablas, t.id)?.restricciones, id),
       relacion: (_: Tabla, c: ContenidoDiagrama, id: string) => !!buscar(c.relaciones, id),
     };
     const piezas = [...cambio.quitar, ...cambio.poner, ...cambio.renombrar.map((r) => r.pieza)];
-    for (const { elemento } of piezas) {
+    for (const { elemento, llave, clase } of piezas) {
+      if (clase === 'tipo' && sueltas.campos.has(elemento.id)) continue;
       const esta = lugares[elemento.clase];
       const enBase = esta(antes, foto.contenido, elemento.id);
       const enDiagrama = esta(despues, d, elemento.id);
       const estado = enBase && enDiagrama ? 'distinta' : enBase ? 'base' : 'diagrama';
+      const condicion = (c: ContenidoDiagrama) =>
+        buscar(buscar(c.tablas, tabla)?.restricciones, elemento.id);
+      if (clase === 'check' && iguales(condicion(foto.contenido), condicion(d))) continue;
+      // Entre dos diagramas, su índice sale de la clave o del índice que cambió, y ya se dice ahí.
+      if (estado === 'distinta' && llave.startsWith('ix:') && sinNombres) continue;
       poner({ ...elemento, estado, tabla });
     }
   }

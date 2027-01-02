@@ -50,7 +50,10 @@ function piezasDe(motor: MotorSql, sql: string): Pieza[][] {
 }
 
 /** La tabla de un trigger, y cómo está escrita. */
-function tablaDe(motor: MotorSql, sql: string): { nombre: string; escrita: string } | null {
+function tablaDe(
+  motor: MotorSql,
+  sql: string,
+): { nombre: string; escrita: string; desde: number; hasta: number } | null {
   const piezas = piezasDe(motor, sql).find((p) => cabeceraDe(p)?.clase === 'trigger');
   const on = piezas?.findIndex((p) => palabra(p) === 'ON') ?? -1;
   if (!piezas || on < 0) return null;
@@ -58,7 +61,12 @@ function tablaDe(motor: MotorSql, sql: string): { nombre: string; escrita: strin
   while (piezas[i + 1]?.valor === '.') i += 2;
   const [desde, hasta] = [piezas[on + 1], piezas[i]];
   return desde && hasta
-    ? { nombre: hasta.valor, escrita: sql.slice(desde.desde, hasta.hasta) }
+    ? {
+        nombre: hasta.valor,
+        escrita: sql.slice(desde.desde, hasta.hasta),
+        desde: desde.desde,
+        hasta: hasta.hasta,
+      }
     : null;
 }
 
@@ -192,10 +200,33 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
   // La función que venía con un trigger se queda: al volver se reemplaza.
   const quitar = quitados.flatMap((o) => soltar(motor, sqlAntes(o), o).slice(0, 1));
 
+  const ocupados = new Set(
+    [...nuevos, ...alFinal.values()].map((o) => `${o.clase} ${o.nombre.toLowerCase()}`),
+  );
+  const reemplazado = (o: Objeto) =>
+    vuelven.has(o.id) &&
+    // En PostgreSQL, dos tablas pueden tener cada una un trigger con el mismo nombre.
+    motor !== 'postgresql' &&
+    ocupados.has(`${o.clase} ${o.nombre.toLowerCase()}`);
+  const vistas = new Map(
+    cambian
+      .filter((x) => x.antes.clase === 'vista' && x.antes.nombre !== x.despues.nombre)
+      .map((x) => [x.antes.nombre.toLowerCase(), x.despues.nombre]),
+  );
+  /** Un trigger de una vista que cambia de nombre va en la nueva. */
+  const conSuVista = (o: Objeto): Objeto => {
+    const de = o.clase === 'trigger' && !o.armado ? tablaDe(motor, o.sql) : null;
+    const nueva = de && vistas.get(de.nombre.toLowerCase());
+    if (!de || !nueva) return o;
+    const sql = `${o.sql.slice(0, de.desde)}${NOMBRAR[motor](nueva)}${o.sql.slice(de.hasta)}`;
+    return { ...o, sql };
+  };
+
   // Los que no cambian vuelven como estaban, con los nombres nuevos de sus tablas y campos.
   const comoEstaban = [
     ...iguales.filter((x) => vuelven.has(x.antes.id)).map((x) => x.despues),
-    ...sobran.filter((o) => vuelven.has(o.id)),
+    // Si otro se queda con su nombre, no puede volver.
+    ...sobran.filter((o) => vuelven.has(o.id) && !reemplazado(o)).map(conSuVista),
   ];
   const nombres = new Map(
     cmp.comunes.flatMap((t) =>
@@ -247,7 +278,11 @@ export function cambiosObjetos(cmp: Comparacion): CambiosObjetos {
   return {
     quitar,
     poner,
-    borrar: enOrden(motor, antes, sobran)
+    borrar: enOrden(
+      motor,
+      antes,
+      sobran.filter((o) => !reemplazado(o)),
+    )
       .reverse()
       // Para entonces su tabla ya se llama de otra forma.
       .flatMap((o) =>

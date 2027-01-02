@@ -56,6 +56,11 @@ async function preparar(page: Page) {
   await continuar();
   // Lo que falta se dice en su campo, y se puede seguir sin conectar nada.
   await expect(page.getByLabel('Servidor')).toHaveAttribute('aria-invalid', 'true');
+  // Pasando a otro por la lista también se guarda: si no se puede, vuelve a donde falta algo.
+  await page.locator('.preparar-pasos button').nth(3).click();
+  await page.getByRole('button', { name: 'Terminar y entrar' }).click();
+  await expect(paso('Usuarios de tu organización')).toBeVisible();
+  await expect(page.getByLabel('Servidor')).toHaveAttribute('aria-invalid', 'true');
   await page.getByRole('radio', { name: 'No usar' }).check();
   await continuar();
   await expect(paso('Correo de Esquemia')).toBeVisible();

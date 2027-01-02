@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { copiarNombres } from '../src/cambios/copiar-nombres.ts';
 import {
   adivinarMotor,
   agregarCampo,
@@ -10,6 +11,7 @@ import {
   cambiarCampo,
   cambiarIndice,
   cambiarTabla,
+  cambiosEntre,
   comparar,
   crearTabla,
   crearTipo,
@@ -28,6 +30,7 @@ import {
   sinCambios,
   type Tabla,
   traer,
+  traerTodo,
 } from '../src/index.ts';
 import { conNombresDeAhora } from '../src/uso.ts';
 
@@ -197,4 +200,64 @@ test('borrar solo un tipo propio de un diagrama da un script', () => {
   const c = crearTipo(conTabla('postgresql'), 'lista', 'l');
   const foto = { ...fotoVacia(c), deDiagrama: true as const };
   expect(generarCambios('postgresql', foto, borrarTipo(c, 'l')).script).toMatch(/DROP TYPE/);
+});
+
+test.each([
+  [
+    'le pone su nombre',
+    'CREATE INDEX mio ON cosa (otra_id);',
+    /DROP INDEX ix_.*CREATE INDEX mio ON cosa \(otra_id\)/s,
+  ],
+  ['crea el que sobra', 'CREATE INDEX sobra ON cosa (id);', /CREATE INDEX sobra ON cosa \(id\)/],
+])('la copia de SQLite para ensayar lleva el índice de una relación: %s', (_, suyo, esperado) => {
+  const script = `CREATE TABLE otra (id INTEGER PRIMARY KEY);
+    CREATE TABLE cosa (id INTEGER NOT NULL REFERENCES otra (id),
+      otra_id INTEGER REFERENCES otra (id), PRIMARY KEY (id, otra_id));
+    ${suyo}`;
+  const base = leer('sqlite', script, diagramaVacio('sqlite'));
+  const copia = leer('sqlite', generarScript('sqlite', base.contenido), base.contenido);
+  expect(copiarNombres('sqlite', copia, base).join('\n')).toMatch(esperado);
+});
+
+test('SQLite: al quitar una vista, su trigger de más sigue a la vista o deja su nombre', () => {
+  const c = conTabla('sqlite', { nombre: 'a', tipo: 'TEXT' });
+  const objeto = (id: string, clase: 'vista' | 'trigger', nombre: string, sql: string) => ({
+    ...{ id, clase, nombre, sql, x: 0, y: 0 },
+  });
+  const vista = (nombre: string) =>
+    objeto('v', 'vista', nombre, `CREATE VIEW ${nombre} AS SELECT a FROM cosa`);
+  const trigger = (id: string, de: string) =>
+    objeto(id, 'trigger', 'tr', `CREATE TRIGGER tr INSTEAD OF INSERT ON ${de} BEGIN SELECT 1; END`);
+  const foto = { ...fotoVacia(c), contenido: { ...c, objetos: [vista('v1'), trigger('x', 'v1')] } };
+  const a = (...objetos: ReturnType<typeof objeto>[]) =>
+    generarCambios('sqlite', foto, { ...c, objetos }).script;
+  // Queda de más en la base, pero la vista a la que pertenece ahora se llama de otra forma.
+  expect(a(vista('v2'))).toMatch(/CREATE TRIGGER tr INSTEAD OF INSERT ON v2/);
+  // Otro trigger se queda con su nombre: no puede volver, ni hace falta borrarlo después.
+  const otro = a(vista('v2'), trigger('y', 'v2'));
+  expect(otro.match(/CREATE TRIGGER tr/g)).toHaveLength(1);
+  expect(otro.match(/DROP TRIGGER tr/g)).toHaveLength(1);
+});
+
+test.each(['sqlite', 'sqlserver'] as const)(
+  'una condición con una lista de valores se propone y se trae en %s como condición',
+  (motor) => {
+    const sin = conTabla(motor, { nombre: 'a', tipo: motor === 'sqlite' ? 'TEXT' : 'varchar' });
+    const con = conCheck(sin, "a IN ('x', 'y')");
+    const agregada = cambiosEntre(motor, sin, con);
+    expect(agregada.map((d) => [d.id, d.estado])).toEqual([['condicion:ck', 'diagrama']]);
+    expect(traerTodo(motor, fotoVacia(con), sin).contenido).toEqual(con);
+    const otra = conCheck(sin, "a IN ('x', 'z')");
+    const [cambia, ...mas] = cambiosEntre(motor, con, otra);
+    expect(mas).toEqual([]);
+    expect(cambia?.id).toBe('condicion:ck');
+    expect(cambia?.cambios).toHaveLength(1);
+  },
+);
+
+test('una condición no se trae dos veces si su campo cambia de tipo', () => {
+  const con = conCheck(conTabla('sqlite', { nombre: 'a', tipo: 'TEXT' }), "a IN ('x', 'y')");
+  const otro = cambiarCampo(con, 't', elCampo(con, 'a').id, { tipo: 'INTEGER' });
+  const { contenido } = traerTodo('sqlite', fotoVacia(con), otro);
+  expect(laTabla(contenido).restricciones).toHaveLength(1);
 });
